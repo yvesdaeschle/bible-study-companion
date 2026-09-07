@@ -1,0 +1,342 @@
+# Implementierungsplan — Bible Study Companion
+
+Phase 1 (UX-Prototyp, `mockup.html`) ist abgenommen. Dieses Dokument plant die
+Umsetzung als Obsidian-Plugin in neun Phasen. Jede Phase endet mit grünen Tests
+und einem Commit.
+
+---
+
+## Leitprinzip: der Kern kennt Obsidian nicht
+
+Obsidians API lässt sich in Vitest nicht importieren, ohne den halben Editor zu
+mocken. Wer trotzdem alles direkt gegen `obsidian` schreibt, bekommt eine
+Testsuite, die entweder nichts prüft oder ständig bricht.
+
+Deshalb die Trennung:
+
+```
+src/core/**     reine Funktionen — String rein, String/Objekt raus.
+                KEIN import from "obsidian". Hier liegen die echten Tests.
+src/views/**    dünne Obsidian-Adapter: laden, rendern, Events.
+src/indexers/** Vault-Zugriff, ruft core/ für alle Entscheidungen.
+```
+
+Faustregel: Sobald eine Funktion etwas *entscheidet* (parsen, benennen, umformen,
+eine URL bauen), gehört sie nach `core/` und bekommt einen Test. Was nur
+*bewegt* (Datei lesen, DOM anhängen), bleibt im Adapter und wird manuell geprüft.
+
+Ein Test wacht darüber: `architecture.test.ts` schlägt fehl, sobald in `src/core/`
+ein `from "obsidian"` auftaucht.
+
+---
+
+## Ablauf je Phase (Definition of Done)
+
+1. Code schreiben
+2. `npm test` — alle Tests grün
+3. `npm run build` — ohne TypeScript-Fehler
+4. `npm run deploy` + manuelle Prüfliste der Phase in Obsidian
+5. Commit mit der unten angegebenen Nachricht
+
+Bricht Schritt 2 oder 3, wird nicht committet. Schlägt Schritt 4 fehl, wird der
+Fehler zur nächsten Aufgabe der laufenden Phase — nicht in die nächste geschoben.
+
+---
+
+## Phase 0 — Projektgerüst
+
+**Ziel:** Ein leeres, aber lauffähiges Plugin, das sich bauen, testen und in den
+Vault deployen lässt.
+
+**Dateien**
+
+```
+package.json        Skripte: dev · build · test · test:watch · deploy
+tsconfig.json       strict: true
+esbuild.config.mjs  Bundle nach main.js, obsidian als external
+vitest.config.ts
+manifest.json       id: bible-study-companion
+.gitignore          node_modules, main.js, *.js.map
+src/main.ts         Plugin-Klasse, onload/onunload leer
+```
+
+`npm run deploy` baut und kopiert `manifest.json`, `main.js`, `styles.css` nach
+`/Users/yves/Documents/notes/.obsidian/plugins/bible-study-companion/`.
+
+**Tests**
+
+| Test | Prüft |
+| --- | --- |
+| `smoke.test.ts` | Vitest läuft überhaupt |
+| `architecture.test.ts` | `src/core/` enthält kein `from "obsidian"` |
+
+**Manuelle Prüfung:** Plugin erscheint in Obsidian, lässt sich aktivieren und
+deaktivieren, Konsole bleibt sauber.
+
+**Commit:** `chore: Projektgerüst mit esbuild, TypeScript und Vitest`
+
+---
+
+## Phase 1 — Kern: Daten, Parser, Pfade, Deep-Links, Codec
+
+Die wichtigste Phase für die Testabdeckung. Alles hier ist reine Logik und damit
+vollständig automatisiert prüfbar.
+
+**Dateien**
+
+```
+src/data/bibleBooks.ts       66 Bücher, isoliert und vom Nutzer editierbar
+src/core/types.ts            BibleBook, ScriptureRef, Highlight, VerseNote …
+src/core/referenceParser.ts  parseReference · findBook · formatRef
+src/core/pathResolver.ts     NFC-Normalisierung · Einkapitel-Sonderfall
+src/core/chapterParser.ts    "###### N" + Absatz ⟶ Map<Vers, Text>
+src/core/languageService.ts  LANGS-Matrix · jwLibraryUrl · wolUrl
+src/core/highlightCodec.ts   parse · serialize · plain
+```
+
+**Tests** — die vier Fallen, die im Prototyp real aufgetreten sind, bekommen
+jeweils einen eigenen Testfall:
+
+| Datei | Fälle (Auswahl) |
+| --- | --- |
+| `referenceParser.test.ts` | Volle Namen `1. Mose 1:1`, `Matthäus 24:14` · Kürzel `1mo`, `1.mo`, `mt`, `apg` · Fremdsprachige Aliase `gen`, `genesis` · Umlaut-Varianten `1koenige`, `matthaeus`, `sprueche` · Bereiche `1Mo 49:14-15`, `Off 21:3-4` · Trennzeichen `:` `,` `.` `#` · Whitespace-Toleranz · Präfixsuche `offenb` · Kapitel über Maximum ⟶ `null` · Unbekanntes Buch ⟶ `null` · Leereingabe ⟶ `null` · Invertierter Bereich `49:15-14` |
+| `pathResolver.test.ts` | Normalfall `01 1. Mose/1. Mose 49.md` · **Einkapitel-Bücher** ⟶ `31 Obadja/Obadja.md`, nicht `Obadja 1.md` (betrifft Obadja, Philemon, 2./3. Johannes, Judas) · **NFD-Ordnernamen** `Könige` werden gefunden · Umlaut-Bücher rundum |
+| `chapterParser.test.ts` | `###### 14` + Folgeabsatz · Mehrzeilige Verse · Kopfzeile und Navigationszeile werden ignoriert · Lücken in der Nummerierung · Leere Datei ⟶ leere Map |
+| `deepLinks.test.ts` | `jwlibrary:///finder?bible=01001010&wtlocale=X` · Bereich `01049014-01049015` · Nullpolsterung 2/3/3 Stellen · WOL-URL mit `#study=discover` · Sprachumschaltung de ⟶ en ändert Symbol und Basispfad |
+| `highlightCodec.test.ts` | **Emoji überlebt Roundtrip** (Regex braucht `u`-Flag, sonst zerstören Surrogate-Paare das Zeichen) · `plain()` entfernt Markup restlos · Mehrere Markierungen pro Vers · Markierung ohne Emoji ⟶ Standardfarbe gelb · Verschachteltes `==` bricht nicht |
+| `bibleBooks.test.ts` | Genau 66 Einträge · Nummern 1–66 lückenlos · Kein Alias doppelt vergeben · Jedes Buch über jeden seiner Aliase auffindbar |
+| `vaultIntegrity.test.ts` | *Opt-in, überspringt sich ohne Vault:* Für alle 66 Bücher existiert der aufgelöste Pfad wirklich. Genau dieser Test hätte den Einkapitel-Sonderfall vor der Implementierung gefunden. |
+
+**Commit:** `feat(core): Referenz-Parser, Pfadauflösung, Deep-Links und Highlight-Codec`
+
+---
+
+## Phase 2 — Bibel-Ansicht
+
+**Ziel:** Lesen und Navigieren. Noch keine Markierungen, kein Studienbereich.
+
+**Dateien**
+
+```
+src/views/BibleReaderView.ts   ItemView, UI-Name „Bibel"
+src/views/BookPickerModal.ts   Hebr./Griech., adaptiv voll ⟷ kurz
+src/core/chapterViewModel.ts   Markdown ⟶ Renderdaten (rein, testbar)
+src/settings/settings.ts       Einstellungen + PluginSettingTab
+styles.css
+```
+
+Die Umschaltung voll/kurz hängt an Obsidians `onResize()` der ItemView, nicht an
+einem `ResizeObserver` — im Prototyp wurde der ohne festgehaltene Referenz
+eingesammelt und feuerte nie.
+
+**Tests:** `chapterViewModel.test.ts` — Vers mit und ohne Markierung, Reihenfolge
+der Verse, Kopf- und Navigationszeilen der Kapiteldatei werden nicht als Vers
+gerendert.
+
+**Manuelle Prüfliste**
+
+- [ ] Ribbon-Symbol öffnet „Bibel", Rechtsklick bietet die drei Öffnungsorte
+- [ ] Vor/Zurück springt über Buchgrenzen (1Mo 50 ⟶ 2Mo 1)
+- [ ] Omnibox: `1mo 49:14`, `gen 1:3`, `mt 24:14` scrollen und pulsieren
+- [ ] Buch-Grid schaltet beim Verschmälern der Spalte auf Kurznamen
+- [ ] Alle 66 Bücher öffnen sich — besonders Obadja, Philemon, Judas
+- [ ] Verstext beginnt in allen Zeilen bündig (feste Nummernspalte)
+
+**Commit:** `feat(reader): Bibel-Ansicht mit Kapitelnavigation und Buch-Grid`
+
+---
+
+## Phase 3 — Markierungen und die drei Kontextmenüs
+
+**Ziel:** Sechs Farben, Menü 1/2/3, geschrieben als `==🔴 Text==` in die
+Kapiteldatei.
+
+**Dateien**
+
+```
+src/core/highlightOps.ts       apply · recolor · remove — rein auf Strings
+src/ui/VersePopover.ts         Menü 1
+src/ui/SelectionPopover.ts     Menü 2
+src/ui/HighlightPopover.ts     Menü 3
+src/editor/hideMarkerEmoji.ts  CM6-Decoration blendet 🔴 im Reader aus
+src/commands/migrateHighlights.ts
+```
+
+`highlightOps` bekommt **niemals** ein DOM-Element, sondern den Verstext als
+String plus Start/Ende. Damit ist die riskanteste Operation des ganzen Plugins —
+Schreiben in deine Bibeldateien — vollständig testbar.
+
+**Tests:** `highlightOps.test.ts`
+
+- Teilmarkierung setzen, ganzen Vers markieren
+- Farbe wechseln, ohne den Text zu verändern
+- Markierung entfernen ⟶ exakt der Originalvers, zeichengenau
+- Roundtrip apply ⟶ remove ist die Identität (über alle 33 Verse von 1Mo 49)
+- Zwei Markierungen im selben Vers, unabhängig änderbar
+- Auswahl über eine bestehende Markierung hinweg wird abgelehnt statt korrumpiert
+- Verse mit Sonderzeichen (`Ịssachar`, `Sẹbulon`) bleiben unversehrt
+
+**Manuelle Prüfliste**
+
+- [ ] Alle drei Menüs öffnen an der richtigen Stelle und schließen sauber
+- [ ] Menü 2 bleibt nach dem Loslassen der Maus stehen
+- [ ] 🔴 ist im Reader unsichtbar, steht aber in der Datei
+- [ ] Kopieren liefert Text ohne Emoji
+- [ ] `Bible Study: Markierungen migrieren` läuft über `Resources/Bibel/`
+
+**Commit:** `feat(highlights): 6-Farben-Markierungen mit drei Kontextmenüs`
+
+---
+
+## Phase 4 — Persönliches Studium: Notizen und Erwähnungen
+
+**Dateien**
+
+```
+src/core/noteNaming.ts        Dateiname aus Bibelstelle + Selektion/Vers
+src/core/mentionScanner.ts    findet Zitate in beliebigen Vault-Dateien
+src/core/snippetExtractor.ts  Absatz um die Fundstelle herum
+src/indexers/VaultVerseIndexer.ts   entprellt, im Hintergrund
+src/views/StudyPane.ts        ein Stream, keine Tabs, Inline-Bearbeitung
+```
+
+**Tests**
+
+| Datei | Fälle |
+| --- | --- |
+| `noteNaming.test.ts` | Präfix `1Mo 49-14 ` immer vollständig · Kürzung an der Wortgrenze bei `noteTitleMaxLength` · Ein überlanges Einzelwort wird hart geschnitten statt zu leerem Titel · Verbotene Zeichen `[ ] # ^ \| / \ : * ? " < >` entfernt · Kollision ⟶ ` (2)` |
+| `mentionScanner.test.ts` | `[[1. Mose 49#14]]` (deine Hauptkonvention) · mit Alias `[[Richter 5#15\|15]]` · Bereich `[[1. Mose 49#14-15]]` · Fließtext `1Mo 49:14` · Kein Fehlalarm bei `1. Mose 49` ohne Vers, wenn nach Vers gesucht wird · Bibeldateien selbst werden ausgeschlossen |
+| `snippetExtractor.test.ts` | Absatz um die Fundstelle · YAML-Frontmatter wird übersprungen · Fundstelle am Dateianfang und -ende · Sehr langer Absatz wird gekürzt |
+
+**Manuelle Prüfliste**
+
+- [ ] Notiz anlegen aus Menü 1, 2, 3 und aus dem Studienbereich
+- [ ] Inline-Bearbeitung: ⌘↵ speichert, Esc verwirft, Verswechsel sichert
+- [ ] Kartenfarbe folgt der Markierungsfarbe im Bibeltext
+- [ ] Erwähnungen finden „Issachar war bereit…" und „Der Stamm Issachar…"
+- [ ] „Zeile X anspringen" setzt den Cursor richtig
+- [ ] Badge verschiebt die Textkante nicht
+
+**Commit:** `feat(study): Versnotizen, Vault-Erwähnungen und Inline-Bearbeitung`
+
+---
+
+## Phase 5 — Medien
+
+**Dateien**
+
+```
+src/core/mediaIndex.ts            YAML lesen/schreiben, Eintrag ergänzen
+src/core/noteEmbedScanner.ts      ![[bild.png]] in Versnotizen finden
+src/indexers/MediaIndexManager.ts
+```
+
+**Tests:** `mediaIndex.test.ts` — Leere Datei anlegen · Eintrag ergänzen, ohne
+bestehende zu verlieren · Dieselbe Datei zweimal ⟶ kein Duplikat · Verse mit
+Doppelpunkt als YAML-Schlüssel korrekt gequotet · Roundtrip lesen⟶schreiben
+ändert nichts. `noteEmbedScanner.test.ts` — erkennt `![[…]]`, ignoriert `[[…]]`.
+
+**Manuelle Prüfliste**
+
+- [ ] Bilder erscheinen als Vorschau, Audio als Symbolzeile
+- [ ] Fehlende Datei zeigt „nicht im Vault gefunden" statt leerem Kasten
+- [ ] Bild in einer Notiz erscheint inline **und** unter Medien mit `AUS NOTIZ`
+- [ ] Drag & Drop auf den Medienbereich legt keine leere Notiz an
+
+**Commit:** `feat(media): Medien-Index, Bildvorschauen und Drag & Drop`
+
+---
+
+## Phase 6 — Transklusion und Scripture-Karten
+
+**Dateien**
+
+```
+src/core/embedParser.ts             ![[Buch Kap#V-V]] in allen Schreibweisen
+src/core/verseRangeExtractor.ts     Bereich aus Kapiteldatei holen
+src/render/TransclusionProcessor.ts registerMarkdownPostProcessor
+src/editor/livePreviewEmbeds.ts     CM6 ViewPlugin
+```
+
+**Tests:** `embedParser.test.ts` — `![[1. Mose 49#14-15]]` · `![[1Mo 49:14-15]]` ·
+`![[Matthäus 24#14]]` · `![[Genesis 49#14-15]]` · normales `[[…]]` wird **nicht**
+erfasst · Nicht-Bibel-Einbettungen bleiben unberührt.
+`verseRangeExtractor.test.ts` — Einzelvers · Bereich · Bereich über das
+Kapitelende hinaus wird gekappt · nicht existierender Vers.
+
+**Manuelle Prüfliste**
+
+- [ ] Karte rendert in Leseansicht **und** Live-Preview
+- [ ] Titel springt in den Bibelleser, beide externen Links stimmen
+- [ ] Obsidians eigene Einbettungs-Chrome ist verborgen
+- [ ] Andere Einbettungen im Vault funktionieren unverändert
+
+**Commit:** `feat(embeds): Scripture-Karten für Versbereiche`
+
+---
+
+## Phase 7 — Quick-Insert-Modal (Alt+B)
+
+**Dateien**
+
+```
+src/core/insertBuilders.ts    baut Link-, Zitat- und Einbettungstext
+src/modals/QuickInsertModal.ts
+```
+
+**Tests:** `insertBuilders.test.ts` — Link `[[1. Mose 49#14|1Mo 49:14, 15]]`
+(Anker auf Startvers, Anzeige über den ganzen Bereich) · Zitat als
+`> [!quote]`-Block mit Quellenangabe · Einbettung `![[1. Mose 49#14-15]]` ·
+Einzelvers erzeugt keinen Bereich · JW-Kommastil bei Folgeversen.
+
+**Manuelle Prüfliste**
+
+- [ ] `Alt+B` öffnet überall im Vault
+- [ ] ↵, ⇧↵, ⌘↵, ⌘G lösen die richtigen Aktionen aus
+- [ ] Vorschau zeigt echten Verstext, ungültige Eingabe blockiert sauber
+
+**Commit:** `feat(quick-insert): Modal mit vier Aktionen und Tastaturkürzeln`
+
+---
+
+## Phase 8 — Einstellungen, Dokumentation, Feinschliff
+
+**Inhalt:** Einstellungs-Tab vollständig (Sprache, Öffnungsort, Ordnerpfade,
+Medien-Index, `noteTitleMaxLength`), Indexierung entprellt und im Hintergrund,
+`README.md` mit Funktionsüberblick, allen Tastenkürzeln, Link- und
+Transklusionssyntax, Medien-Format und Anleitung zum Anpassen von
+`src/data/bibleBooks.ts`.
+
+**Tests:** `settings.test.ts` — Standardwerte, Migration fehlender Felder aus
+älteren Konfigurationen. Dazu ein Lauf der gesamten Suite.
+
+**Commit:** `docs: README und vollständiger Einstellungs-Tab`
+
+---
+
+## Was in diesem Projekt nicht gebaut wird
+
+- **Feature 8** (`document-bible-view`, Bibelstellen im aktiven Dokument) —
+  ausdrücklich sekundär, modular nachrüstbar.
+- **Lokaler Vers-Graph** — Roadmap, rein konzeptionell.
+- Andere Sprachen als Deutsch. Die Architektur hält sie offen
+  (`LANGS`-Matrix, Alias-Listen), aktiv ist nur `X`.
+
+---
+
+## Bekannte Fallen aus dem Prototyp
+
+Diese vier haben im Prototyp real zugeschlagen und stehen darum als eigene
+Testfälle im Plan:
+
+| Falle | Wirkung |
+| --- | --- |
+| Regex ohne `u`-Flag über Emoji | Surrogate-Paar zerbricht, **Bibeldatei wird beschädigt** |
+| Einkapitel-Bücher | 5 Bücher gar nicht auffindbar |
+| NFD-Ordnernamen unter macOS | Alle Umlaut-Bücher nicht auffindbar |
+| `flex: 0 0 42px` ohne `min/max-width` | Spalte wächst, Lesespalte flattert |
+
+Dazu zwei Verhaltensregeln, die im Prototyp nachgebessert werden mussten:
+`ResizeObserver` ohne festgehaltene Referenz feuert nicht — in der ItemView
+stattdessen `onResize()` benutzen. Und `click` folgt immer auf `mouseup`; das
+Auswahlmenü darf nicht von der Reihenfolge beider Events abhängen.
