@@ -1,0 +1,226 @@
+import { App, TFile, type EventRef } from "obsidian";
+import type { BibleBook } from "../core/types";
+import type { BibleStudySettings } from "../core/settings";
+import { findMentions, mentionKeys, verseKey, type Mention } from "../core/mentionScanner";
+import { extractSnippet, type Snippet } from "../core/snippetExtractor";
+import { isInsideBibleFolder, normalizePath } from "../core/pathResolver";
+import { parseReference } from "../core/referenceParser";
+import { parseNoteFileName } from "../core/noteNaming";
+
+/**
+ * Hält fest, welche Notiz welchen Vers erwähnt.
+ *
+ * Der Aufbau läuft einmal beim Start und danach nur noch für die Datei, die
+ * sich geändert hat. Ein vollständiger Durchlauf über den Vault bei jedem
+ * Tastendruck wäre bei wachsender Notizmenge schnell spürbar.
+ *
+ * Bibeldateien bleiben aussen vor — sonst zitierte jeder Vers sich selbst
+ * über die Navigationszeile seines Kapitels.
+ */
+
+export interface MentionHit {
+  file: TFile;
+  mention: Mention;
+  snippet: Snippet;
+}
+
+export interface VerseNoteHit {
+  file: TFile;
+  /** Wortlaut der Markierung aus dem Frontmatter, falls vorhanden. */
+  highlight?: string;
+}
+
+export class VaultVerseIndexer {
+  /** Versschlüssel → Erwähnungen in gewöhnlichen Notizen. */
+  private mentions = new Map<string, MentionHit[]>();
+  /** Versschlüssel → eigene Versnotizen. */
+  private notes = new Map<string, VerseNoteHit[]>();
+  /** Datei → Versschlüssel, damit eine Änderung gezielt aufräumen kann. */
+  private dateiSchluessel = new Map<string, string[]>();
+
+  private ereignisse: EventRef[] = [];
+  private wartend: number | null = null;
+  private geaendert = new Set<string>();
+  private beiAktualisierung: (() => void) | null = null;
+
+  constructor(
+    private readonly app: App,
+    private readonly einstellungen: () => BibleStudySettings,
+  ) {}
+
+  /** Wird gerufen, wenn sich der Index geändert hat. */
+  onUpdate(rueckruf: () => void): void {
+    this.beiAktualisierung = rueckruf;
+  }
+
+  /** Baut den Index einmal vollständig auf. */
+  async buildAll(): Promise<void> {
+    this.mentions.clear();
+    this.notes.clear();
+    this.dateiSchluessel.clear();
+
+    for (const datei of this.app.vault.getMarkdownFiles()) {
+      await this.indiziere(datei);
+    }
+    this.beiAktualisierung?.();
+  }
+
+  /** Hängt sich an die Vault-Ereignisse. Rückgabe für registerEvent(). */
+  events(): EventRef[] {
+    this.ereignisse = [
+      this.app.vault.on("modify", (datei) => {
+        if (datei instanceof TFile) this.vormerken(datei.path);
+      }),
+      this.app.vault.on("create", (datei) => {
+        if (datei instanceof TFile) this.vormerken(datei.path);
+      }),
+      this.app.vault.on("delete", (datei) => {
+        if (datei instanceof TFile) {
+          this.entferne(datei.path);
+          this.beiAktualisierung?.();
+        }
+      }),
+      this.app.vault.on("rename", (datei, alterPfad) => {
+        this.entferne(alterPfad);
+        if (datei instanceof TFile) this.vormerken(datei.path);
+      }),
+    ];
+    return this.ereignisse;
+  }
+
+  dispose(): void {
+    if (this.wartend !== null) window.clearTimeout(this.wartend);
+    this.wartend = null;
+  }
+
+  /**
+   * Sammelt Änderungen und arbeitet sie gebündelt ab.
+   *
+   * Beim Tippen feuert `modify` im Sekundentakt; ohne diese Verzögerung liefe
+   * der Index bei jedem Anschlag mit.
+   */
+  private vormerken(pfad: string): void {
+    this.geaendert.add(pfad);
+    if (this.wartend !== null) window.clearTimeout(this.wartend);
+    this.wartend = window.setTimeout(() => {
+      void this.arbeiteAb();
+    }, 600);
+  }
+
+  private async arbeiteAb(): Promise<void> {
+    this.wartend = null;
+    const pfade = [...this.geaendert];
+    this.geaendert.clear();
+
+    for (const pfad of pfade) {
+      const datei = this.app.vault.getAbstractFileByPath(pfad);
+      this.entferne(pfad);
+      if (datei instanceof TFile && datei.extension === "md") {
+        await this.indiziere(datei);
+      }
+    }
+    this.beiAktualisierung?.();
+  }
+
+  private entferne(pfad: string): void {
+    const schluessel = this.dateiSchluessel.get(pfad);
+    if (!schluessel) return;
+
+    for (const s of schluessel) {
+      const erwaehnungen = this.mentions.get(s);
+      if (erwaehnungen) {
+        const uebrig = erwaehnungen.filter((e) => e.file.path !== pfad);
+        if (uebrig.length) this.mentions.set(s, uebrig);
+        else this.mentions.delete(s);
+      }
+      const notizen = this.notes.get(s);
+      if (notizen) {
+        const uebrig = notizen.filter((n) => n.file.path !== pfad);
+        if (uebrig.length) this.notes.set(s, uebrig);
+        else this.notes.delete(s);
+      }
+    }
+    this.dateiSchluessel.delete(pfad);
+  }
+
+  private async indiziere(datei: TFile): Promise<void> {
+    const einstellungen = this.einstellungen();
+    if (isInsideBibleFolder(datei.path, einstellungen.bibleFolder)) return;
+
+    const schluessel: string[] = [];
+
+    // Eigene Versnotiz? Erkennbar am Frontmatter-Feld `verse`.
+    const notizSchluessel = this.versnotizSchluessel(datei);
+    if (notizSchluessel) {
+      const kopfdaten = this.app.metadataCache.getFileCache(datei)?.frontmatter;
+      const eintrag: VerseNoteHit = { file: datei };
+      const markierung = kopfdaten?.highlight;
+      if (typeof markierung === "string" && markierung) eintrag.highlight = markierung;
+
+      const liste = this.notes.get(notizSchluessel) ?? [];
+      liste.push(eintrag);
+      this.notes.set(notizSchluessel, liste);
+      schluessel.push(notizSchluessel);
+    }
+
+    // Erwähnungen im Fliesstext und in Wiki-Links.
+    const inhalt = await this.app.vault.cachedRead(datei);
+    for (const erwaehnung of findMentions(inhalt)) {
+      const auszug = extractSnippet(inhalt, erwaehnung.offset, erwaehnung.matchText.length);
+      for (const s of mentionKeys(erwaehnung)) {
+        // Die Versnotiz selbst soll nicht auch als Erwähnung auftauchen.
+        if (s === notizSchluessel) continue;
+        const liste = this.mentions.get(s) ?? [];
+        liste.push({ file: datei, mention: erwaehnung, snippet: auszug });
+        this.mentions.set(s, liste);
+        schluessel.push(s);
+      }
+    }
+
+    if (schluessel.length) this.dateiSchluessel.set(datei.path, schluessel);
+  }
+
+  /** Liest aus dem Frontmatter, auf welchen Vers eine Notiz sich bezieht. */
+  private versnotizSchluessel(datei: TFile): string | null {
+    const ordner = normalizePath(this.einstellungen().studyNotesFolder);
+    if (!normalizePath(datei.path).startsWith(`${ordner}/`)) return null;
+
+    const kopfdaten = this.app.metadataCache.getFileCache(datei)?.frontmatter;
+    const feld = kopfdaten?.verse;
+
+    if (typeof feld === "string") {
+      // Das Feld enthält einen Wiki-Link: [[1. Mose 49#14|1Mo 49:14]]
+      const ziel = /\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/.exec(feld)?.[1] ?? feld;
+      const stelle = parseReference(ziel);
+      if (stelle?.startVerse != null) {
+        return verseKey(stelle.book, stelle.chapter, stelle.startVerse);
+      }
+    }
+
+    // Kein oder unbrauchbares Frontmatter: der Dateiname trägt die Stelle
+    // ebenfalls. Das rettet von Hand angelegte Notizen und solche aus einem
+    // Vorgänger-Plugin, statt sie als blosse Erwähnung abzutun.
+    const ausName = parseNoteFileName(datei.basename);
+    if (ausName?.startVerse != null) {
+      return verseKey(ausName.book, ausName.chapter, ausName.startVerse);
+    }
+
+    return null;
+  }
+
+  // -------------------------------------------------------------- Abfragen
+
+  mentionsFor(book: BibleBook, chapter: number, verse: number): MentionHit[] {
+    return this.mentions.get(verseKey(book, chapter, verse)) ?? [];
+  }
+
+  notesFor(book: BibleBook, chapter: number, verse: number): VerseNoteHit[] {
+    return this.notes.get(verseKey(book, chapter, verse)) ?? [];
+  }
+
+  /** Gesamtzahl für das Abzeichen neben der Versnummer. */
+  countFor(book: BibleBook, chapter: number, verse: number): number {
+    const s = verseKey(book, chapter, verse);
+    return (this.mentions.get(s)?.length ?? 0) + (this.notes.get(s)?.length ?? 0);
+  }
+}

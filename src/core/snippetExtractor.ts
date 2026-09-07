@@ -1,0 +1,114 @@
+/**
+ * Schneidet den Absatz um eine Fundstelle heraus.
+ *
+ * Die Karte im Studienbereich soll zeigen, *worum es an der Stelle geht* —
+ * nicht den Dateianfang und nicht die YAML-Eigenschaften. Deshalb wird vom
+ * Fundort aus nach vorne und hinten bis zur nächsten Leerzeile gesucht.
+ */
+
+export interface Snippet {
+  /** Der Absatz, ggf. gekürzt. */
+  text: string;
+  /** Position der Bibelstelle innerhalb von `text`. */
+  matchStart: number;
+  matchEnd: number;
+  /** Wurde vorne oder hinten etwas abgeschnitten? */
+  truncatedBefore: boolean;
+  truncatedAfter: boolean;
+}
+
+export const DEFAULT_SNIPPET_LENGTH = 260;
+
+/** Länge des YAML-Frontmatters am Dateianfang, sonst 0. */
+export function frontmatterLength(text: string): number {
+  if (!text.startsWith("---")) return 0;
+  const ende = text.indexOf("\n---", 3);
+  if (ende < 0) return 0;
+  const nachTrenner = text.indexOf("\n", ende + 1);
+  return nachTrenner < 0 ? text.length : nachTrenner + 1;
+}
+
+/**
+ * Holt den Absatz um `offset` herum.
+ *
+ * Ist der Absatz länger als `maxLength`, wird um die Fundstelle herum
+ * beschnitten — die Bibelstelle bleibt also immer sichtbar.
+ */
+export function extractSnippet(
+  text: string,
+  offset: number,
+  matchLength: number,
+  maxLength = DEFAULT_SNIPPET_LENGTH,
+): Snippet {
+  const beginnDesInhalts = frontmatterLength(text);
+  const sicherOffset = Math.max(beginnDesInhalts, Math.min(offset, text.length));
+
+  // Absatzgrenzen: Leerzeile davor und danach.
+  let absatzVon = text.lastIndexOf("\n\n", sicherOffset);
+  absatzVon = absatzVon < 0 ? beginnDesInhalts : absatzVon + 2;
+  if (absatzVon < beginnDesInhalts) absatzVon = beginnDesInhalts;
+
+  let absatzBis = text.indexOf("\n\n", sicherOffset);
+  if (absatzBis < 0) absatzBis = text.length;
+
+  let von = absatzVon;
+  let bis = absatzBis;
+  let vorneGekuerzt = false;
+  let hintenGekuerzt = false;
+
+  if (bis - von > maxLength) {
+    // Um die Fundstelle herum beschneiden, statt stumpf vorne zu kappen.
+    const spielraum = Math.max(0, Math.floor((maxLength - matchLength) / 2));
+    const neuerAnfang = Math.max(von, sicherOffset - spielraum);
+    const neuesEnde = Math.min(bis, neuerAnfang + maxLength);
+
+    if (neuerAnfang > von) {
+      // An der Wortgrenze ansetzen, nicht mitten im Wort.
+      const luecke = text.indexOf(" ", neuerAnfang);
+      von = luecke >= 0 && luecke < sicherOffset ? luecke + 1 : neuerAnfang;
+      vorneGekuerzt = true;
+    }
+    if (neuesEnde < bis) {
+      const luecke = text.lastIndexOf(" ", neuesEnde);
+      bis = luecke > sicherOffset + matchLength ? luecke : neuesEnde;
+      hintenGekuerzt = true;
+    }
+  }
+
+  const roh = text.slice(von, bis);
+  const vorneAbgeschnitten = roh.length - roh.replace(/^\s+/, "").length;
+  const ausschnitt = roh.trim();
+
+  const matchStart = sicherOffset - von - vorneAbgeschnitten;
+
+  return {
+    text: ausschnitt,
+    matchStart: Math.max(0, Math.min(matchStart, ausschnitt.length)),
+    matchEnd: Math.max(0, Math.min(matchStart + matchLength, ausschnitt.length)),
+    truncatedBefore: vorneGekuerzt,
+    truncatedAfter: hintenGekuerzt,
+  };
+}
+
+/**
+ * Entfernt Frontmatter und Verszitat aus einer Versnotiz.
+ *
+ * Im Studienbereich interessiert der eigene Gedanke, nicht die Kopfdaten und
+ * nicht der Vers, der ohnehin direkt daneben steht.
+ */
+export function noteBodyPreview(markdown: string, maxLength = 400): string {
+  let text = markdown.slice(frontmatterLength(markdown));
+
+  // Führende Zitatblöcke abtrennen — das ist der eingefügte Verstext.
+  const zeilen = text.split("\n");
+  let i = 0;
+  while (i < zeilen.length && (zeilen[i].trim() === "" || zeilen[i].trimStart().startsWith(">"))) {
+    i++;
+  }
+  text = zeilen.slice(i).join("\n").trim();
+
+  if (text.length <= maxLength) return text;
+  const abschnitt = text.slice(0, maxLength);
+  const anWortgrenze = abschnitt.replace(/\s+\S*$/, "");
+  return `${(anWortgrenze.length > maxLength * 0.5 ? anWortgrenze : abschnitt).trim()}…`;
+}

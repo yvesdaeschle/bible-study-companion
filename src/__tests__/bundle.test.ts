@@ -109,12 +109,57 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
 
   it("lädt und entlädt ohne Fehler", async () => {
     const { exportiert } = ladeBundle();
-    const instanz = new exportiert({ workspace: { on: () => ({}) } }, {}) as {
+    // So wenig App wie nötig: was onload tatsächlich anfasst.
+    const app = {
+      vault: {
+        on: () => ({}),
+        getMarkdownFiles: () => [],
+        getAbstractFileByPath: () => null,
+      },
+      workspace: {
+        on: () => ({}),
+        onLayoutReady: (rueckruf: () => void) => rueckruf(),
+        getLeavesOfType: () => [],
+      },
+      metadataCache: { getFileCache: () => null },
+    };
+    const instanz = new exportiert(app, {}) as {
       onload: () => Promise<void>;
       onunload: () => void;
     };
     await expect(instanz.onload()).resolves.not.toThrow();
     expect(() => instanz.onunload()).not.toThrow();
+  });
+
+  it("baut den Erwähnungsindex beim Start auf, nicht vorher", async () => {
+    // getMarkdownFiles() liefert erst nach onLayoutReady den ganzen Vault.
+    const { exportiert } = ladeBundle();
+    let indexLaeuftVorLayout = false;
+    let layoutFertig = false;
+
+    const app = {
+      vault: {
+        on: () => ({}),
+        getMarkdownFiles: () => {
+          if (!layoutFertig) indexLaeuftVorLayout = true;
+          return [];
+        },
+        getAbstractFileByPath: () => null,
+      },
+      workspace: {
+        on: () => ({}),
+        onLayoutReady: (rueckruf: () => void) => {
+          layoutFertig = true;
+          rueckruf();
+        },
+        getLeavesOfType: () => [],
+      },
+      metadataCache: { getFileCache: () => null },
+    };
+
+    const instanz = new exportiert(app, {}) as { onload: () => Promise<void> };
+    await instanz.onload();
+    expect(indexLaeuftVorLayout).toBe(false);
   });
 
   it("bündelt obsidian nicht mit ein", () => {

@@ -1,10 +1,14 @@
 import { ItemView, Notice, WorkspaceLeaf, setIcon } from "obsidian";
-import type { BibleBook, HighlightColor } from "../core/types";
+import type { BibleBook, HighlightColor, ScriptureRef } from "../core/types";
 import type { BibleStudySettings } from "../core/settings";
 import { BIBLE_BOOKS } from "../data/bibleBooks";
 import { parseReference, formatRef } from "../core/referenceParser";
 import { nextChapter, previousChapter } from "../core/navigation";
-import { buildChapterViewModel, type ChapterViewModel, type VerseVM } from "../core/chapterViewModel";
+import {
+  buildChapterViewModel,
+  type ChapterViewModel,
+  type VerseVM,
+} from "../core/chapterViewModel";
 import { chapterPath } from "../core/pathResolver";
 import { translationLabel, jwLibraryUrl, wolUrl } from "../core/languageService";
 import {
@@ -12,13 +16,20 @@ import {
   highlightWholeVerse,
   recolorHighlight,
   removeHighlight,
+  highlightText,
 } from "../core/highlightOps";
 import { readChapter } from "../obsidian/vaultAccess";
 import { changeVerseHighlight } from "../obsidian/highlightWriter";
+import { createVerseNote } from "../obsidian/noteManager";
+import type { VaultVerseIndexer } from "../indexers/VaultVerseIndexer";
 import { BookPickerModal } from "./BookPickerModal";
+import { StudyPane } from "./StudyPane";
 import { showPopover, hidePopover, type PopoverEntry } from "../ui/Popover";
 
 export const BIBLE_VIEW_TYPE = "bible-reader-view";
+
+/** Unterhalb dieser Breite wird aus zwei Spalten ein Reiterpaar. */
+const SCHMAL_AB = 650;
 
 interface ReaderState {
   bookNumber: number;
@@ -29,10 +40,9 @@ interface ReaderState {
 /**
  * Die Bibel-Ansicht.
  *
- * Zuständig fürs Anzeigen, Blättern und die drei Kontextmenüs. Was angezeigt
- * wird, entscheidet das Anzeigemodell aus dem Kern; was beim Markieren mit
- * dem Text geschieht, entscheidet highlightOps. Diese Klasse baut Elemente
- * und verdrahtet Eingaben — mehr nicht.
+ * Links der Text, rechts „Persönliches Studium“. Wird die Spalte zu schmal,
+ * werden daraus zwei Reiter — Bibeltext in einer 300-Pixel-Spalte zu lesen
+ * wäre schlimmer als ein Umschalter.
  */
 export class BibleReaderView extends ItemView {
   private book: BibleBook = BIBLE_BOOKS[0];
@@ -42,10 +52,20 @@ export class BibleReaderView extends ItemView {
   private titelTextEl!: HTMLElement;
   private omniEl!: HTMLInputElement;
   private inhaltEl!: HTMLElement;
+  private koerperEl!: HTMLElement;
+  private studienReiterEl!: HTMLElement;
+  private studium!: StudyPane;
+
+  /** Rohtext des angezeigten Kapitels — Grundlage für Notizen und Farben. */
+  private modell: ChapterViewModel | null = null;
+  /** Unveränderter Inhalt der Kapiteldatei. */
+  private rohesKapitel: string | null = null;
+  private schmal = false;
 
   constructor(
     leaf: WorkspaceLeaf,
     private einstellungen: () => BibleStudySettings,
+    private indexer: VaultVerseIndexer,
   ) {
     super(leaf);
   }
@@ -62,7 +82,6 @@ export class BibleReaderView extends ItemView {
     return "book-open";
   }
 
-  /** Position überdauert einen Neustart von Obsidian. */
   override getState(): Record<string, unknown> {
     return {
       bookNumber: this.book.number,
@@ -90,12 +109,30 @@ export class BibleReaderView extends ItemView {
     wurzel.addClass("bsc-reader");
 
     this.baueNavigation(wurzel.createDiv({ cls: "bsc-nav" }));
-    this.inhaltEl = wurzel.createDiv({ cls: "bsc-body" });
+    this.baueReiter(wurzel.createDiv({ cls: "bsc-tabs" }));
 
-    // Menü 2 hängt am Loslassen der Maus, nicht am Klick: erst dann steht
-    // die Auswahl fest.
+    this.koerperEl = wurzel.createDiv({ cls: "bsc-split" });
+    this.koerperEl.dataset.pane = "bible";
+    this.inhaltEl = this.koerperEl.createDiv({ cls: "bsc-body" });
+
+    this.studium = new StudyPane(
+      this.app,
+      this.koerperEl,
+      this.einstellungen,
+      this.indexer,
+      (verse) => this.klartextVon(verse),
+      (verse) => this.rohtextVon(verse),
+    );
+
+    // Menü 2 hängt am Loslassen der Maus: erst dann steht die Auswahl fest.
     this.registerDomEvent(this.inhaltEl, "mouseup", () => {
       window.setTimeout(() => this.pruefeAuswahl(), 0);
+    });
+
+    // Ändert sich der Index im Hintergrund, ziehen Abzeichen und Karten nach.
+    this.indexer.onUpdate(() => {
+      this.aktualisiereAbzeichen();
+      void this.studium.refresh();
     });
 
     await this.zeichneKapitel();
@@ -103,7 +140,17 @@ export class BibleReaderView extends ItemView {
 
   override async onClose(): Promise<void> {
     hidePopover();
+    await this.studium?.dispose();
     this.contentEl.empty();
+  }
+
+  /** Obsidians eigener Haken — verlässlicher als ein ResizeObserver. */
+  override onResize(): void {
+    const schmal = this.contentEl.clientWidth < SCHMAL_AB;
+    if (schmal === this.schmal) return;
+    this.schmal = schmal;
+    this.contentEl.toggleClass("is-narrow", schmal);
+    if (!schmal) this.setzePane("bible");
   }
 
   // ---------------------------------------------------------------- Navigation
@@ -162,13 +209,30 @@ export class BibleReaderView extends ItemView {
     });
   }
 
+  private baueReiter(leiste: HTMLElement): void {
+    const bibel = leiste.createEl("button", { cls: "bsc-tab is-active", text: "📖 Bibel" });
+    bibel.onclick = () => this.setzePane("bible");
+
+    this.studienReiterEl = leiste.createEl("button", {
+      cls: "bsc-tab",
+      text: "📌 Persönliches Studium",
+    });
+    this.studienReiterEl.onclick = () => this.setzePane("study");
+  }
+
+  private setzePane(pane: "bible" | "study"): void {
+    this.koerperEl.dataset.pane = pane;
+    for (const reiter of Array.from(this.contentEl.querySelectorAll<HTMLElement>(".bsc-tab"))) {
+      reiter.toggleClass("is-active", reiter === this.studienReiterEl ? pane === "study" : pane === "bible");
+    }
+  }
+
   private oeffneAuswahl(): void {
     new BookPickerModal(this.app, this.book, this.chapter, (buch, kapitel) => {
       void this.gotoPosition(buch, kapitel, null);
     }).open();
   }
 
-  /** Öffentlicher Einstieg: springt an eine Stelle und zeigt sie an. */
   async gotoPosition(book: BibleBook, chapter: number, verse: number | null): Promise<void> {
     hidePopover();
     this.book = book;
@@ -178,7 +242,6 @@ export class BibleReaderView extends ItemView {
     this.app.workspace.requestSaveLayout();
   }
 
-  /** Zeichnet das aktuelle Kapitel neu, ohne die Position zu verändern. */
   async refresh(): Promise<void> {
     await this.zeichneKapitel();
   }
@@ -193,21 +256,25 @@ export class BibleReaderView extends ItemView {
 
     const markdown = await readChapter(this.app, this.book, this.chapter, einstellungen.bibleFolder);
 
-    const vorherigerStand = this.inhaltEl.scrollTop;
+    const warGescrollt = this.inhaltEl.scrollTop > 0;
     this.inhaltEl.empty();
 
+    this.rohesKapitel = markdown;
+
     if (markdown === null) {
+      this.modell = null;
       this.zeigeFehlend(chapterPath(this.book, this.chapter, einstellungen.bibleFolder));
+      await this.studium.setVerse(this.book, this.chapter, null);
       return;
     }
 
-    this.zeichneModell(buildChapterViewModel(this.book, this.chapter, markdown));
+    this.modell = buildChapterViewModel(this.book, this.chapter, markdown);
+    this.zeichneModell(this.modell);
+    await this.studium.setVerse(this.book, this.chapter, this.activeVerse);
+    this.aktualisiereStudienReiter();
 
-    if (this.activeVerse !== null) {
-      this.springeZuVers(this.activeVerse, vorherigerStand > 0);
-    } else {
-      this.inhaltEl.scrollTop = 0;
-    }
+    if (this.activeVerse !== null) this.springeZuVers(this.activeVerse, warGescrollt);
+    else this.inhaltEl.scrollTop = 0;
   }
 
   private zeichneModell(modell: ChapterViewModel): void {
@@ -247,9 +314,29 @@ export class BibleReaderView extends ItemView {
     });
     nummer.onclick = (ereignis) => {
       ereignis.stopPropagation();
-      this.setzeAktivenVers(vers.number);
+      void this.setzeAktivenVers(vers.number);
       this.zeigeVersMenue(vers.number, nummer.getBoundingClientRect());
     };
+
+    // Das Abzeichen sitzt unter der Nummer, nicht daneben: die Spalte hat
+    // feste Breite, damit die Lesekante von Vers zu Vers nicht flattert.
+    const anzahl = this.indexer.countFor(this.book, this.chapter, vers.number);
+    if (anzahl > 0) {
+      const abzeichen = nummernSpalte.createEl("button", {
+        cls: "bsc-verse-badge",
+        attr: {
+          "data-badge": String(vers.number),
+          "aria-label": `${anzahl} verknüpfte Notiz${anzahl > 1 ? "en" : ""} anzeigen`,
+        },
+      });
+      setIcon(abzeichen.createSpan(), "notebook-pen");
+      abzeichen.createSpan({ text: String(anzahl) });
+      abzeichen.onclick = (ereignis) => {
+        ereignis.stopPropagation();
+        void this.setzeAktivenVers(vers.number);
+        if (this.schmal) this.setzePane("study");
+      };
+    }
 
     const text = zeile.createDiv({ cls: "bsc-verse-text" });
     for (const stueck of vers.segments) {
@@ -265,7 +352,7 @@ export class BibleReaderView extends ItemView {
       span.setAttribute("aria-label", "Markierung — Menü öffnen");
       span.onclick = (ereignis) => {
         ereignis.stopPropagation();
-        this.setzeAktivenVers(vers.number);
+        void this.setzeAktivenVers(vers.number);
         this.zeigeMarkierungsMenue(
           vers.number,
           stueck.highlightIndex,
@@ -275,11 +362,10 @@ export class BibleReaderView extends ItemView {
       };
     }
 
-    // Klick auf die Zeile wechselt nur den Vers — kein Menü, keine Überraschung.
     zeile.addEventListener("click", () => {
       const auswahl = window.getSelection();
       if (auswahl && !auswahl.isCollapsed && auswahl.toString().trim()) return;
-      this.setzeAktivenVers(vers.number);
+      void this.setzeAktivenVers(vers.number);
     });
   }
 
@@ -293,13 +379,51 @@ export class BibleReaderView extends ItemView {
     });
   }
 
-  private setzeAktivenVers(nummer: number): void {
+  private async setzeAktivenVers(nummer: number): Promise<void> {
     if (this.activeVerse === nummer) return;
     this.activeVerse = nummer;
     for (const el of Array.from(this.inhaltEl.querySelectorAll<HTMLElement>(".bsc-verse"))) {
       el.toggleClass("is-active", el.dataset.verse === String(nummer));
     }
+    this.aktualisiereStudienReiter();
+    await this.studium.setVerse(this.book, this.chapter, nummer);
     this.app.workspace.requestSaveLayout();
+  }
+
+  private aktualisiereStudienReiter(): void {
+    this.studienReiterEl?.setText(
+      this.activeVerse === null
+        ? "📌 Persönliches Studium"
+        : `📌 V. ${this.activeVerse} (Persönliches Studium)`,
+    );
+  }
+
+  /** Zeichnet nur die Abzeichen neu, ohne das ganze Kapitel anzufassen. */
+  private aktualisiereAbzeichen(): void {
+    if (!this.modell) return;
+    for (const vers of this.modell.verses) {
+      const zeile = this.inhaltEl.querySelector<HTMLElement>(
+        `.bsc-verse[data-verse="${vers.number}"]`,
+      );
+      const spalte = zeile?.querySelector<HTMLElement>(".bsc-verse-num-col");
+      if (!spalte) continue;
+
+      spalte.querySelector(".bsc-verse-badge")?.remove();
+      const anzahl = this.indexer.countFor(this.book, this.chapter, vers.number);
+      if (anzahl === 0) continue;
+
+      const abzeichen = spalte.createEl("button", {
+        cls: "bsc-verse-badge",
+        attr: { "aria-label": `${anzahl} verknüpfte Notiz${anzahl > 1 ? "en" : ""} anzeigen` },
+      });
+      setIcon(abzeichen.createSpan(), "notebook-pen");
+      abzeichen.createSpan({ text: String(anzahl) });
+      abzeichen.onclick = (ereignis) => {
+        ereignis.stopPropagation();
+        void this.setzeAktivenVers(vers.number);
+        if (this.schmal) this.setzePane("study");
+      };
+    }
   }
 
   private springeZuVers(nummer: number, ohneHervorhebung = false): void {
@@ -314,19 +438,45 @@ export class BibleReaderView extends ItemView {
     });
   }
 
+  // ------------------------------------------------------------ Verstexte
+
+  private klartextVon(verse: number): string | null {
+    return this.modell?.verses.find((v) => v.number === verse)?.plainText ?? null;
+  }
+
+  /**
+   * Verstext samt Auszeichnung, so wie er in der Datei steht.
+   *
+   * Aus den Segmenten liesse er sich nicht verlustfrei zusammensetzen — das
+   * Farbemoji ist dort schon abgetrennt, jede Markierung käme als gelb
+   * zurück. Deshalb wird der Ausschnitt aus dem Kapiteltext genommen.
+   */
+  private rohtextVon(verse: number): string | null {
+    const vers = this.modell?.verses.find((v) => v.number === verse);
+    if (!vers || this.rohesKapitel === null) return null;
+    return this.rohesKapitel.slice(vers.textStart, vers.textEnd);
+  }
+
+  private stelleFuer(verse: number): ScriptureRef {
+    return { book: this.book, chapter: this.chapter, startVerse: verse, endVerse: verse };
+  }
+
   // ------------------------------------------------------------------- Menüs
 
-  /** Menü 1 — Klick auf die Versnummer. */
   private zeigeVersMenue(verseNumber: number, anker: DOMRect): void {
-    const stelle = {
-      book: this.book,
-      chapter: this.chapter,
-      startVerse: verseNumber,
-      endVerse: verseNumber,
-    };
+    const stelle = this.stelleFuer(verseNumber);
     const sprache = this.einstellungen().language;
 
     const eintraege: PopoverEntry[] = [
+      {
+        kind: "icon",
+        icon: "notebook-pen",
+        label: "Notiz zum Vers",
+        run: () => {
+          hidePopover();
+          void this.legeNotizAn(verseNumber);
+        },
+      },
       {
         kind: "icon",
         icon: "smartphone",
@@ -371,7 +521,6 @@ export class BibleReaderView extends ItemView {
     showPopover(eintraege, anker);
   }
 
-  /** Menü 2 — Textauswahl innerhalb eines Verses. */
   private pruefeAuswahl(): void {
     const auswahl = window.getSelection();
     if (!auswahl || auswahl.isCollapsed || !auswahl.toString().trim()) return;
@@ -383,9 +532,9 @@ export class BibleReaderView extends ItemView {
     const von = Math.min(anfang.offset, ende.offset);
     const bis = Math.max(anfang.offset, ende.offset);
     const verseNumber = anfang.verseNumber;
-    const text = auswahl.toString();
+    const text = auswahl.toString().trim();
 
-    this.setzeAktivenVers(verseNumber);
+    void this.setzeAktivenVers(verseNumber);
 
     const eintraege: PopoverEntry[] = [
       {
@@ -401,17 +550,21 @@ export class BibleReaderView extends ItemView {
       { kind: "divider" },
       {
         kind: "icon",
+        icon: "notebook-pen",
+        label: "Notiz aus Auswahl",
+        run: () => {
+          hidePopover();
+          window.getSelection()?.removeAllRanges();
+          void this.legeNotizAn(verseNumber, text);
+        },
+      },
+      {
+        kind: "icon",
         icon: "copy",
         label: "Mit Quellenangabe kopieren",
         run: () => {
           hidePopover();
-          const stelle = {
-            book: this.book,
-            chapter: this.chapter,
-            startVerse: verseNumber,
-            endVerse: verseNumber,
-          };
-          const zitat = `„${text.trim()}“ — ${formatRef(stelle)} (${translationLabel(
+          const zitat = `„${text}“ — ${formatRef(this.stelleFuer(verseNumber))} (${translationLabel(
             this.einstellungen().language,
           )})`;
           void navigator.clipboard.writeText(zitat);
@@ -423,7 +576,6 @@ export class BibleReaderView extends ItemView {
     showPopover(eintraege, auswahl.getRangeAt(0).getBoundingClientRect());
   }
 
-  /** Menü 3 — Klick auf eine bestehende Markierung. */
   private zeigeMarkierungsMenue(
     verseNumber: number,
     highlightIndex: number,
@@ -445,6 +597,17 @@ export class BibleReaderView extends ItemView {
       { kind: "divider" },
       {
         kind: "icon",
+        icon: "notebook-pen",
+        label: "Notiz zur Markierung",
+        run: () => {
+          hidePopover();
+          const roh = this.rohtextVon(verseNumber);
+          const ausschnitt = roh ? highlightText(roh, highlightIndex) : null;
+          void this.legeNotizAn(verseNumber, ausschnitt ?? undefined);
+        },
+      },
+      {
+        kind: "icon",
         icon: "trash-2",
         label: "Markierung entfernen",
         danger: true,
@@ -460,10 +623,6 @@ export class BibleReaderView extends ItemView {
     showPopover(eintraege, anker);
   }
 
-  /**
-   * Wandelt eine Stelle im angezeigten Text in eine Position im Klartext des
-   * Verses um. Jedes Textstück trägt dafür seinen Anfang als Attribut.
-   */
   private klartextPosition(
     knoten: Node | null,
     offset: number,
@@ -481,7 +640,21 @@ export class BibleReaderView extends ItemView {
     };
   }
 
-  /** Führt eine Änderung durch und zeichnet das Kapitel neu. */
+  private async legeNotizAn(verseNumber: number, highlight?: string): Promise<void> {
+    const verstext = this.klartextVon(verseNumber);
+    if (!verstext) {
+      new Notice("Der Verstext konnte nicht gelesen werden.");
+      return;
+    }
+    await createVerseNote(
+      this.app,
+      this.einstellungen(),
+      this.stelleFuer(verseNumber),
+      verstext,
+      highlight,
+    );
+  }
+
   private async schreibeAenderung(
     verseNumber: number,
     aenderung: Parameters<typeof changeVerseHighlight>[5],

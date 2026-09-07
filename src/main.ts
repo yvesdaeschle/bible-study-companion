@@ -7,6 +7,7 @@ import { scanChapter, mergeStats, formatStats } from "./core/highlightScan";
 import { parseReference } from "./core/referenceParser";
 import { BibleReaderView, BIBLE_VIEW_TYPE } from "./views/BibleReaderView";
 import { BibleStudySettingTab } from "./settings/SettingsTab";
+import { VaultVerseIndexer } from "./indexers/VaultVerseIndexer";
 
 /**
  * Bible Study Companion
@@ -16,14 +17,22 @@ import { BibleStudySettingTab } from "./settings/SettingsTab";
  */
 export default class BibleStudyCompanionPlugin extends Plugin {
   override settings: BibleStudySettings = mergeSettings(undefined);
+  private indexer!: VaultVerseIndexer;
 
   override async onload(): Promise<void> {
     await this.loadSettings();
 
+    this.indexer = new VaultVerseIndexer(this.app, () => this.settings);
+    for (const ereignis of this.indexer.events()) this.registerEvent(ereignis);
+
     this.registerView(
       BIBLE_VIEW_TYPE,
-      (leaf: WorkspaceLeaf) => new BibleReaderView(leaf, () => this.settings),
+      (leaf: WorkspaceLeaf) => new BibleReaderView(leaf, () => this.settings, this.indexer),
     );
+
+    // Der erste Durchlauf wartet, bis Obsidian den Vault eingelesen hat —
+    // vorher liefert getMarkdownFiles() nur einen Teil.
+    this.app.workspace.onLayoutReady(() => void this.indexer.buildAll());
 
     const ribbon = this.addRibbonIcon("book-open", "Bibel öffnen", () => {
       void this.oeffneBibel();
@@ -94,6 +103,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
   }
 
   override onunload(): void {
+    this.indexer?.dispose();
     // Die Ansicht selbst räumt in onClose auf; Obsidian entfernt die Leaves.
   }
 
@@ -108,6 +118,8 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     for (const leaf of this.app.workspace.getLeavesOfType(BIBLE_VIEW_TYPE)) {
       if (leaf.view instanceof BibleReaderView) void leaf.view.refresh();
     }
+    // Geänderte Ordnerpfade ändern, was als Versnotiz gilt.
+    void this.indexer.buildAll();
   }
 
   /** Öffnet die Bibel-Ansicht und rückt sie in den Vordergrund. */
