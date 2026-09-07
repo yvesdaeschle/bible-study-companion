@@ -83,8 +83,14 @@ function ladeBundle() {
         if (typeof name !== "string") return undefined;
         angefragt.add(name);
         if (name in bekannt) return bekannt[name];
-        // Alles Übrige darf Klasse und Funktion zugleich sein.
-        return class Attrappe {};
+        // Alles Übrige muss beides können: als Funktion gerufen werden
+        // (setIcon, normalizePath) und als Konstruktor dienen (Notice, Menu).
+        // Eine Klasse kann das nicht — sie wirft ohne `new`. Eine gewöhnliche
+        // Funktion kann beides und gibt hier ihr erstes Argument zurück, was
+        // für pfadverarbeitende Helfer die brauchbarste Antwort ist.
+        return function Attrappe(this: unknown, ...args: unknown[]) {
+          return args[0];
+        };
       },
       has() {
         return true;
@@ -108,7 +114,34 @@ function ladeBundle() {
   }
 }
 
+/**
+ * Liest aus dem Bundle, welche Obsidian-Namen im Code vorkommen.
+ *
+ * esbuild bindet das Modul an einen kurzen Alias (`var k = require("obsidian")`)
+ * und greift danach als `k.Notice` darauf zu. Es können mehrere Aliase
+ * auftreten, deshalb werden erst alle gesammelt.
+ */
+function statischeNamen(): Set<string> {
+  const inhalt = readFileSync("main.js", "utf8");
+  const aliase = new Set<string>();
+  for (const treffer of inhalt.matchAll(/(?:var|const|let)\s+(\w+)\s*=\s*require\("obsidian"\)/g)) {
+    aliase.add(treffer[1]);
+  }
+
+  const namen = new Set<string>();
+  for (const treffer of inhalt.matchAll(/(\w+)\.([A-Z]\w*|setIcon|normalizePath)\b/g)) {
+    if (aliase.has(treffer[1])) namen.add(treffer[2]);
+  }
+  return namen;
+}
+
 describe.skipIf(!gebaut)("Gebautes Bundle", () => {
+  it("findet die Obsidian-Aliase im Bundle", () => {
+    // Belegt, dass die statische Suche überhaupt etwas sieht — sonst wäre die
+    // Prüfung darunter stillschweigend wirkungslos.
+    expect(statischeNamen().size).toBeGreaterThan(3);
+  });
+
   it("lässt sich als CommonJS laden", () => {
     expect(() => ladeBundle()).not.toThrow();
   });
@@ -186,7 +219,17 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
   });
 
   it("kommt mit den erwarteten Obsidian-Namen aus", () => {
+    // Zwei Quellen zusammen, weil keine allein genügt:
+    //
+    //   Zur Laufzeit sieht man nur, was beim Laden und in onload angefasst
+    //   wird — eine API, die erst beim Klick auf einen Knopf zum Zug kommt,
+    //   bliebe unbemerkt.
+    //
+    //   Statisch sieht man alles, aber nur über die Aliase, die esbuild dem
+    //   require zuweist.
     const { angefragt } = ladeBundle();
+    for (const name of statischeNamen()) angefragt.add(name);
+
     const erlaubt = new Set([
       "Plugin",
       "ItemView",
@@ -194,6 +237,8 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
       "PluginSettingTab",
       "FuzzySuggestModal",
       "MarkdownRenderChild",
+      "MarkdownView",
+      "Platform",
       "Setting",
       "Menu",
       "Notice",

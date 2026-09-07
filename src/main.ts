@@ -1,4 +1,4 @@
-import { Menu, Notice, Plugin, TFile, type WorkspaceLeaf } from "obsidian";
+import { MarkdownView, Menu, Notice, Plugin, TFile, type WorkspaceLeaf } from "obsidian";
 import type { BibleBook } from "./core/types";
 import { BIBLE_BOOKS } from "./data/bibleBooks";
 import { mergeSettings, type BibleStudySettings, type OpenLocation } from "./core/settings";
@@ -10,6 +10,7 @@ import { BibleStudySettingTab } from "./settings/SettingsTab";
 import { VaultVerseIndexer } from "./indexers/VaultVerseIndexer";
 import { MediaIndexManager } from "./indexers/MediaIndexManager";
 import { createTransclusionProcessor } from "./render/TransclusionProcessor";
+import { QuickInsertModal } from "./modals/QuickInsertModal";
 
 /**
  * Bible Study Companion
@@ -72,6 +73,8 @@ export default class BibleStudyCompanionPlugin extends Plugin {
       menue.showAtMouseEvent(ereignis);
     });
 
+    this.addRibbonIcon("zap", "Bibelstelle suchen / einfügen", () => this.oeffneQuickInsert());
+
     this.addCommand({
       id: "open-bible",
       name: "Bibel öffnen",
@@ -89,6 +92,14 @@ export default class BibleStudyCompanionPlugin extends Plugin {
         void this.zeigeStelle(stelle.book, stelle.chapter, stelle.startVerse);
         return true;
       },
+    });
+
+    this.addCommand({
+      id: "quick-insert",
+      name: "Bibelstelle suchen / einfügen",
+      // Alt+B ist voreingestellt und in den Tastenkürzeln änderbar.
+      hotkeys: [{ modifiers: ["Alt"], key: "b" }],
+      callback: () => this.oeffneQuickInsert(),
     });
 
     this.addCommand({
@@ -164,6 +175,25 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     await leaf.setViewState({ type: BIBLE_VIEW_TYPE, active: true });
     await this.app.workspace.revealLeaf(leaf);
     return leaf.view instanceof BibleReaderView ? leaf.view : null;
+  }
+
+  /**
+   * Öffnet das Quick-Insert-Modal.
+   *
+   * Eine Auswahl im Editor wird als Vorbelegung übernommen: wer „1Mo 49:14“
+   * im Text markiert und Alt+B drückt, muss es nicht abtippen.
+   */
+  private oeffneQuickInsert(): void {
+    const ansicht = this.app.workspace.getActiveViewOfType(MarkdownView);
+    const auswahl = ansicht?.editor.getSelection().trim() ?? "";
+    const vorbelegung = auswahl && parseReference(auswahl) ? auswahl : "";
+
+    new QuickInsertModal(
+      this.app,
+      () => this.settings,
+      (stelle) => void this.zeigeStelle(stelle.book, stelle.chapter, stelle.startVerse),
+      vorbelegung,
+    ).open();
   }
 
   /** Öffnet die Bibel-Ansicht und springt an eine bestimmte Stelle. */
