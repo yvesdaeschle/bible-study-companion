@@ -965,3 +965,112 @@
   width: 9px;
   height: 9px;
 }
+
+/* ============================================================
+   Medien
+   ============================================================ */
+
+/* Bilder werden direkt gezeigt, nicht nur als Symbolzeile. */
+.bsc-media-card {
+  margin-bottom: 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m, 6px);
+  background: var(--background-secondary);
+  overflow: hidden;
+}
+.bsc-media-card:hover,
+.bsc-media-row:hover {
+  border-color: var(--interactive-accent);
+}
+.bsc-media-card img {
+  display: block;
+  width: 100%;
+  max-height: 150px;
+  object-fit: cover;
+  background: var(--background-secondary-alt, var(--background-secondary));
+  cursor: pointer;
+}
+
+.bsc-media-row {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m, 6px);
+  background: var(--background-secondary);
+  overflow: hidden;
+}
+
+.bsc-media-cap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 9px;
+}
+.is-clickable .bsc-media-cap {
+  cursor: pointer;
+}
+.bsc-media-meta {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.bsc-media-name {
+  overflow: hidden;
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.bsc-media-path {
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: 0.75em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.bsc-media-src {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 1px 5px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  color: var(--text-faint);
+  font-size: 0.68em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Eine fehlende Datei soll auffallen, nicht stumm verschwinden. */
+.bsc-media-missing {
+  display: grid;
+  place-items: center;
+  gap: 4px;
+  height: 78px;
+  background: var(--background-secondary-alt, var(--background-secondary));
+  color: var(--text-faint);
+  font-size: 0.78em;
+}
+.bsc-media-missing svg {
+  width: 18px;
+  height: 18px;
+  opacity: 0.5;
+}
+
+/* Ablegefläche */
+.bsc-section-body.is-dragover .bsc-dashed,
+.is-dragover .bsc-dashed {
+  border-style: solid;
+  border-color: var(--interactive-accent);
+  background: var(--background-modifier-hover);
+  color: var(--interactive-accent);
+}
+
+/* Medienauswahl */
+.bsc-media-suggestion-name {
+  font-size: var(--font-ui-small);
+}
+.bsc-media-suggestion-path {
+  color: var(--text-faint);
+  font-size: 0.8em;
+}

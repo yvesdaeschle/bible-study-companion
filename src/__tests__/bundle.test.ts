@@ -54,6 +54,11 @@ class PluginSettingTab {
     public plugin: unknown,
   ) {}
 }
+class FuzzySuggestModal {
+  limit = 0;
+  constructor(public app: unknown) {}
+  setPlaceholder() {}
+}
 
 function ladeBundle() {
   const require = createRequire(import.meta.url);
@@ -62,7 +67,13 @@ function ladeBundle() {
   };
 
   const angefragt = new Set<string>();
-  const bekannt: Record<string, unknown> = { Plugin, ItemView, Modal, PluginSettingTab };
+  const bekannt: Record<string, unknown> = {
+    Plugin,
+    ItemView,
+    Modal,
+    PluginSettingTab,
+    FuzzySuggestModal,
+  };
 
   const obsidianErsatz = new Proxy(
     {},
@@ -180,12 +191,15 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
       "ItemView",
       "Modal",
       "PluginSettingTab",
+      "FuzzySuggestModal",
       "Setting",
       "Menu",
       "Notice",
       "TFile",
+      "TFolder",
       "WorkspaceLeaf",
       "setIcon",
+      "normalizePath",
       "__esModule",
       "default",
     ]);

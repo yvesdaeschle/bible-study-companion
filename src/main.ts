@@ -8,6 +8,7 @@ import { parseReference } from "./core/referenceParser";
 import { BibleReaderView, BIBLE_VIEW_TYPE } from "./views/BibleReaderView";
 import { BibleStudySettingTab } from "./settings/SettingsTab";
 import { VaultVerseIndexer } from "./indexers/VaultVerseIndexer";
+import { MediaIndexManager } from "./indexers/MediaIndexManager";
 
 /**
  * Bible Study Companion
@@ -18,6 +19,7 @@ import { VaultVerseIndexer } from "./indexers/VaultVerseIndexer";
 export default class BibleStudyCompanionPlugin extends Plugin {
   override settings: BibleStudySettings = mergeSettings(undefined);
   private indexer!: VaultVerseIndexer;
+  private medien!: MediaIndexManager;
 
   override async onload(): Promise<void> {
     await this.loadSettings();
@@ -25,14 +27,26 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     this.indexer = new VaultVerseIndexer(this.app, () => this.settings);
     for (const ereignis of this.indexer.events()) this.registerEvent(ereignis);
 
+    this.medien = new MediaIndexManager(this.app, () => this.settings);
+    // Der Medien-Index ist eine einzelne Datei; sie neu zu lesen ist billig.
+    this.registerEvent(
+      this.app.vault.on("modify", (datei) => {
+        if (this.medien.istIndexDatei(datei.path)) void this.aktualisiereMedien();
+      }),
+    );
+
     this.registerView(
       BIBLE_VIEW_TYPE,
-      (leaf: WorkspaceLeaf) => new BibleReaderView(leaf, () => this.settings, this.indexer),
+      (leaf: WorkspaceLeaf) =>
+        new BibleReaderView(leaf, () => this.settings, this.indexer, this.medien),
     );
 
     // Der erste Durchlauf wartet, bis Obsidian den Vault eingelesen hat —
     // vorher liefert getMarkdownFiles() nur einen Teil.
-    this.app.workspace.onLayoutReady(() => void this.indexer.buildAll());
+    this.app.workspace.onLayoutReady(() => {
+      void this.indexer.buildAll();
+      void this.medien.reload();
+    });
 
     const ribbon = this.addRibbonIcon("book-open", "Bibel öffnen", () => {
       void this.oeffneBibel();
@@ -120,6 +134,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     }
     // Geänderte Ordnerpfade ändern, was als Versnotiz gilt.
     void this.indexer.buildAll();
+    void this.medien.reload();
   }
 
   /** Öffnet die Bibel-Ansicht und rückt sie in den Vordergrund. */
@@ -172,6 +187,14 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     const gesamt = mergeStats(teile);
     new Notice(`${dateien.length} Kapiteldateien geprüft\n${formatStats(gesamt)}`, 10000);
     console.log("Bible Study Companion — Markierungen:", gesamt);
+  }
+
+  /** Liest den Medien-Index neu und zeichnet offene Ansichten nach. */
+  private async aktualisiereMedien(): Promise<void> {
+    await this.medien.reload();
+    for (const leaf of this.app.workspace.getLeavesOfType(BIBLE_VIEW_TYPE)) {
+      if (leaf.view instanceof BibleReaderView) void leaf.view.refreshStudy();
+    }
   }
 
   private holeLeaf(ort: OpenLocation): WorkspaceLeaf | null {

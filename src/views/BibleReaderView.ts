@@ -22,8 +22,10 @@ import { readChapter } from "../obsidian/vaultAccess";
 import { changeVerseHighlight } from "../obsidian/highlightWriter";
 import { createVerseNote } from "../obsidian/noteManager";
 import type { VaultVerseIndexer } from "../indexers/VaultVerseIndexer";
+import type { MediaIndexManager } from "../indexers/MediaIndexManager";
 import { BookPickerModal } from "./BookPickerModal";
 import { StudyPane } from "./StudyPane";
+import { MediaPickerModal } from "./MediaPickerModal";
 import { showPopover, hidePopover, type PopoverEntry } from "../ui/Popover";
 
 export const BIBLE_VIEW_TYPE = "bible-reader-view";
@@ -66,6 +68,7 @@ export class BibleReaderView extends ItemView {
     leaf: WorkspaceLeaf,
     private einstellungen: () => BibleStudySettings,
     private indexer: VaultVerseIndexer,
+    private medien: MediaIndexManager,
   ) {
     super(leaf);
   }
@@ -122,6 +125,7 @@ export class BibleReaderView extends ItemView {
       this.indexer,
       (verse) => this.klartextVon(verse),
       (verse) => this.rohtextVon(verse),
+      this.medien,
     );
 
     // Menü 2 hängt am Loslassen der Maus: erst dann steht die Auswahl fest.
@@ -244,6 +248,11 @@ export class BibleReaderView extends ItemView {
 
   async refresh(): Promise<void> {
     await this.zeichneKapitel();
+  }
+
+  /** Zeichnet nur den Studienbereich neu. */
+  async refreshStudy(): Promise<void> {
+    await this.studium?.refresh();
   }
 
   // ------------------------------------------------------------------ Anzeige
@@ -479,6 +488,16 @@ export class BibleReaderView extends ItemView {
       },
       {
         kind: "icon",
+        icon: "paperclip",
+        label: "Datei oder Bild anhängen",
+        run: () => {
+          hidePopover();
+          void this.setzeAktivenVers(verseNumber);
+          this.haengeMediumAn(verseNumber);
+        },
+      },
+      {
+        kind: "icon",
         icon: "smartphone",
         label: "In JW Library öffnen",
         run: () => {
@@ -638,6 +657,16 @@ export class BibleReaderView extends ItemView {
       verseNumber: Number(zeile.dataset.verse),
       offset: Number(stueck.dataset.plainStart) + offset,
     };
+  }
+
+  /** Öffnet die Medienauswahl für einen Vers. */
+  private haengeMediumAn(verseNumber: number): void {
+    new MediaPickerModal(this.app, (datei) => {
+      void (async () => {
+        await this.medien.verknuepfe(this.book, this.chapter, verseNumber, datei);
+        await this.studium.refresh();
+      })();
+    }).open();
   }
 
   private async legeNotizAn(verseNumber: number, highlight?: string): Promise<void> {
