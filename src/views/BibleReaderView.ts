@@ -63,6 +63,8 @@ export class BibleReaderView extends ItemView {
   /** Unveränderter Inhalt der Kapiteldatei. */
   private rohesKapitel: string | null = null;
   private schmal = false;
+  /** Meldet den Index-Zuhörer beim Schliessen wieder ab. */
+  private abmelden: (() => void) | null = null;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -134,7 +136,7 @@ export class BibleReaderView extends ItemView {
     });
 
     // Ändert sich der Index im Hintergrund, ziehen Abzeichen und Karten nach.
-    this.indexer.onUpdate(() => {
+    this.abmelden = this.indexer.onUpdate(() => {
       this.aktualisiereAbzeichen();
       void this.studium.refresh();
     });
@@ -144,6 +146,8 @@ export class BibleReaderView extends ItemView {
 
   override async onClose(): Promise<void> {
     hidePopover();
+    this.abmelden?.();
+    this.abmelden = null;
     await this.studium?.dispose();
     this.contentEl.empty();
   }

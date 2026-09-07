@@ -41,16 +41,28 @@ export class VaultVerseIndexer {
   private ereignisse: EventRef[] = [];
   private wartend: number | null = null;
   private geaendert = new Set<string>();
-  private beiAktualisierung: (() => void) | null = null;
+  /**
+   * Zuhörer für Index-Änderungen.
+   *
+   * Eine Menge, kein einzelner Rückruf: die Bibel-Ansicht lässt sich mehrfach
+   * öffnen — etwa in der Seitenleiste und in einem Tab. Mit nur einem Platz
+   * bekäme davon jeweils nur die zuletzt geöffnete etwas mit.
+   */
+  private zuhoerer = new Set<() => void>();
 
   constructor(
     private readonly app: App,
     private readonly einstellungen: () => BibleStudySettings,
   ) {}
 
-  /** Wird gerufen, wenn sich der Index geändert hat. */
-  onUpdate(rueckruf: () => void): void {
-    this.beiAktualisierung = rueckruf;
+  /** Meldet einen Zuhörer an; die Rückgabe meldet ihn wieder ab. */
+  onUpdate(rueckruf: () => void): () => void {
+    this.zuhoerer.add(rueckruf);
+    return () => this.zuhoerer.delete(rueckruf);
+  }
+
+  private melde(): void {
+    for (const rueckruf of this.zuhoerer) rueckruf();
   }
 
   /** Baut den Index einmal vollständig auf. */
@@ -62,7 +74,7 @@ export class VaultVerseIndexer {
     for (const datei of this.app.vault.getMarkdownFiles()) {
       await this.indiziere(datei);
     }
-    this.beiAktualisierung?.();
+    this.melde();
   }
 
   /** Hängt sich an die Vault-Ereignisse. Rückgabe für registerEvent(). */
@@ -77,7 +89,7 @@ export class VaultVerseIndexer {
       this.app.vault.on("delete", (datei) => {
         if (datei instanceof TFile) {
           this.entferne(datei.path);
-          this.beiAktualisierung?.();
+          this.melde();
         }
       }),
       this.app.vault.on("rename", (datei, alterPfad) => {
@@ -91,6 +103,7 @@ export class VaultVerseIndexer {
   dispose(): void {
     if (this.wartend !== null) window.clearTimeout(this.wartend);
     this.wartend = null;
+    this.zuhoerer.clear();
   }
 
   /**
@@ -119,7 +132,7 @@ export class VaultVerseIndexer {
         await this.indiziere(datei);
       }
     }
-    this.beiAktualisierung?.();
+    this.melde();
   }
 
   private entferne(pfad: string): void {

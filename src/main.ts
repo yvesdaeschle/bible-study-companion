@@ -46,6 +46,11 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     // Der erste Durchlauf wartet, bis Obsidian den Vault eingelesen hat —
     // vorher liefert getMarkdownFiles() nur einen Teil.
     this.app.workspace.onLayoutReady(() => {
+      this.zuletztIndiziert = [
+        this.settings.bibleFolder,
+        this.settings.studyNotesFolder,
+        this.settings.mediaIndexPath,
+      ].join("\u0000");
       void this.indexer.buildAll();
       void this.medien.reload();
     });
@@ -138,6 +143,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
   }
 
   override onunload(): void {
+    if (this.neuaufbau !== null) window.clearTimeout(this.neuaufbau);
     this.indexer?.dispose();
     // Die Ansicht selbst räumt in onClose auf; Obsidian entfernt die Leaves.
   }
@@ -146,17 +152,43 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     this.settings = mergeSettings(await this.loadData());
   }
 
+  /**
+   * Merkt sich, welche Einstellungen zuletzt einen Neuaufbau ausgelöst haben.
+   *
+   * Das Einstellungsfeld speichert bei jedem Tastenanschlag. Ohne diesen
+   * Vergleich liefe beim Tippen eines Ordnerpfades für jedes einzelne Zeichen
+   * ein vollständiger Durchlauf über den Vault.
+   */
+  private zuletztIndiziert = "";
+
   async saveSettings(): Promise<void> {
     await this.saveData(this.settings);
+
     // Geänderte Pfade oder Sprache sollen sofort sichtbar werden — aber die
     // Leseposition darf dabei nicht verloren gehen.
     for (const leaf of this.app.workspace.getLeavesOfType(BIBLE_VIEW_TYPE)) {
       if (leaf.view instanceof BibleReaderView) void leaf.view.refresh();
     }
-    // Geänderte Ordnerpfade ändern, was als Versnotiz gilt.
-    void this.indexer.buildAll();
-    void this.medien.reload();
+
+    const massgeblich = [
+      this.settings.bibleFolder,
+      this.settings.studyNotesFolder,
+      this.settings.mediaIndexPath,
+    ].join("\u0000");
+
+    if (massgeblich === this.zuletztIndiziert) return;
+    this.zuletztIndiziert = massgeblich;
+
+    // Erst kurz abwarten: beim Tippen folgt gleich der nächste Anschlag.
+    if (this.neuaufbau !== null) window.clearTimeout(this.neuaufbau);
+    this.neuaufbau = window.setTimeout(() => {
+      this.neuaufbau = null;
+      void this.indexer.buildAll();
+      void this.medien.reload();
+    }, 800);
   }
+
+  private neuaufbau: number | null = null;
 
   /** Öffnet die Bibel-Ansicht und rückt sie in den Vordergrund. */
   async oeffneBibel(ort: OpenLocation = this.settings.defaultOpenLocation): Promise<BibleReaderView | null> {
