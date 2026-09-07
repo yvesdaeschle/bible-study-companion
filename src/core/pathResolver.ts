@@ -1,0 +1,92 @@
+import type { BibleBook } from "./types";
+
+/**
+ * Übersetzt Bibelstellen in Vault-Pfade.
+ *
+ * Zwei Eigenheiten machen das kniffliger, als es aussieht:
+ *
+ * 1. Einkapitel-Bücher liegen im Vault als "<Buch>.md", nicht als
+ *    "<Buch> 1.md". Betroffen sind Obadja, Philemon, 2. und 3. Johannes
+ *    sowie Judas. Ohne Sonderfall sind diese fünf Bücher schlicht nicht
+ *    auffindbar.
+ *
+ * 2. macOS legt Dateinamen in NFD ab — "Könige" steht dort als "Ko" plus
+ *    kombinierendes Trema. Obsidian vergleicht Pfade als Zeichenketten,
+ *    ein NFC-Pfad trifft also keinen NFD-Eintrag. Deshalb gibt es hier
+ *    keine Stringgleichheit, sondern `normalizePath` und `pathVariants`.
+ */
+
+export const DEFAULT_BIBLE_FOLDER = "Resources/Bibel";
+
+/** Vereinheitlicht einen Pfad für den Vergleich (NFC). */
+export function normalizePath(pfad: string): string {
+  return pfad.normalize("NFC");
+}
+
+/**
+ * Beide Unicode-Schreibweisen eines Pfades, ohne Dubletten.
+ *
+ * Gedacht für Adapter: erst NFC versuchen, dann NFD — je nachdem, wie
+ * Obsidian den Eintrag indiziert hat.
+ */
+export function pathVariants(pfad: string): string[] {
+  const nfc = pfad.normalize("NFC");
+  const nfd = pfad.normalize("NFD");
+  return nfc === nfd ? [nfc] : [nfc, nfd];
+}
+
+/** Ordner eines Buches, z. B. "01 1. Mose". */
+export function bookFolder(book: BibleBook): string {
+  return book.folder;
+}
+
+/**
+ * Dateiname eines Kapitels.
+ *
+ * Bücher mit nur einem Kapitel heissen im Vault wie das Buch selbst.
+ */
+export function chapterFileName(book: BibleBook, chapter: number): string {
+  assertChapterInRange(book, chapter);
+  return book.chapters === 1 ? `${book.name}.md` : `${book.name} ${chapter}.md`;
+}
+
+/** Vollständiger Vault-Pfad einer Kapiteldatei. */
+export function chapterPath(
+  book: BibleBook,
+  chapter: number,
+  bibleFolder: string = DEFAULT_BIBLE_FOLDER,
+): string {
+  const basis = bibleFolder.replace(/\/+$/, "");
+  return normalizePath(`${basis}/${bookFolder(book)}/${chapterFileName(book, chapter)}`);
+}
+
+/** Pfad der Buchübersicht, z. B. "Resources/Bibel/01 1. Mose/1. Mose.md". */
+export function bookOverviewPath(
+  book: BibleBook,
+  bibleFolder: string = DEFAULT_BIBLE_FOLDER,
+): string {
+  const basis = bibleFolder.replace(/\/+$/, "");
+  return normalizePath(`${basis}/${bookFolder(book)}/${book.name}.md`);
+}
+
+/**
+ * Prüft, ob ein Pfad innerhalb des Bibelordners liegt.
+ *
+ * Wird gebraucht, um Bibeldateien von der Erwähnungssuche auszunehmen —
+ * sonst zitiert sich jeder Vers selbst.
+ */
+export function isInsideBibleFolder(
+  pfad: string,
+  bibleFolder: string = DEFAULT_BIBLE_FOLDER,
+): boolean {
+  const basis = normalizePath(bibleFolder.replace(/\/+$/, ""));
+  return normalizePath(pfad).startsWith(`${basis}/`);
+}
+
+function assertChapterInRange(book: BibleBook, chapter: number): void {
+  if (!Number.isInteger(chapter) || chapter < 1 || chapter > book.chapters) {
+    throw new RangeError(
+      `${book.name} hat ${book.chapters} Kapitel — Kapitel ${chapter} gibt es nicht.`,
+    );
+  }
+}

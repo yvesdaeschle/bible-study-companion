@@ -17,7 +17,7 @@ import { join } from "node:path";
  * brechen keinen Test.
  */
 
-const KERN = "src/core";
+const KERN_VERZEICHNISSE = ["src/core", "src/data"];
 
 /** Findet Obsidian-Importe, die zur Laufzeit bestehen bleiben. */
 export function findeLaufzeitImporte(quelltext: string): string[] {
@@ -90,14 +90,14 @@ describe("Erkennung von Obsidian-Importen", () => {
 
 describe("src/core bleibt frei von Obsidian", () => {
   it("importiert Obsidian in keiner Kerndatei", () => {
-    const verstoesse = sammleDateien(KERN)
+    const verstoesse = KERN_VERZEICHNISSE.flatMap(sammleDateien)
       .map((datei) => ({ datei, treffer: findeLaufzeitImporte(readFileSync(datei, "utf8")) }))
       .filter(({ treffer }) => treffer.length > 0)
       .map(({ datei, treffer }) => `${datei}\n    ${treffer.join("\n    ")}`);
 
     expect(
       verstoesse,
-      `Fachlogik in ${KERN}/ darf Obsidian nicht importieren — sonst ist sie ` +
+      `Fachlogik in ${KERN_VERZEICHNISSE.join(", ")} darf Obsidian nicht importieren — sonst ist sie ` +
         `nicht mehr testbar. Adapter gehören nach src/views/ oder src/indexers/.\n\n` +
         verstoesse.join("\n\n"),
     ).toEqual([]);
