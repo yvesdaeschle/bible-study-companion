@@ -1,0 +1,98 @@
+import { describe, it, expect } from "vitest";
+import { mergeSettings, DEFAULT_SETTINGS } from "./settings";
+
+describe("Vorgabewerte", () => {
+  it("entsprechen den vereinbarten Pfaden", () => {
+    expect(DEFAULT_SETTINGS.bibleFolder).toBe("Resources/Bibel");
+    expect(DEFAULT_SETTINGS.studyNotesFolder).toBe("Notes/Bibelstudium");
+    expect(DEFAULT_SETTINGS.mediaIndexPath).toBe("Resources/Bibel/Medien/medien-index.md");
+    expect(DEFAULT_SETTINGS.language).toBe("de");
+    expect(DEFAULT_SETTINGS.defaultOpenLocation).toBe("right");
+    expect(DEFAULT_SETTINGS.noteTitleMaxLength).toBe(60);
+  });
+});
+
+describe("mergeSettings", () => {
+  it("liefert bei fehlender Konfiguration die Vorgaben", () => {
+    expect(mergeSettings(undefined)).toEqual(DEFAULT_SETTINGS);
+    expect(mergeSettings(null)).toEqual(DEFAULT_SETTINGS);
+    expect(mergeSettings({})).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it("übernimmt gültige Werte", () => {
+    const ergebnis = mergeSettings({
+      language: "en",
+      bibleFolder: "Bibel",
+      studyNotesFolder: "Studium",
+      mediaIndexPath: "Medien/index.md",
+      defaultOpenLocation: "tab",
+      noteTitleMaxLength: 40,
+    });
+    expect(ergebnis.language).toBe("en");
+    expect(ergebnis.bibleFolder).toBe("Bibel");
+    expect(ergebnis.defaultOpenLocation).toBe("tab");
+    expect(ergebnis.noteTitleMaxLength).toBe(40);
+  });
+
+  it("ergänzt fehlende Felder einer älteren Konfiguration", () => {
+    // Nach einem Update darf eine alte Konfiguration keine Lücke hinterlassen.
+    const alt = { bibleFolder: "Bibel" };
+    const ergebnis = mergeSettings(alt);
+    expect(ergebnis.bibleFolder).toBe("Bibel");
+    expect(ergebnis.studyNotesFolder).toBe(DEFAULT_SETTINGS.studyNotesFolder);
+    expect(Object.keys(ergebnis).sort()).toEqual(Object.keys(DEFAULT_SETTINGS).sort());
+  });
+
+  it("verwirft eine unbekannte Sprache", () => {
+    expect(mergeSettings({ language: "kl" }).language).toBe("de");
+    expect(mergeSettings({ language: 42 }).language).toBe("de");
+  });
+
+  it("verwirft einen unbekannten Öffnungsort", () => {
+    expect(mergeSettings({ defaultOpenLocation: "oben" }).defaultOpenLocation).toBe("right");
+  });
+
+  it("hält die Titellänge in sinnvollen Grenzen", () => {
+    expect(mergeSettings({ noteTitleMaxLength: 0 }).noteTitleMaxLength).toBe(60);
+    expect(mergeSettings({ noteTitleMaxLength: -5 }).noteTitleMaxLength).toBe(60);
+    expect(mergeSettings({ noteTitleMaxLength: 9999 }).noteTitleMaxLength).toBe(60);
+    expect(mergeSettings({ noteTitleMaxLength: "viele" }).noteTitleMaxLength).toBe(60);
+    expect(mergeSettings({ noteTitleMaxLength: NaN }).noteTitleMaxLength).toBe(60);
+    expect(mergeSettings({ noteTitleMaxLength: 45.7 }).noteTitleMaxLength).toBe(45);
+    expect(mergeSettings({ noteTitleMaxLength: 10 }).noteTitleMaxLength).toBe(10);
+    expect(mergeSettings({ noteTitleMaxLength: 200 }).noteTitleMaxLength).toBe(200);
+  });
+
+  it("räumt Schrägstriche und Leerraum aus Ordnerangaben", () => {
+    expect(mergeSettings({ bibleFolder: "  /Resources/Bibel/  " }).bibleFolder).toBe(
+      "Resources/Bibel",
+    );
+    expect(mergeSettings({ studyNotesFolder: "Notes/Bibelstudium///" }).studyNotesFolder).toBe(
+      "Notes/Bibelstudium",
+    );
+  });
+
+  it("behält bei der Medien-Datei die Endung", () => {
+    expect(mergeSettings({ mediaIndexPath: "/Medien/index.md" }).mediaIndexPath).toBe(
+      "Medien/index.md",
+    );
+  });
+
+  it("fällt bei leeren Zeichenketten auf die Vorgabe zurück", () => {
+    expect(mergeSettings({ bibleFolder: "" }).bibleFolder).toBe(DEFAULT_SETTINGS.bibleFolder);
+    expect(mergeSettings({ bibleFolder: "   " }).bibleFolder).toBe(DEFAULT_SETTINGS.bibleFolder);
+    expect(mergeSettings({ bibleFolder: "///" }).bibleFolder).toBe(DEFAULT_SETTINGS.bibleFolder);
+  });
+
+  it("überlebt völlig unsinnige Eingaben", () => {
+    expect(mergeSettings("kaputt")).toEqual(DEFAULT_SETTINGS);
+    expect(mergeSettings(123)).toEqual(DEFAULT_SETTINGS);
+    expect(mergeSettings({ bibleFolder: { tief: true } })).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it("verändert die Vorgaben nicht", () => {
+    const vorher = JSON.stringify(DEFAULT_SETTINGS);
+    mergeSettings({ bibleFolder: "Anders" });
+    expect(JSON.stringify(DEFAULT_SETTINGS)).toBe(vorher);
+  });
+});

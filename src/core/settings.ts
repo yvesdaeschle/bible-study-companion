@@ -1,0 +1,90 @@
+import type { LanguageCode } from "./languageService";
+import { LANGUAGES, DEFAULT_LANGUAGE } from "./languageService";
+import { DEFAULT_BIBLE_FOLDER } from "./pathResolver";
+
+/**
+ * Einstellungen des Plugins.
+ *
+ * Das Zusammenführen mit gespeicherten Werten liegt hier und nicht im
+ * Einstellungs-Tab, damit es prüfbar bleibt: Eine ältere Konfiguration darf
+ * nach einem Update weder Felder verlieren noch Unsinn durchreichen.
+ */
+
+export type OpenLocation = "right" | "tab" | "left";
+
+export interface BibleStudySettings {
+  /** Bibelsprache; steuert externe Links und Übersetzungskürzel. */
+  language: LanguageCode;
+  /** Ordner mit den Kapiteldateien. */
+  bibleFolder: string;
+  /** Ablage für Versnotizen. */
+  studyNotesFolder: string;
+  /** Datei mit der Medienzuordnung. */
+  mediaIndexPath: string;
+  /** Wo die Bibel-Ansicht standardmässig aufgeht. */
+  defaultOpenLocation: OpenLocation;
+  /** Höchstlänge des Titelteils einer Versnotiz, ohne Bibelstellen-Präfix. */
+  noteTitleMaxLength: number;
+}
+
+export const DEFAULT_SETTINGS: BibleStudySettings = {
+  language: DEFAULT_LANGUAGE,
+  bibleFolder: DEFAULT_BIBLE_FOLDER,
+  studyNotesFolder: "Notes/Bibelstudium",
+  mediaIndexPath: "Resources/Bibel/Medien/medien-index.md",
+  defaultOpenLocation: "right",
+  noteTitleMaxLength: 60,
+};
+
+const OPEN_LOCATIONS: OpenLocation[] = ["right", "tab", "left"];
+
+/** Entfernt führende und abschliessende Schrägstriche und Leerraum. */
+function bereinigeOrdner(wert: unknown, ersatz: string): string {
+  if (typeof wert !== "string") return ersatz;
+  const sauber = wert.trim().replace(/^\/+/, "").replace(/\/+$/, "");
+  return sauber === "" ? ersatz : sauber;
+}
+
+function bereinigePfad(wert: unknown, ersatz: string): string {
+  if (typeof wert !== "string") return ersatz;
+  const sauber = wert.trim().replace(/^\/+/, "");
+  return sauber === "" ? ersatz : sauber;
+}
+
+/**
+ * Führt gespeicherte Werte mit den Vorgaben zusammen.
+ *
+ * Unbekannte oder unbrauchbare Werte fallen auf die Vorgabe zurück, statt
+ * die Ansicht später mit einem undefinierten Pfad scheitern zu lassen.
+ */
+export function mergeSettings(gespeichert: unknown): BibleStudySettings {
+  const roh = (gespeichert ?? {}) as Partial<Record<keyof BibleStudySettings, unknown>>;
+
+  const sprache =
+    typeof roh.language === "string" && roh.language in LANGUAGES
+      ? (roh.language as LanguageCode)
+      : DEFAULT_SETTINGS.language;
+
+  const ort =
+    typeof roh.defaultOpenLocation === "string" &&
+    OPEN_LOCATIONS.includes(roh.defaultOpenLocation as OpenLocation)
+      ? (roh.defaultOpenLocation as OpenLocation)
+      : DEFAULT_SETTINGS.defaultOpenLocation;
+
+  const laenge =
+    typeof roh.noteTitleMaxLength === "number" &&
+    Number.isFinite(roh.noteTitleMaxLength) &&
+    roh.noteTitleMaxLength >= 10 &&
+    roh.noteTitleMaxLength <= 200
+      ? Math.floor(roh.noteTitleMaxLength)
+      : DEFAULT_SETTINGS.noteTitleMaxLength;
+
+  return {
+    language: sprache,
+    bibleFolder: bereinigeOrdner(roh.bibleFolder, DEFAULT_SETTINGS.bibleFolder),
+    studyNotesFolder: bereinigeOrdner(roh.studyNotesFolder, DEFAULT_SETTINGS.studyNotesFolder),
+    mediaIndexPath: bereinigePfad(roh.mediaIndexPath, DEFAULT_SETTINGS.mediaIndexPath),
+    defaultOpenLocation: ort,
+    noteTitleMaxLength: laenge,
+  };
+}

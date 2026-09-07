@@ -1,18 +1,152 @@
-import { Plugin } from "obsidian";
+import { Menu, Notice, Plugin, TFile, type WorkspaceLeaf } from "obsidian";
+import type { BibleBook } from "./core/types";
+import { BIBLE_BOOKS } from "./data/bibleBooks";
+import { mergeSettings, type BibleStudySettings, type OpenLocation } from "./core/settings";
+import { isInsideBibleFolder, normalizePath } from "./core/pathResolver";
+import { parseReference } from "./core/referenceParser";
+import { BibleReaderView, BIBLE_VIEW_TYPE } from "./views/BibleReaderView";
+import { BibleStudySettingTab } from "./settings/SettingsTab";
 
 /**
  * Bible Study Companion
  *
- * Phase 0: nur das Gerüst. Die Fachlogik entsteht in src/core/ und bleibt
- * dort bewusst frei von Obsidian-Importen, damit sie testbar ist —
- * siehe PLAN.md und src/__tests__/architecture.test.ts.
+ * Die Fachlogik liegt in src/core/ und kennt Obsidian nicht. Diese Datei
+ * verdrahtet sie mit dem Arbeitsbereich: Ansicht, Ribbon, Befehle, Menüs.
  */
 export default class BibleStudyCompanionPlugin extends Plugin {
+  override settings: BibleStudySettings = mergeSettings(undefined);
+
   override async onload(): Promise<void> {
-    console.log("Bible Study Companion: geladen");
+    await this.loadSettings();
+
+    this.registerView(
+      BIBLE_VIEW_TYPE,
+      (leaf: WorkspaceLeaf) => new BibleReaderView(leaf, () => this.settings),
+    );
+
+    const ribbon = this.addRibbonIcon("book-open", "Bibel öffnen", () => {
+      void this.oeffneBibel();
+    });
+    // Rechtsklick bietet die Öffnungsorte an, ohne den Umweg über Einstellungen.
+    ribbon.addEventListener("contextmenu", (ereignis) => {
+      ereignis.preventDefault();
+      const menue = new Menu();
+      const eintraege: [OpenLocation, string, string][] = [
+        ["right", "Rechte Seitenleiste", "panel-right"],
+        ["tab", "Hauptfenster / Tab", "layout"],
+        ["left", "Linke Seitenleiste", "panel-left"],
+      ];
+      for (const [ort, beschriftung, symbol] of eintraege) {
+        menue.addItem((eintrag) =>
+          eintrag
+            .setTitle(beschriftung)
+            .setIcon(symbol)
+            .onClick(() => void this.oeffneBibel(ort)),
+        );
+      }
+      menue.showAtMouseEvent(ereignis);
+    });
+
+    this.addCommand({
+      id: "open-bible",
+      name: "Bibel öffnen",
+      callback: () => void this.oeffneBibel(),
+    });
+
+    this.addCommand({
+      id: "open-bible-at-selection",
+      name: "Markierte Bibelstelle in der Bibel öffnen",
+      editorCheckCallback: (pruefen, editor) => {
+        const auswahl = editor.getSelection().trim();
+        const stelle = auswahl ? parseReference(auswahl) : null;
+        if (!stelle) return false;
+        if (pruefen) return true;
+        void this.zeigeStelle(stelle.book, stelle.chapter, stelle.startVerse);
+        return true;
+      },
+    });
+
+    // Rechtsklick auf eine Bibeldatei im Dateibaum.
+    this.registerEvent(
+      this.app.workspace.on("file-menu", (menue, datei) => {
+        if (!(datei instanceof TFile)) return;
+        if (!isInsideBibleFolder(datei.path, this.settings.bibleFolder)) return;
+        const position = this.stelleAusPfad(datei.path);
+        if (!position) return;
+
+        menue.addItem((eintrag) =>
+          eintrag
+            .setTitle("In der Bibel öffnen")
+            .setIcon("book-open")
+            .onClick(() => void this.zeigeStelle(position.book, position.chapter, null)),
+        );
+      }),
+    );
+
+    this.addSettingTab(new BibleStudySettingTab(this.app, this));
   }
 
   override onunload(): void {
-    console.log("Bible Study Companion: entladen");
+    // Die Ansicht selbst räumt in onClose auf; Obsidian entfernt die Leaves.
+  }
+
+  async loadSettings(): Promise<void> {
+    this.settings = mergeSettings(await this.loadData());
+  }
+
+  async saveSettings(): Promise<void> {
+    await this.saveData(this.settings);
+    // Geänderte Pfade oder Sprache sollen sofort sichtbar werden — aber die
+    // Leseposition darf dabei nicht verloren gehen.
+    for (const leaf of this.app.workspace.getLeavesOfType(BIBLE_VIEW_TYPE)) {
+      if (leaf.view instanceof BibleReaderView) void leaf.view.refresh();
+    }
+  }
+
+  /** Öffnet die Bibel-Ansicht und rückt sie in den Vordergrund. */
+  async oeffneBibel(ort: OpenLocation = this.settings.defaultOpenLocation): Promise<BibleReaderView | null> {
+    const vorhanden = this.app.workspace.getLeavesOfType(BIBLE_VIEW_TYPE)[0];
+    if (vorhanden) {
+      await this.app.workspace.revealLeaf(vorhanden);
+      return vorhanden.view instanceof BibleReaderView ? vorhanden.view : null;
+    }
+
+    const leaf = this.holeLeaf(ort);
+    if (!leaf) {
+      new Notice("Die Bibel-Ansicht konnte nicht geöffnet werden.");
+      return null;
+    }
+
+    await leaf.setViewState({ type: BIBLE_VIEW_TYPE, active: true });
+    await this.app.workspace.revealLeaf(leaf);
+    return leaf.view instanceof BibleReaderView ? leaf.view : null;
+  }
+
+  /** Öffnet die Bibel-Ansicht und springt an eine bestimmte Stelle. */
+  async zeigeStelle(book: BibleBook, chapter: number, verse: number | null): Promise<void> {
+    const ansicht = await this.oeffneBibel();
+    await ansicht?.gotoPosition(book, chapter, verse);
+  }
+
+  private holeLeaf(ort: OpenLocation): WorkspaceLeaf | null {
+    if (ort === "right") return this.app.workspace.getRightLeaf(false);
+    if (ort === "left") return this.app.workspace.getLeftLeaf(false);
+    return this.app.workspace.getLeaf("tab");
+  }
+
+  /**
+   * Leitet aus einem Vault-Pfad die Bibelstelle ab.
+   *
+   * Der Dateiname trägt sie bereits ("1. Mose 49.md"), bei Einkapitel-Büchern
+   * steht dort nur der Buchname.
+   */
+  private stelleAusPfad(pfad: string): { book: BibleBook; chapter: number } | null {
+    const name = normalizePath(pfad).split("/").pop()?.replace(/\.md$/i, "") ?? "";
+    const stelle = parseReference(name);
+    if (stelle) return { book: stelle.book, chapter: stelle.chapter };
+
+    // Ohne Kapitelnummer im Namen: Einkapitel-Buch oder Buchübersicht.
+    const treffer = BIBLE_BOOKS.find((b) => normalizePath(b.name) === name);
+    return treffer ? { book: treffer, chapter: 1 } : null;
   }
 }

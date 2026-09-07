@@ -1,4 +1,448 @@
 /*
  * Bible Study Companion — Stile
- * Wird ab Phase 2 mit der Bibel-Ansicht gefüllt.
+ *
+ * Durchgehend über Obsidians eigene Variablen, damit jedes Theme und beide
+ * Farbschemata ohne Sonderbehandlung mitgehen. Die Kategorie-Akzente der
+ * Buchauswahl sind Deckkraftstufen der Akzentfarbe des Nutzers statt eigener
+ * Farben — sonst kämpft das Raster mit dem Theme.
  */
+
+/* ============================================================
+   Farbtöne der sechs Markierungen
+   ============================================================ */
+.theme-light,
+.theme-dark {
+  --bsc-hl-gelb: #e8c447;
+  --bsc-hl-gruen: #6cba5c;
+  --bsc-hl-blau: #4ea3e0;
+  --bsc-hl-lila: #a97fe0;
+  --bsc-hl-orange: #e8934a;
+  --bsc-hl-rot: #e2607f;
+  --bsc-hl-alpha: 34%;
+}
+
+/* ============================================================
+   Bibel-Ansicht
+   ============================================================ */
+.bsc-reader {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+}
+
+.bsc-nav {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+}
+
+.bsc-nav-arrow {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.bsc-nav-arrow:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.bsc-nav-title {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  box-shadow: none;
+  font-weight: var(--font-semibold);
+  font-size: var(--font-ui-small);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.bsc-nav-title:hover {
+  background: var(--background-modifier-hover);
+}
+.bsc-nav-chevron {
+  display: flex;
+  color: var(--text-faint);
+}
+.bsc-nav-chevron svg {
+  width: 13px;
+  height: 13px;
+}
+
+.bsc-omnibox {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 80px;
+}
+.bsc-omnibox-icon {
+  position: absolute;
+  left: 8px;
+  display: flex;
+  pointer-events: none;
+  color: var(--text-faint);
+}
+.bsc-omnibox-icon svg {
+  width: 14px;
+  height: 14px;
+}
+.bsc-omnibox input {
+  width: 100%;
+  padding-left: 28px;
+  font-size: var(--font-ui-small);
+}
+
+/* ---------------------------------------------------------- Kapitel */
+.bsc-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 0 60px;
+}
+
+.bsc-chapter {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 0 28px;
+}
+
+.bsc-chapter-title {
+  margin: 0 0 4px;
+  font-family: var(--font-text);
+  font-size: 1.7em;
+  font-weight: var(--font-semibold);
+  letter-spacing: -0.01em;
+}
+
+.bsc-chapter-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
+.bsc-badge {
+  padding: 1px 5px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  color: var(--text-muted);
+  font-size: 0.85em;
+  font-weight: var(--font-bold);
+  letter-spacing: 0.05em;
+}
+
+/* ---------------------------------------------------------- Verse */
+.bsc-verse {
+  display: flex;
+  gap: 10px;
+  margin: 0 -8px 2px;
+  padding: 3px 8px 3px 0;
+  border-radius: var(--radius-s);
+  scroll-margin-top: 20px;
+}
+.bsc-verse:hover {
+  background: var(--background-modifier-hover);
+}
+.bsc-verse.is-active {
+  background: var(--background-modifier-active-hover, var(--background-modifier-hover));
+  box-shadow: inset 2px 0 0 var(--interactive-accent);
+}
+
+@keyframes bsc-pulse {
+  0%,
+  100% {
+    background-color: transparent;
+  }
+  18%,
+  55% {
+    background-color: var(--text-selection);
+  }
+}
+.bsc-verse.is-pulsing {
+  animation: bsc-pulse 1.5s ease;
+}
+
+/*
+ * Feste Breite in alle Richtungen. Allein über flex-basis wüchse die Spalte
+ * mit ihrem Inhalt und rückte den Verstext ein — die Lesekante flatterte
+ * dann von Vers zu Vers.
+ */
+.bsc-verse-num-col {
+  flex: 0 0 40px;
+  width: 40px;
+  min-width: 40px;
+  max-width: 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  padding-top: 3px;
+}
+
+.bsc-verse-num {
+  display: grid;
+  place-items: center;
+  min-width: 23px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-bold);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.bsc-verse-num:hover {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+.bsc-verse.is-active .bsc-verse-num {
+  color: var(--interactive-accent);
+}
+
+.bsc-verse-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-top: 1px;
+  font-family: var(--font-text);
+  font-size: var(--font-text-size);
+  line-height: var(--line-height-normal);
+}
+
+.bsc-highlight {
+  padding: 0.5px 1px;
+  border-radius: 2px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.bsc-highlight[data-color="gelb"] {
+  background: color-mix(in srgb, var(--bsc-hl-gelb) var(--bsc-hl-alpha), transparent);
+}
+.bsc-highlight[data-color="gruen"] {
+  background: color-mix(in srgb, var(--bsc-hl-gruen) var(--bsc-hl-alpha), transparent);
+}
+.bsc-highlight[data-color="blau"] {
+  background: color-mix(in srgb, var(--bsc-hl-blau) var(--bsc-hl-alpha), transparent);
+}
+.bsc-highlight[data-color="lila"] {
+  background: color-mix(in srgb, var(--bsc-hl-lila) var(--bsc-hl-alpha), transparent);
+}
+.bsc-highlight[data-color="orange"] {
+  background: color-mix(in srgb, var(--bsc-hl-orange) var(--bsc-hl-alpha), transparent);
+}
+.bsc-highlight[data-color="rot"] {
+  background: color-mix(in srgb, var(--bsc-hl-rot) var(--bsc-hl-alpha), transparent);
+}
+
+.bsc-leer {
+  padding: 30px 10px;
+  color: var(--text-faint);
+  font-size: var(--font-ui-small);
+  line-height: 1.6;
+  text-align: center;
+}
+.bsc-leer code {
+  display: inline-block;
+  margin: 8px 0;
+  font-size: 0.9em;
+  word-break: break-all;
+}
+.bsc-leer-hinweis {
+  font-size: 0.92em;
+}
+
+/* ============================================================
+   Buch- und Kapitelauswahl
+   ============================================================ */
+.bsc-picker-modal {
+  width: min(760px, 92vw);
+  max-height: 78vh;
+}
+.bsc-picker-modal .modal-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+}
+
+.bsc-picker-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 12px;
+}
+.bsc-picker-search {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.bsc-seg {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+}
+.bsc-seg button {
+  padding: 4px 8px;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.bsc-seg button.is-active {
+  background: var(--background-primary);
+  color: var(--text-normal);
+}
+.bsc-seg-auto {
+  margin-left: 3px;
+  opacity: 0.7;
+  font-size: 0.9em;
+}
+
+.bsc-picker-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 8px;
+}
+
+.bsc-testament {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 4px 0 8px;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-bold);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.bsc-testament::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--background-modifier-border);
+}
+.bsc-testament:not(:first-child) {
+  margin-top: 18px;
+}
+
+.bsc-book-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--bsc-cell-width, 118px), 1fr));
+  gap: 5px;
+}
+
+.bsc-book-cell {
+  padding: 7px 9px;
+  border-left: 3px solid transparent;
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.bsc-book-cell:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.bsc-book-cell.is-active {
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+  background: var(--background-modifier-active-hover, var(--background-modifier-hover));
+}
+
+/* Kategorien als Deckkraftstufen der Theme-Akzentfarbe. */
+.bsc-book-cell[data-category="pentateuch"],
+.bsc-book-cell[data-category="gospels"] {
+  border-left-color: var(--interactive-accent);
+}
+.bsc-book-cell[data-category="historical"],
+.bsc-book-cell[data-category="acts"] {
+  border-left-color: color-mix(in srgb, var(--interactive-accent) 72%, transparent);
+}
+.bsc-book-cell[data-category="poetic"],
+.bsc-book-cell[data-category="letters"] {
+  border-left-color: color-mix(in srgb, var(--interactive-accent) 50%, transparent);
+}
+.bsc-book-cell[data-category="prophetic"],
+.bsc-book-cell[data-category="revelation"] {
+  border-left-color: color-mix(in srgb, var(--interactive-accent) 32%, transparent);
+}
+
+.bsc-chapter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  gap: 5px;
+}
+.bsc-chapter-cell {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.bsc-chapter-cell:hover,
+.bsc-chapter-cell.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.bsc-picker-back {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 10px;
+  padding: 4px 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+}
+.bsc-picker-back:hover {
+  color: var(--interactive-accent);
+}
+.bsc-picker-back svg {
+  width: 13px;
+  height: 13px;
+}

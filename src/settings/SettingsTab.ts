@@ -1,0 +1,127 @@
+import { App, PluginSettingTab, Setting } from "obsidian";
+import type BibleStudyCompanionPlugin from "../main";
+import { LANGUAGES } from "../core/languageService";
+import type { LanguageCode } from "../core/languageService";
+import type { OpenLocation } from "../core/settings";
+import { DEFAULT_SETTINGS } from "../core/settings";
+
+export class BibleStudySettingTab extends PluginSettingTab {
+  constructor(
+    app: App,
+    private readonly plugin: BibleStudyCompanionPlugin,
+  ) {
+    super(app, plugin);
+  }
+
+  override display(): void {
+    const { containerEl } = this;
+    containerEl.empty();
+
+    new Setting(containerEl).setName("Bibel").setHeading();
+
+    new Setting(containerEl)
+      .setName("Bibelsprache")
+      .setDesc("Bestimmt die Übersetzung sowie die Parameter der Links zu JW Library und wol.jw.org.")
+      .addDropdown((auswahl) => {
+        for (const [code, config] of Object.entries(LANGUAGES)) {
+          auswahl.addOption(code, `${config.label} (${config.wtSymbol})`);
+        }
+        auswahl.setValue(this.plugin.settings.language).onChange(async (wert) => {
+          this.plugin.settings.language = wert as LanguageCode;
+          await this.plugin.saveSettings();
+        });
+      });
+
+    new Setting(containerEl)
+      .setName("Standard-Öffnungsort")
+      .setDesc("Wo die Bibel-Ansicht aufgeht, wenn sie noch nicht offen ist.")
+      .addDropdown((auswahl) => {
+        auswahl
+          .addOption("right", "Rechte Seitenleiste (empfohlen)")
+          .addOption("tab", "Neuer Haupt-Tab")
+          .addOption("left", "Linke Seitenleiste")
+          .setValue(this.plugin.settings.defaultOpenLocation)
+          .onChange(async (wert) => {
+            this.plugin.settings.defaultOpenLocation = wert as OpenLocation;
+            await this.plugin.saveSettings();
+          });
+      });
+
+    new Setting(containerEl).setName("Ordner und Dateien").setHeading();
+
+    this.pfadFeld(
+      containerEl,
+      "Bibel-Ordnerpfad",
+      "Ordner mit den Kapiteldateien, gegliedert nach Buchordnern.",
+      () => this.plugin.settings.bibleFolder,
+      (wert) => {
+        this.plugin.settings.bibleFolder = wert;
+      },
+      DEFAULT_SETTINGS.bibleFolder,
+    );
+
+    this.pfadFeld(
+      containerEl,
+      "Studiennotizen-Ordnerpfad",
+      "Hier legt das Plugin neue Versnotizen ab.",
+      () => this.plugin.settings.studyNotesFolder,
+      (wert) => {
+        this.plugin.settings.studyNotesFolder = wert;
+      },
+      DEFAULT_SETTINGS.studyNotesFolder,
+    );
+
+    this.pfadFeld(
+      containerEl,
+      "Medien-Indexpfad",
+      "Datei, die Verse mit Bildern, Audio und PDFs verknüpft.",
+      () => this.plugin.settings.mediaIndexPath,
+      (wert) => {
+        this.plugin.settings.mediaIndexPath = wert;
+      },
+      DEFAULT_SETTINGS.mediaIndexPath,
+    );
+
+    new Setting(containerEl).setName("Notizen").setHeading();
+
+    new Setting(containerEl)
+      .setName("Maximale Titellänge einer Versnotiz")
+      .setDesc(
+        "Der Dateiname beginnt immer mit der Bibelstelle; der Titelteil dahinter wird an " +
+          "der Wortgrenze gekürzt. Zwischen 10 und 200 Zeichen.",
+      )
+      .addSlider((regler) =>
+        regler
+          .setLimits(10, 200, 5)
+          .setValue(this.plugin.settings.noteTitleMaxLength)
+          .setDynamicTooltip()
+          .onChange(async (wert) => {
+            this.plugin.settings.noteTitleMaxLength = wert;
+            await this.plugin.saveSettings();
+          }),
+      );
+  }
+
+  /** Textfeld für einen Pfad, das beim Leeren auf die Vorgabe zurückfällt. */
+  private pfadFeld(
+    container: HTMLElement,
+    name: string,
+    beschreibung: string,
+    lesen: () => string,
+    schreiben: (wert: string) => void,
+    vorgabe: string,
+  ): void {
+    new Setting(container)
+      .setName(name)
+      .setDesc(beschreibung)
+      .addText((feld) =>
+        feld
+          .setPlaceholder(vorgabe)
+          .setValue(lesen())
+          .onChange(async (wert) => {
+            schreiben(wert.trim() === "" ? vorgabe : wert);
+            await this.plugin.saveSettings();
+          }),
+      );
+  }
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 /**
@@ -8,64 +8,108 @@ import { createRequire } from "node:module";
  * Obsidian lädt `main.js` als CommonJS und erwartet einen Default-Export, der
  * von `Plugin` erbt. Diese Bedingungen sieht man dem TypeScript nicht an — sie
  * entstehen erst beim Bündeln und können durch eine Änderung an
- * esbuild.config.mjs oder package.json still brechen.
+ * esbuild.config.mjs oder package.json still brechen. Genau das ist in Phase 0
+ * passiert: mit `"type": "module"` hielt Node die CJS-Ausgabe für ein
+ * ES-Modul, und `require` gab es dort nicht.
  *
- * Genau das ist in Phase 0 passiert: mit `"type": "module"` in der
- * package.json hielt Node die CJS-Ausgabe für ein ES-Modul und `require`
- * existierte nicht mehr.
+ * Der Ersatz für `obsidian` liefert echte Basisklassen für alles, wovon geerbt
+ * wird, und für jeden weiteren Namen eine Attrappe. Dadurch muss der Test beim
+ * Hinzufügen einer API nicht nachgezogen werden — er hält aber fest, welche
+ * Namen das Bundle tatsächlich braucht.
  *
- * Der Test überspringt sich, wenn noch nichts gebaut wurde (main.js ist
- * bewusst nicht eingecheckt).
+ * Überspringt sich, wenn noch nichts gebaut wurde (main.js ist nicht eingecheckt).
  */
 
 const gebaut = existsSync("main.js");
 
-describe.skipIf(!gebaut)("Gebautes Bundle", () => {
-  /** Lädt main.js mit einem gefälschten obsidian-Modul, wie Obsidian es tut. */
-  function ladeBundle() {
-    const require = createRequire(import.meta.url);
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const Module = require("node:module") as {
-      _load: (req: string, ...rest: unknown[]) => unknown;
-    };
-
-    class Plugin {
-      app: unknown;
-      manifest: unknown;
-      constructor(app: unknown, manifest: unknown) {
-        this.app = app;
-        this.manifest = manifest;
-      }
-    }
-
-    const original = Module._load;
-    Module._load = function (req: string, ...rest: unknown[]) {
-      if (req === "obsidian") return { Plugin };
-      return original.call(this, req, ...rest);
-    };
-
-    try {
-      delete require.cache[require.resolve("../../main.js")];
-      const modul = require("../../main.js") as Record<string, unknown>;
-      return { Plugin, exportiert: (modul.default ?? modul) as new (...a: unknown[]) => unknown };
-    } finally {
-      Module._load = original;
-    }
+class Plugin {
+  app: unknown;
+  manifest: unknown;
+  constructor(app: unknown, manifest: unknown) {
+    this.app = app;
+    this.manifest = manifest;
   }
+  addRibbonIcon() {
+    return { addEventListener() {} };
+  }
+  addCommand() {}
+  addSettingTab() {}
+  registerView() {}
+  registerEvent() {}
+  async loadData() {
+    return null;
+  }
+  async saveData() {}
+}
 
+class ItemView {
+  constructor(public leaf: unknown) {}
+}
+class Modal {
+  constructor(public app: unknown) {}
+}
+class PluginSettingTab {
+  constructor(
+    public app: unknown,
+    public plugin: unknown,
+  ) {}
+}
+
+function ladeBundle() {
+  const require = createRequire(import.meta.url);
+  const Module = require("node:module") as {
+    _load: (req: string, ...rest: unknown[]) => unknown;
+  };
+
+  const angefragt = new Set<string>();
+  const bekannt: Record<string, unknown> = { Plugin, ItemView, Modal, PluginSettingTab };
+
+  const obsidianErsatz = new Proxy(
+    {},
+    {
+      get(_ziel, name: string | symbol) {
+        if (typeof name !== "string") return undefined;
+        angefragt.add(name);
+        if (name in bekannt) return bekannt[name];
+        // Alles Übrige darf Klasse und Funktion zugleich sein.
+        return class Attrappe {};
+      },
+      has() {
+        return true;
+      },
+    },
+  );
+
+  const original = Module._load;
+  Module._load = function (req: string, ...rest: unknown[]) {
+    if (req === "obsidian") return obsidianErsatz;
+    return original.call(this, req, ...rest);
+  };
+
+  try {
+    delete require.cache[require.resolve("../../main.js")];
+    const modul = require("../../main.js") as Record<string, unknown>;
+    const exportiert = (modul.default ?? modul) as new (...a: unknown[]) => unknown;
+    return { exportiert, angefragt };
+  } finally {
+    Module._load = original;
+  }
+}
+
+describe.skipIf(!gebaut)("Gebautes Bundle", () => {
   it("lässt sich als CommonJS laden", () => {
     expect(() => ladeBundle()).not.toThrow();
   });
 
   it("exportiert eine Klasse, die von Plugin erbt", () => {
-    const { Plugin, exportiert } = ladeBundle();
+    const { exportiert } = ladeBundle();
     expect(typeof exportiert).toBe("function");
     expect(Object.getPrototypeOf(exportiert)).toBe(Plugin);
   });
 
   it("lädt und entlädt ohne Fehler", async () => {
     const { exportiert } = ladeBundle();
-    const instanz = new exportiert({}, {}) as {
+    const instanz = new exportiert({ workspace: { on: () => ({}) } }, {}) as {
       onload: () => Promise<void>;
       onunload: () => void;
     };
@@ -73,10 +117,34 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
     expect(() => instanz.onunload()).not.toThrow();
   });
 
-  it("bündelt obsidian nicht mit ein", async () => {
-    const { readFileSync } = await import("node:fs");
+  it("bündelt obsidian nicht mit ein", () => {
+    expect(readFileSync("main.js", "utf8")).toContain('require("obsidian")');
+  });
+
+  it("bündelt die eigene Fachlogik mit ein", () => {
+    // Ohne die Bücherdaten wäre der Kern nicht verdrahtet.
     const inhalt = readFileSync("main.js", "utf8");
-    // Obsidian stellt das Modul zur Laufzeit bereit; es muss ein require bleiben.
-    expect(inhalt).toContain('require("obsidian")');
+    expect(inhalt).toContain("Offenbarung");
+    expect(inhalt).toContain("bible-reader-view");
+  });
+
+  it("kommt mit den erwarteten Obsidian-Namen aus", () => {
+    const { angefragt } = ladeBundle();
+    const erlaubt = new Set([
+      "Plugin",
+      "ItemView",
+      "Modal",
+      "PluginSettingTab",
+      "Setting",
+      "Menu",
+      "Notice",
+      "TFile",
+      "WorkspaceLeaf",
+      "setIcon",
+      "__esModule",
+      "default",
+    ]);
+    const unerwartet = [...angefragt].filter((n) => !erlaubt.has(n));
+    expect(unerwartet, "Neue Obsidian-API in Gebrauch — Liste ergänzen").toEqual([]);
   });
 });
