@@ -36,6 +36,7 @@ class Plugin {
   addSettingTab() {}
   registerView() {}
   registerEvent() {}
+  registerMarkdownPostProcessor() {}
   async loadData() {
     return null;
   }
@@ -192,6 +193,7 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
       "Modal",
       "PluginSettingTab",
       "FuzzySuggestModal",
+      "MarkdownRenderChild",
       "Setting",
       "Menu",
       "Notice",

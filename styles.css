@@ -1074,3 +1074,123 @@
   color: var(--text-faint);
   font-size: 0.8em;
 }
+
+/* ============================================================
+   Scripture-Karten für Versbereiche
+   ============================================================ */
+
+/*
+ * Obsidians eigene Einbettungshülle wird stumm geschaltet, nicht entfernt.
+ * Die Klasse bleibt erhalten, damit Themes und Obsidian selbst weiterhin
+ * damit rechnen können; sichtbar ist nur unsere Karte.
+ */
+.internal-embed.bsc-embed-host {
+  display: block;
+  border: none;
+  background: none;
+}
+.internal-embed.bsc-embed-host > :not(.jw-scripture-embed) {
+  display: none !important;
+}
+.internal-embed.bsc-embed-host .markdown-embed-title,
+.internal-embed.bsc-embed-host .markdown-embed-link {
+  display: none !important;
+}
+
+.jw-scripture-embed {
+  margin: 0 0 4px;
+  padding: 6px 12px 7px;
+  border-left: 3.5px solid var(--interactive-accent);
+  border-radius: 0 6px 6px 0;
+  background: var(--background-secondary-alt, var(--background-secondary));
+}
+.jw-scripture-embed.is-missing {
+  border-left-color: var(--text-error, var(--bsc-hl-rot));
+}
+
+.jw-embed-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 3px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.jw-embed-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--interactive-accent);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-bold);
+  text-decoration: none;
+  cursor: pointer;
+}
+.jw-embed-title:hover {
+  text-decoration: underline;
+}
+.jw-embed-title svg {
+  width: 12px;
+  height: 12px;
+}
+
+.jw-embed-links {
+  display: flex;
+  gap: 5px;
+  margin-left: auto;
+}
+.jw-embed-jwl-link,
+.jw-embed-wol-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  color: var(--text-faint);
+  font-size: 0.72em;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.jw-embed-jwl-link:hover,
+.jw-embed-wol-link:hover {
+  border-color: var(--interactive-accent);
+  color: var(--interactive-accent);
+  text-decoration: none;
+}
+.jw-embed-jwl-link svg,
+.jw-embed-wol-link svg {
+  width: 10px;
+  height: 10px;
+}
+.jw-embed-ext {
+  display: flex;
+  opacity: 0.7;
+}
+
+.jw-embed-body {
+  padding-top: 4px;
+  font-family: var(--font-text);
+  font-size: var(--font-text-size);
+  line-height: var(--line-height-normal);
+}
+
+/* Versnummern als kleine, hochgestellte Akzente. */
+.jw-embed-vnum {
+  margin-right: 2px;
+  color: var(--interactive-accent);
+  font-family: var(--font-interface);
+  font-size: 0.75em;
+  font-weight: 700;
+  vertical-align: super;
+}
+
+.jw-embed-empty {
+  color: var(--text-faint);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
+  font-style: italic;
+}

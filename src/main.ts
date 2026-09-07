@@ -9,6 +9,7 @@ import { BibleReaderView, BIBLE_VIEW_TYPE } from "./views/BibleReaderView";
 import { BibleStudySettingTab } from "./settings/SettingsTab";
 import { VaultVerseIndexer } from "./indexers/VaultVerseIndexer";
 import { MediaIndexManager } from "./indexers/MediaIndexManager";
+import { createTransclusionProcessor } from "./render/TransclusionProcessor";
 
 /**
  * Bible Study Companion
@@ -111,6 +112,15 @@ export default class BibleStudyCompanionPlugin extends Plugin {
             .onClick(() => void this.zeigeStelle(position.book, position.chapter, null)),
         );
       }),
+    );
+
+    // Versbereiche in Einbettungen rendert Obsidian nicht selbst.
+    this.registerMarkdownPostProcessor(
+      createTransclusionProcessor(
+        this.app,
+        () => this.settings,
+        (vm) => void this.zeigeStelle(vm.ref.book, vm.ref.chapter, vm.ref.startVerse),
+      ),
     );
 
     this.addSettingTab(new BibleStudySettingTab(this.app, this));
