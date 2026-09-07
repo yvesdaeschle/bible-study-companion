@@ -5,6 +5,8 @@ import { BIBLE_BOOKS } from "../data/bibleBooks";
 import { chapterPath, pathVariants } from "./pathResolver";
 import { parseChapter, lastVerseNumber } from "./chapterParser";
 import { plain } from "./highlightCodec";
+import { applyHighlight, removeHighlight, replaceVerseText } from "./highlightOps";
+import { HIGHLIGHT_COLORS } from "./types";
 
 /**
  * Prüft die Annahmen des Kerns gegen den echten Vault.
@@ -125,5 +127,68 @@ describe.skipIf(!vorhanden)("Kapitelparser gegen echte Dateien", () => {
       }
     }
     expect(leer.slice(0, 20), `${leer.length} Kapitel ohne erkannten Vers`).toEqual([]);
+  });
+});
+
+describe.skipIf(!vorhanden)("Markierungen gegen echte Verse", () => {
+  it("stellt jeden Vers von 1. Mose 49 zeichengenau wieder her", () => {
+    // Der gefährlichste Weg des Plugins, gegen echten Text geprüft:
+    // markieren, wieder entfernen, Original muss zurückkommen.
+    const inhalt = leseVaultDatei(chapterPath(BIBLE_BOOKS[0], 49))!;
+    const kapitel = parseChapter(inhalt);
+    const fehler: string[] = [];
+
+    for (const vers of kapitel.verses) {
+      const woerter = vers.text.split(" ");
+      if (woerter.length < 3) continue;
+      const ausschnitt = woerter.slice(1, 3).join(" ");
+      const von = vers.text.indexOf(ausschnitt);
+
+      const gesetzt = applyHighlight(vers.text, von, von + ausschnitt.length, "rot");
+      if (!gesetzt.ok) {
+        fehler.push(`V${vers.number}: ${gesetzt.reason}`);
+        continue;
+      }
+      const zurueck = removeHighlight(gesetzt.markdown, 0);
+      if (!zurueck.ok || zurueck.markdown !== vers.text) {
+        fehler.push(`V${vers.number}: nicht wiederhergestellt`);
+      }
+    }
+
+    expect(kapitel.verses.length).toBe(33);
+    expect(fehler).toEqual([]);
+  });
+
+  it("lässt beim Schreiben in die Kapiteldatei alles Übrige unberührt", () => {
+    const inhalt = leseVaultDatei(chapterPath(BIBLE_BOOKS[0], 49))!;
+    const kapitel = parseChapter(inhalt);
+    const vers = kapitel.byNumber.get(14)!;
+
+    const gesetzt = applyHighlight(vers.text, 13, 41, "rot");
+    expect(gesetzt.ok).toBe(true);
+    if (!gesetzt.ok) return;
+
+    const neu = replaceVerseText(inhalt, vers.textStart, vers.textEnd, gesetzt.markdown);
+
+    // Alles vor und nach dem Vers ist identisch geblieben.
+    expect(neu.slice(0, vers.textStart)).toBe(inhalt.slice(0, vers.textStart));
+    expect(neu.slice(vers.textStart + gesetzt.markdown.length)).toBe(inhalt.slice(vers.textEnd));
+
+    // Und die Datei bleibt lesbar: gleiche Verse, gleicher Klartext.
+    const wieder = parseChapter(neu);
+    expect(wieder.verses.map((v) => v.number)).toEqual(kapitel.verses.map((v) => v.number));
+    expect(plain(wieder.byNumber.get(14)!.text)).toBe(vers.text);
+  });
+
+  it("überlebt alle sechs Farben auf echtem Text", () => {
+    const inhalt = leseVaultDatei(chapterPath(BIBLE_BOOKS[39], 24))!;
+    const vers = parseChapter(inhalt).byNumber.get(14)!;
+    for (const farbe of HIGHLIGHT_COLORS) {
+      const gesetzt = applyHighlight(vers.text, 0, 10, farbe);
+      expect(gesetzt.ok, farbe).toBe(true);
+      if (!gesetzt.ok) continue;
+      const zurueck = removeHighlight(gesetzt.markdown, 0);
+      expect(zurueck.ok && zurueck.markdown, farbe).toBe(vers.text);
+    }
   });
 });

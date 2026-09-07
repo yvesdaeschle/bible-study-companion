@@ -51,14 +51,16 @@ describe("Markierungen im Anzeigemodell", () => {
 
   it("zerlegt einen Vers in unmarkierte und markierte Stücke", () => {
     expect(vers(14).segments).toEqual([
-      { text: "Ịssachar ist " },
-      { text: "ein Esel mit starken Knochen", color: "rot" },
-      { text: ", der sich hinlegt." },
+      { text: "Ịssachar ist ", plainStart: 0, plainEnd: 13, highlightIndex: -1 },
+      { text: "ein Esel mit starken Knochen", color: "rot", plainStart: 13, plainEnd: 41, highlightIndex: 0 },
+      { text: ", der sich hinlegt.", plainStart: 41, plainEnd: 60, highlightIndex: -1 },
     ]);
   });
 
   it("gibt unmarkierten Segmenten keine Farbe", () => {
-    expect(vers(13).segments).toEqual([{ text: "Sẹbulon wird am Meeresufer wohnen." }]);
+    expect(vers(13).segments).toEqual([
+      { text: "Sẹbulon wird am Meeresufer wohnen.", plainStart: 0, plainEnd: 34, highlightIndex: -1 },
+    ]);
   });
 
   it("behält mehrere Markierungen mit eigenen Farben", () => {
@@ -126,5 +128,36 @@ describe("Randfälle", () => {
   it("verträgt eine Datei ganz ohne Verse", () => {
     const vm = buildChapterViewModel(buch(1), 1, "# Überschrift\n\nNur Fliesstext.\n");
     expect(vm.verses).toEqual([]);
+  });
+});
+
+describe("Positionen der Segmente", () => {
+  const vm = buildChapterViewModel(buch(1), 49, KAPITEL);
+
+  it("schliessen lückenlos aneinander an", () => {
+    for (const v of vm.verses) {
+      let erwartet = 0;
+      for (const s of v.segments) {
+        expect(s.plainStart).toBe(erwartet);
+        expect(s.plainEnd - s.plainStart).toBe(s.text.length);
+        erwartet = s.plainEnd;
+      }
+      expect(erwartet).toBe(v.plainText.length);
+    }
+  });
+
+  it("zeigen im Klartext auf denselben Wortlaut", () => {
+    for (const v of vm.verses) {
+      for (const s of v.segments) {
+        expect(v.plainText.slice(s.plainStart, s.plainEnd)).toBe(s.text);
+      }
+    }
+  });
+
+  it("nummerieren die Markierungen fortlaufend ab null", () => {
+    const v15 = vm.verses.find((v) => v.number === 15)!;
+    const indizes = v15.segments.filter((s) => s.color).map((s) => s.highlightIndex);
+    expect(indizes).toEqual([0, 1]);
+    expect(v15.segments.filter((s) => !s.color).every((s) => s.highlightIndex === -1)).toBe(true);
   });
 });

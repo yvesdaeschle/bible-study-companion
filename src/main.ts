@@ -3,6 +3,7 @@ import type { BibleBook } from "./core/types";
 import { BIBLE_BOOKS } from "./data/bibleBooks";
 import { mergeSettings, type BibleStudySettings, type OpenLocation } from "./core/settings";
 import { isInsideBibleFolder, normalizePath } from "./core/pathResolver";
+import { scanChapter, mergeStats, formatStats } from "./core/highlightScan";
 import { parseReference } from "./core/referenceParser";
 import { BibleReaderView, BIBLE_VIEW_TYPE } from "./views/BibleReaderView";
 import { BibleStudySettingTab } from "./settings/SettingsTab";
@@ -66,6 +67,12 @@ export default class BibleStudyCompanionPlugin extends Plugin {
       },
     });
 
+    this.addCommand({
+      id: "scan-highlights",
+      name: "Markierungen im Bibelordner zählen",
+      callback: () => void this.zaehleMarkierungen(),
+    });
+
     // Rechtsklick auf eine Bibeldatei im Dateibaum.
     this.registerEvent(
       this.app.workspace.on("file-menu", (menue, datei) => {
@@ -126,6 +133,33 @@ export default class BibleStudyCompanionPlugin extends Plugin {
   async zeigeStelle(book: BibleBook, chapter: number, verse: number | null): Promise<void> {
     const ansicht = await this.oeffneBibel();
     await ansicht?.gotoPosition(book, chapter, verse);
+  }
+
+  /**
+   * Zählt alle Markierungen im Bibelordner.
+   *
+   * Derselbe Weg, den eine spätere Formatmigration nehmen wird: alle
+   * Kapiteldateien durchgehen, jeden Vers durch den Codec schicken. Heute
+   * wird nur gezählt, später wird zurückgeschrieben.
+   */
+  private async zaehleMarkierungen(): Promise<void> {
+    const dateien = this.app.vault
+      .getMarkdownFiles()
+      .filter((datei) => isInsideBibleFolder(datei.path, this.settings.bibleFolder));
+
+    if (dateien.length === 0) {
+      new Notice(`Keine Dateien in ${this.settings.bibleFolder} gefunden.`);
+      return;
+    }
+
+    const teile = [];
+    for (const datei of dateien) {
+      teile.push(scanChapter(await this.app.vault.cachedRead(datei)));
+    }
+
+    const gesamt = mergeStats(teile);
+    new Notice(`${dateien.length} Kapiteldateien geprüft\n${formatStats(gesamt)}`, 10000);
+    console.log("Bible Study Companion — Markierungen:", gesamt);
   }
 
   private holeLeaf(ort: OpenLocation): WorkspaceLeaf | null {

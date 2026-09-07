@@ -14,6 +14,12 @@ export interface VerseSegmentVM {
   text: string;
   /** Fehlt bei unmarkiertem Text. */
   color?: HighlightColor;
+  /** Anfang im Klartext des Verses — Grundlage für Auswahl und Markierung. */
+  plainStart: number;
+  /** Ende im Klartext des Verses (ausschliesslich). */
+  plainEnd: number;
+  /** Laufende Nummer unter den Markierungen des Verses, sonst -1. */
+  highlightIndex: number;
 }
 
 export interface VerseVM {
@@ -60,17 +66,29 @@ export function buildChapterViewModel(
 ): ChapterViewModel {
   const geparst = parseChapter(markdown);
 
-  const verses: VerseVM[] = geparst.verses.map((vers) => ({
-    number: vers.number,
-    segments: parseHighlights(vers.text).map((segment) =>
-      segment.color === undefined
-        ? { text: segment.text }
-        : { text: segment.text, color: segment.color },
-    ),
-    plainText: plain(vers.text),
-    textStart: vers.textStart,
-    textEnd: vers.textEnd,
-  }));
+  const verses: VerseVM[] = geparst.verses.map((vers) => {
+    let position = 0;
+    let markierungen = 0;
+    const segments: VerseSegmentVM[] = parseHighlights(vers.text).map((segment) => {
+      const start = position;
+      position += segment.text.length;
+      return {
+        text: segment.text,
+        ...(segment.color === undefined ? {} : { color: segment.color }),
+        plainStart: start,
+        plainEnd: position,
+        highlightIndex: segment.color ? markierungen++ : -1,
+      };
+    });
+
+    return {
+      number: vers.number,
+      segments,
+      plainText: plain(vers.text),
+      textStart: vers.textStart,
+      textEnd: vers.textEnd,
+    };
+  });
 
   return {
     book,
