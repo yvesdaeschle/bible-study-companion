@@ -19,6 +19,35 @@ export interface Snippet {
 
 export const DEFAULT_SNIPPET_LENGTH = 260;
 
+/*
+ * Absatzgrenzen, in beiden Zeilenende-Schreibweisen.
+ *
+ * Eine Suche nach `\n\n` allein greift in einer Datei mit CRLF nie: dort
+ * steht zwischen zwei Absätzen `\r\n\r\n`, und darin kommt `\n\n` nicht
+ * vor. Der Auszug umfasste dann die ganze Datei und wurde stumpf um die
+ * Fundstelle herum beschnitten — quer über Absatzgrenzen hinweg.
+ *
+ * Die beiden Muster können sich nicht überlappen, deshalb genügt es, beide zu
+ * suchen und den näheren zu nehmen.
+ */
+
+/** Anfang des Absatzes, in dem `offset` liegt. */
+function absatzAnfang(text: string, offset: number): number {
+  const lf = text.lastIndexOf("\n\n", offset);
+  const crlf = text.lastIndexOf("\r\n\r\n", offset);
+  return Math.max(lf < 0 ? 0 : lf + 2, crlf < 0 ? 0 : crlf + 4);
+}
+
+/** Ende des Absatzes, in dem `offset` liegt — sonst das Dateiende. */
+function absatzEnde(text: string, offset: number): number {
+  const lf = text.indexOf("\n\n", offset);
+  const crlf = text.indexOf("\r\n\r\n", offset);
+  if (lf < 0 && crlf < 0) return text.length;
+  if (lf < 0) return crlf;
+  if (crlf < 0) return lf;
+  return Math.min(lf, crlf);
+}
+
 /** Länge des YAML-Frontmatters am Dateianfang, sonst 0. */
 export function frontmatterLength(text: string): number {
   if (!text.startsWith("---")) return 0;
@@ -53,12 +82,10 @@ export function extractSnippet(
   const inDerFrontmatter = offset < beginnDesInhalts;
 
   // Absatzgrenzen: Leerzeile davor und danach.
-  let absatzVon = text.lastIndexOf("\n\n", sicherOffset);
-  absatzVon = absatzVon < 0 ? beginnDesInhalts : absatzVon + 2;
+  let absatzVon = absatzAnfang(text, sicherOffset);
   if (absatzVon < beginnDesInhalts) absatzVon = beginnDesInhalts;
 
-  let absatzBis = text.indexOf("\n\n", sicherOffset);
-  if (absatzBis < 0) absatzBis = text.length;
+  const absatzBis = absatzEnde(text, sicherOffset);
 
   let von = absatzVon;
   let bis = absatzBis;

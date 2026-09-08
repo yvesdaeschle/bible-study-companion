@@ -132,3 +132,50 @@ Kein Schimpfwort. Der Esel war das Lasttier schlechthin.
     expect(noteBodyPreview("Nur ein Gedanke.")).toBe("Nur ein Gedanke.");
   });
 });
+
+/**
+ * Notizen mit Windows-Zeilenenden.
+ *
+ * Zwischen zwei Absätzen steht dort `\r\n\r\n`; darin kommt `\n\n` nicht
+ * vor. Die Absatzsuche griff deshalb nie, der Auszug umfasste die ganze Datei
+ * und wurde stumpf um die Fundstelle herum beschnitten — quer über
+ * Absatzgrenzen hinweg.
+ */
+describe("extractSnippet — Windows-Zeilenenden", () => {
+  const CRLF = [
+    "Erster Absatz, der nichts mit der Sache zu tun hat.",
+    "",
+    "Hier steht 1Mo 49:14 mitten im Text.",
+    "",
+    "Dritter Absatz, ebenfalls unbeteiligt.",
+  ].join("\r\n");
+
+  it("schneidet den Absatz um die Fundstelle heraus", () => {
+    const auszug = extractSnippet(CRLF, CRLF.indexOf("1Mo 49:14"), "1Mo 49:14".length);
+
+    expect(auszug.text).toBe("Hier steht 1Mo 49:14 mitten im Text.");
+    expect(auszug.text.slice(auszug.matchStart, auszug.matchEnd)).toBe("1Mo 49:14");
+  });
+
+  it("nimmt weder den Absatz davor noch den danach mit", () => {
+    const auszug = extractSnippet(CRLF, CRLF.indexOf("1Mo 49:14"), "1Mo 49:14".length);
+
+    expect(auszug.text).not.toContain("Erster Absatz");
+    expect(auszug.text).not.toContain("Dritter Absatz");
+  });
+
+  it("überspringt auch hier das Frontmatter", () => {
+    const mitKopf = `---\r\ntags: [x]\r\n---\r\n\r\nSiehe 1Mo 49:14 dazu.`;
+    const auszug = extractSnippet(mitKopf, mitKopf.indexOf("1Mo 49:14"), "1Mo 49:14".length);
+
+    expect(auszug.text).toBe("Siehe 1Mo 49:14 dazu.");
+    expect(auszug.text.slice(auszug.matchStart, auszug.matchEnd)).toBe("1Mo 49:14");
+  });
+
+  it("kommt mit gemischten Zeilenenden zurecht", () => {
+    const gemischt = "Absatz eins.\n\nHier 1Mo 49:14 drin.\r\n\r\nAbsatz drei.";
+    const auszug = extractSnippet(gemischt, gemischt.indexOf("1Mo 49:14"), "1Mo 49:14".length);
+
+    expect(auszug.text).toBe("Hier 1Mo 49:14 drin.");
+  });
+});

@@ -3,6 +3,7 @@ import { StudyPane } from "../views/StudyPane";
 import { BIBLE_BOOKS } from "../data/bibleBooks";
 import { mergeSettings } from "../core/settings";
 import { El } from "./support/fakedom";
+import { TFile } from "obsidian";
 
 /**
  * Nebenläufigkeit der Adapter.
@@ -57,5 +58,159 @@ describe("StudyPane — Nebenläufigkeit", () => {
     console.log("überlappend:", ueberlappend);
 
     expect(ueberlappend).toEqual(einzeln);
+  });
+});
+
+/**
+ * Unter einem offenen Bearbeitungsfeld wird nicht umgebaut.
+ *
+ * Der Indexer meldet sich nach *jeder* Änderung im Vault — eine
+ * Synchronisation im Hintergrund genügt, und die Bibel-Ansicht reicht das an
+ * `refresh()` weiter. Wurde daraufhin neu gezeichnet, entstand die Textarea
+ * neu: der Entwurf überlebte, aber der Cursor sprang ans Ende.
+ */
+describe("StudyPane — offenes Bearbeitungsfeld", () => {
+  function bereich() {
+    const container = new El();
+    const pane = new StudyPane(
+      app,
+      container as any,
+      () => mergeSettings(undefined),
+      indexer,
+      () => "Verstext",
+      () => "Verstext",
+      medien,
+    );
+    return { container, pane };
+  }
+
+  /** Die Textarea im aufgebauten Baum, falls eine dasteht. */
+  function feld(e: El): El | null {
+    if (e.tag === "textarea") return e;
+    for (const kind of e.children) {
+      const treffer = feld(kind);
+      if (treffer) return treffer;
+    }
+    return null;
+  }
+
+  it("baut den Bereich nicht neu, solange bearbeitet wird", async () => {
+    const { container, pane } = bereich();
+    await pane.setVerse(BIBLE_BOOKS[0], 49, 14);
+
+    await (pane as any).beginneBearbeitung(notizDatei, "Alter Inhalt");
+    expect(pane.bearbeitetGerade()).toBe(true);
+    const offenesFeld = feld(container);
+    expect(offenesFeld, "das Feld steht offen").not.toBeNull();
+
+    // Der Indexer meldet sich — irgendeine Datei im Vault hat sich geändert.
+    await pane.refresh();
+
+    expect(feld(container), "dieselbe Textarea, nicht eine neue").toBe(offenesFeld);
+    expect(pane.hatAusstehendenNeuaufbau(), "nachgeholt wird später").toBe(true);
+  });
+
+  it("holt den Neuaufbau nach, sobald das Feld zugeht", async () => {
+    const { container, pane } = bereich();
+    await pane.setVerse(BIBLE_BOOKS[0], 49, 14);
+    await (pane as any).beginneBearbeitung(notizDatei, "Alter Inhalt");
+    await pane.refresh();
+    expect(pane.hatAusstehendenNeuaufbau()).toBe(true);
+
+    await (pane as any).verwirfEntwurf();
+
+    expect(pane.bearbeitetGerade()).toBe(false);
+    expect(pane.hatAusstehendenNeuaufbau(), "nachgeholt").toBe(false);
+    expect(feld(container), "kein Feld mehr").toBeNull();
+  });
+
+  it("zeichnet ohne offenes Feld wie bisher neu", async () => {
+    const { container, pane } = bereich();
+    await pane.setVerse(BIBLE_BOOKS[0], 49, 14);
+    const vorher = container.abschnitte();
+
+    await pane.refresh();
+
+    expect(container.abschnitte()).toEqual(vorher);
+    expect(pane.hatAusstehendenNeuaufbau()).toBe(false);
+  });
+});
+
+/**
+ * Was beim Speichern aus dem Feld in die Datei geht — und was nicht.
+ */
+describe("StudyPane — Speichern", () => {
+  function bereichMitDatei(startInhalt: string) {
+    let inhalt = startInhalt;
+    // Eine echte TFile-Instanz: `sichereEntwurf` prüft mit `instanceof`.
+    const datei: any = Object.assign(new TFile(), {
+      path: notizDatei.path,
+      basename: notizDatei.basename,
+    });
+    const eigenerApp: any = {
+      vault: {
+        cachedRead: async () => inhalt,
+        getAbstractFileByPath: (p: string) => (p === datei.path ? datei : null),
+        process: async (_f: unknown, fn: (d: string) => string) => {
+          inhalt = fn(inhalt);
+          return inhalt;
+        },
+        getResourcePath: () => "",
+      },
+      metadataCache: { getFirstLinkpathDest: () => null },
+    };
+    const container = new El();
+    const pane = new StudyPane(
+      eigenerApp,
+      container as any,
+      () => mergeSettings(undefined),
+      { notesFor: () => [{ file: datei }], mentionsFor: () => [] } as any,
+      () => "Verstext",
+      () => "Verstext",
+      medien,
+    );
+    return { pane, datei, inhalt: () => inhalt };
+  }
+
+  const meldungen = () => ((globalThis as any).__notices ?? []) as string[];
+
+  it("schreibt eine geänderte Notiz", async () => {
+    const v = bereichMitDatei("---\nverse: x\n---\n\nAlt.");
+    (globalThis as any).__notices = [];
+    await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
+    await (v.pane as any).beginneBearbeitung(v.datei, "---\nverse: x\n---\n\nAlt.");
+    (v.pane as any).entwurf = "---\nverse: x\n---\n\nNeu.";
+    await (v.pane as any).speichereEntwurf();
+
+    expect(v.inhalt()).toContain("Neu.");
+    expect(v.pane.bearbeitetGerade()).toBe(false);
+  });
+
+  it("verwirft einen geleerten Entwurf nicht stillschweigend", async () => {
+    const v = bereichMitDatei("---\nverse: x\n---\n\nWichtiger Gedanke.");
+    await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
+    await (v.pane as any).beginneBearbeitung(v.datei, "---\nverse: x\n---\n\nWichtiger Gedanke.");
+    (globalThis as any).__notices = [];
+    (v.pane as any).entwurf = "   ";
+    await (v.pane as any).speichereEntwurf();
+
+    expect(v.inhalt(), "die Datei bleibt, wie sie war").toContain("Wichtiger Gedanke.");
+    expect(meldungen().join(" "), "und es wird gesagt").toContain("nicht geleert");
+    expect(v.pane.bearbeitetGerade(), "das Feld bleibt offen").toBe(true);
+  });
+
+  it("meldet einen Konflikt, statt die fremde Änderung zu überschreiben", async () => {
+    const v = bereichMitDatei("---\nverse: x\n---\n\nAlt.");
+    await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
+    await (v.pane as any).beginneBearbeitung(v.datei, "---\nverse: x\n---\n\nAlt.");
+    // Ein zweiter Tab oder die Synchronisation schreibt dazwischen.
+    await (v as any).pane.app.vault.process(v.datei, () => "---\nverse: x\n---\n\nVON AUSSEN.");
+    (globalThis as any).__notices = [];
+    (v.pane as any).entwurf = "---\nverse: x\n---\n\nMeins.";
+    await (v.pane as any).speichereEntwurf();
+
+    expect(v.inhalt()).toContain("VON AUSSEN.");
+    expect(meldungen().join(" ")).toContain("anderswo geändert");
+    expect(v.pane.bearbeitetGerade(), "der Entwurf bleibt stehen").toBe(true);
   });
 });

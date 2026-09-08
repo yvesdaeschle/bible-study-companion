@@ -49,6 +49,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     // vorher liefert getMarkdownFiles() nur einen Teil.
     this.app.workspace.onLayoutReady(() => {
       this.zuletztIndiziert = this.indexRelevanteEinstellungen();
+      this.zuletztGezeichnet = this.ansichtsRelevanteEinstellungen();
       void this.indexer.buildAll();
       void this.medien.reload();
     });
@@ -56,7 +57,15 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     const ribbon = this.addRibbonIcon("book-open", "Bibel öffnen", () => {
       void this.oeffneBibel();
     });
-    // Rechtsklick bietet die Öffnungsorte an, ohne den Umweg über Einstellungen.
+    /*
+     * Rechtsklick bietet die Öffnungsorte an, ohne den Umweg über die
+     * Einstellungen — und die Stellensuche.
+     *
+     * Bewusst ein einziges Ribbon-Symbol: die Richtlinien des Community-Stores
+     * bitten darum, und eine zweite Schaltfläche für etwas, das ohnehin als
+     * Befehl und über ein selbstvergebenes Kürzel erreichbar ist, kostet mehr
+     * Platz in der Leiste, als sie einbringt.
+     */
     ribbon.addEventListener("contextmenu", (ereignis) => {
       ereignis.preventDefault();
       const menue = new Menu();
@@ -68,15 +77,20 @@ export default class BibleStudyCompanionPlugin extends Plugin {
       for (const [ort, beschriftung, symbol] of eintraege) {
         menue.addItem((eintrag) =>
           eintrag
-            .setTitle(beschriftung)
+            .setTitle(`Bibel öffnen: ${beschriftung}`)
             .setIcon(symbol)
             .onClick(() => void this.oeffneBibel(ort)),
         );
       }
+      menue.addSeparator();
+      menue.addItem((eintrag) =>
+        eintrag
+          .setTitle("Bibelstelle suchen / einfügen")
+          .setIcon("search")
+          .onClick(() => this.oeffneQuickInsert()),
+      );
       menue.showAtMouseEvent(ereignis);
     });
-
-    this.addRibbonIcon("zap", "Bibelstelle suchen / einfügen", () => this.oeffneQuickInsert());
 
     this.addCommand({
       id: "open-bible",
@@ -161,35 +175,53 @@ export default class BibleStudyCompanionPlugin extends Plugin {
   }
 
   /**
-   * Merkt sich, welche Einstellungen zuletzt einen Neuaufbau ausgelöst haben.
+   * Merkt sich, worauf Index und Ansichten zuletzt eingestellt waren.
    *
    * Das Einstellungsfeld speichert bei jedem Tastenanschlag. Ohne diesen
    * Vergleich liefe beim Tippen eines Ordnerpfades für jedes einzelne Zeichen
-   * ein vollständiger Durchlauf über den Vault.
+   * ein vollständiger Durchlauf über den Vault — und, was lange übersehen
+   * wurde, für jedes Zeichen auch ein vollständiges Neuzeichnen jeder offenen
+   * Bibel-Ansicht: Datei lesen, Kapitel aufbauen, gegen einen Pfad, den es
+   * nach drei Buchstaben noch gar nicht gibt.
    */
   private zuletztIndiziert = "";
+  private zuletztGezeichnet = "";
 
   async saveSettings(): Promise<void> {
     await this.saveData(this.settings);
-
-    // Geänderte Pfade oder Sprache sollen sofort sichtbar werden — aber die
-    // Leseposition darf dabei nicht verloren gehen.
-    for (const leaf of this.app.workspace.getLeavesOfType(BIBLE_VIEW_TYPE)) {
-      if (leaf.view instanceof BibleReaderView) void leaf.view.refresh();
-    }
-
-    const massgeblich = this.indexRelevanteEinstellungen();
-
-    if (massgeblich === this.zuletztIndiziert) return;
-    this.zuletztIndiziert = massgeblich;
 
     // Erst kurz abwarten: beim Tippen folgt gleich der nächste Anschlag.
     if (this.neuaufbau !== null) window.clearTimeout(this.neuaufbau);
     this.neuaufbau = window.setTimeout(() => {
       this.neuaufbau = null;
+      this.ziehenNach();
+    }, 400);
+  }
+
+  /**
+   * Zieht nach, was sich seit dem letzten Mal wirklich geändert hat.
+   *
+   * Zwei getrennte Vergleiche: die Ansicht hängt an anderen Feldern als der
+   * Index, und ein Durchlauf über den ganzen Vault ist um Grössenordnungen
+   * teurer als ein Neuzeichnen.
+   */
+  private ziehenNach(): void {
+    const fuerAnsicht = this.ansichtsRelevanteEinstellungen();
+    if (fuerAnsicht !== this.zuletztGezeichnet) {
+      this.zuletztGezeichnet = fuerAnsicht;
+      // Die Leseposition darf dabei nicht verloren gehen — dafür sorgt die
+      // Ansicht selbst.
+      for (const leaf of this.app.workspace.getLeavesOfType(BIBLE_VIEW_TYPE)) {
+        if (leaf.view instanceof BibleReaderView) void leaf.view.refresh();
+      }
+    }
+
+    const fuerIndex = this.indexRelevanteEinstellungen();
+    if (fuerIndex !== this.zuletztIndiziert) {
+      this.zuletztIndiziert = fuerIndex;
       void this.indexer.buildAll();
       void this.medien.reload();
-    }, 800);
+    }
   }
 
   private neuaufbau: number | null = null;
@@ -202,6 +234,11 @@ export default class BibleStudyCompanionPlugin extends Plugin {
       this.settings.mediaIndexPath,
       this.settings.excludedFolders.join("\u0001"),
     ].join("\u0000");
+  }
+
+  /** Alles, dessen Änderung die Bibel-Ansicht neu zeichnen muss. */
+  private ansichtsRelevanteEinstellungen(): string {
+    return [this.settings.bibleFolder, this.settings.language].join("\u0000");
   }
 
   /** Öffnet die Bibel-Ansicht und rückt sie in den Vordergrund. */

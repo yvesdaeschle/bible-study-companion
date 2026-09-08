@@ -71,17 +71,60 @@ function getBuchMuster(): string {
  */
 const MEHRDEUTIG = new Set(["am", "da", "hi", "mi", "na", "mal", "ob", "job"]);
 
+/**
+ * Der fertig übersetzte Fliesstext-Ausdruck.
+ *
+ * Die Alternative umfasst rund vierhundert Bezeichnungen; sie bei jedem
+ * Dokument neu zu übersetzen kostete über einen ganzen Vault spürbar Zeit.
+ * Der Ausdruck trägt `g` und damit `lastIndex` — er wird vor jedem Gebrauch
+ * zurückgesetzt, und da nichts hier `await` benutzt, kann sich kein zweiter
+ * Durchlauf dazwischenschieben.
+ */
+let plainMuster: RegExp | null = null;
+function getPlainMuster(): RegExp {
+  if (!plainMuster) {
+    plainMuster = new RegExp(
+      `(?<![\\w\\]])(${getBuchMuster()})[ \\t]*(\\d{1,3})[ \\t]*([:,])[ \\t]*(\\d{1,3})(?:[ \\t]*[-–—][ \\t]*(\\d{1,3}))?`,
+      "gi",
+    );
+  }
+  plainMuster.lastIndex = 0;
+  return plainMuster;
+}
+
 /** Nur für Tests: erzwingt den Neuaufbau nach Änderungen an den Daten. */
 export function resetMentionPatterns(): void {
   buchMuster = null;
+  plainMuster = null;
 }
 
-function zeileVon(text: string, offset: number): number {
-  let zeile = 1;
-  for (let i = 0; i < offset && i < text.length; i++) {
-    if (text[i] === "\n") zeile++;
+/**
+ * Zeichenposition jeder Zeile, einmal je Dokument.
+ *
+ * Vorher zählte jede Fundstelle die Zeilenumbrüche von vorn — was bei vielen
+ * Stellen in einer Datei quadratisch wird. Gemessen an einer erfundenen, aber
+ * nicht unmöglichen Datei: 1000 Fundstellen 50 ms, 2000 172 ms, 4000 842 ms,
+ * 8000 2757 ms. Da `indiziereIn` innerhalb einer Datei nicht nachgibt, stand
+ * die Oberfläche so lange still — und nach jedem Speichern erneut.
+ */
+function zeilenAnfaenge(text: string): number[] {
+  const anfaenge = [0];
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "\n") anfaenge.push(i + 1);
   }
-  return zeile;
+  return anfaenge;
+}
+
+/** Zeilennummer (ab 1) zu einer Zeichenposition. */
+function zeileVon(anfaenge: number[], offset: number): number {
+  let links = 0;
+  let rechts = anfaenge.length - 1;
+  while (links < rechts) {
+    const mitte = (links + rechts + 1) >> 1;
+    if (anfaenge[mitte] <= offset) links = mitte;
+    else rechts = mitte - 1;
+  }
+  return links + 1;
 }
 
 export interface FindMentionsOptions {
@@ -115,6 +158,7 @@ export function findMentions(text: string, optionen: FindMentionsOptions = {}): 
   const treffer: Mention[] = [];
   const belegt: [number, number][] = [];
   const koerperAb = optionen.skipFrontmatter ? frontmatterLength(text) : 0;
+  const anfaenge = zeilenAnfaenge(text);
 
   // 1) Wiki-Links. Ziel und Anker werden zusammengesetzt gelesen.
   const wikiMuster = /\[\[([^\]|#\n]+?)(?:#([^\]|\n]+?))?(?:\|[^\]\n]*?)?\]\]/g;
@@ -132,7 +176,7 @@ export function findMentions(text: string, optionen: FindMentionsOptions = {}): 
       startVerse: stelle.startVerse,
       endVerse: stelle.endVerse ?? stelle.startVerse,
       matchText: m[0],
-      line: zeileVon(text, m.index),
+      line: zeileVon(anfaenge, m.index),
       offset: m.index,
       form: "wikilink",
     });
@@ -155,12 +199,17 @@ export function findMentions(text: string, optionen: FindMentionsOptions = {}): 
    * 40:8-12 — vier Verse, die niemand erwähnt hat, mit Abzeichen und Karte.
    * Eine Bibelstelle steht immer in einer Zeile.
    */
-  const plainMuster = new RegExp(
-    `(?<![\\w\\]])(${getBuchMuster()})[ \\t]*(\\d{1,3})[ \\t]*([:,])[ \\t]*(\\d{1,3})(?:[ \\t]*[-–—][ \\t]*(\\d{1,3}))?`,
-    "gi",
-  );
-  while ((m = plainMuster.exec(text)) !== null) {
-    if (belegt.some(([von, bis]) => m!.index >= von && m!.index < bis)) continue;
+  /*
+   * `belegt` ist nach Anfang sortiert (der Ausdruck läuft von links nach
+   * rechts) und überschneidungsfrei, und auch die Fliesstext-Treffer kommen
+   * aufsteigend. Ein mitlaufender Zeiger genügt deshalb; ein `some()` über
+   * alle Wiki-Links war der zweite quadratische Anteil.
+   */
+  const muster = getPlainMuster();
+  let belegtAb = 0;
+  while ((m = muster.exec(text)) !== null) {
+    while (belegtAb < belegt.length && belegt[belegtAb][1] <= m.index) belegtAb++;
+    if (belegtAb < belegt.length && m.index >= belegt[belegtAb][0]) continue;
 
     // Mehrdeutige Kurzformen nur mit Doppelpunkt (siehe MEHRDEUTIG).
     if (m[3] === "," && MEHRDEUTIG.has(m[1].toLowerCase().replace(/[.\s]/g, ""))) continue;
@@ -175,7 +224,7 @@ export function findMentions(text: string, optionen: FindMentionsOptions = {}): 
       startVerse: stelle.startVerse,
       endVerse: stelle.endVerse ?? stelle.startVerse,
       matchText: m[0],
-      line: zeileVon(text, m.index),
+      line: zeileVon(anfaenge, m.index),
       offset: m.index,
       form: "plain",
     });

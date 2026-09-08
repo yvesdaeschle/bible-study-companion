@@ -2,6 +2,7 @@ import { App, Notice, TFile, TFolder, normalizePath as obsidianNormalizePath } f
 import type { ScriptureRef } from "../core/types";
 import type { BibleStudySettings } from "../core/settings";
 import { uniqueNoteFileName, noteTemplate } from "../core/noteNaming";
+import { pathVariants } from "../core/pathResolver";
 import { translationLabel } from "../core/languageService";
 
 /**
@@ -45,7 +46,14 @@ export async function createVerseNote(
   const dateiname = uniqueNoteFileName(
     ref,
     highlight ?? verstext,
-    (name) => app.vault.getAbstractFileByPath(`${ordner}/${name}`) !== null,
+    // Beide Unicode-Schreibweisen prüfen. Unter macOS steht ein Umlaut auf der
+    // Platte zerlegt; ein Vergleich nur in NFC hielt „Sẹbulon …“ für frei,
+    // `vault.create` scheiterte dann an der schon vorhandenen Datei, und die
+    // Notiz entstand gar nicht.
+    (name) =>
+      pathVariants(`${ordner}/${name}`).some(
+        (variante) => app.vault.getAbstractFileByPath(variante) !== null,
+      ),
     einstellungen.noteTitleMaxLength,
   );
 
