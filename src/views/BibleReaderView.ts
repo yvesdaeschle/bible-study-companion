@@ -1,4 +1,4 @@
-import { ItemView, Notice, WorkspaceLeaf, setIcon } from "obsidian";
+import { ItemView, Notice, TFile, WorkspaceLeaf, setIcon } from "obsidian";
 import type { BibleBook, HighlightColor, ScriptureRef } from "../core/types";
 import type { BibleStudySettings } from "../core/settings";
 import { BIBLE_BOOKS } from "../data/bibleBooks";
@@ -9,7 +9,7 @@ import {
   type ChapterViewModel,
   type VerseVM,
 } from "../core/chapterViewModel";
-import { chapterPath } from "../core/pathResolver";
+import { chapterPath, normalizePath } from "../core/pathResolver";
 import { translationLabel, jwLibraryUrl, wolUrl } from "../core/languageService";
 import {
   applyHighlight,
@@ -17,6 +17,8 @@ import {
   recolorHighlight,
   removeHighlight,
   highlightText,
+  countHighlights,
+  type OpResult,
 } from "../core/highlightOps";
 import { readChapter } from "../obsidian/vaultAccess";
 import { changeVerseHighlight } from "../obsidian/highlightWriter";
@@ -27,6 +29,7 @@ import { BookPickerModal } from "./BookPickerModal";
 import { StudyPane } from "./StudyPane";
 import { MediaPickerModal } from "./MediaPickerModal";
 import { showPopover, hidePopover, type PopoverEntry } from "../ui/Popover";
+import { ConfirmModal } from "../ui/ConfirmModal";
 
 export const BIBLE_VIEW_TYPE = "bible-reader-view";
 
@@ -147,7 +150,7 @@ export class BibleReaderView extends ItemView {
 
     // Menü 2 hängt am Loslassen der Maus: erst dann steht die Auswahl fest.
     this.registerDomEvent(this.inhaltEl, "mouseup", () => {
-      window.setTimeout(() => this.pruefeAuswahl(), 0);
+      this.fenster.setTimeout(() => this.pruefeAuswahl(), 0);
     });
 
     // Ändert sich der Index im Hintergrund, ziehen Abzeichen und Karten nach.
@@ -155,6 +158,27 @@ export class BibleReaderView extends ItemView {
       this.aktualisiereAbzeichen();
       void this.studium.refresh();
     });
+
+    /*
+     * Ändert sich die angezeigte Kapiteldatei, wird sie neu gezeichnet.
+     *
+     * Der Indexer taugt dafür nicht: er überspringt den Bibelordner
+     * ausdrücklich. Ohne diesen Zuhörer stand in einer zweiten Bibel-Ansicht
+     * — oder neben einem offenen Editorfenster, oder hinter einer laufenden
+     * Synchronisation — beliebig lange ein veralteter Text, und die
+     * Positionen und Markierungsnummern darin zeigten auf etwas, das es
+     * nicht mehr gab. `applyToVerse` fängt das inzwischen ab; hier wird
+     * dafür gesorgt, dass es gar nicht erst dazu kommt.
+     */
+    this.registerEvent(
+      this.app.vault.on("modify", (datei) => {
+        if (!(datei instanceof TFile)) return;
+        if (!this.istAngezeigteKapiteldatei(datei.path)) return;
+        // Das offene Menü gehört zu Text, den es so nicht mehr gibt.
+        hidePopover();
+        void this.zeichneKapitel({ behaltePosition: true });
+      }),
+    );
 
     // Obsidian ruft onResize erst bei einer echten Grössenänderung. Der
     // Standard-Öffnungsort ist die rechte Seitenleiste — dort ist die Ansicht
@@ -171,6 +195,18 @@ export class BibleReaderView extends ItemView {
     this.abmelden = null;
     await this.studium?.dispose();
     this.contentEl.empty();
+  }
+
+  /**
+   * Das Fenster, in dem diese Ansicht steht.
+   *
+   * Nicht zwangsläufig das Hauptfenster: Obsidian lässt sich in ein eigenes
+   * ausklappen. Auswahl, Zeitgeber und Bildwiederholung gehören dann dorthin
+   * — `window.getSelection()` des Hauptfensters liefert sonst nichts, und die
+   * Textauswahl im ausgeklappten Fenster öffnete kein Menü.
+   */
+  private get fenster(): Window {
+    return this.contentEl.ownerDocument.defaultView ?? window;
   }
 
   /** Obsidians eigener Haken — verlässlicher als ein ResizeObserver. */
@@ -282,7 +318,7 @@ export class BibleReaderView extends ItemView {
 
   // ------------------------------------------------------------------ Anzeige
 
-  private async zeichneKapitel(): Promise<void> {
+  private async zeichneKapitel(optionen: { behaltePosition?: boolean } = {}): Promise<void> {
     if (!this.inhaltEl) return;
 
     const lauf = ++this.zeichenLauf;
@@ -300,6 +336,7 @@ export class BibleReaderView extends ItemView {
     if (lauf !== this.zeichenLauf) return;
 
     const warGescrollt = this.inhaltEl.scrollTop > 0;
+    const vorherigeLeseposition = this.inhaltEl.scrollTop;
     this.inhaltEl.empty();
 
     this.rohesKapitel = markdown;
@@ -316,7 +353,11 @@ export class BibleReaderView extends ItemView {
     await this.studium.setVerse(buch, kapitel, this.activeVerse);
     this.aktualisiereStudienReiter();
 
-    if (this.activeVerse !== null) this.springeZuVers(this.activeVerse, warGescrollt);
+    // Wird nur neu gezeichnet, weil sich die Datei geändert hat, soll die
+    // Ansicht dort stehen bleiben, wo gelesen wurde — nicht an den Anfang
+    // springen und nicht den aktiven Vers in die Mitte ziehen.
+    if (optionen.behaltePosition) this.inhaltEl.scrollTop = vorherigeLeseposition;
+    else if (this.activeVerse !== null) this.springeZuVers(this.activeVerse, warGescrollt);
     else this.inhaltEl.scrollTop = 0;
   }
 
@@ -406,7 +447,7 @@ export class BibleReaderView extends ItemView {
     }
 
     zeile.addEventListener("click", () => {
-      const auswahl = window.getSelection();
+      const auswahl = this.fenster.getSelection();
       if (auswahl && !auswahl.isCollapsed && auswahl.toString().trim()) return;
       void this.setzeAktivenVers(vers.number);
     });
@@ -472,12 +513,12 @@ export class BibleReaderView extends ItemView {
   private springeZuVers(nummer: number, ohneHervorhebung = false): void {
     const ziel = this.inhaltEl.querySelector<HTMLElement>(`.bsc-verse[data-verse="${nummer}"]`);
     if (!ziel) return;
-    window.requestAnimationFrame(() => {
+    this.fenster.requestAnimationFrame(() => {
       const abstand = ziel.getBoundingClientRect().top - this.inhaltEl.getBoundingClientRect().top;
       this.inhaltEl.scrollTop += abstand - this.inhaltEl.clientHeight / 2 + ziel.offsetHeight / 2;
       if (ohneHervorhebung) return;
       ziel.addClass("is-pulsing");
-      window.setTimeout(() => ziel.removeClass("is-pulsing"), 1600);
+      this.fenster.setTimeout(() => ziel.removeClass("is-pulsing"), 1600);
     });
   }
 
@@ -498,6 +539,38 @@ export class BibleReaderView extends ItemView {
     const vers = this.modell?.verses.find((v) => v.number === verse);
     if (!vers || this.rohesKapitel === null) return null;
     return this.rohesKapitel.slice(vers.textStart, vers.textEnd);
+  }
+
+  /**
+   * Gehört dieser Pfad zu dem Kapitel, das gerade auf dem Schirm steht?
+   *
+   * Verglichen wird gegen `this.modell` und nicht gegen `this.book`: das
+   * Modell gehört zum gezeichneten Text, die beiden Felder nur zur zuletzt
+   * angeforderten Stelle. Beide Seiten werden nach NFC vereinheitlicht —
+   * unter macOS steht der Umlaut auf der Platte zerlegt.
+   */
+  private istAngezeigteKapiteldatei(pfad: string): boolean {
+    const modell = this.modell;
+    if (!modell) return false;
+    const erwartet = chapterPath(modell.book, modell.chapter, this.einstellungen().bibleFolder);
+    return normalizePath(pfad) === normalizePath(erwartet);
+  }
+
+  /**
+   * Legt Text in die Zwischenablage und meldet erst danach Vollzug.
+   *
+   * Vorher stand die Meldung „Kopiert“ unabhängig davon, ob es geklappt hat:
+   * das Versprechen von `clipboard.writeText` wurde weggeworfen. Schlägt es
+   * fehl — verweigerte Berechtigung, kein sicherer Kontext —, hatte der
+   * Nutzer die Bestätigung und nichts in der Zwischenablage.
+   */
+  private async kopiere(text: string, meldung: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(text);
+      new Notice(meldung);
+    } catch (fehler) {
+      new Notice(`In die Zwischenablage kopieren ist fehlgeschlagen: ${String(fehler)}`);
+    }
   }
 
   private stelleFuer(verse: number): ScriptureRef {
@@ -555,8 +628,7 @@ export class BibleReaderView extends ItemView {
         run: () => {
           hidePopover();
           const link = `[[${this.book.name} ${this.chapter}#${verseNumber}|${formatRef(stelle, true)}]]`;
-          void navigator.clipboard.writeText(link);
-          new Notice(`Kopiert: ${link}`);
+          void this.kopiere(link, `Kopiert: ${link}`);
         },
       },
       { kind: "divider" },
@@ -564,18 +636,57 @@ export class BibleReaderView extends ItemView {
         kind: "colors",
         run: (farbe) => {
           hidePopover();
-          void this.schreibeAenderung(verseNumber, (verstext) =>
-            highlightWholeVerse(verstext, farbe),
-          );
+          void this.markiereGanzenVers(verseNumber, farbe);
         },
       },
     ];
 
-    showPopover(eintraege, anker);
+    showPopover(eintraege, anker, this.contentEl.ownerDocument);
+  }
+
+  /**
+   * Markiert den ganzen Vers — und fragt vorher, wenn dabei etwas wegfiele.
+   *
+   * `highlightWholeVerse` baut den Vers aus reinem Text neu auf; sämtliche
+   * Teilmarkierungen sind danach fort. Im Menü steht dieselbe Farbreihe wie
+   * bei der Auswahl, wo sie nichts wegnimmt — der Unterschied ist von aussen
+   * nicht zu sehen, und rückgängig macht ihn nichts.
+   *
+   * Gefragt wird nur, wenn tatsächlich etwas verloren ginge. Eine Rückfrage,
+   * die immer kommt, wird weggeklickt und schützt dann nichts mehr.
+   */
+  private async markiereGanzenVers(verseNumber: number, farbe: HighlightColor): Promise<void> {
+    const schreiben = () =>
+      void this.schreibeAenderung(verseNumber, (verstext) =>
+        highlightWholeVerse(verstext, farbe),
+      );
+
+    const roh = this.rohtextVon(verseNumber);
+    const bestehende = roh === null ? 0 : countHighlights(roh);
+    if (bestehende === 0) {
+      schreiben();
+      return;
+    }
+
+    new ConfirmModal(
+      this.app,
+      {
+        titel: `Vers ${verseNumber} ganz markieren?`,
+        text:
+          bestehende === 1
+            ? "Der Vers trägt bereits eine Markierung. Sie wird dabei durch die " +
+              "Markierung des ganzen Verses ersetzt."
+            : `Der Vers trägt bereits ${bestehende} Markierungen. Sie werden dabei durch ` +
+              "die Markierung des ganzen Verses ersetzt.",
+        bestaetigen: "Ersetzen",
+        gefaehrlich: true,
+      },
+      schreiben,
+    ).open();
   }
 
   private pruefeAuswahl(): void {
-    const auswahl = window.getSelection();
+    const auswahl = this.fenster.getSelection();
     if (!auswahl || auswahl.isCollapsed || !auswahl.toString().trim()) return;
 
     const anfang = this.klartextPosition(auswahl.anchorNode, auswahl.anchorOffset);
@@ -594,7 +705,7 @@ export class BibleReaderView extends ItemView {
         kind: "colors",
         run: (farbe) => {
           hidePopover();
-          window.getSelection()?.removeAllRanges();
+          this.fenster.getSelection()?.removeAllRanges();
           void this.schreibeAenderung(verseNumber, (verstext) =>
             applyHighlight(verstext, von, bis, farbe),
           );
@@ -607,7 +718,7 @@ export class BibleReaderView extends ItemView {
         label: "Notiz aus Auswahl",
         run: () => {
           hidePopover();
-          window.getSelection()?.removeAllRanges();
+          this.fenster.getSelection()?.removeAllRanges();
           void this.legeNotizAn(verseNumber, text);
         },
       },
@@ -620,13 +731,12 @@ export class BibleReaderView extends ItemView {
           const zitat = `„${text}“ — ${formatRef(this.stelleFuer(verseNumber))} (${translationLabel(
             this.einstellungen().language,
           )})`;
-          void navigator.clipboard.writeText(zitat);
-          new Notice("Mit Quellenangabe kopiert.");
+          void this.kopiere(zitat, "Mit Quellenangabe kopiert.");
         },
       },
     ];
 
-    showPopover(eintraege, auswahl.getRangeAt(0).getBoundingClientRect());
+    showPopover(eintraege, auswahl.getRangeAt(0).getBoundingClientRect(), this.contentEl.ownerDocument);
   }
 
   private zeigeMarkierungsMenue(
@@ -673,7 +783,7 @@ export class BibleReaderView extends ItemView {
       },
     ];
 
-    showPopover(eintraege, anker);
+    showPopover(eintraege, anker, this.contentEl.ownerDocument);
   }
 
   private klartextPosition(
@@ -681,9 +791,19 @@ export class BibleReaderView extends ItemView {
     offset: number,
   ): { verseNumber: number; offset: number } | null {
     if (!knoten) return null;
-    const element =
-      knoten.nodeType === Node.TEXT_NODE ? knoten.parentElement : (knoten as HTMLElement);
-    const stueck = element?.closest<HTMLElement>("[data-plain-start]");
+
+    /*
+     * Nur ein Textknoten liefert eine Zeichenposition.
+     *
+     * Steht der Auswahlrand auf einem Elementknoten — was Browser bei einer
+     * Auswahl genau an einer Segmentgrenze melden —, ist `offset` der Index
+     * unter den Kindern, nicht die Stelle im Text. Als Zeichenposition
+     * gelesen ergäbe das eine Markierung an einer Stelle, die niemand
+     * ausgewählt hat, und die geht in die Bibeldatei. Lieber kein Menü.
+     */
+    if (knoten.nodeType !== Node.TEXT_NODE) return null;
+
+    const stueck = knoten.parentElement?.closest<HTMLElement>("[data-plain-start]");
     const zeile = stueck?.closest<HTMLElement>(".bsc-verse");
     if (!stueck || !zeile || !this.inhaltEl.contains(zeile)) return null;
 
@@ -724,13 +844,24 @@ export class BibleReaderView extends ItemView {
    * Bewusst `this.modell` und nicht `this.book`/`this.chapter`: Der Nutzer
    * markiert, was er sieht. Das Modell gehört zum gezeichneten Text, die
    * beiden Felder nur zur zuletzt angeforderten Stelle.
+   *
+   * Aus demselben Grund geht der gezeichnete Verstext mit auf die Reise. Die
+   * Änderung trägt Zahlen mit sich — Klartextpositionen einer Auswahl, die
+   * laufende Nummer einer Markierung —, und die gelten nur für genau diesen
+   * Wortlaut. Steht in der Datei etwas anderes, wird nicht geschrieben.
    */
   private async schreibeAenderung(
     verseNumber: number,
-    aenderung: Parameters<typeof changeVerseHighlight>[5],
+    aenderung: (verseMarkdown: string) => OpResult,
   ): Promise<void> {
     const modell = this.modell;
     if (!modell) return;
+
+    const gezeichneterVerstext = this.rohtextVon(verseNumber);
+    if (gezeichneterVerstext === null) {
+      new Notice("Der Verstext konnte nicht gelesen werden.");
+      return;
+    }
 
     const erfolg = await changeVerseHighlight(
       this.app,
@@ -738,8 +869,12 @@ export class BibleReaderView extends ItemView {
       modell.chapter,
       verseNumber,
       this.einstellungen().bibleFolder,
+      gezeichneterVerstext,
       aenderung,
     );
-    if (erfolg) await this.zeichneKapitel();
+    // Auch nach einer abgelehnten Änderung neu zeichnen: dann steht wieder
+    // das auf dem Schirm, was in der Datei steht.
+    await this.zeichneKapitel({ behaltePosition: true });
+    void erfolg;
   }
 }

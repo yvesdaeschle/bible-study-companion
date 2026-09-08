@@ -292,3 +292,76 @@ describe("Ein Treffer bleibt in seiner Zeile", () => {
     expect(treffer.matchText).not.toContain("\n");
   });
 });
+
+/**
+ * Der Aufwand wächst mit der Zahl der Fundstellen — nicht mit ihrem Quadrat.
+ *
+ * Vorher zählte jede Fundstelle die Zeilenumbrüche von vorn, und jeder
+ * Fliesstext-Treffer lief über alle bisherigen Wiki-Links. Gemessen:
+ * 1000 Fundstellen 50 ms, 2000 172 ms, 4000 842 ms, 8000 2757 ms. Da
+ * `indiziereIn` innerhalb einer Datei nicht nachgibt, stand die Oberfläche
+ * genau so lange still — und nach jedem Speichern erneut.
+ */
+describe("findMentions — Aufwand", () => {
+  function grosseDatei(anzahl: number): string {
+    const zeilen: string[] = [];
+    for (let i = 0; i < anzahl; i++) {
+      zeilen.push(`Absatz ${i}: siehe 1Mo 49:14 und [[Matthäus 24#14]] dazu.\n`);
+    }
+    return zeilen.join("\n");
+  }
+
+  it("bleibt bei 8000 Fundstellen weit unterhalb einer Sekunde", () => {
+    const text = grosseDatei(4000);
+    const begonnen = Date.now();
+    const funde = findMentions(text);
+    const gebraucht = Date.now() - begonnen;
+
+    expect(funde.length).toBe(8000);
+    // Die alte Fassung brauchte dafür Sekunden; die Schranke ist mit Absicht
+    // grosszügig, sie soll eine Rückkehr zum Quadrat fangen, nicht Millisekunden messen.
+    expect(gebraucht, `${gebraucht} ms für ${funde.length} Fundstellen`).toBeLessThan(500);
+  });
+
+  it("wächst nicht überproportional", () => {
+    const messe = (n: number) => {
+      const text = grosseDatei(n);
+      const begonnen = Date.now();
+      findMentions(text);
+      return Date.now() - begonnen;
+    };
+    messe(500); // einmal warmlaufen, damit der Ausdruck übersetzt ist
+    const klein = Math.max(1, messe(1000));
+    const gross = messe(4000);
+
+    // Viermal so viel Text darf nicht mehr als das Zwölffache kosten;
+    // quadratisch wäre es das Sechzehnfache und mehr.
+    expect(gross, `1000 → ${klein} ms, 4000 → ${gross} ms`).toBeLessThan(klein * 12);
+  });
+});
+
+describe("findMentions — Zeilennummern", () => {
+  it("zählt die Zeile der ersten Fundstelle ab 1", () => {
+    expect(findMentions("1Mo 49:14 steht hier.")[0].line).toBe(1);
+  });
+
+  it("zählt über viele Zeilen hinweg richtig", () => {
+    const text = `${"Füllzeile\n".repeat(500)}Siehe 1Mo 49:14.`;
+    expect(findMentions(text)[0].line).toBe(501);
+  });
+
+  it("trifft die Zeile, wenn die Fundstelle direkt am Zeilenanfang steht", () => {
+    const text = "eins\nzwei\n1Mo 49:14 am Anfang der dritten Zeile";
+    expect(findMentions(text)[0].line).toBe(3);
+  });
+
+  it("zählt Leerzeilen mit", () => {
+    const text = "eins\n\n\nSiehe 1Mo 49:14.";
+    expect(findMentions(text)[0].line).toBe(4);
+  });
+
+  it("gibt jeder Fundstelle ihre eigene Zeile", () => {
+    const text = "[[1. Mose 49#14]]\nText\nSiehe Mt 24:14 dazu.\n\n[[Psalm 23#1]]";
+    expect(findMentions(text).map((f) => f.line)).toEqual([1, 3, 5]);
+  });
+});

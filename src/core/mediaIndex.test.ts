@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { load as yamlLoad } from "js-yaml";
 import {
-  parseMediaIndex,
+  readMediaAttachments,
   addMediaEntry,
   hasMediaEntry,
   mediaKind,
@@ -9,6 +9,7 @@ import {
   emptyMediaIndex,
   zitiere,
   frontmatterOf,
+  type MediaEntry,
 } from "./mediaIndex";
 
 const INDEX = `---
@@ -26,6 +27,26 @@ media_attachments:
 
 Freier Text darunter.
 `;
+
+/**
+ * Lesen wie der Adapter: erst ein echter YAML-Leser, dann die Struktur
+ * durchsehen. `readMediaAttachments` bekommt nie Markdown zu Gesicht.
+ */
+function lies(markdown: string): Map<string, MediaEntry[]> {
+  const yaml = frontmatterOf(markdown);
+  return readMediaAttachments(yaml === null ? null : yamlLoad(yaml));
+}
+
+/**
+ * Einfügen wie der Adapter: erst lesen, dann einfügen.
+ *
+ * Der Schreiber ermittelt nicht selbst, was schon dasteht — das ist der Kern
+ * der Sache. Ein Schreiber, der sein eigenes Lesen bestätigt, bestätigt nur,
+ * dass beide dieselbe Fehlvorstellung haben.
+ */
+function fuegeEin(markdown: string, schluessel: string, datei: string, titel?: string): string {
+  return addMediaEntry(markdown, lies(markdown), schluessel, datei, titel);
+}
 
 describe("mediaKind", () => {
   it("erkennt Bilder", () => {
@@ -66,7 +87,7 @@ describe("fallbackTitle", () => {
 });
 
 describe("parseMediaIndex", () => {
-  const index = parseMediaIndex(INDEX);
+  const index = lies(INDEX);
 
   it("liest alle Versschlüssel", () => {
     expect([...index.keys()]).toEqual(["1Mo 49:14", "Mt 24:14"]);
@@ -87,12 +108,12 @@ describe("parseMediaIndex", () => {
   });
 
   it("gibt bei fehlendem Frontmatter nichts zurück", () => {
-    expect(parseMediaIndex("Nur Text.").size).toBe(0);
-    expect(parseMediaIndex("").size).toBe(0);
+    expect(lies("Nur Text.").size).toBe(0);
+    expect(lies("").size).toBe(0);
   });
 
   it("gibt bei Frontmatter ohne media_attachments nichts zurück", () => {
-    expect(parseMediaIndex("---\ntags: [x]\n---\n").size).toBe(0);
+    expect(lies("---\ntags: [x]\n---\n").size).toBe(0);
   });
 
   it("verträgt einfache Anführungszeichen und fehlende", () => {
@@ -104,7 +125,7 @@ media_attachments:
     - file: b.png
 ---
 `;
-    const gelesen = parseMediaIndex(roh);
+    const gelesen = lies(roh);
     expect(gelesen.get("1Mo 1:1")).toEqual([{ file: "a.png" }]);
     expect(gelesen.get("1Mo 1:2")).toEqual([{ file: "b.png" }]);
   });
@@ -117,7 +138,7 @@ media_attachments:
     - file: "a.png"
 ---
 `;
-    expect(parseMediaIndex(roh).get("1Mo 1:1")).toEqual([{ file: "a.png" }]);
+    expect(lies(roh).get("1Mo 1:1")).toEqual([{ file: "a.png" }]);
   });
 
   it("hört bei einem anderen Frontmatter-Feld auf", () => {
@@ -128,14 +149,14 @@ media_attachments:
 tags: [studium]
 ---
 `;
-    const gelesen = parseMediaIndex(roh);
+    const gelesen = lies(roh);
     expect(gelesen.size).toBe(1);
     expect(gelesen.get("1Mo 1:1")).toEqual([{ file: "a.png" }]);
   });
 });
 
 describe("hasMediaEntry", () => {
-  const index = parseMediaIndex(INDEX);
+  const index = lies(INDEX);
 
   it("erkennt vorhandene Dateien", () => {
     expect(hasMediaEntry(index, "1Mo 49:14", "Resources/Files/Gebiet Issachar.png")).toBe(true);
@@ -149,8 +170,8 @@ describe("hasMediaEntry", () => {
 
 describe("addMediaEntry", () => {
   it("hängt an einen bestehenden Schlüssel an", () => {
-    const neu = addMediaEntry(INDEX, "1Mo 49:14", "Resources/Files/neu.jpg", "Neues Bild");
-    const index = parseMediaIndex(neu);
+    const neu = fuegeEin(INDEX, "1Mo 49:14", "Resources/Files/neu.jpg", "Neues Bild");
+    const index = lies(neu);
     expect(index.get("1Mo 49:14")).toHaveLength(2);
     expect(index.get("1Mo 49:14")?.[1]).toEqual({
       file: "Resources/Files/neu.jpg",
@@ -159,55 +180,55 @@ describe("addMediaEntry", () => {
   });
 
   it("legt einen neuen Schlüssel an", () => {
-    const neu = addMediaEntry(INDEX, "Psalm 23:1", "Resources/Files/hirte.png");
-    expect(parseMediaIndex(neu).get("Psalm 23:1")).toEqual([
+    const neu = fuegeEin(INDEX, "Psalm 23:1", "Resources/Files/hirte.png");
+    expect(lies(neu).get("Psalm 23:1")).toEqual([
       { file: "Resources/Files/hirte.png" },
     ]);
   });
 
   it("lässt bestehende Einträge unangetastet", () => {
-    const neu = addMediaEntry(INDEX, "Psalm 23:1", "x.png");
-    const index = parseMediaIndex(neu);
-    expect(index.get("1Mo 49:14")).toEqual(parseMediaIndex(INDEX).get("1Mo 49:14"));
-    expect(index.get("Mt 24:14")).toEqual(parseMediaIndex(INDEX).get("Mt 24:14"));
+    const neu = fuegeEin(INDEX, "Psalm 23:1", "x.png");
+    const index = lies(neu);
+    expect(index.get("1Mo 49:14")).toEqual(lies(INDEX).get("1Mo 49:14"));
+    expect(index.get("Mt 24:14")).toEqual(lies(INDEX).get("Mt 24:14"));
   });
 
   it("lässt den Text unter dem Frontmatter stehen", () => {
-    const neu = addMediaEntry(INDEX, "Psalm 23:1", "x.png");
+    const neu = fuegeEin(INDEX, "Psalm 23:1", "x.png");
     expect(neu).toContain("# Medien zur Bibel");
     expect(neu).toContain("Freier Text darunter.");
   });
 
   it("schreibt dieselbe Datei nicht zweimal", () => {
-    const neu = addMediaEntry(INDEX, "1Mo 49:14", "Resources/Files/Gebiet Issachar.png");
+    const neu = fuegeEin(INDEX, "1Mo 49:14", "Resources/Files/Gebiet Issachar.png");
     expect(neu).toBe(INDEX);
   });
 
   it("legt Frontmatter an, wenn keines da ist", () => {
-    const neu = addMediaEntry("# Nur Text\n", "1Mo 1:1", "a.png", "Titel");
+    const neu = fuegeEin("# Nur Text\n", "1Mo 1:1", "a.png", "Titel");
     expect(neu.startsWith("---\n")).toBe(true);
-    expect(parseMediaIndex(neu).get("1Mo 1:1")).toEqual([{ file: "a.png", title: "Titel" }]);
+    expect(lies(neu).get("1Mo 1:1")).toEqual([{ file: "a.png", title: "Titel" }]);
     expect(neu).toContain("# Nur Text");
   });
 
   it("ergänzt media_attachments in vorhandenem Frontmatter", () => {
-    const neu = addMediaEntry("---\ntags: [studium]\n---\n\nText.\n", "1Mo 1:1", "a.png");
+    const neu = fuegeEin("---\ntags: [studium]\n---\n\nText.\n", "1Mo 1:1", "a.png");
     expect(neu).toContain("tags: [studium]");
-    expect(parseMediaIndex(neu).get("1Mo 1:1")).toEqual([{ file: "a.png" }]);
+    expect(lies(neu).get("1Mo 1:1")).toEqual([{ file: "a.png" }]);
     expect(neu).toContain("Text.");
   });
 
   it("kommt mit einer leeren Indexdatei zurecht", () => {
-    const neu = addMediaEntry(emptyMediaIndex(), "1Mo 49:14", "a.png", "Titel");
-    expect(parseMediaIndex(neu).get("1Mo 49:14")).toEqual([{ file: "a.png", title: "Titel" }]);
+    const neu = fuegeEin(emptyMediaIndex(), "1Mo 49:14", "a.png", "Titel");
+    expect(lies(neu).get("1Mo 49:14")).toEqual([{ file: "a.png", title: "Titel" }]);
   });
 
   it("überlebt viele Einfügungen hintereinander", () => {
     let aktuell = emptyMediaIndex();
     for (let i = 1; i <= 10; i++) {
-      aktuell = addMediaEntry(aktuell, `1Mo 1:${i}`, `bild-${i}.png`, `Bild ${i}`);
+      aktuell = fuegeEin(aktuell, `1Mo 1:${i}`, `bild-${i}.png`, `Bild ${i}`);
     }
-    const index = parseMediaIndex(aktuell);
+    const index = lies(aktuell);
     expect(index.size).toBe(10);
     for (let i = 1; i <= 10; i++) {
       expect(index.get(`1Mo 1:${i}`), `1Mo 1:${i}`).toEqual([
@@ -219,14 +240,14 @@ describe("addMediaEntry", () => {
   it("überlebt viele Einträge unter demselben Schlüssel", () => {
     let aktuell = emptyMediaIndex();
     for (let i = 1; i <= 8; i++) {
-      aktuell = addMediaEntry(aktuell, "1Mo 49:14", `bild-${i}.png`);
+      aktuell = fuegeEin(aktuell, "1Mo 49:14", `bild-${i}.png`);
     }
-    expect(parseMediaIndex(aktuell).get("1Mo 49:14")).toHaveLength(8);
+    expect(lies(aktuell).get("1Mo 49:14")).toHaveLength(8);
   });
 
   it("schützt Doppelpunkte und Anführungszeichen in Pfad und Titel", () => {
-    const neu = addMediaEntry(emptyMediaIndex(), "1Mo 1:1", "a b: c.png", 'Titel mit "Zitat"');
-    const eintrag = parseMediaIndex(neu).get("1Mo 1:1")?.[0];
+    const neu = fuegeEin(emptyMediaIndex(), "1Mo 1:1", "a b: c.png", 'Titel mit "Zitat"');
+    const eintrag = lies(neu).get("1Mo 1:1")?.[0];
     expect(eintrag?.file).toBe("a b: c.png");
     expect(eintrag?.title).toBe('Titel mit "Zitat"');
   });
@@ -268,27 +289,27 @@ Eine Erklärung, die stehen bleiben muss.
 `;
 
   it("behält andere Frontmatter-Felder", () => {
-    const neu = addMediaEntry(HANDGEMACHT, "Psalm 23:1", "neu.png");
+    const neu = fuegeEin(HANDGEMACHT, "Psalm 23:1", "neu.png");
     expect(neu).toContain("tags: [studium, medien]");
     expect(neu).toContain("- Medienindex");
     expect(neu).toContain("erstellt: 2026-01-15");
   });
 
   it("behält Kommentare im Block", () => {
-    const neu = addMediaEntry(HANDGEMACHT, "Psalm 23:1", "neu.png");
+    const neu = fuegeEin(HANDGEMACHT, "Psalm 23:1", "neu.png");
     expect(neu).toContain("# Von Hand ergänzt, bitte behalten");
   });
 
   it("behält den Text unter dem Frontmatter", () => {
-    const neu = addMediaEntry(HANDGEMACHT, "Psalm 23:1", "neu.png");
+    const neu = fuegeEin(HANDGEMACHT, "Psalm 23:1", "neu.png");
     expect(neu).toContain("Eine Erklärung, die stehen bleiben muss.");
     expect(neu).toContain("- eine Liste");
   });
 
   it("behält alle bisherigen Einträge", () => {
-    const vorher = parseMediaIndex(HANDGEMACHT);
-    const neu = addMediaEntry(HANDGEMACHT, "Psalm 23:1", "neu.png");
-    const nachher = parseMediaIndex(neu);
+    const vorher = lies(HANDGEMACHT);
+    const neu = fuegeEin(HANDGEMACHT, "Psalm 23:1", "neu.png");
+    const nachher = lies(neu);
     for (const [schluessel, eintraege] of vorher) {
       expect(nachher.get(schluessel), schluessel).toEqual(eintraege);
     }
@@ -296,16 +317,16 @@ Eine Erklärung, die stehen bleiben muss.
 
   it("verliert auch nach fünfzig Einfügungen nichts", () => {
     let aktuell = HANDGEMACHT;
-    const vorher = parseMediaIndex(HANDGEMACHT);
+    const vorher = lies(HANDGEMACHT);
 
     for (let i = 0; i < 50; i++) {
       // Mal ein neuer Schlüssel, mal ein bestehender.
       const schluessel = i % 3 === 0 ? "1Mo 49:14" : `1Mo 1:${i}`;
-      aktuell = addMediaEntry(aktuell, schluessel, `datei-${i}.png`, `Titel ${i}`);
+      aktuell = fuegeEin(aktuell, schluessel, `datei-${i}.png`, `Titel ${i}`);
     }
 
     // Die Ausgangseinträge stehen unverändert drin …
-    const nachher = parseMediaIndex(aktuell);
+    const nachher = lies(aktuell);
     for (const [schluessel, eintraege] of vorher) {
       for (const eintrag of eintraege) {
         expect(
@@ -330,11 +351,11 @@ Eine Erklärung, die stehen bleiben muss.
   it("bleibt nach dem Einfügen wieder lesbar", () => {
     let aktuell = HANDGEMACHT;
     for (let i = 0; i < 10; i++) {
-      aktuell = addMediaEntry(aktuell, `1Mo 2:${i}`, `x-${i}.png`);
+      aktuell = fuegeEin(aktuell, `1Mo 2:${i}`, `x-${i}.png`);
       // Nach jedem Schritt muss die Datei erneut parsebar sein.
-      expect(parseMediaIndex(aktuell).size, `Schritt ${i}`).toBeGreaterThan(0);
+      expect(lies(aktuell).size, `Schritt ${i}`).toBeGreaterThan(0);
     }
-    expect(parseMediaIndex(aktuell).size).toBe(12);
+    expect(lies(aktuell).size).toBe(12);
   });
 });
 
@@ -389,12 +410,12 @@ describe("Das Ergebnis ist echtes YAML", () => {
   ];
 
   it.each(faelle)("bleibt gültiges YAML: %s", (_name, vorher) => {
-    const nachher = addMediaEntry(vorher, "1Mo 49:14", "neu.png", "Neu");
+    const nachher = fuegeEin(vorher, "1Mo 49:14", "neu.png", "Neu");
     expect(() => alsYaml(nachher)).not.toThrow();
   });
 
   it.each(faelle)("und der Eintrag steht wirklich drin: %s", (_name, vorher) => {
-    const nachher = addMediaEntry(vorher, "1Mo 49:14", "neu.png", "Neu");
+    const nachher = fuegeEin(vorher, "1Mo 49:14", "neu.png", "Neu");
     const gelesen = alsYaml(nachher) as Record<string, unknown>;
     const block = gelesen.media_attachments as Record<string, unknown>;
     expect(block["1Mo 49:14"]).toContainEqual({ file: "neu.png", title: "Neu" });
@@ -402,7 +423,7 @@ describe("Das Ergebnis ist echtes YAML", () => {
 
   it("verliert keine anderen Frontmatter-Felder", () => {
     const vorher = "---\nmedia_attachments: {}\ntags:\n  - bibel\nalias: Medien\n---\n\nText";
-    const gelesen = alsYaml(addMediaEntry(vorher, "1Mo 49:14", "neu.png")) as Record<string, unknown>;
+    const gelesen = alsYaml(fuegeEin(vorher, "1Mo 49:14", "neu.png")) as Record<string, unknown>;
     expect(gelesen.tags).toEqual(["bibel"]);
     expect(gelesen.alias).toBe("Medien");
   });
@@ -410,7 +431,7 @@ describe("Das Ergebnis ist echtes YAML", () => {
   it("bleibt auch nach zwanzig Einfügungen gültiges YAML", () => {
     let datei = "---\nmedia_attachments:\n---\n";
     for (let n = 0; n < 20; n++) {
-      datei = addMediaEntry(datei, `1Mo 49:${(n % 5) + 1}`, `bild-${n}.png`, `Bild ${n}`);
+      datei = fuegeEin(datei, `1Mo 49:${(n % 5) + 1}`, `bild-${n}.png`, `Bild ${n}`);
     }
     const block = (alsYaml(datei) as Record<string, unknown>).media_attachments as Record<
       string,
@@ -425,6 +446,123 @@ describe("Das Ergebnis ist echtes YAML", () => {
     // unverändert lassen, als die Frontmatter zu zerlegen; der Adapter meldet
     // das dem Nutzer.
     const vorher = '---\nmedia_attachments: { "1Mo 1:1": [] }\n---\n';
-    expect(addMediaEntry(vorher, "1Mo 49:14", "neu.png")).toBe(vorher);
+    expect(fuegeEin(vorher, "1Mo 49:14", "neu.png")).toBe(vorher);
+  });
+});
+
+/**
+ * Von Hand geschriebene Formen.
+ *
+ * Das README lädt ausdrücklich dazu ein, den Index von Hand zu ergänzen —
+ * geprüft wurden bisher aber nur Formen, die das Plugin selbst erzeugt. Genau
+ * dort sassen zwei stille Fehler: ein Eintrag mit `title` vor `file` war für
+ * den alten, selbstgebauten Leser unsichtbar, und ein Schlüssel in Langform
+ * bekam einen zweiten Block daneben. Beide Male stand die Datei danach
+ * zweimal im Studienbereich.
+ */
+describe("Von Hand geschriebene Einträge", () => {
+  it("liest einen Eintrag, bei dem title vor file steht", () => {
+    const roh = [
+      "---",
+      "media_attachments:",
+      '  "1Mo 49:14":',
+      '    - title: "Karte"',
+      '      file: "karte.png"',
+      "---",
+      "",
+    ].join("\n");
+    expect(lies(roh).get("1Mo 49:14")).toEqual([{ file: "karte.png", title: "Karte" }]);
+  });
+
+  it("trägt eine so notierte Datei kein zweites Mal ein", () => {
+    const roh = [
+      "---",
+      "media_attachments:",
+      '  "1Mo 49:14":',
+      '    - title: "Karte"',
+      '      file: "karte.png"',
+      "---",
+      "",
+    ].join("\n");
+    expect(fuegeEin(roh, "1Mo 49:14", "karte.png", "Karte")).toBe(roh);
+  });
+
+  it("liest einen Eintrag, der nur aus dem Dateinamen besteht", () => {
+    const roh = '---\nmedia_attachments:\n  "1Mo 49:14":\n    - karte.png\n---\n';
+    expect(lies(roh).get("1Mo 49:14")).toEqual([{ file: "karte.png" }]);
+  });
+
+  it("liest einen einzelnen Eintrag ohne Liste", () => {
+    const roh = '---\nmedia_attachments:\n  "1Mo 49:14":\n    file: karte.png\n---\n';
+    expect(lies(roh).get("1Mo 49:14")).toEqual([{ file: "karte.png" }]);
+  });
+
+  it("liest einen Schlüssel, der mit mehr als vier Leerzeichen eingerückt ist", () => {
+    // Dem zeilenweisen Leser entging das — sein Muster liess nur 1 bis 4 zu.
+    const roh = [
+      "---",
+      "media_attachments:",
+      '      "1Mo 49:14":',
+      '        - file: "karte.png"',
+      "---",
+      "",
+    ].join("\n");
+    expect(lies(roh).get("1Mo 49:14")).toEqual([{ file: "karte.png" }]);
+  });
+
+  it("übergeht kaputte Einträge, statt den ganzen Index fallen zu lassen", () => {
+    const roh = [
+      "---",
+      "media_attachments:",
+      '  "1Mo 49:14":',
+      "    - file: 42",
+      '    - file: "gut.png"',
+      "    - nichts: hier",
+      "---",
+      "",
+    ].join("\n");
+    expect(lies(roh).get("1Mo 49:14")).toEqual([{ file: "gut.png" }]);
+  });
+
+  it("bleibt bei einer Frontmatter ohne media_attachments leer", () => {
+    expect(lies("---\ntags: [x]\n---\n").size).toBe(0);
+    expect(lies("Nur Text.").size).toBe(0);
+  });
+});
+
+describe("Schlüssel, die denselben Vers meinen", () => {
+  // So kanonisiert der Adapter: über den Referenz-Parser. Hier nachgebaut,
+  // damit der Kern selbst keine Buchnamen kennen muss.
+  const gleicherVers = (a: string, b: string) => a.replace(/1\. Mose/, "1Mo") === b.replace(/1\. Mose/, "1Mo");
+
+  const LANGFORM = [
+    "---",
+    "media_attachments:",
+    '  "1. Mose 49:14":',
+    '    - file: "karte.png"',
+    "---",
+    "",
+  ].join("\n");
+
+  it("erkennt die Datei unter einem anders geschriebenen Schlüssel", () => {
+    expect(hasMediaEntry(lies(LANGFORM), "1Mo 49:14", "karte.png", gleicherVers)).toBe(true);
+  });
+
+  it("legt keinen zweiten Block für denselben Vers an", () => {
+    expect(addMediaEntry(LANGFORM, lies(LANGFORM), "1Mo 49:14", "karte.png", "Karte", gleicherVers)).toBe(
+      LANGFORM,
+    );
+  });
+
+  it("hängt eine neue Datei an den vorhandenen Block statt daneben", () => {
+    const neu = addMediaEntry(LANGFORM, lies(LANGFORM), "1Mo 49:14", "zweite.png", "Zweite", gleicherVers);
+    const gelesen = alsYaml(neu) as { media_attachments: Record<string, unknown[]> };
+
+    expect(Object.keys(gelesen.media_attachments), "nur ein Schlüssel").toEqual(["1. Mose 49:14"]);
+    expect(gelesen.media_attachments["1. Mose 49:14"]).toHaveLength(2);
+  });
+
+  it("ohne Vergleichsfunktion bleibt es bei Zeichengleichheit", () => {
+    expect(hasMediaEntry(lies(LANGFORM), "1Mo 49:14", "karte.png")).toBe(false);
   });
 });

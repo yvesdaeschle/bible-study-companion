@@ -66,3 +66,15 @@ export function beruehrtAuswahl(
 ): boolean {
   return auswahlen.some((a) => a.to >= from - 1 && a.from <= to + 1);
 }
+
+/**
+ * Steht die Einbettung als einziger Inhalt in ihrer Zeile?
+ *
+ * Davon hängt ab, ob die Karte als Block oder mitten im Absatz erscheint —
+ * eine Entscheidung, keine Bewegung, und darum hier und nicht im
+ * CodeMirror-Plugin. `fund.from` und `fund.to` sind Positionen *innerhalb*
+ * dieser Zeile; eine Einbettung kann keine Zeile überspannen.
+ */
+export function alleinInDerZeile(zeilentext: string, fund: EmbedFund): boolean {
+  return zeilentext.trim() === zeilentext.slice(fund.from, fund.to).trim();
+}

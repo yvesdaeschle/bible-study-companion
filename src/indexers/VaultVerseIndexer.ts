@@ -22,13 +22,29 @@ import { parseNoteFileName } from "../core/noteNaming";
  * über die Navigationszeile seines Kapitels.
  */
 
-export interface MentionHit {
+/**
+ * Der Pfad, unter dem ein Eintrag in den Index gekommen ist.
+ *
+ * Nicht dasselbe wie `file.path`: Obsidian benennt die TFile-Instanz an Ort
+ * und Stelle um, der `rename`-Rückruf bekommt den alten Pfad nur als zweites
+ * Argument. Wer beim Aufräumen gegen `file.path` vergleicht, findet nach einem
+ * Umbenennen nichts mehr — der Altbestand blieb liegen, die Datei wurde
+ * daneben ein zweites Mal eingetragen, und das Abzeichen zeigte 4 statt 2.
+ *
+ * `file` bleibt trotzdem die lebende Instanz: zum Öffnen und Anzeigen will
+ * man den neuen Pfad. Nur das Aufräumen geht über `quellpfad`.
+ */
+interface Herkunft {
+  quellpfad: string;
+}
+
+export interface MentionHit extends Herkunft {
   file: TFile;
   mention: Mention;
   snippet: Snippet;
 }
 
-export interface VerseNoteHit {
+export interface VerseNoteHit extends Herkunft {
   file: TFile;
   /** Wortlaut der Markierung aus dem Frontmatter, falls vorhanden. */
   highlight?: string;
@@ -190,13 +206,13 @@ export class VaultVerseIndexer {
     for (const s of schluessel) {
       const erwaehnungen = this.mentions.get(s);
       if (erwaehnungen) {
-        const uebrig = erwaehnungen.filter((e) => e.file.path !== pfad);
+        const uebrig = erwaehnungen.filter((e) => e.quellpfad !== pfad);
         if (uebrig.length) this.mentions.set(s, uebrig);
         else this.mentions.delete(s);
       }
       const notizen = this.notes.get(s);
       if (notizen) {
-        const uebrig = notizen.filter((n) => n.file.path !== pfad);
+        const uebrig = notizen.filter((n) => n.quellpfad !== pfad);
         if (uebrig.length) this.notes.set(s, uebrig);
         else this.notes.delete(s);
       }
@@ -230,7 +246,7 @@ export class VaultVerseIndexer {
     const notizSchluessel = this.versnotizSchluessel(datei);
     if (notizSchluessel) {
       const kopfdaten = this.app.metadataCache.getFileCache(datei)?.frontmatter;
-      const eintrag: VerseNoteHit = { file: datei };
+      const eintrag: VerseNoteHit = { file: datei, quellpfad: datei.path };
       const markierung = kopfdaten?.highlight;
       if (typeof markierung === "string" && markierung) eintrag.highlight = markierung;
 
@@ -250,7 +266,7 @@ export class VaultVerseIndexer {
         // Die Versnotiz selbst soll nicht auch als Erwähnung auftauchen.
         if (s === notizSchluessel) continue;
         const liste = mentions.get(s) ?? [];
-        liste.push({ file: datei, mention: erwaehnung, snippet: auszug });
+        liste.push({ file: datei, quellpfad: datei.path, mention: erwaehnung, snippet: auszug });
         mentions.set(s, liste);
         schluessel.push(s);
       }

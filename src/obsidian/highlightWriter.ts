@@ -1,21 +1,29 @@
 import { App, Notice } from "obsidian";
 import type { BibleBook } from "../core/types";
 import { parseChapter } from "../core/chapterParser";
-import { replaceVerseText, type OpResult } from "../core/highlightOps";
+import { applyToVerse, replaceVerseText, type OpResult } from "../core/highlightOps";
 import { chapterPath } from "../core/pathResolver";
 import { findChapterFile } from "./vaultAccess";
 
 /**
  * Schreibt eine geänderte Markierung in die Kapiteldatei zurück.
  *
- * Gelesen, gerechnet und geschrieben wird in einem einzigen `vault.process` —
- * Obsidian hält die Datei dabei unter Verschluss. Das ist nicht dasselbe wie
- * "kurz vorher frisch lesen": zwischen einem `read` und einem `modify` liegt
- * ein `await`, und in dieser Lücke gehen Änderungen verloren. Zwei Klicks
- * kurz hintereinander verloren so die erste Markierung, und eine Änderung von
- * aussen (Synchronisation, offenes Editorfenster) wurde überschrieben.
+ * Zwei Dinge müssen dafür stimmen, und sie sind nicht dasselbe.
  *
- * Der Rückruf muss deshalb synchron bleiben — nichts hier darf `await`.
+ * 1. **Nichts darf verloren gehen.** Gelesen, gerechnet und geschrieben wird
+ *    in einem einzigen `vault.process` — Obsidian hält die Datei dabei unter
+ *    Verschluss. Zwischen einem `read` und einem `modify` läge ein `await`,
+ *    und in dieser Lücke gehen Änderungen verloren: zwei Klicks kurz
+ *    hintereinander verloren so die erste Markierung, eine Änderung von
+ *    aussen wurde überschrieben. Der Rückruf muss deshalb synchron bleiben —
+ *    nichts hier darf `await`.
+ *
+ * 2. **Es muss das Richtige geschrieben werden.** Das leistet Punkt 1 nicht.
+ *    Die Änderung trägt Positionen und Markierungsnummern aus der
+ *    *gezeichneten* Ansicht mit sich; steht in der Datei inzwischen ein
+ *    anderer Wortlaut, zeigen sie auf fremden Text. Darum reist der erwartete
+ *    Verstext mit und wird im selben `process` verglichen — siehe
+ *    `core/highlightOps.applyToVerse`.
  *
  * Verändert wird ausschliesslich der Bereich des einen Verses.
  */
@@ -25,6 +33,11 @@ export async function changeVerseHighlight(
   chapter: number,
   verseNumber: number,
   bibleFolder: string,
+  /**
+   * Der Verstext, auf den sich die Änderung bezieht — genau so, wie die
+   * Ansicht ihn gezeichnet hat. Stimmt er nicht mehr, wird nicht geschrieben.
+   */
+  erwarteterVerstext: string,
   /** Bekommt den aktuellen Verstext, liefert den neuen. */
   aenderung: (verseMarkdown: string) => OpResult,
 ): Promise<boolean> {
@@ -45,7 +58,7 @@ export async function changeVerseHighlight(
       return inhalt;
     }
 
-    const ergebnis = aenderung(vers.text);
+    const ergebnis = applyToVerse(erwarteterVerstext, vers.text, aenderung);
     if (!ergebnis.ok) {
       grund = ergebnis.reason;
       return inhalt;

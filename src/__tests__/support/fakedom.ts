@@ -14,6 +14,12 @@ export class El {
   dataset: Record<string, string> = {};
   style: Record<string, string> = {};
   onclick: unknown = null;
+  // Was ein <textarea> mitbringt — die Inline-Bearbeitung fasst es an.
+  value = "";
+  selectionStart = 0;
+  selectionEnd = 0;
+  scrollHeight = 0;
+  setSelectionRange(a: number, b: number) { this.selectionStart = a; this.selectionEnd = b; }
   constructor(tag = "div", cls = "") { this.tag = tag; this.cls = cls; }
   private add(tag: string, o?: any): El {
     const kind = new El(tag, o?.cls ?? "");
@@ -42,6 +48,11 @@ export class El {
   createSpan(o?: any) { return this.add("span", o); }
   createEl(tag: string, o?: any) { return this.add(tag, o); }
   empty() { this.children = []; }
+  remove() {
+    const i = this.parent?.children.indexOf(this) ?? -1;
+    if (i >= 0) this.parent!.children.splice(i, 1);
+    this.parent = null;
+  }
   setText(t: string) { this.text = t; }
   addClass(c: string) { this.cls += " " + c; }
   removeClass(_c: string) {}
@@ -49,6 +60,21 @@ export class El {
   hasClass(_c: string) { return false; }
   setAttribute() {}
   addEventListener() {}
+  removeEventListener() {}
+  focus() {}
+  getBoundingClientRect() {
+    return { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 } as DOMRect;
+  }
+  /**
+   * Das Dokument, zu dem dieses Element gehört.
+   *
+   * Die Ansichten fragen danach, statt `document` und `window` fest zu
+   * verdrahten: Obsidian lässt sich in ein eigenes Fenster ausklappen, und
+   * Auswahl, Zeitgeber und das Kontextmenü gehören dann dorthin.
+   */
+  get ownerDocument(): any {
+    return dokument;
+  }
   /** Alle Abschnittsüberschriften im Baum. */
   abschnitte(): string[] {
     const out: string[] = [];
@@ -62,6 +88,38 @@ export class El {
     return out;
   }
 }
+
+/** Ein Fenster, eingedampft auf das, was die Ansichten davon benutzen. */
+const fenster: any = {
+  setTimeout: (fn: () => void, ms?: number) => setTimeout(fn, ms) as unknown as number,
+  clearTimeout: (id: number) => clearTimeout(id as unknown as NodeJS.Timeout),
+  requestAnimationFrame: (fn: () => void) => setTimeout(fn, 0) as unknown as number,
+  getSelection: () => null,
+  innerWidth: 1200,
+  innerHeight: 900,
+  addEventListener() {},
+  removeEventListener() {},
+  open() {},
+};
+
+/** Das zugehörige Dokument. `body` nimmt das Kontextmenü auf. */
+const dokument: any = {
+  body: new El("body"),
+  defaultView: fenster,
+  addEventListener() {},
+  removeEventListener() {},
+};
+
+export { fenster as fakeFenster, dokument as fakeDokument };
+
+/*
+ * Obsidian läuft im Renderer von Electron; die Adapter benutzen darum
+ * durchgehend `window.setTimeout` und `window.clearTimeout`. Im Node-Lauf
+ * gibt es kein `window` — und solange das hier fehlte, war jeder entprellte
+ * Pfad von keinem Test erreichbar. Genau dort sass der Fehler beim
+ * Umbenennen.
+ */
+(globalThis as any).window ??= globalThis;
 
 // Obsidian ergänzt `createDiv`/`createEl`/`createFragment` global am document.
 // Für die Belegtests reicht ein freistehendes Element.

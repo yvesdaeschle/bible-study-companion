@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { findScriptureEmbeds, beruehrtAuswahl } from "./embedScanner";
+import { findScriptureEmbeds, beruehrtAuswahl, alleinInDerZeile } from "./embedScanner";
 
 describe("findScriptureEmbeds", () => {
   it("findet einen Versbereich", () => {
@@ -75,5 +75,33 @@ describe("beruehrtAuswahl", () => {
 
   it("gibt ohne Auswahl false", () => {
     expect(beruehrtAuswahl(10, 20, [])).toBe(false);
+  });
+});
+
+describe("alleinInDerZeile", () => {
+  const nur = (zeile: string) => {
+    const funde = findScriptureEmbeds(zeile);
+    return funde.map((f) => alleinInDerZeile(zeile, f));
+  };
+
+  it("erkennt die Einbettung als einzigen Inhalt der Zeile", () => {
+    expect(nur("![[1. Mose 49#14-15]]")).toEqual([true]);
+  });
+
+  it("stört sich nicht an Leerraum davor und dahinter", () => {
+    expect(nur("   ![[1. Mose 49#14-15]]  ")).toEqual([true]);
+  });
+
+  it("erkennt eine Einbettung mitten im Absatz", () => {
+    expect(nur("Siehe ![[1. Mose 49#14-15]] dazu.")).toEqual([false]);
+  });
+
+  it("erkennt Text nur davor oder nur dahinter", () => {
+    expect(nur("Siehe ![[1. Mose 49#14-15]]")).toEqual([false]);
+    expect(nur("![[1. Mose 49#14-15]] — dazu")).toEqual([false]);
+  });
+
+  it("gilt für keine von zwei Einbettungen in derselben Zeile", () => {
+    expect(nur("![[1. Mose 49#14]] ![[Matthäus 24#14]]")).toEqual([false, false]);
   });
 });

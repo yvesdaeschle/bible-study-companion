@@ -110,8 +110,23 @@ export class StudyPane extends Component {
     await this.zeichne();
   }
 
+  /**
+   * Ein Neuaufbau, der noch aussteht, weil gerade bearbeitet wurde.
+   *
+   * Der Indexer meldet sich nach *jeder* Änderung im Vault — eine
+   * Synchronisation im Hintergrund genügt. Wurde daraufhin neu gezeichnet,
+   * entstand die Textarea neu: der Entwurf überlebte, aber der Cursor sprang
+   * ans Ende und der Bereich scrollte weg. Unter den Händen des Nutzers wird
+   * nicht umgebaut; nachgeholt wird, sobald das Feld zu ist.
+   */
+  private nachholen = false;
+
   /** Zeichnet neu, ohne den Vers zu wechseln. */
   async refresh(): Promise<void> {
+    if (this.bearbeitet) {
+      this.nachholen = true;
+      return;
+    }
     await this.zeichne();
   }
 
@@ -127,6 +142,7 @@ export class StudyPane extends Component {
 
   private async zeichne(): Promise<void> {
     const lauf = ++this.zeichenLauf;
+    this.nachholen = false;
     const stelle = this.stelle();
     this.titelEl.setText(stelle ? formatRef(stelle) : "Kein Vers ausgewählt");
     this.stromEl.empty();
@@ -313,6 +329,16 @@ export class StudyPane extends Component {
     await this.zeichne();
   }
 
+  /** Steht ein Bearbeitungsfeld offen? Nur für Prüfungen von aussen. */
+  bearbeitetGerade(): boolean {
+    return this.bearbeitet !== null;
+  }
+
+  /** Wartet noch ein Neuaufbau darauf, dass das Feld zugeht? */
+  hatAusstehendenNeuaufbau(): boolean {
+    return this.nachholen;
+  }
+
   /**
    * Schreibt einen offenen Entwurf zurück, falls er sich geändert hat.
    *
@@ -338,12 +364,30 @@ export class StudyPane extends Component {
     let konflikt = false;
     let geschrieben = false;
 
+    /*
+     * Ein leerer Entwurf wird nicht geschrieben — aber er wird auch nicht
+     * stillschweigend verworfen.
+     *
+     * Vorher passierte genau das: das Feld ging zu, die alte Fassung kam
+     * zurück, und es gab keine Meldung. Wer die Notiz absichtlich geleert
+     * hatte, sah seine Arbeit rückgängig gemacht, ohne zu erfahren, warum.
+     * Jetzt bleibt das Feld offen und sagt, was zu tun ist.
+     */
+    if (entwurf.trim() === "" && grundlage.trim() !== "") {
+      new Notice(
+        `${datei.basename} wurde nicht geleert. Eine Notiz hier ganz zu löschen ` +
+          `ginge zu leicht von der Hand — dafür bitte die Datei selbst öffnen. ` +
+          `Der Entwurf bleibt stehen.`,
+      );
+      return;
+    }
+
     await this.app.vault.process(datei, (aktuell) => {
       if (aktuell !== grundlage) {
         konflikt = true;
         return aktuell;
       }
-      if (aktuell === entwurf || entwurf.trim() === "") return aktuell;
+      if (aktuell === entwurf) return aktuell;
       geschrieben = true;
       return entwurf;
     });

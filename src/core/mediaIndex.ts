@@ -12,16 +12,27 @@
  *         - file: "Resources/Files/predigtwerk.mp3"
  *     ---
  *
- * Zwei Entscheidungen prägen diese Datei:
+ * Zwei Entscheidungen prägen diese Datei, und sie sind nicht symmetrisch:
  *
- * 1. Gelesen wird nachsichtig, Zeile für Zeile. Was nicht verstanden wird,
- *    wird übersprungen statt zum Abbruch zu führen.
- *
- * 2. Geschrieben wird ausschliesslich durch Einfügen. Die Datei wird nie aus
- *    einer geparsten Struktur neu gebaut — sonst gingen Kommentare, eigene
+ * 1. **Geschrieben wird ausschliesslich durch Einfügen.** Die Datei wird nie
+ *    aus einer geparsten Struktur neu gebaut — sonst gingen Kommentare, eigene
  *    Felder und Reihenfolge verloren, und ein Missverständnis beim Lesen
- *    würde stillschweigend Einträge löschen.
+ *    würde stillschweigend Einträge löschen. Das bleibt.
+ *
+ * 2. **Gelesen wird mit einem echten YAML-Leser.** Hier stand einmal ein
+ *    eigener, zeilenweiser Parser. Er war nachsichtig, aber er sah nur, was
+ *    er selbst geschrieben hätte: ein von Hand gesetzter Eintrag mit `title`
+ *    vor `file` war für ihn unsichtbar — und weil er ihn nicht fand, trug das
+ *    Plugin dieselbe Datei ein zweites Mal ein. Das Lesen muss nicht
+ *    selbstgebaut sein; Obsidian bringt einen Parser mit. Deshalb nimmt
+ *    `readMediaAttachments` eine bereits geparste Frontmatter entgegen, und
+ *    das Parsen selbst geschieht im Adapter.
+ *
+ * Der Kern bleibt dadurch frei von Obsidian — und frei von einem YAML-Parser,
+ * der nur so tut als ob.
  */
+
+import { entkleide, zitiere } from "./yaml";
 
 export interface MediaEntry {
   /** Vault-Pfad der Datei. */
@@ -54,6 +65,10 @@ export function fallbackTitle(pfad: string): string {
 
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(\r?\n|$)/;
 
+// Zitieren und Entkleiden sind nicht Sache des Medien-Index, sondern der
+// Regel, nach der hier überhaupt YAML geschrieben wird — siehe core/yaml.ts.
+export { zitiere } from "./yaml";
+
 /**
  * Der YAML-Teil einer Datei, oder `null`, wenn sie keine Frontmatter hat.
  *
@@ -77,105 +92,93 @@ function teile(markdown: string): { yaml: string; rumpf: string; hatFrontmatter:
 }
 
 /**
- * Entfernt umschliessende Anführungszeichen.
+ * Liest den Block `media_attachments` aus einer bereits geparsten Frontmatter.
  *
- * Die Maskierung muss genau die Umkehrung von `zitiere` sein — auch für den
- * Rückstrich. Wurde er hier stehen gelassen, kam ein Pfad anders zurück, als
- * er hineingeschrieben wurde; `hasMediaEntry` traf ihn dann nicht mehr und
- * dieselbe Datei landete ein zweites Mal im Index.
- */
-function entkleide(wert: string): string {
-  const getrimmt = wert.trim();
-  if (
-    (getrimmt.startsWith('"') && getrimmt.endsWith('"') && getrimmt.length > 1) ||
-    (getrimmt.startsWith("'") && getrimmt.endsWith("'") && getrimmt.length > 1)
-  ) {
-    return getrimmt.slice(1, -1).replace(/\\(["\\\\])/g, "$1");
-  }
-  return getrimmt;
-}
-
-/** Setzt Anführungszeichen, damit auch Doppelpunkte im Wert sicher sind. */
-export function zitiere(wert: string): string {
-  return `"${wert.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
-}
-
-/**
- * Liest den Index.
+ * Was hier ankommt, hat ein echter YAML-Leser erzeugt — die Struktur stimmt
+ * also, aber sie kommt aus einer Datei, die von Hand bearbeitet werden darf.
+ * Deshalb wird jeder Wert geprüft statt geglaubt, und was nicht passt, fällt
+ * weg, statt den ganzen Index zu sprengen.
  *
  * Schlüssel bleiben so, wie sie in der Datei stehen — die Zuordnung zu einem
  * Vers übernimmt der Aufrufer über den Referenz-Parser, damit "1Mo 49:14" und
  * "1. Mose 49:14" gleichermassen treffen.
  */
-export function parseMediaIndex(markdown: string): Map<string, MediaEntry[]> {
+export function readMediaAttachments(frontmatter: unknown): Map<string, MediaEntry[]> {
   const ergebnis = new Map<string, MediaEntry[]>();
-  const { yaml } = teile(markdown);
-  if (!yaml) return ergebnis;
-
-  // Der Schlüssel darf selbst Doppelpunkte enthalten ("1Mo 1:2:"). Strenges
-  // YAML verlangt dort Anführungszeichen, von Hand geschrieben fehlen sie
-  // aber leicht — der genügsame Ausdruck greift bis zum letzten Doppelpunkt.
-  const zeilen = yaml.split(/\r?\n/);
-  let imBlock = false;
-  let schluessel: string | null = null;
-  let aktuell: MediaEntry | null = null;
-
-  const ablegen = () => {
-    if (schluessel && aktuell) {
-      const liste = ergebnis.get(schluessel) ?? [];
-      liste.push(aktuell);
-      ergebnis.set(schluessel, liste);
-    }
-    aktuell = null;
-  };
-
-  for (const zeile of zeilen) {
-    if (/^media_attachments\s*:/.test(zeile)) {
-      imBlock = true;
-      continue;
-    }
-    if (!imBlock) continue;
-
-    // Ein Feld ohne Einrückung beendet den Block.
-    if (zeile.trim() !== "" && !/^\s/.test(zeile)) {
-      ablegen();
-      imBlock = false;
-      continue;
-    }
-    if (zeile.trim() === "" || zeile.trim().startsWith("#")) continue;
-
-    const versSchluessel = /^\s{1,4}(".*?"|'.*?'|\S.*?)\s*:\s*$/.exec(zeile);
-    if (versSchluessel) {
-      ablegen();
-      schluessel = entkleide(versSchluessel[1]);
-      continue;
-    }
-
-    const eintrag = /^\s+-\s+file\s*:\s*(.+?)\s*$/.exec(zeile);
-    if (eintrag) {
-      ablegen();
-      aktuell = { file: entkleide(eintrag[1]) };
-      continue;
-    }
-
-    const titel = /^\s+title\s*:\s*(.+?)\s*$/.exec(zeile);
-    if (titel && aktuell) {
-      aktuell.title = entkleide(titel[1]);
-      continue;
-    }
+  if (!frontmatter || typeof frontmatter !== "object" || Array.isArray(frontmatter)) {
+    return ergebnis;
   }
-  ablegen();
 
+  const block = (frontmatter as Record<string, unknown>).media_attachments;
+  if (!block || typeof block !== "object" || Array.isArray(block)) return ergebnis;
+
+  for (const [schluessel, wert] of Object.entries(block as Record<string, unknown>)) {
+    const eintraege = leseEintraege(wert);
+    if (eintraege.length === 0) continue;
+    // Zwei Schlüssel können nach YAML verschieden sein und trotzdem hierher
+    // zusammenfallen (etwa nach einer Normalisierung durch den Aufrufer).
+    ergebnis.set(schluessel, [...(ergebnis.get(schluessel) ?? []), ...eintraege]);
+  }
   return ergebnis;
 }
 
-/** Steht die Datei bereits unter diesem Schlüssel? */
+/**
+ * Die Einträge eines Versschlüssels.
+ *
+ * Erlaubt sind die Liste von Abbildungen, die das Plugin selbst schreibt, ein
+ * einzelner Eintrag ohne Liste, und der blosse Dateiname als Zeichenkette —
+ * alles drei sind Formen, die von Hand naheliegen. Auf die Reihenfolge von
+ * `file` und `title` kommt es nicht an.
+ */
+function leseEintraege(wert: unknown): MediaEntry[] {
+  const liste = Array.isArray(wert) ? wert : [wert];
+  const ergebnis: MediaEntry[] = [];
+
+  for (const roh of liste) {
+    if (typeof roh === "string") {
+      if (roh.trim()) ergebnis.push({ file: roh.trim() });
+      continue;
+    }
+    if (!roh || typeof roh !== "object") continue;
+
+    const eintrag = roh as Record<string, unknown>;
+    const datei = eintrag.file;
+    if (typeof datei !== "string" || !datei.trim()) continue;
+
+    const titel = eintrag.title;
+    ergebnis.push(
+      typeof titel === "string" && titel.trim()
+        ? { file: datei.trim(), title: titel.trim() }
+        : { file: datei.trim() },
+    );
+  }
+  return ergebnis;
+}
+
+/**
+ * Meinen zwei geschriebene Schlüssel denselben Vers?
+ *
+ * Ohne Auskunft von aussen bleibt es bei Zeichengleichheit. Der Adapter
+ * reicht die Kanonisierung über den Referenz-Parser herein — nur so trifft
+ * `1Mo 49:14` auch einen von Hand als `1. Mose 49,14` geschriebenen Block,
+ * statt einen zweiten daneben anzulegen.
+ */
+export type SchluesselVergleich = (a: string, b: string) => boolean;
+
+const ZEICHENGLEICH: SchluesselVergleich = (a, b) => a === b;
+
+/** Steht die Datei bereits unter einem Schlüssel, der diesen Vers meint? */
 export function hasMediaEntry(
   index: Map<string, MediaEntry[]>,
   schluessel: string,
   datei: string,
+  gleicherVers: SchluesselVergleich = ZEICHENGLEICH,
 ): boolean {
-  return (index.get(schluessel) ?? []).some((e) => e.file === datei);
+  for (const [vorhandener, eintraege] of index) {
+    if (!gleicherVers(vorhandener, schluessel)) continue;
+    if (eintraege.some((e) => e.file === datei)) return true;
+  }
+  return false;
 }
 
 /**
@@ -189,11 +192,21 @@ export function hasMediaEntry(
  */
 export function addMediaEntry(
   markdown: string,
+  /**
+   * Was schon im Index steht, gelesen mit einem echten YAML-Leser.
+   *
+   * Bewusst von aussen und nicht hier drin ermittelt: ein Schreiber, der sein
+   * eigenes Lesen bestätigt, bestätigt nur, dass beide dieselbe
+   * Fehlvorstellung haben. Genau daran ist ein von Hand gesetzter Eintrag
+   * vorbeigerutscht und ein zweites Mal geschrieben worden.
+   */
+  vorhanden: Map<string, MediaEntry[]>,
   schluessel: string,
   datei: string,
   titel?: string,
+  gleicherVers: SchluesselVergleich = ZEICHENGLEICH,
 ): string {
-  if (hasMediaEntry(parseMediaIndex(markdown), schluessel, datei)) return markdown;
+  if (hasMediaEntry(vorhanden, schluessel, datei, gleicherVers)) return markdown;
 
   const zeilenFuer = (schluesselEinzug: string, eintragEinzug: string) => {
     const raus = [`${eintragEinzug}- file: ${zitiere(datei)}`];
@@ -252,11 +265,15 @@ export function addMediaEntry(
     }
   }
 
-  // Fall 3: Versschlüssel steht schon da — dahinter einfügen.
+  // Fall 3: Ein Schlüssel, der denselben Vers meint, steht schon da —
+  // dahinter einfügen. Verglichen wird über den Vers und nicht über die
+  // Zeichenkette: sonst bekäme ein von Hand als "1. Mose 49:14" notierter
+  // Block einen zweiten namens "1Mo 49:14" daneben, und dieselbe Datei
+  // stünde danach zweimal im Studienbereich.
   let schluesselZeile = -1;
   for (let i = blockStart + 1; i < blockEnde; i++) {
     const treffer = /^\s{1,4}(".*?"|'.*?'|\S.*?)\s*:\s*$/.exec(zeilen[i]);
-    if (treffer && entkleide(treffer[1]) === schluessel) {
+    if (treffer && gleicherVers(entkleide(treffer[1]), schluessel)) {
       schluesselZeile = i;
       break;
     }
@@ -300,6 +317,27 @@ export function addMediaEntry(
   }
 
   return zusammen(zeilen);
+}
+
+/**
+ * Steht `media_attachments` als Fluss-Abbildung mit Inhalt da?
+ *
+ * `media_attachments: { "Mt 24:14": [] }` ist gültiges YAML, aber der
+ * zeilenweise Einfüger kann darunter nichts einrücken, ohne die Frontmatter
+ * zu zerlegen. Er lässt die Datei deshalb unangetastet — und der Aufrufer
+ * kann mit dieser Auskunft sagen, *warum* nichts geschrieben wurde, statt es
+ * bei „hat eine Form, die das Einfügen nicht beherrscht" zu belassen.
+ */
+export function istFlussAbbildung(markdown: string): boolean {
+  const { yaml, hatFrontmatter } = teile(markdown);
+  if (!hatFrontmatter) return false;
+  for (const zeile of yaml.split(/\r?\n/)) {
+    const treffer = /^media_attachments\s*:(.*)$/.exec(zeile);
+    if (!treffer) continue;
+    const rechts = treffer[1].trim();
+    return rechts !== "" && rechts !== "{}";
+  }
+  return false;
 }
 
 /** Grundgerüst für eine neu angelegte Indexdatei. */

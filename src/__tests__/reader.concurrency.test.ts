@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import { BibleReaderView } from "../views/BibleReaderView";
 import { BIBLE_BOOKS } from "../data/bibleBooks";
 import { mergeSettings } from "../core/settings";
@@ -24,8 +24,19 @@ const dateien: Record<string, { inhalt: string; ms: number }> = {
   "Resources/Bibel/40 Matthäus/Matthäus 1.md": { inhalt: kapitel("NEUER VERS AUS MATTHAEUS"), ms: 1 },
 };
 
+/** Sammelt die Vault-Zuhörer, damit ein Test sie auslösen kann. */
+const zuhoerer: Record<string, ((...a: any[]) => void)[]> = {};
+function on(name: string, fn: (...a: any[]) => void) {
+  (zuhoerer[name] ??= []).push(fn);
+  return {};
+}
+function feuere(name: string, ...args: unknown[]) {
+  for (const fn of zuhoerer[name] ?? []) fn(...args);
+}
+
 const app: any = {
   vault: {
+    on,
     getAbstractFileByPath: (p: string) => {
       const d = dateien[p.normalize("NFC")];
       if (!d) return null;
@@ -79,6 +90,7 @@ describe("BibleReaderView — Folge der Verwechslung", () => {
     const geschrieben: { pfad: string; inhalt: string }[] = [];
     const app2: any = {
       vault: {
+        on,
         getAbstractFileByPath: app.vault.getAbstractFileByPath,
         cachedRead: app.vault.cachedRead,
         read: (f: any) => Promise.resolve(dateien[f.path.normalize("NFC")].inhalt),
@@ -115,5 +127,157 @@ describe("BibleReaderView — Folge der Verwechslung", () => {
       geschrieben[0].pfad,
       `Auf dem Schirm steht ${buchAufDemSchirm}, geschrieben wurde in ${geschrieben[0].pfad}`,
     ).toContain(buchAufDemSchirm);
+  });
+});
+
+/**
+ * Eine zweite Bibel-Ansicht — oder ein offenes Editorfenster daneben — zog
+ * den Kapiteltext nie nach: die Ansicht hörte nur auf den Indexer, und der
+ * überspringt den Bibelordner ausdrücklich. Auf dem Schirm stand beliebig
+ * lange ein veralteter Wortlaut, und jede Markierung darin rechnete mit
+ * Positionen, die es nicht mehr gab.
+ */
+describe("BibleReaderView — Änderung der angezeigten Datei", () => {
+  const MT_PFAD = "Resources/Bibel/40 Matthäus/Matthäus 1.md";
+  const MT_URSPRUNG = dateien[MT_PFAD].inhalt;
+  afterEach(() => {
+    dateien[MT_PFAD].inhalt = MT_URSPRUNG;
+  });
+
+  async function offeneAnsicht() {
+    const view = new BibleReaderView({ app } as any, () => mergeSettings(undefined), indexer, medien);
+    (view as any).app = app;
+    await view.onOpen();
+    await view.gotoPosition(MATTHAEUS, 1, null);
+    return view;
+  }
+
+  function datei(pfad: string): TFile {
+    const f = new TFile();
+    f.path = pfad;
+    return f;
+  }
+
+  it("zeichnet neu, wenn die angezeigte Kapiteldatei sich ändert", async () => {
+    const view = await offeneAnsicht();
+    expect(textImBaum((view as any).inhaltEl)).toContain("NEUER VERS AUS MATTHAEUS");
+
+    dateien[MT_PFAD].inhalt = kapitel("VON AUSSEN GEAENDERT");
+    feuere("modify", datei(MT_PFAD));
+    await new Promise((r) => setTimeout(r, 20));
+
+    expect(textImBaum((view as any).inhaltEl)).toContain("VON AUSSEN GEAENDERT");
+  });
+
+  it("lässt sich von einer fremden Datei nicht stören", async () => {
+    const view = await offeneAnsicht();
+
+    // Der Inhalt auf der Platte ändert sich, aber gemeldet wird eine ganz
+    // andere Datei. Zeichnete die Ansicht trotzdem neu, stünde der neue Text
+    // auf dem Schirm — er darf es nicht.
+    dateien[MT_PFAD].inhalt = kapitel("DARF NICHT ERSCHEINEN");
+    feuere("modify", datei("Notes/irgendwas.md"));
+    await new Promise((r) => setTimeout(r, 40));
+
+    expect(textImBaum((view as any).inhaltEl)).toContain("NEUER VERS AUS MATTHAEUS");
+    expect(textImBaum((view as any).inhaltEl)).not.toContain("DARF NICHT ERSCHEINEN");
+  });
+});
+
+/**
+ * Menü 1 zeigt dieselbe Farbreihe wie Menü 2 — nimmt aber etwas weg:
+ * `highlightWholeVerse` baut den Vers aus reinem Text neu auf, sämtliche
+ * Teilmarkierungen sind danach fort. Von aussen ist der Unterschied nicht zu
+ * sehen, und rückgängig macht ihn nichts.
+ */
+describe("BibleReaderView — ganzen Vers markieren", () => {
+  const PFAD = "Resources/Bibel/40 Matthäus/Matthäus 1.md";
+  const URSPRUNG = dateien[PFAD].inhalt;
+
+  afterEach(() => {
+    dateien[PFAD].inhalt = URSPRUNG;
+    (globalThis as any).__offeneModals = [];
+  });
+
+  function schreibenderApp() {
+    return {
+      vault: {
+        on,
+        getAbstractFileByPath: app.vault.getAbstractFileByPath,
+        cachedRead: app.vault.cachedRead,
+        process: async (f: any, fn: (d: string) => string) => {
+          const neu = fn(dateien[f.path.normalize("NFC")].inhalt);
+          dateien[f.path.normalize("NFC")].inhalt = neu;
+          return neu;
+        },
+      },
+      metadataCache: { getFirstLinkpathDest: () => null },
+      workspace: { requestSaveLayout: () => {} },
+    } as any;
+  }
+
+  async function ansicht(app2: any) {
+    const view = new BibleReaderView({ app: app2 } as any, () => mergeSettings(undefined), indexer, medien);
+    (view as any).app = app2;
+    await view.onOpen();
+    await view.gotoPosition(MATTHAEUS, 1, null);
+    return view;
+  }
+
+  const offeneModals = () => ((globalThis as any).__offeneModals ?? []) as { close(): void }[];
+  const letzterKnopf = () => {
+    const alle = ((globalThis as any).__knoepfe ?? []) as { text: string; klick: (() => void) | null }[];
+    return alle[alle.length - 1];
+  };
+
+  it("markiert ohne Rückfrage, wenn nichts verloren geht", async () => {
+    const app2 = schreibenderApp();
+    const view = await ansicht(app2);
+
+    await (view as any).markiereGanzenVers(1, "rot");
+
+    expect(offeneModals(), "keine Rückfrage nötig").toHaveLength(0);
+    expect(dateien[PFAD].inhalt).toContain("\u{1F534}");
+  });
+
+  it("fragt erst, wenn der Vers schon Markierungen trägt", async () => {
+    dateien[PFAD].inhalt = kapitel("Ein ==\u{1F535} blaues== Stück im Vers.");
+    const app2 = schreibenderApp();
+    const view = await ansicht(app2);
+
+    await (view as any).markiereGanzenVers(1, "rot");
+
+    expect(offeneModals(), "es wird gefragt").toHaveLength(1);
+    expect(dateien[PFAD].inhalt, "vor der Antwort wird nichts geschrieben").toContain(
+      "==\u{1F535} blaues==",
+    );
+  });
+
+  it("schreibt erst nach dem Bestätigen", async () => {
+    dateien[PFAD].inhalt = kapitel("Ein ==\u{1F535} blaues== Stück im Vers.");
+    const app2 = schreibenderApp();
+    const view = await ansicht(app2);
+
+    await (view as any).markiereGanzenVers(1, "rot");
+    const knopf = letzterKnopf();
+    expect(knopf.text).toBe("Ersetzen");
+    knopf.klick?.();
+    await new Promise((r) => setTimeout(r, 20));
+
+    expect(dateien[PFAD].inhalt).toContain("\u{1F534}");
+    expect(dateien[PFAD].inhalt).not.toContain("\u{1F535}");
+  });
+
+  it("lässt beim Abbrechen alles stehen", async () => {
+    dateien[PFAD].inhalt = kapitel("Ein ==\u{1F535} blaues== Stück im Vers.");
+    const app2 = schreibenderApp();
+    const view = await ansicht(app2);
+
+    await (view as any).markiereGanzenVers(1, "rot");
+    offeneModals()[0].close();
+    await new Promise((r) => setTimeout(r, 20));
+
+    expect(dateien[PFAD].inhalt).toContain("==\u{1F535} blaues==");
+    expect(dateien[PFAD].inhalt).not.toContain("\u{1F534}");
   });
 });

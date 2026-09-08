@@ -340,3 +340,24 @@ Dazu zwei Verhaltensregeln, die im Prototyp nachgebessert werden mussten:
 `ResizeObserver` ohne festgehaltene Referenz feuert nicht — in der ItemView
 stattdessen `onResize()` benutzen. Und `click` folgt immer auf `mouseup`; das
 Auswahlmenü darf nicht von der Reihenfolge beider Events abhängen.
+
+---
+
+## Nachtrag — was das Review vom 8. September 2026 geändert hat
+
+Der Plan oben ist der Stand vor der Umsetzung; einige Dateinamen darin gibt es
+so nicht (`ui/VersePopover.ts`, `editor/hideMarkerEmoji.ts` — daraus wurden
+`ui/Popover.ts` und das Ausblenden im Codec). Wichtiger sind die Stellen, an
+denen die Prüflisten abgehakt wurden, ohne dass die Sache stimmte:
+
+| Was | Wie es sich zeigte |
+| --- | --- |
+| **Phase 3 · Markierungen** | `vault.process` verhinderte *verlorene* Schreibvorgänge, nicht *falsche*. Auswahlpositionen und Markierungsnummern stammen aus der gezeichneten Ansicht; hatte sich der Vers inzwischen geändert, zeigten sie auf fremden Text. Der erwartete Wortlaut reist jetzt mit — `core/highlightOps.applyToVerse`. |
+| **Phase 6 · Live-Vorschau** | „Karte rendert in Leseansicht **und** Live-Preview“ war abgehakt, aber die Blockfassung warf `RangeError: Block decorations may not be specified via plugins`. Block-Dekorationen nimmt CodeMirror nur aus einem StateField entgegen. |
+| **Phase 5 · Medien** | Der selbstgebaute, zeilenweise YAML-Leser sah nur, was er selbst geschrieben hätte. Gelesen wird jetzt mit Obsidians Parser; zeilenweise geschrieben wird weiterhin. |
+| **Phase 4 · Index** | Der entprellte Pfad war von keinem Test je betreten worden — er braucht `window.setTimeout`, und das gab es im Node-Lauf nicht. Dort sass das Verdoppeln beim Umbenennen. |
+
+Die Lehre daraus steht schon im README, aber sie gehört auch hierher: **eine
+manuelle Prüfliste ist kein Beleg.** Was sich ohne Browser prüfen lässt, gehört
+in die Suite — `EditorState` etwa braucht kein DOM, und damit ist auch die
+CodeMirror-Erweiterung prüfbar.

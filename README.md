@@ -130,7 +130,8 @@ Obsidian lädt `main.js` nur beim Start.
 
 Öffnen über das Ribbon-Symbol 📖, den Befehl *Bibel öffnen* oder einen
 Rechtsklick auf eine Bibeldatei im Dateibaum. **Rechtsklick auf das
-Ribbon-Symbol** bietet die drei Öffnungsorte direkt an.
+Ribbon-Symbol** bietet die drei Öffnungsorte direkt an — und darunter die
+Stellensuche.
 
 **Navigation**
 
@@ -189,9 +190,21 @@ wird es entfernt.
 
 Ein Klick auf die Verszeile wechselt nur den aktiven Vers — ohne Menü.
 
+**Der ganze Vers ersetzt, was schon da ist.** Die Farbreihe im Vers-Menü
+markiert den Vers als Ganzes — bestehende Teilmarkierungen darin fallen dabei
+weg. Trägt der Vers schon welche, wird vorher gefragt; trägt er keine, nicht.
+Eine Rückfrage, die immer kommt, wird weggeklickt und schützt dann nichts mehr.
+
 **Was bewusst abgelehnt wird:** eine Auswahl, die eine bestehende Markierung
 schneidet. Verschachtelte `==` wären im Markdown nicht mehr eindeutig lesbar;
 statt zu raten kommt eine Meldung.
+
+**Und was seit dem Zeichnen geschehen ist, zählt.** Eine Markierung trägt
+Positionen und Nummern aus der Ansicht mit sich, die gerade auf dem Schirm
+steht. Hat sich der Vers inzwischen geändert — Synchronisation, ein zweites
+Editorfenster, eine zweite Bibel-Ansicht —, wird nicht geschrieben, sondern
+gemeldet und neu gezeichnet. Sonst landete die Farbe an einer Stelle, die
+niemand ausgewählt hat.
 
 Bereits von Hand gesetzte `==Text==` ohne Farbemoji bleiben unangetastet — sie
 werden angezeigt, aber ein blosses Lesen schreibt sie nicht um.
@@ -245,7 +258,13 @@ verworfen. ↗ öffnet die Notiz als vollen Tab.
 Bearbeitet wird der ganze Dateiinhalt. Hat sich die Datei seit dem Öffnen des
 Feldes geändert — ein zweiter Tab, die Synchronisation —, wird **nicht**
 gespeichert, sondern gemeldet; der Entwurf bleibt stehen, damit nichts verloren
-geht.
+geht. Dasselbe gilt für ein leergeräumtes Feld: eine Notiz ganz zu löschen ginge
+hier zu leicht von der Hand, dafür bitte die Datei selbst öffnen.
+
+Solange das Feld offen steht, wird der Bereich **nicht** umgebaut. Der Index
+meldet sich nach jeder Änderung im Vault, und eine Synchronisation im
+Hintergrund genügte, damit das Eingabefeld neu entstand und der Cursor ans Ende
+sprang. Nachgezogen wird, sobald das Feld zu ist.
 
 Auch Notizen **ohne Frontmatter** werden erkannt, sofern der Dateiname mit
 einer Bibelstelle beginnt — etwa von Hand angelegte oder solche aus einem
@@ -319,14 +338,21 @@ media_attachments:
 
 **Geschrieben wird nur durch Einfügen von Zeilen** — nie durch Neubau aus einer
 geparsten Struktur. Kommentare, eigene Frontmatter-Felder, Reihenfolge und
-Fliesstext darunter bleiben unangetastet. Von Hand darf ergänzt werden;
-`1. Mose 49,14` trifft denselben Vers wie `1Mo 49:14`, und die Einrückung, die
-du benutzt, wird übernommen.
+Fliesstext darunter bleiben unangetastet.
 
-Vor dem Schreiben wird das Ergebnis **mit Obsidians eigenem YAML-Leser geprüft**.
-Kommt dabei nicht heraus, was herauskommen soll, schreibt das Plugin gar nicht
-und sagt es — lieber ein fehlender Eintrag als eine Frontmatter, die keiner mehr
-lesen kann.
+**Gelesen wird dagegen mit Obsidians eigenem YAML-Leser.** Von Hand darf
+deshalb geschrieben werden, wie es YAML erlaubt: `title` vor `file`, beliebige
+Einrückung, ein einzelner Eintrag ohne Liste, oder bloss der Dateiname. Und
+`1. Mose 49,14` trifft denselben Vers wie `1Mo 49:14` — auch beim Schreiben:
+eine neue Datei wird an den vorhandenen Block gehängt, statt daneben einen
+zweiten anzulegen.
+
+Vor dem Schreiben wird das Ergebnis **geprüft**: bleibt die Frontmatter gültiges
+YAML, steht der neue Eintrag drin, und ist nichts verschwunden — weder ein
+vorhandener Medieneintrag noch ein fremdes Feld? Fällt eine der drei Fragen
+negativ aus, schreibt das Plugin gar nicht und sagt, woran es lag, samt der
+Zeile, die von Hand zu ergänzen wäre. Lieber ein fehlender Eintrag als eine
+Frontmatter, die keiner mehr lesen kann.
 
 **Anhängen** über den Knopf *Medium hinzufügen*, über 📎 im Vers-Menü, oder
 durch **Ziehen und Ablegen** auf den Medienbereich. Eine Datei aus Obsidians
@@ -367,6 +393,12 @@ die Live-Vorschau über eine CodeMirror-Erweiterung. Obsidian baut Einbettungen
 im Editor in einem eigenen Widget, das die Nachbearbeiter gar nicht durchläuft —
 mit nur einem der beiden Wege bliebe eine der beiden Ansichten leer. Steht der
 Cursor in der Einbettung, zeigt der Editor wie gewohnt wieder den Quelltext.
+
+Steht die Einbettung allein in ihrer Zeile, ersetzt die Karte die ganze Zeile;
+mitten im Absatz bleibt sie inline. Der erste Fall ist eine Dekoration auf
+Blockebene, und die nimmt CodeMirror nur aus einem StateField entgegen, nicht
+aus einem ViewPlugin — sonst quittiert es jede Notiz mit einer Scripture-Karte
+mit `RangeError: Block decorations may not be specified via plugins`.
 
 **Nicht übernommen** werden Einbettungen ohne Versangabe: `![[1. Mose 49]]`
 meint das ganze Kapitel und bleibt Obsidians eigene Einbettung. Gewöhnliche
@@ -504,7 +536,7 @@ src/
 ├── editor/      CodeMirror-Erweiterung für die Live-Vorschau
 ├── render/      Scripture-Karten
 ├── settings/    Einstellungs-Tab
-└── ui/          Kontextmenü-Leiste
+└── ui/          Kontextmenü-Leiste und Rückfrage-Dialog
 ```
 
 **Der Kern kennt Obsidian nicht.** Obsidians API lässt sich in Vitest nicht
@@ -523,7 +555,13 @@ Obsidian auf ein paar Dutzend Zeilen ein; damit laufen `BibleReaderView`,
 Die `*.concurrency.test.ts` prüfen genau das: dass ein spät zurückkommender
 Lesevorgang kein neueres Ergebnis überschreibt, dass zwei Klicks kurz
 hintereinander keine Markierung verlieren, dass zwei überlappende
-Zeichenvorgänge nichts verdoppeln.
+Zeichenvorgänge nichts verdoppeln, dass eine umbenannte Notiz nicht doppelt
+zählt, und dass eine Markierung nicht geschrieben wird, wenn der Vers seit dem
+Zeichnen ein anderer ist.
+
+`EditorState` und `EditorState.facet` brauchen kein DOM. Deshalb ist auch die
+CodeMirror-Erweiterung prüfbar: `editor/livePreviewEmbeds.test.ts` sieht nach,
+welche Bereiche ersetzt werden und ob die Dekoration als Block gilt.
 
 Zwei Tests wachen darüber:
 
@@ -535,7 +573,10 @@ Zwei Tests wachen darüber:
   fest, welche Obsidian-Namen überhaupt benutzt werden — statisch aus dem
   Bundle *und* zur Laufzeit, weil keine der beiden Quellen allein genügt.
   Deshalb baut `npm test` vorher; `npm run test:only` lässt nur die Tests
-  laufen.
+  laufen. Ausserdem hängt er die Editor-Erweiterung des Bundles wirklich in
+  einen `EditorState` — sie war einmal eine leere Attrappe, und genau die
+  Erweiterung, die beim Einhängen eine Ausnahme warf, wurde dadurch nie
+  eingehängt.
 
 ### Tests gegen den echten Vault
 
