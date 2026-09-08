@@ -19,7 +19,7 @@ import { plain, parse, serialize } from "./highlightCodec";
  * Ohne Vault überspringt sich die Datei; ein anderer Ort geht über
  * VAULT_PATH=/pfad npm test.
  */
-const VAULT = process.env.VAULT_PATH ?? "/Users/yves/Documents/notes";
+const VAULT = process.env.VAULT_PATH ?? "/Users/yves/Documents/Notes";
 const vorhanden = existsSync(join(VAULT, "Resources/Bibel"));
 function lese(rel: string): string | null {
   for (const v of pathVariants(rel)) { const a = join(VAULT, v); if (existsSync(a)) return readFileSync(a, "utf8"); }

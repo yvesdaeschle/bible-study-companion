@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 
 const TARGET =
   process.env.OBSIDIAN_PLUGIN_DIR ??
-  "/Users/yves/Documents/notes/.obsidian/plugins/bible-study-companion";
+  "/Users/yves/Documents/Notes/.obsidian/plugins/bible-study-companion";
 
 const ARTEFAKTE = ["manifest.json", "main.js", "styles.css"];
 

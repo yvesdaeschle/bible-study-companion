@@ -21,7 +21,7 @@ import { HIGHLIGHT_COLORS } from "./types";
  * Nutzers wird nie beschrieben.
  */
 
-const VAULT = process.env.VAULT_PATH ?? "/Users/yves/Documents/notes";
+const VAULT = process.env.VAULT_PATH ?? "/Users/yves/Documents/Notes";
 const QUELLE = (() => {
   for (const variante of pathVariants(chapterPath(BIBLE_BOOKS[0], 49))) {
     const absolut = join(VAULT, variante);

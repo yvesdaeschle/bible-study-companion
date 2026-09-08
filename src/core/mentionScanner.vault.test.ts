@@ -14,7 +14,7 @@ import { BIBLE_BOOKS } from "../data/bibleBooks";
  * benutzt werden — und ob er ruhig bleibt, wo nichts steht.
  */
 
-const VAULT = process.env.VAULT_PATH ?? "/Users/yves/Documents/notes";
+const VAULT = process.env.VAULT_PATH ?? "/Users/yves/Documents/Notes";
 const vorhanden = existsSync(join(VAULT, "Notes"));
 
 /**
