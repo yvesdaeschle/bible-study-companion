@@ -100,9 +100,35 @@ export class VaultVerseIndexer {
    * Gesammelt wird in eigenen Maps und erst am Ende übernommen. Damit ist der
    * Aufbau abbrechbar: startet währenddessen ein neuerer Lauf, verwirft der
    * ältere sein Ergebnis, statt es dazuzumischen.
+   *
+   * Gereiht wie `arbeiteAb`, und aus demselben Grund. Beide waren gegen sich
+   * selbst geschützt und gegeneinander nicht: `buildAll` sammelt in eigene
+   * Maps und übernimmt sie am Ende, und alles, was ein entprellter Durchgang
+   * inzwischen in die *laufenden* Maps geschrieben hatte, war danach weg. Eine
+   * während des Neuaufbaus gelöschte Notiz kam als Erwähnung zurück, eine
+   * geänderte verlor ihre Änderung — bis die Datei erneut angefasst wurde.
    */
   async buildAll(): Promise<void> {
+    this.reihe = this.reihe.then(() => this.baueAlles()).catch(() => undefined);
+    await this.reihe;
+  }
+
+  /**
+   * Pfade, die sich während eines laufenden Gesamtaufbaus geändert haben.
+   *
+   * Die Reihe allein genügt nicht: `delete` und `rename` greifen sofort in die
+   * laufenden Maps, damit die Ansicht nicht auf eine gelöschte Datei zeigt.
+   * Was dabei anfällt, muss der Neuaufbau nachziehen — sein eigener Stand ist
+   * an der Stelle älter.
+   */
+  private waehrendAufbau: string[] = [];
+  private aufbauLaeuft = false;
+
+  private async baueAlles(): Promise<void> {
+    if (this.abgemeldet) return;
     const lauf = ++this.aufbauLauf;
+    this.aufbauLaeuft = true;
+    this.waehrendAufbau = [];
 
     const mentions = new Map<string, MentionHit[]>();
     const notes = new Map<string, VerseNoteHit[]>();
@@ -118,11 +144,20 @@ export class VaultVerseIndexer {
         if (lauf !== this.aufbauLauf) return; // überholt
       }
     }
-    if (lauf !== this.aufbauLauf) return;
+    if (lauf !== this.aufbauLauf || this.abgemeldet) return;
 
     this.mentions = mentions;
     this.notes = notes;
     this.dateiSchluessel = dateiSchluessel;
+    this.aufbauLaeuft = false;
+
+    // Was während des Aufbaus hereinkam, steht in seinem Ergebnis noch nicht.
+    for (const pfad of this.waehrendAufbau) {
+      const datei = this.app.vault.getAbstractFileByPath(pfad);
+      this.entferne(pfad);
+      if (datei instanceof TFile && datei.extension === "md") await this.indiziere(datei);
+    }
+    this.waehrendAufbau = [];
     this.melde();
   }
 
@@ -138,11 +173,13 @@ export class VaultVerseIndexer {
       this.app.vault.on("delete", (datei) => {
         if (datei instanceof TFile) {
           this.entferne(datei.path);
+          this.merkeFuerAufbau(datei.path);
           this.melde();
         }
       }),
       this.app.vault.on("rename", (datei, alterPfad) => {
         this.entferne(alterPfad);
+        this.merkeFuerAufbau(alterPfad);
         if (datei instanceof TFile) this.vormerken(datei.path);
       }),
     ];
@@ -167,6 +204,8 @@ export class VaultVerseIndexer {
     this.wartend = null;
     this.seitWann = null;
     this.geaendert.clear();
+    this.waehrendAufbau = [];
+    this.aufbauLaeuft = false;
     this.zuhoerer.clear();
   }
 
@@ -176,9 +215,15 @@ export class VaultVerseIndexer {
    * Beim Tippen feuert `modify` im Sekundentakt; ohne diese Verzögerung liefe
    * der Index bei jedem Anschlag mit.
    */
+  /** Hält einen Pfad fest, damit ein laufender Gesamtaufbau ihn nachzieht. */
+  private merkeFuerAufbau(pfad: string): void {
+    if (this.aufbauLaeuft) this.waehrendAufbau.push(pfad);
+  }
+
   private vormerken(pfad: string): void {
     if (this.abgemeldet) return;
     this.geaendert.add(pfad);
+    this.merkeFuerAufbau(pfad);
     // Obergrenze: Zieht eine Synchronisation hunderte Dateien mit weniger als
     // 600 ms Abstand herein, setzte sich der Zähler immer wieder zurück und
     // feuerte bis zum Ende des Sturms gar nicht — der Index bliebe alt.
