@@ -7,6 +7,7 @@ import {
   pathVariants,
   isInsideBibleFolder,
   DEFAULT_BIBLE_FOLDER,
+  isInsideExcludedFolder,
 } from "./pathResolver";
 import { BIBLE_BOOKS } from "../data/bibleBooks";
 
@@ -150,5 +151,45 @@ describe("isInsideBibleFolder", () => {
   it("greift auch bei NFD-Pfaden", () => {
     const nfd = "Resources/Bibel/11 1. Könige/1. Könige 8.md".normalize("NFD");
     expect(isInsideBibleFolder(nfd)).toBe(true);
+  });
+});
+
+describe("isInsideExcludedFolder", () => {
+  it("trifft die Datei im Ordner selbst", () => {
+    expect(isInsideExcludedFolder("_Archive/alt.md", ["_Archive"])).toBe(true);
+  });
+
+  it("trifft beliebig tief darunter", () => {
+    expect(isInsideExcludedFolder("_Archive/OneNote/2022/x.md", ["_Archive"])).toBe(true);
+  });
+
+  it("lässt alles ausserhalb in Ruhe", () => {
+    expect(isInsideExcludedFolder("Notes/x.md", ["_Archive"])).toBe(false);
+  });
+
+  it("vergleicht ordnerweise, nicht als Zeichenkettenanfang", () => {
+    // "_Archiv" darf "_Archivierung" nicht mitnehmen.
+    expect(isInsideExcludedFolder("_Archivierung/x.md", ["_Archiv"])).toBe(false);
+  });
+
+  it("prüft alle Einträge", () => {
+    expect(isInsideExcludedFolder("Vorlagen/x.md", ["_Archive", "Vorlagen"])).toBe(true);
+  });
+
+  it("übergeht leere Einträge, statt den ganzen Vault auszuschliessen", () => {
+    expect(isInsideExcludedFolder("Notes/x.md", ["", "   ", "/"])).toBe(false);
+  });
+
+  it("verträgt führende und abschliessende Schrägstriche", () => {
+    expect(isInsideExcludedFolder("_Archive/x.md", ["/_Archive/"])).toBe(true);
+  });
+
+  it("findet auch Ordner mit Umlaut in zerlegter Schreibweise", () => {
+    const nfd = "Archiv-Übung".normalize("NFD");
+    expect(isInsideExcludedFolder(`${nfd}/x.md`, ["Archiv-Übung"])).toBe(true);
+  });
+
+  it("gibt bei leerer Liste immer false", () => {
+    expect(isInsideExcludedFolder("egal.md", [])).toBe(false);
   });
 });

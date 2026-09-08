@@ -11,6 +11,7 @@ import { VaultVerseIndexer } from "./indexers/VaultVerseIndexer";
 import { MediaIndexManager } from "./indexers/MediaIndexManager";
 import { createTransclusionProcessor } from "./render/TransclusionProcessor";
 import { QuickInsertModal } from "./modals/QuickInsertModal";
+import { hidePopover } from "./ui/Popover";
 
 /**
  * Bible Study Companion
@@ -46,11 +47,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     // Der erste Durchlauf wartet, bis Obsidian den Vault eingelesen hat —
     // vorher liefert getMarkdownFiles() nur einen Teil.
     this.app.workspace.onLayoutReady(() => {
-      this.zuletztIndiziert = [
-        this.settings.bibleFolder,
-        this.settings.studyNotesFolder,
-        this.settings.mediaIndexPath,
-      ].join("\u0000");
+      this.zuletztIndiziert = this.indexRelevanteEinstellungen();
       void this.indexer.buildAll();
       void this.medien.reload();
     });
@@ -102,8 +99,9 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     this.addCommand({
       id: "quick-insert",
       name: "Bibelstelle suchen / einfügen",
-      // Alt+B ist voreingestellt und in den Tastenkürzeln änderbar.
-      hotkeys: [{ modifiers: ["Alt"], key: "b" }],
+      // Bewusst ohne Vorgabe: ein mitgeliefertes Kürzel kollidiert leicht mit
+      // dem, was der Nutzer oder ein anderes Plugin schon belegt hat. Unter
+      // Einstellungen → Tastenkürzel lässt es sich in einem Griff setzen.
       callback: () => this.oeffneQuickInsert(),
     });
 
@@ -145,6 +143,10 @@ export default class BibleStudyCompanionPlugin extends Plugin {
   override onunload(): void {
     if (this.neuaufbau !== null) window.clearTimeout(this.neuaufbau);
     this.indexer?.dispose();
+    // Das Menü hängt an document.body, nicht an der Ansicht. Wird das Plugin
+    // bei offenem Menü abgeschaltet, bliebe es samt seiner globalen Zuhörer
+    // stehen.
+    hidePopover();
     // Die Ansicht selbst räumt in onClose auf; Obsidian entfernt die Leaves.
   }
 
@@ -170,11 +172,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
       if (leaf.view instanceof BibleReaderView) void leaf.view.refresh();
     }
 
-    const massgeblich = [
-      this.settings.bibleFolder,
-      this.settings.studyNotesFolder,
-      this.settings.mediaIndexPath,
-    ].join("\u0000");
+    const massgeblich = this.indexRelevanteEinstellungen();
 
     if (massgeblich === this.zuletztIndiziert) return;
     this.zuletztIndiziert = massgeblich;
@@ -189,6 +187,16 @@ export default class BibleStudyCompanionPlugin extends Plugin {
   }
 
   private neuaufbau: number | null = null;
+
+  /** Alles, dessen Änderung einen Neuaufbau des Index nötig macht. */
+  private indexRelevanteEinstellungen(): string {
+    return [
+      this.settings.bibleFolder,
+      this.settings.studyNotesFolder,
+      this.settings.mediaIndexPath,
+      this.settings.excludedFolders.join("\u0001"),
+    ].join("\u0000");
+  }
 
   /** Öffnet die Bibel-Ansicht und rückt sie in den Vordergrund. */
   async oeffneBibel(ort: OpenLocation = this.settings.defaultOpenLocation): Promise<BibleReaderView | null> {
@@ -258,7 +266,6 @@ export default class BibleStudyCompanionPlugin extends Plugin {
 
     const gesamt = mergeStats(teile);
     new Notice(`${dateien.length} Kapiteldateien geprüft\n${formatStats(gesamt)}`, 10000);
-    console.log("Bible Study Companion — Markierungen:", gesamt);
   }
 
   /** Liest den Medien-Index neu und zeichnet offene Ansichten nach. */

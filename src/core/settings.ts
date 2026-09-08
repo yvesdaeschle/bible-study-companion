@@ -25,6 +25,14 @@ export interface BibleStudySettings {
   defaultOpenLocation: OpenLocation;
   /** Höchstlänge des Titelteils einer Versnotiz, ohne Bibelstellen-Präfix. */
   noteTitleMaxLength: number;
+  /**
+   * Ordner, die von der Erwähnungssuche ausgenommen bleiben.
+   *
+   * Ein importiertes Archiv kann den Studienbereich sonst überdecken — dort
+   * stehen tausende Bibelstellen, die mit dem laufenden Studium nichts zu tun
+   * haben.
+   */
+  excludedFolders: string[];
 }
 
 export const DEFAULT_SETTINGS: BibleStudySettings = {
@@ -34,6 +42,7 @@ export const DEFAULT_SETTINGS: BibleStudySettings = {
   mediaIndexPath: "Resources/Bibel/Medien/medien-index.md",
   defaultOpenLocation: "right",
   noteTitleMaxLength: 60,
+  excludedFolders: [],
 };
 
 const OPEN_LOCATIONS: OpenLocation[] = ["right", "tab", "left"];
@@ -79,6 +88,13 @@ export function mergeSettings(gespeichert: unknown): BibleStudySettings {
       ? Math.floor(roh.noteTitleMaxLength)
       : DEFAULT_SETTINGS.noteTitleMaxLength;
 
+  const ordnerListe = Array.isArray(roh.excludedFolders)
+    ? roh.excludedFolders
+        .filter((e): e is string => typeof e === "string")
+        .map((e) => e.trim().replace(/^\/+/, "").replace(/\/+$/, ""))
+        .filter((e) => e !== "")
+    : DEFAULT_SETTINGS.excludedFolders;
+
   return {
     language: sprache,
     bibleFolder: bereinigeOrdner(roh.bibleFolder, DEFAULT_SETTINGS.bibleFolder),
@@ -86,5 +102,6 @@ export function mergeSettings(gespeichert: unknown): BibleStudySettings {
     mediaIndexPath: bereinigePfad(roh.mediaIndexPath, DEFAULT_SETTINGS.mediaIndexPath),
     defaultOpenLocation: ort,
     noteTitleMaxLength: laenge,
+    excludedFolders: ordnerListe,
   };
 }

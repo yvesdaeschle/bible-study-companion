@@ -153,6 +153,12 @@ export class BibleReaderView extends ItemView {
       void this.studium.refresh();
     });
 
+    // Obsidian ruft onResize erst bei einer echten Grössenänderung. Der
+    // Standard-Öffnungsort ist die rechte Seitenleiste — dort ist die Ansicht
+    // von Anfang an schmal, und ohne diesen Anstoss bliebe sie bis zum ersten
+    // Ziehen am Rand im Zweispaltenlayout.
+    this.onResize();
+
     await this.zeichneKapitel();
   }
 

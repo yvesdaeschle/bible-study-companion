@@ -82,6 +82,29 @@ export class BibleStudySettingTab extends PluginSettingTab {
       DEFAULT_SETTINGS.mediaIndexPath,
     );
 
+    new Setting(containerEl)
+      .setName("Ordner von der Erwähnungssuche ausnehmen")
+      .setDesc(
+        "Ein Ordner je Zeile. Notizen darin tauchen nicht mehr unter " +
+          "„Erwähnungen im Vault“ auf und zählen nicht mehr im Abzeichen neben der " +
+          "Versnummer. Gedacht für importierte Archive: die enthalten oft tausende " +
+          "Bibelstellen, die mit dem laufenden Studium nichts zu tun haben.",
+      )
+      .addTextArea((feld) => {
+        feld.inputEl.rows = 4;
+        feld.inputEl.addClass("bsc-setting-textarea");
+        feld
+          .setPlaceholder("_Archive\nVorlagen")
+          .setValue(this.plugin.settings.excludedFolders.join("\n"))
+          .onChange(async (wert) => {
+            this.plugin.settings.excludedFolders = wert
+              .split("\n")
+              .map((z) => z.trim())
+              .filter((z) => z !== "");
+            await this.plugin.saveSettings();
+          });
+      });
+
     new Setting(containerEl).setName("Notizen").setHeading();
 
     new Setting(containerEl)

@@ -3,7 +3,11 @@ import type { BibleBook } from "../core/types";
 import type { BibleStudySettings } from "../core/settings";
 import { findMentions, mentionKeys, verseKey, type Mention } from "../core/mentionScanner";
 import { extractSnippet, type Snippet } from "../core/snippetExtractor";
-import { isInsideBibleFolder, normalizePath } from "../core/pathResolver";
+import {
+  isInsideBibleFolder,
+  isInsideExcludedFolder,
+  normalizePath,
+} from "../core/pathResolver";
 import { parseReference } from "../core/referenceParser";
 import { parseNoteFileName } from "../core/noteNaming";
 
@@ -131,6 +135,7 @@ export class VaultVerseIndexer {
   dispose(): void {
     if (this.wartend !== null) window.clearTimeout(this.wartend);
     this.wartend = null;
+    this.seitWann = null;
     this.zuhoerer.clear();
   }
 
@@ -142,14 +147,29 @@ export class VaultVerseIndexer {
    */
   private vormerken(pfad: string): void {
     this.geaendert.add(pfad);
+    // Obergrenze: Zieht eine Synchronisation hunderte Dateien mit weniger als
+    // 600 ms Abstand herein, setzte sich der Zähler immer wieder zurück und
+    // feuerte bis zum Ende des Sturms gar nicht — der Index bliebe alt.
+    if (this.seitWann === null) this.seitWann = Date.now();
+    if (Date.now() - this.seitWann >= 5000) {
+      if (this.wartend !== null) window.clearTimeout(this.wartend);
+      this.wartend = null;
+      void this.arbeiteAb();
+      return;
+    }
+
     if (this.wartend !== null) window.clearTimeout(this.wartend);
     this.wartend = window.setTimeout(() => {
       void this.arbeiteAb();
     }, 600);
   }
 
+  /** Wann die aktuelle Sammelphase begonnen hat. */
+  private seitWann: number | null = null;
+
   private async arbeiteAb(): Promise<void> {
     this.wartend = null;
+    this.seitWann = null;
     const pfade = [...this.geaendert];
     this.geaendert.clear();
 
@@ -202,6 +222,7 @@ export class VaultVerseIndexer {
   ): Promise<void> {
     const einstellungen = this.einstellungen();
     if (isInsideBibleFolder(datei.path, einstellungen.bibleFolder)) return;
+    if (isInsideExcludedFolder(datei.path, einstellungen.excludedFolders)) return;
 
     const schluessel: string[] = [];
 

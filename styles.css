@@ -1362,3 +1362,12 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Mehrzeiliges Einstellungsfeld (ausgeschlossene Ordner). */
+.bsc-setting-textarea {
+  width: 100%;
+  min-width: 220px;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  resize: vertical;
+}
