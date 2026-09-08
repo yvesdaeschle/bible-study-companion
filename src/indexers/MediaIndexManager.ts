@@ -21,7 +21,7 @@ import {
   type MediaKind,
 } from "../core/mediaIndex";
 import { parseReference, formatRef } from "../core/referenceParser";
-import { stelleOrdnerSicher } from "../obsidian/vaultAccess";
+import { stelleOrdnerSicher, findFile } from "../obsidian/vaultAccess";
 import { verseKey } from "../core/mentionScanner";
 
 /**
@@ -94,10 +94,20 @@ export class MediaIndexManager {
     return obsidianNormalizePath(pfad) === obsidianNormalizePath(this.einstellungen().mediaIndexPath);
   }
 
+  /**
+   * Die Indexdatei — über beide Unicode-Schreibweisen gesucht.
+   *
+   * `getAbstractFileByPath` vergleicht Zeichenketten, und unter macOS steht
+   * ein Umlaut auf der Platte zerlegt. Genau dafür gibt es `findFile`, und
+   * `noteManager` benutzt `pathVariants` sogar für die Kollisionsprüfung; hier
+   * stand die einzige direkte Abfrage. Mit der Vorgabe
+   * `Resources/Bibel/Medien/medien-index.md` war das folgenlos — es steht kein
+   * Umlaut darin. Verlegt der Nutzer den Index auf einen Pfad mit Umlaut, fand
+   * `indexDatei()` die vorhandene Datei nicht mehr, und `verknuepfe` lief in
+   * ein `vault.create` auf einen Pfad, den es schon gibt.
+   */
   private indexDatei(): TFile | null {
-    const pfad = obsidianNormalizePath(this.einstellungen().mediaIndexPath);
-    const datei = this.app.vault.getAbstractFileByPath(pfad);
-    return datei instanceof TFile ? datei : null;
+    return findFile(this.app, obsidianNormalizePath(this.einstellungen().mediaIndexPath));
   }
 
   /** Wandelt einen beliebig geschriebenen Schlüssel in die kanonische Form. */
@@ -161,8 +171,8 @@ export class MediaIndexManager {
    * Obsidian ihn in `![[…]]` schreibt. Beides soll funktionieren.
    */
   loeseAuf(verweis: string, ausgehendVon = ""): TFile | null {
-    const direkt = this.app.vault.getAbstractFileByPath(obsidianNormalizePath(verweis));
-    if (direkt instanceof TFile) return direkt;
+    const direkt = findFile(this.app, obsidianNormalizePath(verweis));
+    if (direkt) return direkt;
     return this.app.metadataCache.getFirstLinkpathDest(verweis, ausgehendVon);
   }
 
@@ -191,7 +201,15 @@ export class MediaIndexManager {
 
     let indexDatei = this.indexDatei();
     if (!indexDatei) {
-      indexDatei = await this.app.vault.create(pfad, emptyMediaIndex());
+      // Gefangen, weil `create` an einer Datei scheitert, die es unter einer
+      // anderen Schreibweise doch gibt — und weil ein geworfener Fehler hier
+      // ungefangen bis in den Klick auf „Medium hinzufügen" durchschlüge.
+      try {
+        indexDatei = await this.app.vault.create(pfad, emptyMediaIndex());
+      } catch (fehler) {
+        new Notice(`${pfad} konnte nicht angelegt werden: ${String(fehler)}`);
+        return false;
+      }
     }
 
     // Der Schlüssel wird in der kurzen, gut lesbaren Form geschrieben.
