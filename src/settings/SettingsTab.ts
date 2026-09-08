@@ -3,7 +3,7 @@ import type BibleStudyCompanionPlugin from "../main";
 import { LANGUAGES } from "../core/languageService";
 import type { LanguageCode } from "../core/languageService";
 import type { OpenLocation } from "../core/settings";
-import { DEFAULT_SETTINGS } from "../core/settings";
+import { DEFAULT_SETTINGS, bereinigeOrdner, bereinigePfad } from "../core/settings";
 
 export class BibleStudySettingTab extends PluginSettingTab {
   constructor(
@@ -58,6 +58,7 @@ export class BibleStudySettingTab extends PluginSettingTab {
         this.plugin.settings.bibleFolder = wert;
       },
       DEFAULT_SETTINGS.bibleFolder,
+      bereinigeOrdner,
     );
 
     this.pfadFeld(
@@ -69,6 +70,7 @@ export class BibleStudySettingTab extends PluginSettingTab {
         this.plugin.settings.studyNotesFolder = wert;
       },
       DEFAULT_SETTINGS.studyNotesFolder,
+      bereinigeOrdner,
     );
 
     this.pfadFeld(
@@ -80,6 +82,7 @@ export class BibleStudySettingTab extends PluginSettingTab {
         this.plugin.settings.mediaIndexPath = wert;
       },
       DEFAULT_SETTINGS.mediaIndexPath,
+      bereinigePfad,
     );
 
     new Setting(containerEl)
@@ -125,7 +128,19 @@ export class BibleStudySettingTab extends PluginSettingTab {
       );
   }
 
-  /** Textfeld für einen Pfad, das beim Leeren auf die Vorgabe zurückfällt. */
+  /**
+   * Textfeld für einen Pfad.
+   *
+   * Bereinigt wird mit derselben Regel, die `mergeSettings` beim Laden
+   * anwendet — sie kommt als Parameter herein, statt hier ein zweites Mal
+   * dazustehen. Vorher wurde `wert` roh geschrieben, und nur der ganz leere
+   * Wert fiel auf die Vorgabe zurück: ein hineinkopiertes „/Resources/Bibel"
+   * oder ein Leerzeichen am Ende machte jeden Kapitelpfad unbrauchbar, bis
+   * Obsidian neu startete und die Bereinigung nachholte.
+   *
+   * Das Feld selbst bleibt beim getippten Wortlaut stehen — wer mitten in
+   * einem Pfad ist, soll nicht unter den Fingern umgeschrieben bekommen.
+   */
   private pfadFeld(
     container: HTMLElement,
     name: string,
@@ -133,6 +148,7 @@ export class BibleStudySettingTab extends PluginSettingTab {
     lesen: () => string,
     schreiben: (wert: string) => void,
     vorgabe: string,
+    bereinige: (wert: unknown, ersatz: string) => string,
   ): void {
     new Setting(container)
       .setName(name)
@@ -142,7 +158,7 @@ export class BibleStudySettingTab extends PluginSettingTab {
           .setPlaceholder(vorgabe)
           .setValue(lesen())
           .onChange(async (wert) => {
-            schreiben(wert.trim() === "" ? vorgabe : wert);
+            schreiben(bereinige(wert, vorgabe));
             await this.plugin.saveSettings();
           }),
       );

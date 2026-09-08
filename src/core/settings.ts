@@ -47,14 +47,25 @@ export const DEFAULT_SETTINGS: BibleStudySettings = {
 
 const OPEN_LOCATIONS: OpenLocation[] = ["right", "tab", "left"];
 
-/** Entfernt führende und abschliessende Schrägstriche und Leerraum. */
-function bereinigeOrdner(wert: unknown, ersatz: string): string {
+/**
+ * Entfernt führende und abschliessende Schrägstriche und Leerraum.
+ *
+ * Exportiert, weil der Einstellungs-Tab dieselbe Regel braucht. Er schrieb den
+ * Wert vorher roh in die Einstellungen und liess erst den nächsten Start
+ * bereinigen: ein hineinkopiertes „/Resources/Bibel" machte bis dahin jeden
+ * Kapitelpfad unbrauchbar, und `isInsideBibleFolder` fiel gleich mit um, sodass
+ * die 1251 Kapiteldateien durch die Erwähnungssuche liefen. Ein Neustart von
+ * Obsidian reparierte es lautlos — und machte den Fehler dadurch noch schwerer
+ * zu greifen.
+ */
+export function bereinigeOrdner(wert: unknown, ersatz: string): string {
   if (typeof wert !== "string") return ersatz;
   const sauber = wert.trim().replace(/^\/+/, "").replace(/\/+$/, "");
   return sauber === "" ? ersatz : sauber;
 }
 
-function bereinigePfad(wert: unknown, ersatz: string): string {
+/** Wie `bereinigeOrdner`, aber die Endung bleibt — gedacht für eine Datei. */
+export function bereinigePfad(wert: unknown, ersatz: string): string {
   if (typeof wert !== "string") return ersatz;
   const sauber = wert.trim().replace(/^\/+/, "");
   return sauber === "" ? ersatz : sauber;
