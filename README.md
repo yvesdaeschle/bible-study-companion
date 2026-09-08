@@ -98,7 +98,10 @@ fallen dadurch von selbst weg.
 
 - **Einkapitel-Bücher** heissen im Vault wie das Buch selbst, ohne
   Kapitelnummer: `Obadja.md`, `Philemon.md`, `2. Johannes.md`,
-  `3. Johannes.md`, `Judas.md`.
+  `3. Johannes.md`, `Judas.md`. Sie werden auch ohne Kapitelzahl zitiert —
+  `Judas 5`, `[[Judas#5]]`, `![[Obadja#3-5]]` —, und genau so schreibt das
+  Plugin seine Links und Anker. Die ausgeschriebene Form `Judas 1:5` bleibt
+  daneben lesbar.
 - **macOS legt Umlaute zerlegt ab.** `Könige` steht auf der Platte als `Ko` plus
   kombinierendes Trema. Jeder Pfad wird deshalb in beiden Schreibweisen
   gesucht.
@@ -113,7 +116,7 @@ npm run deploy
 ```
 
 Das baut das Plugin und kopiert `manifest.json`, `main.js` und `styles.css`
-nach `/Users/yves/Documents/notes/.obsidian/plugins/bible-study-companion/`.
+nach `/Users/yves/Documents/Notes/.obsidian/plugins/bible-study-companion/`.
 Ein anderes Ziel geht über die Umgebungsvariable:
 
 ```bash
@@ -157,6 +160,7 @@ Stellensuche.
 | Trennzeichen | `49:14` · `49,14` · `49.14` · `49#14` |
 | Bereich | `49:14-15` · `49:14, 15` · `1:1-3` |
 | Ganzes Kapitel | `Psalm 23` |
+| Einkapitel-Buch | `Judas 5` · `Ob 3-5` · `Judas 1:5` |
 
 ---
 
@@ -278,7 +282,10 @@ Findet jede andere Notiz, die den Vers zitiert:
 - Fliesstext: `1Mo 49:14`, `1. Mose 49,14`, `1Mo 49:14-15`
 
 Gezeigt wird der **Absatz um die Fundstelle** — nicht der Dateianfang und nicht
-das Frontmatter. Die Bibelstelle darin ist hervorgehoben.
+das Frontmatter. Der Absatz wird als Markdown gerendert, so wie die Notizkarten
+darüber: Links sind Links, `**fett**` ist fett, eine Aufzählung ist eine
+Aufzählung. Die Bibelstelle darin ist hervorgehoben — ein Wiki-Link an seinem
+Ziel, eine Fliesstext-Stelle an ihrem Wortlaut.
 
 - `📍 Zeile X anspringen` öffnet die Datei mit dem Cursor auf der Zeile.
 - `↗ In neuem Tab öffnen` öffnet sie als eigenen Tab.

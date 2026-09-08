@@ -218,8 +218,21 @@ export function addMediaEntry(
 
   const { yaml, rumpf, hatFrontmatter } = teile(markdown);
 
-  // Fall 1: noch gar kein Frontmatter.
+  /*
+   * Fall 1: noch gar kein Frontmatter — davor ein Riegel.
+   *
+   * `teile` sagt „keine Frontmatter“ auch dann, wenn die Datei mit `---`
+   * beginnt, der Abschluss aber fehlt. Ohne diese Prüfung setzte der Einfüger
+   * eine ganze neue Frontmatter davor, und die angefangene rutschte samt
+   * ihrer Einträge in den Rumpf: nichts ging verloren, aber der Index sah die
+   * Einträge nicht mehr und legte sie beim nächsten Mal ein zweites Mal an.
+   * `bleibtLesbar` konnte das nicht auffangen — es hat vorher nichts zu lesen
+   * gefunden und deshalb nichts zu bewahren.
+   *
+   * Eine Datei, die so aussieht, ist beschädigt. Sie gehört dem Nutzer.
+   */
   if (!hatFrontmatter) {
+    if (hatAngefangeneFrontmatter(markdown)) return markdown;
     const kopf = [
       "---",
       "media_attachments:",
@@ -320,13 +333,27 @@ export function addMediaEntry(
 }
 
 /**
- * Steht `media_attachments` als Fluss-Abbildung mit Inhalt da?
+ * Beginnt die Datei mit `---`, ohne dass die Frontmatter abgeschlossen wird?
  *
- * `media_attachments: { "Mt 24:14": [] }` ist gültiges YAML, aber der
- * zeilenweise Einfüger kann darunter nichts einrücken, ohne die Frontmatter
- * zu zerlegen. Er lässt die Datei deshalb unangetastet — und der Aufrufer
- * kann mit dieser Auskunft sagen, *warum* nichts geschrieben wurde, statt es
- * bei „hat eine Form, die das Einfügen nicht beherrscht" zu belassen.
+ * Für `teile` ist das dasselbe wie „gar keine Frontmatter“, und der Unterschied
+ * ist folgenschwer: im einen Fall darf eine Frontmatter angelegt werden, im
+ * anderen stünde danach eine angefangene mitten im Rumpf.
+ */
+export function hatAngefangeneFrontmatter(markdown: string): boolean {
+  if (!/^---\r?\n/.test(markdown)) return false;
+  return !FRONTMATTER.test(markdown);
+}
+
+/**
+ * Steht rechts von `media_attachments:` ein Wert in derselben Zeile?
+ *
+ * `media_attachments: { "Mt 24:14": [] }` und `media_attachments: *anker` sind
+ * gültiges YAML, aber der zeilenweise Einfüger kann darunter nichts einrücken,
+ * ohne die Frontmatter zu zerlegen. Er lässt die Datei deshalb unangetastet —
+ * und der Aufrufer kann mit dieser Auskunft sagen, *warum* nichts geschrieben
+ * wurde, statt es bei „hat eine Form, die das Einfügen nicht beherrscht" zu
+ * belassen. Die leere Abbildung `{}` zählt nicht mit: die darf umgeschrieben
+ * werden, sie bedeutet dasselbe wie ein leerer Block.
  */
 export function istFlussAbbildung(markdown: string): boolean {
   const { yaml, hatFrontmatter } = teile(markdown);

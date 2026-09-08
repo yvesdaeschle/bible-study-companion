@@ -61,7 +61,7 @@ src/main.ts         Plugin-Klasse, onload/onunload leer
 ```
 
 `npm run deploy` baut und kopiert `manifest.json`, `main.js`, `styles.css` nach
-`/Users/yves/Documents/notes/.obsidian/plugins/bible-study-companion/`.
+`/Users/yves/Documents/Notes/.obsidian/plugins/bible-study-companion/`.
 
 **Tests**
 
@@ -361,3 +361,30 @@ Die Lehre daraus steht schon im README, aber sie gehört auch hierher: **eine
 manuelle Prüfliste ist kein Beleg.** Was sich ohne Browser prüfen lässt, gehört
 in die Suite — `EditorState` etwa braucht kein DOM, und damit ist auch die
 CodeMirror-Erweiterung prüfbar.
+
+---
+
+## Nachtrag — was das zweite Review vom 8. September 2026 geändert hat
+
+Das erste Review hat den Schreibpfad in die Bibeldateien abgesichert, und das
+hält: sechs Rückbauten an den heikelsten Stellen wurden alle von je einem Test
+gefangen, und vierzehn von Hand geschriebene Formen des Medien-Index gingen
+ohne einen einzigen Verlust durch. Der Schaden sass woanders.
+
+| Was | Wie es sich zeigte |
+| --- | --- |
+| **Einkapitel-Bücher** | In der Tabelle oben steht die Falle, und behoben war sie in `chapterFileName`. Vier weitere Stellen bauten `${book.name} ${chapter}` weiterhin von Hand zusammen: Link, Einbettungsanker, Frontmatter der Versnotiz — und die Erwähnungssuche, die `[[Obadja#5]]` gar nicht erst las. Fünf Bücher hatten tote Verweise in beide Richtungen. Jetzt gibt es `core/pathResolver.chapterAnchor`, und `core/einkapitelBuecher.test.ts` prüft alle fünf Wege an einer Stelle. |
+| **`extractSnippet`** | `findMentions` hatte sein Quadrat abgelegt und einen Kommentar mit Messwerten darüber. Eine Schicht höher stand dasselbe Quadrat unangetastet: zwei Suchen nach `\r\n\r\n`, die in einer LF-Datei nie fündig werden und deshalb je Fundstelle über die ganze Datei laufen. 4 MB kosteten 32 Sekunden, in denen die Oberfläche stand. |
+| **`arbeiteAb`** | `buildAll` und `MediaIndexManager.reload` haben je eine Laufnummer, weil zwei überlappende Läufe jede Erwähnung verdoppelten. Der entprellte Pfad hatte keine und hatte dasselbe Problem. Die Durchgänge werden jetzt gereiht statt verworfen — eine Laufnummer liesse hier Änderungen fallen. |
+| **Erwähnungskarten** | Die Notizkarten gingen längst durch `MarkdownRenderer`, die Auszüge daneben nicht: dort stand `![[1. Mose 1#1-3]]` wörtlich. Der Grund war die Hervorhebung, die an Zeichenpositionen des Quelltextes hing. Sie geschieht jetzt auf beiden Seiten des Renderns — Fliesstext davor, Wiki-Link danach am fertigen `<a>`. |
+| **Versnummern** | Das Kapitel wurde gegen `book.chapters` geprüft, der Vers gegen nichts. Ein `[[1. Mose 1#1-500000]]` legte eine halbe Million Einträge in den Index. |
+| **Angefangene Frontmatter** | `bleibtLesbar` bewahrt, was vorher dastand — aber nur, wenn es vorher etwas gelesen hat. Eine Indexdatei, die mit `---` beginnt und den Abschluss vermissen lässt, gilt als „ohne Frontmatter“; der Einfüger setzte eine neue davor und schob die alte samt Einträgen in den Rumpf. |
+
+Und eine Lehre, die über die einzelnen Befunde hinausgeht: **eine Grenze in
+einem Leistungstest muss unter dem liegen, was der Fehler kostet.** Der Wächter
+über `findMentions` verglich Verhältnisse (`< klein * 12`) und ging bei einem
+Messwert von 1 ms auf 12 ms herunter — unter Last schlug er grundlos an. Der
+erste Anlauf des Wächters über `extractSnippet` machte den umgekehrten Fehler:
+er erlaubte das Fünffache, während das Quadrat nur das Vierfache kostet, und
+war grün, als der Fehler zur Probe wieder eingebaut wurde. Beide messen jetzt
+gegen eine feste Schranke mit belegtem Abstand nach beiden Seiten.

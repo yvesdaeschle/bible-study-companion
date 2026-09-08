@@ -20,7 +20,7 @@ import { HIGHLIGHT_COLORS } from "./types";
  * Anderer Ort: VAULT_PATH=/pfad/zum/vault npm test
  */
 
-const VAULT = process.env.VAULT_PATH ?? "/Users/yves/Documents/notes";
+const VAULT = process.env.VAULT_PATH ?? "/Users/yves/Documents/Notes";
 const BIBELORDNER = join(VAULT, "Resources/Bibel");
 const vorhanden = existsSync(BIBELORDNER);
 

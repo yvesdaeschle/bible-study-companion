@@ -863,21 +863,88 @@
   color: var(--text-muted);
   font-size: var(--font-ui-small);
   line-height: 1.55;
-  white-space: pre-wrap;
 }
 .bsc-card-body.is-empty {
   font-style: italic;
   opacity: 0.7;
 }
-.bsc-ellipsis {
+
+/*
+ * Notiz- und Erwähnungskarten zeigen gerendertes Markdown, keinen Rohtext.
+ *
+ * Deshalb kein `white-space: pre-wrap` mehr: der Renderer baut Absätze und
+ * Listen selbst, und die Leerzeilen der Quelle stünden sonst als Lücken darin.
+ * Die Abstände werden hier eingedampft — die Karte ist eine Vorschau, kein
+ * Dokument, und Obsidians voller Absatzabstand sprengt sie.
+ */
+.bsc-card-body.markdown-rendered > :first-child {
+  margin-top: 0;
+}
+.bsc-card-body.markdown-rendered > :last-child {
+  margin-bottom: 0;
+}
+.bsc-card-body.markdown-rendered p,
+.bsc-card-body.markdown-rendered ul,
+.bsc-card-body.markdown-rendered ol,
+.bsc-card-body.markdown-rendered blockquote {
+  margin: 0 0 0.4em;
+}
+.bsc-card-body.markdown-rendered ul,
+.bsc-card-body.markdown-rendered ol {
+  padding-inline-start: 1.3em;
+}
+.bsc-card-body.markdown-rendered h1,
+.bsc-card-body.markdown-rendered h2,
+.bsc-card-body.markdown-rendered h3,
+.bsc-card-body.markdown-rendered h4,
+.bsc-card-body.markdown-rendered h5,
+.bsc-card-body.markdown-rendered h6 {
+  margin: 0 0 0.3em;
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+  line-height: 1.4;
+}
+.bsc-card-body.markdown-rendered img {
+  max-width: 100%;
+  border-radius: var(--radius-s);
+}
+/* Eine eingebettete Notiz in einem Auszug würde die Karte sprengen. */
+.bsc-card-body.markdown-rendered .markdown-embed {
+  max-height: 140px;
+  overflow: hidden;
+}
+
+/*
+ * Der Auszug ist ein Ausschnitt — vorne, hinten oder beides.
+ *
+ * Als Klasse am Rahmen und nicht als „… “ im Text: ein Auslassungszeichen vor
+ * einem Aufzählungsstrich oder einer Überschrift machte aus dem Absatz beim
+ * Rendern etwas anderes.
+ */
+.bsc-card-body.is-cut-before > :first-child::before,
+.bsc-card-body.is-cut-after > :last-child::after {
   color: var(--text-faint);
 }
+.bsc-card-body.is-cut-before > :first-child::before {
+  content: "… ";
+}
+.bsc-card-body.is-cut-after > :last-child::after {
+  content: " …";
+}
+
 .bsc-mention {
   padding: 0 3px;
   border-radius: 3px;
   background: var(--text-selection);
   color: var(--interactive-accent);
   font-weight: var(--font-semibold);
+}
+/* Ist die Fundstelle ein Wiki-Link, bleibt sie ein Link — nur hervorgehoben. */
+a.bsc-mention,
+a.bsc-mention:hover {
+  color: var(--interactive-accent);
+  text-decoration: none;
 }
 
 .bsc-card-edit {

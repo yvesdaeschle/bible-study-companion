@@ -408,25 +408,7 @@ export class BibleReaderView extends ItemView {
       this.zeigeVersMenue(vers.number, nummer.getBoundingClientRect());
     };
 
-    // Das Abzeichen sitzt unter der Nummer, nicht daneben: die Spalte hat
-    // feste Breite, damit die Lesekante von Vers zu Vers nicht flattert.
-    const anzahl = this.indexer.countFor(this.book, this.chapter, vers.number);
-    if (anzahl > 0) {
-      const abzeichen = nummernSpalte.createEl("button", {
-        cls: "bsc-verse-badge",
-        attr: {
-          "data-badge": String(vers.number),
-          "aria-label": `${anzahl} verknüpfte Notiz${anzahl > 1 ? "en" : ""} anzeigen`,
-        },
-      });
-      setIcon(abzeichen.createSpan(), "notebook-pen");
-      abzeichen.createSpan({ text: String(anzahl) });
-      abzeichen.onclick = (ereignis) => {
-        ereignis.stopPropagation();
-        void this.setzeAktivenVers(vers.number);
-        if (this.schmal) this.setzePane("study");
-      };
-    }
+    this.baueAbzeichen(nummernSpalte, vers.number);
 
     const text = zeile.createDiv({ cls: "bsc-verse-text" });
     for (const stueck of vers.segments) {
@@ -488,6 +470,35 @@ export class BibleReaderView extends ItemView {
     );
   }
 
+  /**
+   * Das Abzeichen mit der Zahl verknüpfter Notizen — oder nichts.
+   *
+   * Eine Stelle, nicht zwei: Derselbe Knopf entstand einmal beim Zeichnen des
+   * Verses und ein zweites Mal beim Nachziehen nach einer Index-Änderung. Die
+   * beiden Fassungen waren schon auseinandergelaufen (die eine setzte ein
+   * `data-badge`, die andere nicht), und die nächste Änderung hätte dieselbe
+   * Wahl noch einmal getroffen.
+   *
+   * Das Abzeichen sitzt unter der Nummer, nicht daneben: die Spalte hat feste
+   * Breite, damit die Lesekante von Vers zu Vers nicht flattert.
+   */
+  private baueAbzeichen(spalte: HTMLElement, verseNumber: number): void {
+    const anzahl = this.indexer.countFor(this.book, this.chapter, verseNumber);
+    if (anzahl === 0) return;
+
+    const abzeichen = spalte.createEl("button", {
+      cls: "bsc-verse-badge",
+      attr: { "aria-label": `${anzahl} verknüpfte Notiz${anzahl > 1 ? "en" : ""} anzeigen` },
+    });
+    setIcon(abzeichen.createSpan(), "notebook-pen");
+    abzeichen.createSpan({ text: String(anzahl) });
+    abzeichen.onclick = (ereignis) => {
+      ereignis.stopPropagation();
+      void this.setzeAktivenVers(verseNumber);
+      if (this.schmal) this.setzePane("study");
+    };
+  }
+
   /** Zeichnet nur die Abzeichen neu, ohne das ganze Kapitel anzufassen. */
   private aktualisiereAbzeichen(): void {
     if (!this.modell) return;
@@ -499,20 +510,7 @@ export class BibleReaderView extends ItemView {
       if (!spalte) continue;
 
       spalte.querySelector(".bsc-verse-badge")?.remove();
-      const anzahl = this.indexer.countFor(this.book, this.chapter, vers.number);
-      if (anzahl === 0) continue;
-
-      const abzeichen = spalte.createEl("button", {
-        cls: "bsc-verse-badge",
-        attr: { "aria-label": `${anzahl} verknüpfte Notiz${anzahl > 1 ? "en" : ""} anzeigen` },
-      });
-      setIcon(abzeichen.createSpan(), "notebook-pen");
-      abzeichen.createSpan({ text: String(anzahl) });
-      abzeichen.onclick = (ereignis) => {
-        ereignis.stopPropagation();
-        void this.setzeAktivenVers(vers.number);
-        if (this.schmal) this.setzePane("study");
-      };
+      this.baueAbzeichen(spalte, vers.number);
     }
   }
 

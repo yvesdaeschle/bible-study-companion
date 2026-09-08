@@ -214,3 +214,74 @@ describe("StudyPane — Speichern", () => {
     expect(v.pane.bearbeitetGerade(), "der Entwurf bleibt stehen").toBe(true);
   });
 });
+
+/*
+ * Der Auszug einer Erwähnung geht durch den Markdown-Renderer.
+ *
+ * Vorher wurde er in fünf `createSpan` zerlegt und stand damit als Rohtext in
+ * der Karte: `![[1. Mose 1#1-3]]`, `**fett**` und Aufzählungsstriche waren
+ * wörtlich zu lesen — während die Notizkarten direkt darüber längst gerendert
+ * wurden. Der Ersatz für `MarkdownRenderer` legt den übergebenen Quelltext in
+ * ein Kind; daran lässt sich prüfen, *dass* und *womit* gerendert wurde.
+ */
+describe("StudyPane — Erwähnungen", () => {
+  /** Der Text, den der Renderer bekommen hat — oder null. */
+  function gerendert(container: El): string | null {
+    let treffer: string | null = null;
+    const gehe = (e: El) => {
+      if (e.cls.includes("bsc-card-body") && e.cls.includes("markdown-rendered")) {
+        treffer = e.children.map((k) => k.text).join("");
+      }
+      e.children.forEach(gehe);
+    };
+    gehe(container);
+    return treffer;
+  }
+
+  async function zeichne(mention: unknown, snippet: unknown): Promise<El> {
+    const container = new El();
+    const pane = new StudyPane(
+      app,
+      container as any,
+      () => mergeSettings(undefined),
+      {
+        notesFor: () => [],
+        mentionsFor: () => [
+          { file: { path: "Notes/test.md", basename: "test" }, quellpfad: "Notes/test.md", mention, snippet },
+        ],
+      } as any,
+      () => "Verstext",
+      () => "Verstext",
+      medien,
+    );
+    await pane.setVerse(BIBLE_BOOKS[0], 1, 1);
+    return container;
+  }
+
+  it("reicht den Auszug an den Renderer, statt ihn als Text zu setzen", async () => {
+    const container = await zeichne(
+      { matchText: "![[1. Mose 1#1-3]]", line: 4, form: "wikilink" },
+      { text: "![[1. Mose 1#1-3]]", matchStart: 0, matchEnd: 18, truncatedBefore: false, truncatedAfter: false },
+    );
+    expect(gerendert(container)).toBe("![[1. Mose 1#1-3]]");
+  });
+
+  it("umschliesst eine Fliesstext-Fundstelle, bevor gerendert wird", async () => {
+    const container = await zeichne(
+      { matchText: "1. Mose 1:1", line: 9, form: "plain" },
+      { text: "Vorher 1. Mose 1:1 nachher", matchStart: 7, matchEnd: 18, truncatedBefore: false, truncatedAfter: false },
+    );
+    expect(gerendert(container)).toBe(
+      'Vorher <span class="bsc-mention">1. Mose 1:1</span> nachher',
+    );
+  });
+
+  it("umschliesst einen Wiki-Link gerade nicht — sonst löst Obsidian ihn nicht auf", async () => {
+    const container = await zeichne(
+      { matchText: "[[1. Mose 1#1]]", line: 1, form: "wikilink" },
+      { text: "Siehe [[1. Mose 1#1]] dazu", matchStart: 6, matchEnd: 21, truncatedBefore: false, truncatedAfter: false },
+    );
+    expect(gerendert(container)).not.toContain("<span");
+    expect(gerendert(container)).toBe("Siehe [[1. Mose 1#1]] dazu");
+  });
+});

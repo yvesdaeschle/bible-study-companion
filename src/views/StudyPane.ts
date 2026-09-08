@@ -9,8 +9,9 @@ import {
 import type { BibleBook, HighlightColor, ScriptureRef } from "../core/types";
 import type { BibleStudySettings } from "../core/settings";
 import { formatRef } from "../core/referenceParser";
-import { noteBodyPreview } from "../core/snippetExtractor";
+import { noteBodyPreview, markiereFundstelle } from "../core/snippetExtractor";
 import { parse as parseHighlights } from "../core/highlightCodec";
+import { linkZiel } from "../core/mentionScanner";
 import type { VaultVerseIndexer, MentionHit, VerseNoteHit } from "../indexers/VaultVerseIndexer";
 import { createVerseNote, oeffneNotiz, oeffneBeiZeile } from "../obsidian/noteManager";
 import type { MediaIndexManager } from "../indexers/MediaIndexManager";
@@ -172,7 +173,8 @@ export class StudyPane extends Component {
 
     await this.zeichneNotizen(bau, traeger, notizen, stelle);
     if (lauf !== this.zeichenLauf) return verwerfen();
-    this.zeichneErwaehnungen(bau, erwaehnungen);
+    await this.zeichneErwaehnungen(bau, traeger, erwaehnungen);
+    if (lauf !== this.zeichenLauf) return verwerfen();
     await this.zeichneMedien(bau, notizen);
     if (lauf !== this.zeichenLauf) return verwerfen();
 
@@ -419,7 +421,11 @@ export class StudyPane extends Component {
 
   // -------------------------------------------------------------- Erwähnungen
 
-  private zeichneErwaehnungen(eltern: HTMLElement, erwaehnungen: MentionHit[]): void {
+  private async zeichneErwaehnungen(
+    eltern: HTMLElement,
+    traeger: Component,
+    erwaehnungen: MentionHit[],
+  ): Promise<void> {
     const bereich = this.abschnitt(eltern, "Erwähnungen im Vault", erwaehnungen.length);
 
     if (erwaehnungen.length === 0) {
@@ -442,7 +448,7 @@ export class StudyPane extends Component {
         attr: { title: treffer.file.path },
       });
 
-      this.zeichneAuszug(karte, treffer);
+      await this.zeichneAuszug(karte, traeger, treffer);
 
       const fuss = karte.createDiv({ cls: "bsc-card-foot" });
       const springen = fuss.createEl("button", { cls: "bsc-chip" });
@@ -457,16 +463,60 @@ export class StudyPane extends Component {
     }
   }
 
-  /** Auszug mit hervorgehobener Bibelstelle. */
-  private zeichneAuszug(karte: HTMLElement, treffer: MentionHit): void {
-    const koerper = karte.createDiv({ cls: "bsc-card-body" });
+  /**
+   * Auszug mit hervorgehobener Bibelstelle — als Markdown gerendert.
+   *
+   * Vorher standen hier fünf `createSpan`, und damit stand in der Karte, was
+   * in der Datei steht: `![[1. Mose 1#1-3]]`, `**fett**`, `- ` am Zeilenanfang.
+   * Die Notizkarten darüber gehen längst durch `MarkdownRenderer`; hier fehlte
+   * es, weil die Hervorhebung an Zeichenpositionen des Quelltextes hängt und
+   * die das Rendern nicht überleben.
+   *
+   * Sie überleben es nicht — also geschieht die Hervorhebung auf beiden Seiten
+   * des Renderns, je nach Form der Fundstelle:
+   *
+   *   Fliesstext  Die Markierung wandert *vorher* in den Quelltext. Eine
+   *               Bibelstelle wie `1Mo 49:14` enthält nichts, was Markdown
+   *               deuten könnte, ein `<span>` darum ist unschädlich.
+   *   Wiki-Link   Umschlossen würde Obsidian ihn nicht mehr auflösen. Er wird
+   *               *nachher* am fertigen `<a>` erkannt, über sein Ziel.
+   *
+   * Die Auslassungspunkte stehen als Klasse am Rahmen und nicht im Text: ein
+   * „… “ vor einem Aufzählungsstrich oder einer Überschrift machte aus dem
+   * Absatz etwas anderes.
+   */
+  private async zeichneAuszug(
+    karte: HTMLElement,
+    traeger: Component,
+    treffer: MentionHit,
+  ): Promise<void> {
+    const koerper = karte.createDiv({ cls: "bsc-card-body markdown-rendered" });
     const { text, matchStart, matchEnd, truncatedBefore, truncatedAfter } = treffer.snippet;
 
-    if (truncatedBefore) koerper.createSpan({ cls: "bsc-ellipsis", text: "… " });
-    koerper.createSpan({ text: text.slice(0, matchStart) });
-    koerper.createSpan({ cls: "bsc-mention", text: text.slice(matchStart, matchEnd) });
-    koerper.createSpan({ text: text.slice(matchEnd) });
-    if (truncatedAfter) koerper.createSpan({ cls: "bsc-ellipsis", text: " …" });
+    if (truncatedBefore) koerper.addClass("is-cut-before");
+    if (truncatedAfter) koerper.addClass("is-cut-after");
+
+    const ziel = linkZiel(treffer.mention.matchText);
+    const quelle = ziel === null ? markiereFundstelle(text, matchStart, matchEnd) : text;
+
+    await MarkdownRenderer.render(this.app, quelle, koerper, treffer.file.path, traeger);
+
+    if (ziel !== null) this.hebeLinkHervor(koerper, ziel);
+  }
+
+  /**
+   * Markiert den gerenderten Link, der die gesuchte Stelle nennt.
+   *
+   * Obsidian schreibt das Linkziel unverändert nach `data-href`; verglichen
+   * wird also gegen genau das, was zwischen den Klammern stand. Steht dieselbe
+   * Stelle im Absatz mehrmals, werden alle markiert — das ist richtiger, als
+   * eine davon zu erraten.
+   */
+  private hebeLinkHervor(koerper: HTMLElement, ziel: string): void {
+    for (const link of Array.from(koerper.querySelectorAll?.("a") ?? [])) {
+      const gefunden = link.getAttribute("data-href") ?? link.getAttribute("href") ?? "";
+      if (gefunden.trim() === ziel) link.addClass("bsc-mention");
+    }
   }
 
   // ------------------------------------------------------------------ Gerüst
