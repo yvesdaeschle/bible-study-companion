@@ -317,42 +317,45 @@ describe("findMentions — Aufwand", () => {
     return zeilen.join("\n");
   }
 
-  it("bleibt bei 8000 Fundstellen weit unterhalb einer Sekunde", () => {
+  /*
+   * Eine absolute Schranke, kein Wachstumsverhältnis — und eine statt zweier.
+   *
+   * Hier standen zwei Wächter, und mit dem zur Probe wieder eingebauten
+   * Quadrat hielt keiner von beiden:
+   *
+   *   „weit unterhalb einer Sekunde" (< 500 ms)   lief in 267 ms durch. Grün.
+   *   „wächst nicht überproportional"             war in zwei von sechs Läufen
+   *                                               grün.
+   *
+   * Beim zweiten lag es an der Untergrenze, die ihn gegen Rauschen schützen
+   * sollte: `Math.max(20, klein) * 12` hebt bei einer schnellen Kleinmessung
+   * die Schranke auf 240 ms, während die gesunde Fassung 6–9 ms braucht. Die
+   * Schranke stand damit beim Dreissigfachen des Gesunden und mitten im
+   * Streubereich des Fehlers. Ein Wächter, der würfelt, beruhigt nur.
+   *
+   * Gemessen an derselben Datei (4000 Absätze, 8000 Fundstellen):
+   *
+   *     gesund            6–9 ms
+   *     mit dem Quadrat   254–491 ms
+   *
+   * Eine feste Grenze bei 60 ms hat Faktor 7 gegen Rauschen und Faktor 4 gegen
+   * den Fehler. Dieselbe Bauart wie der Wächter über `extractSnippet`, der aus
+   * demselben Grund trägt.
+   */
+  it("braucht für 8000 Fundstellen keine 60 ms", () => {
+    findMentions(grosseDatei(500)); // warmlaufen, damit der Ausdruck übersetzt ist
+
     const text = grosseDatei(4000);
-    const begonnen = Date.now();
+    const begonnen = performance.now();
     const funde = findMentions(text);
-    const gebraucht = Date.now() - begonnen;
+    const gebraucht = performance.now() - begonnen;
 
     expect(funde.length).toBe(8000);
-    // Die alte Fassung brauchte dafür Sekunden; die Schranke ist mit Absicht
-    // grosszügig, sie soll eine Rückkehr zum Quadrat fangen, nicht Millisekunden messen.
-    expect(gebraucht, `${gebraucht} ms für ${funde.length} Fundstellen`).toBeLessThan(500);
-  });
-
-  it("wächst nicht überproportional", () => {
-    const messe = (n: number) => {
-      const text = grosseDatei(n);
-      const begonnen = Date.now();
-      findMentions(text);
-      return Date.now() - begonnen;
-    };
-    messe(500); // einmal warmlaufen, damit der Ausdruck übersetzt ist
-    /*
-     * Die Untergrenze ist nicht Kosmetik.
-     *
-     * Mit `Math.max(1, …)` wurde aus einem Messwert von 1 ms eine Schranke von
-     * 12 ms — und die reisst jede Verzögerung im Scheduler. Isoliert lief der
-     * Test durch, unter Last (ein Build daneben, ein CI-Läufer) wurde er rot,
-     * ohne dass am Ausdruck etwas falsch war. Ein Test, der aus fremden
-     * Gründen anschlägt, wird abgeschaltet und schützt danach gar nichts.
-     */
-    const klein = Math.max(20, messe(1000));
-    const gross = messe(4000);
-
-    // Viermal so viel Text darf nicht mehr als das Zwölffache kosten;
-    // quadratisch wäre es das Sechzehnfache und mehr.
-    expect(gross, `1000 → ${klein} ms, 4000 → ${gross} ms`).toBeLessThan(klein * 12);
-  });
+    expect(
+      gebraucht,
+      `${funde.length} Fundstellen in ${gebraucht.toFixed(0)} ms`,
+    ).toBeLessThan(60);
+  }, 120000);
 });
 
 describe("findMentions — Zeilennummern", () => {
