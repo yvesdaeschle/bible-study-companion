@@ -1,6 +1,6 @@
 import { App, PluginSettingTab, Setting } from "obsidian";
 import type BibleStudyCompanionPlugin from "../main";
-import { LANGUAGES } from "../core/languageService";
+import { LANGUAGES, aktiveSprachen } from "../core/languageService";
 import type { LanguageCode } from "../core/languageService";
 import type { OpenLocation } from "../core/settings";
 import { DEFAULT_SETTINGS, bereinigeOrdner, bereinigePfad } from "../core/settings";
@@ -19,11 +19,21 @@ export class BibleStudySettingTab extends PluginSettingTab {
 
     new Setting(containerEl).setName("Bibel").setHeading();
 
-    new Setting(containerEl)
+    /*
+     * Nur die Sprachen, für die es im Vault auch Bibeltext gibt.
+     *
+     * Aufgezählt wurde vorher die ganze Matrix. Wer Englisch wählte, bekam
+     * englische Links und das Kürzel „NWT" über einem Verstext, der weiterhin
+     * deutsch aus den Kapiteldateien kam — die Übersetzung kann das Plugin
+     * nicht liefern. Die Matrix bleibt offen, das Angebot nicht.
+     */
+    const sprachen = aktiveSprachen();
+    const spracheinstellung = new Setting(containerEl)
       .setName("Bibelsprache")
       .setDesc("Bestimmt die Übersetzung sowie die Parameter der Links zu JW Library und wol.jw.org.")
       .addDropdown((auswahl) => {
-        for (const [code, config] of Object.entries(LANGUAGES)) {
+        for (const code of sprachen) {
+          const config = LANGUAGES[code];
           auswahl.addOption(code, `${config.label} (${config.wtSymbol})`);
         }
         auswahl.setValue(this.plugin.settings.language).onChange(async (wert) => {
@@ -31,6 +41,15 @@ export class BibleStudySettingTab extends PluginSettingTab {
           await this.plugin.saveSettings();
         });
       });
+
+    if (sprachen.length === 1) {
+      spracheinstellung.setDesc(
+        "Bestimmt die Übersetzung sowie die Parameter der Links zu JW Library und " +
+          "wol.jw.org. Zur Wahl steht, wofür im Vault auch Bibeltext liegt — " +
+          "weitere Sprachen brauchen einen Bibelordner in dieser Sprache und einen " +
+          "Eintrag in src/core/languageService.ts.",
+      );
+    }
 
     new Setting(containerEl)
       .setName("Standard-Öffnungsort")

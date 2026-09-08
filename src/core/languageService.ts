@@ -21,14 +21,30 @@ export interface LanguageConfig {
   label: string;
   /** Kürzel der Übersetzung für Karten und Zitate. */
   translation: string;
+  /**
+   * Steht im Vault Bibeltext in dieser Sprache?
+   *
+   * Die Matrix hält weitere Sprachen offen — die Linkerzeugung kennt keine
+   * Sprache, und mehr braucht es dafür nicht. Der Bibeltext kommt aber aus
+   * den Kapiteldateien des Vaults, und die sind deutsch. Der Einstellungs-Tab
+   * zählte trotzdem alle vier auf: wer Englisch wählte, bekam deutschen
+   * Verstext mit dem Kürzel „NWT" darüber und englische Links daneben.
+   * Angeboten wird jetzt nur, was auch geliefert werden kann.
+   */
+  aktiv: boolean;
 }
 
 export const LANGUAGES: Record<LanguageCode, LanguageConfig> = {
-  de: { wtSymbol: "X", wolBase: "/de/wol/b/r10/lp-x/", bibleSymbol: "nwtsty", label: "Deutsch", translation: "NWÜ" },
-  en: { wtSymbol: "E", wolBase: "/en/wol/b/r1/lp-e/", bibleSymbol: "nwtsty", label: "English", translation: "NWT" },
-  es: { wtSymbol: "S", wolBase: "/es/wol/b/r4/lp-s/", bibleSymbol: "nwtsty", label: "Español", translation: "TNM" },
-  fr: { wtSymbol: "F", wolBase: "/fr/wol/b/r30/lp-f/", bibleSymbol: "nwtsty", label: "Français", translation: "TMN" },
+  de: { wtSymbol: "X", wolBase: "/de/wol/b/r10/lp-x/", bibleSymbol: "nwtsty", label: "Deutsch", translation: "NWÜ", aktiv: true },
+  en: { wtSymbol: "E", wolBase: "/en/wol/b/r1/lp-e/", bibleSymbol: "nwtsty", label: "English", translation: "NWT", aktiv: false },
+  es: { wtSymbol: "S", wolBase: "/es/wol/b/r4/lp-s/", bibleSymbol: "nwtsty", label: "Español", translation: "TNM", aktiv: false },
+  fr: { wtSymbol: "F", wolBase: "/fr/wol/b/r30/lp-f/", bibleSymbol: "nwtsty", label: "Français", translation: "TMN", aktiv: false },
 };
+
+/** Die Sprachen, für die es im Vault auch Bibeltext gibt. */
+export function aktiveSprachen(): LanguageCode[] {
+  return (Object.keys(LANGUAGES) as LanguageCode[]).filter((code) => LANGUAGES[code].aktiv);
+}
 
 export const DEFAULT_LANGUAGE: LanguageCode = "de";
 

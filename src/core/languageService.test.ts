@@ -1,5 +1,13 @@
 import { describe, it, expect } from "vitest";
-import { jwLibraryUrl, wolUrl, bibleCode, LANGUAGES, translationLabel } from "./languageService";
+import {
+  jwLibraryUrl,
+  wolUrl,
+  bibleCode,
+  LANGUAGES,
+  translationLabel,
+  aktiveSprachen,
+  DEFAULT_LANGUAGE,
+} from "./languageService";
 import { parseReference } from "./referenceParser";
 import type { ScriptureRef } from "./types";
 
@@ -112,5 +120,32 @@ describe("Sprachtabelle", () => {
     expect(translationLabel("de")).toBe("NWÜ");
     expect(translationLabel()).toBe("NWÜ");
     expect(translationLabel("en")).toBe("NWT");
+  });
+});
+
+/*
+ * Angeboten wird, was auch geliefert werden kann.
+ *
+ * Der Einstellungs-Tab zählte die ganze Matrix auf. Wer Englisch wählte, bekam
+ * englische Links und das Kürzel „NWT" über einem Verstext, der weiterhin
+ * deutsch aus den Kapiteldateien kam — die Übersetzung kann das Plugin nicht
+ * liefern. README und PLAN sagen „aktiv ist eine"; die Oberfläche sagte etwas
+ * anderes.
+ */
+describe("aktiveSprachen", () => {
+  it("nennt genau die Sprachen, für die es Bibeltext gibt", () => {
+    expect(aktiveSprachen()).toEqual(["de"]);
+  });
+
+  it("die Vorgabesprache ist immer darunter", () => {
+    expect(aktiveSprachen()).toContain(DEFAULT_LANGUAGE);
+  });
+
+  it("die Matrix bleibt vollständig — offen für später, nur nicht angeboten", () => {
+    expect(Object.keys(LANGUAGES).sort()).toEqual(["de", "en", "es", "fr"]);
+    for (const config of Object.values(LANGUAGES)) {
+      expect(config.wtSymbol, config.label).toBeTruthy();
+      expect(config.wolBase, config.label).toMatch(/^\/\w+\/wol\//);
+    }
   });
 });
