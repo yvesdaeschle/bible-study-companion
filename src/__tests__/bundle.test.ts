@@ -321,6 +321,55 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
     expect(indexLaeuftVorLayout).toBe(false);
   });
 
+  /*
+   * Welche Vault-Ereignisse den Medien-Index neu einlesen.
+   *
+   * Registriert war nur `modify`. Wer die Indexdatei von Hand anlegte, oder
+   * wer das Plugin auf einem zweiten Gerät installierte und die
+   * Synchronisation die Datei erst *nach* `onLayoutReady` hereinbrachte, sah
+   * gar keine Medien, bis Obsidian neu startete; beim Löschen und Umbenennen
+   * blieb der alte Bestand stehen. Aufgefallen ist es nie, weil `verknuepfe`
+   * nach dem eigenen Anlegen selbst neu lädt — der Weg über das Ereignis wurde
+   * beim Entwickeln nie betreten.
+   *
+   * Geprüft am Bundle, weil die Verdrahtung in `main.onload` sitzt und genau
+   * die hier der Gegenstand ist.
+   */
+  it("hängt sich für den Medien-Index an alle vier Vault-Ereignisse", async () => {
+    const { exportiert } = ladeBundle();
+    const angemeldet: string[] = [];
+    const app = {
+      vault: {
+        on: (name: string) => {
+          angemeldet.push(name);
+          return {};
+        },
+        getMarkdownFiles: () => [],
+        getAbstractFileByPath: () => null,
+      },
+      workspace: {
+        on: () => ({}),
+        onLayoutReady: (rueckruf: () => void) => rueckruf(),
+        getLeavesOfType: () => [],
+      },
+      metadataCache: { getFileCache: () => null },
+    };
+
+    const instanz = new exportiert(app, {}) as {
+      onload: () => Promise<void>;
+      onunload: () => void;
+    };
+    await instanz.onload();
+
+    // Der Erwähnungsindex meldet dieselben vier an. Entscheidend ist, dass
+    // jedes zweimal vorkommt — einmal für ihn, einmal für die Medien.
+    for (const ereignis of ["modify", "create", "delete", "rename"]) {
+      const wieOft = angemeldet.filter((e) => e === ereignis).length;
+      expect(wieOft, `${ereignis} — angemeldet: ${angemeldet.join(", ")}`).toBeGreaterThanOrEqual(2);
+    }
+    instanz.onunload();
+  });
+
   it("ist nicht älter als die Quellen", () => {
     // Alle anderen Prüfungen hier gelten dem gebauten Artefakt. Ist es
     // veraltet, prüfen sie den Stand von gestern und melden trotzdem grün.

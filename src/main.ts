@@ -1,4 +1,12 @@
-import { MarkdownView, Menu, Notice, Plugin, TFile, type WorkspaceLeaf } from "obsidian";
+import {
+  MarkdownView,
+  Menu,
+  Notice,
+  Plugin,
+  TFile,
+  type TAbstractFile,
+  type WorkspaceLeaf,
+} from "obsidian";
 import type { BibleBook, ScriptureRef } from "./core/types";
 import { BIBLE_BOOKS } from "./data/bibleBooks";
 import { mergeSettings, type BibleStudySettings, type OpenLocation } from "./core/settings";
@@ -32,10 +40,43 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     for (const ereignis of this.indexer.events()) this.registerEvent(ereignis);
 
     this.medien = new MediaIndexManager(this.app, () => this.settings);
-    // Der Medien-Index ist eine einzelne Datei; sie neu zu lesen ist billig.
+    /*
+     * Der Medien-Index ist eine einzelne Datei; sie neu zu lesen ist billig.
+     *
+     * Alle vier Ereignisse, nicht nur `modify`. Wer die Indexdatei von Hand
+     * anlegt, oder wer das Plugin auf einem zweiten Gerät installiert und die
+     * Synchronisation die Datei erst *nach* `onLayoutReady` hereinbringt, sah
+     * sonst gar keine Medien, bis Obsidian neu startete. Beim Löschen und
+     * Umbenennen blieb der alte Bestand stehen. Aufgefallen ist es nie, weil
+     * `verknuepfe` nach dem eigenen Anlegen selbst neu lädt.
+     *
+     * Beim Umbenennen zählt auch der alte Pfad: heisst die Datei jetzt anders,
+     * ist der Index unter der eingestellten Adresse weg.
+     */
+    const betrifftIndex = (datei: TAbstractFile, alterPfad?: string): boolean =>
+      this.medien.istIndexDatei(datei.path) ||
+      (alterPfad !== undefined && this.medien.istIndexDatei(alterPfad));
+
+    // Einzeln registriert und nicht in einer Schleife: `vault.on` ist je
+    // Ereignisnamen überladen und nimmt keinen Vereinigungstyp entgegen.
     this.registerEvent(
       this.app.vault.on("modify", (datei) => {
-        if (this.medien.istIndexDatei(datei.path)) void this.aktualisiereMedien();
+        if (betrifftIndex(datei)) void this.aktualisiereMedien();
+      }),
+    );
+    this.registerEvent(
+      this.app.vault.on("create", (datei) => {
+        if (betrifftIndex(datei)) void this.aktualisiereMedien();
+      }),
+    );
+    this.registerEvent(
+      this.app.vault.on("delete", (datei) => {
+        if (betrifftIndex(datei)) void this.aktualisiereMedien();
+      }),
+    );
+    this.registerEvent(
+      this.app.vault.on("rename", (datei, alterPfad) => {
+        if (betrifftIndex(datei, alterPfad)) void this.aktualisiereMedien();
       }),
     );
 

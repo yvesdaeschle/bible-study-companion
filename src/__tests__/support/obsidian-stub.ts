@@ -118,6 +118,7 @@ export const editorLivePreviewField = StateField.define<boolean>({
 });
 
 export type EventRef = unknown;
+export type TAbstractFile = { path: string };
 export type App = any;
 export type WorkspaceLeaf = any;
 export type FuzzyMatch<T> = { item: T };
