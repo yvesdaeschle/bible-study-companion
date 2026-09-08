@@ -215,7 +215,29 @@ describe("MediaIndexManager.verknuepfe — das Netz", () => {
 
     expect(await medien.verknuepfe(MOSE, 49, 14, medium("Resources/Files/karte.png"))).toBe(false);
     expect(v.inhalt()).toBe(roh);
-    expect(meldungen().join(" ")).toContain("einzeilige Abbildung");
+    expect(meldungen().join(" ")).toContain("in derselben Zeile");
+  });
+
+  /*
+   * Ein YAML-Anker ist keine Fluss-Abbildung — die Meldung sagte es trotzdem.
+   * Wer daraufhin nach `{…}` sucht, findet nichts und weiss nicht weiter.
+   */
+  it("nennt bei einem Anker denselben, jetzt zutreffenden Grund", async () => {
+    const roh = [
+      "---",
+      "gemeinsam: &g",
+      '  - file: "a.png"',
+      "media_attachments: *g",
+      "---",
+      "",
+    ].join("\n");
+    const v = fakeVault(roh);
+    const medien = new MediaIndexManager(v.app, einstellungen);
+
+    expect(await medien.verknuepfe(MOSE, 49, 14, medium("Resources/Files/karte.png"))).toBe(false);
+    expect(v.inhalt()).toBe(roh);
+    expect(meldungen().join(" ")).toContain("in derselben Zeile");
+    expect(meldungen().join(" ")).not.toContain("{…}");
   });
 
   it("schreibt nicht, wenn dabei ein fremdes Frontmatter-Feld verschwände", async () => {
@@ -253,5 +275,56 @@ describe("MediaIndexManager.verknuepfe — das Netz", () => {
         "neu.png",
       ),
     ).toContain("alt.png");
+  });
+});
+
+/*
+ * Eine angefangene Frontmatter ist kein „noch keine Frontmatter".
+ *
+ * `teile` unterscheidet die beiden nicht — für sie ist eine Datei, die mit
+ * `---` beginnt und den Abschluss vermissen lässt, schlicht ohne Frontmatter.
+ * Der Einfüger setzte daraufhin eine ganze neue davor, und die angefangene
+ * rutschte samt ihrer Einträge in den Rumpf. Verloren war nichts, aber der
+ * Index sah die Einträge nicht mehr und hätte dieselbe Datei ein zweites Mal
+ * eingetragen. `bleibtLesbar` konnte das nicht auffangen: es hat vorher nichts
+ * gelesen und deshalb nichts zu bewahren gefunden.
+ */
+describe("MediaIndexManager.verknuepfe — angefangene Frontmatter", () => {
+  const kaputt = `---
+media_attachments:
+  "1Mo 49:14":
+    - file: "Resources/Files/alt.png"
+`;
+
+  it("schreibt nicht und lässt die Datei zeichengenau stehen", async () => {
+    const v = fakeVault(kaputt);
+    const m = new MediaIndexManager(v.app, () => mergeSettings(undefined));
+    await m.reload();
+
+    const ok = await m.verknuepfe(MOSE, 49, 14, medium("Resources/Files/neu.png"));
+
+    expect(ok).toBe(false);
+    expect(v.inhalt()).toBe(kaputt);
+  });
+
+  it("sagt, welche Zeile fehlt", async () => {
+    (globalThis as any).__notices = [];
+    const v = fakeVault(kaputt);
+    const m = new MediaIndexManager(v.app, () => mergeSettings(undefined));
+    await m.reload();
+    await m.verknuepfe(MOSE, 49, 14, medium("Resources/Files/neu.png"));
+
+    const meldungen = ((globalThis as any).__notices as string[]).join("\n");
+    expect(meldungen).toContain("schliesst die Frontmatter aber nicht");
+  });
+
+  it("eine Datei ganz ohne Frontmatter bekommt weiterhin eine", async () => {
+    const v = fakeVault("Nur Text, kein YAML.\n");
+    const m = new MediaIndexManager(v.app, () => mergeSettings(undefined));
+    await m.reload();
+
+    expect(await m.verknuepfe(MOSE, 49, 14, medium("Resources/Files/neu.png"))).toBe(true);
+    expect(alsYaml(v.inhalt())).toHaveProperty("media_attachments");
+    expect(v.inhalt()).toContain("Nur Text, kein YAML.");
   });
 });

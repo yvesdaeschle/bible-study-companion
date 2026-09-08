@@ -13,6 +13,7 @@ import {
   addMediaEntry,
   emptyMediaIndex,
   frontmatterOf,
+  hatAngefangeneFrontmatter,
   istFlussAbbildung,
   mediaKind,
   fallbackTitle,
@@ -227,10 +228,14 @@ export class MediaIndexManager {
           zustand = "vorhanden";
         } else {
           zustand = "unsicher";
-          grund = istFlussAbbildung(vorher)
-            ? "`media_attachments` steht als einzeilige Abbildung da " +
-              "(`media_attachments: {…}`). Darunter lässt sich nichts einrücken."
-            : "Der Einfüger kommt mit dieser Form nicht zurecht.";
+          grund = hatAngefangeneFrontmatter(vorher)
+            ? "Die Datei beginnt mit `---`, schliesst die Frontmatter aber nicht " +
+              "wieder ab. Erst das fehlende `---` ergänzen."
+            : istFlussAbbildung(vorher)
+              ? "Rechts von `media_attachments:` steht ein Wert in derselben Zeile. " +
+                "Darunter lässt sich nichts einrücken."
+              : "Der Einfüger kommt mit dieser Form nicht zurecht — die Versschlüssel " +
+                "brauchen zwei bis vier Leerzeichen Einrückung.";
         }
         return vorher;
       }

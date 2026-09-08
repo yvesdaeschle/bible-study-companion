@@ -148,10 +148,25 @@ export class VaultVerseIndexer {
     ];
   }
 
+  /**
+   * Abgeschaltet — laufende Durchgänge sollen ihr Ergebnis wegwerfen.
+   *
+   * `dispose()` löschte nur den Zeitgeber. Ein `buildAll`, das beim Abschalten
+   * mitten in mehreren tausend Dateien stand, las sie zu Ende und übernahm
+   * danach noch seine Maps. Beim Neuladen des Plugins lief dieser Durchgang
+   * neben dem des frischen Exemplars weiter.
+   */
+  private abgemeldet = false;
+
   dispose(): void {
+    this.abgemeldet = true;
+    // Beide Zähler weiterdrehen: laufende Durchgänge erkennen daran, dass sie
+    // überholt wurden, und brechen an ihrer nächsten Prüfstelle ab.
+    this.aufbauLauf++;
     if (this.wartend !== null) window.clearTimeout(this.wartend);
     this.wartend = null;
     this.seitWann = null;
+    this.geaendert.clear();
     this.zuhoerer.clear();
   }
 
@@ -162,6 +177,7 @@ export class VaultVerseIndexer {
    * der Index bei jedem Anschlag mit.
    */
   private vormerken(pfad: string): void {
+    if (this.abgemeldet) return;
     this.geaendert.add(pfad);
     // Obergrenze: Zieht eine Synchronisation hunderte Dateien mit weniger als
     // 600 ms Abstand herein, setzte sich der Zähler immer wieder zurück und
@@ -170,20 +186,46 @@ export class VaultVerseIndexer {
     if (Date.now() - this.seitWann >= 5000) {
       if (this.wartend !== null) window.clearTimeout(this.wartend);
       this.wartend = null;
-      void this.arbeiteAb();
+      this.plane();
       return;
     }
 
     if (this.wartend !== null) window.clearTimeout(this.wartend);
-    this.wartend = window.setTimeout(() => {
-      void this.arbeiteAb();
-    }, 600);
+    this.wartend = window.setTimeout(() => this.plane(), 600);
   }
 
   /** Wann die aktuelle Sammelphase begonnen hat. */
   private seitWann: number | null = null;
 
+  /**
+   * Was gerade abgearbeitet wird — Durchgänge laufen nacheinander, nie parallel.
+   *
+   * `buildAll` und `MediaIndexManager.reload` haben je eine Laufnummer, weil
+   * zwei überlappende Läufe dort jede Erwähnung verdoppelten. `arbeiteAb` hatte
+   * keine, und es hat dasselbe Problem: es entfernt eine Datei aus dem Index
+   * und trägt sie nach einem `await` wieder ein. Setzt ein zweiter Durchgang
+   * dazwischen auf, findet dessen `entferne` nichts mehr zum Aufräumen — beide
+   * tragen ein, und das Abzeichen neben der Versnummer zeigt 2 statt 1.
+   *
+   * Eine Laufnummer würde hier nur *einen* der beiden Durchgänge verwerfen und
+   * damit Änderungen fallen lassen. Sie zu reihen ist richtiger: der zweite
+   * beginnt, wenn der erste fertig ist, und nimmt mit, was inzwischen
+   * aufgelaufen ist.
+   */
+  private reihe: Promise<void> = Promise.resolve();
+
+  private plane(): void {
+    if (this.abgemeldet) return;
+    this.reihe = this.reihe.then(() => this.arbeiteAb()).catch(() => undefined);
+  }
+
+  /** Nur für Tests: wartet, bis die gereihten Durchgänge durch sind. */
+  async abgearbeitet(): Promise<void> {
+    await this.reihe;
+  }
+
   private async arbeiteAb(): Promise<void> {
+    if (this.abgemeldet) return;
     this.wartend = null;
     this.seitWann = null;
     const pfade = [...this.geaendert];
@@ -195,6 +237,7 @@ export class VaultVerseIndexer {
       if (datei instanceof TFile && datei.extension === "md") {
         await this.indiziere(datei);
       }
+      if (this.abgemeldet) return;
     }
     this.melde();
   }
