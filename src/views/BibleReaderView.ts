@@ -43,6 +43,9 @@ export const BIBLE_VIEW_TYPE = "bible-reader-view";
 /** Unterhalb dieser Breite wird aus zwei Spalten ein Reiterpaar. */
 const SCHMAL_AB = 650;
 
+/** Der zweite Reiter, solange kein Vers gewählt ist. */
+const STUDIUM_OHNE_VERS = "💎 Studium";
+
 interface ReaderState {
   bookNumber: number;
   chapter: number;
@@ -290,7 +293,7 @@ export class BibleReaderView extends ItemView {
 
     this.studienReiterEl = leiste.createEl("button", {
       cls: "bsc-tab",
-      text: "📌 Persönliches Studium",
+      text: STUDIUM_OHNE_VERS,
     });
     this.studienReiterEl.onclick = () => this.setzePane("study");
   }
@@ -466,11 +469,17 @@ export class BibleReaderView extends ItemView {
     this.app.workspace.requestSaveLayout();
   }
 
+  /**
+   * Beschriftung des zweiten Reiters.
+   *
+   * Kurz gehalten: der Reiter teilt sich die Breite mit „Bibel“, und
+   * „V. 2 (Persönliches Studium)“ passte dort nie hinein — es wurde
+   * abgeschnitten und war damit weder kurz noch vollständig. Welcher Vers
+   * gemeint ist, ist die Auskunft, auf die es ankommt.
+   */
   private aktualisiereStudienReiter(): void {
     this.studienReiterEl?.setText(
-      this.activeVerse === null
-        ? "📌 Persönliches Studium"
-        : `📌 V. ${this.activeVerse} (Persönliches Studium)`,
+      this.activeVerse === null ? STUDIUM_OHNE_VERS : `💎 Vers ${this.activeVerse}`,
     );
   }
 
