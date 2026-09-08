@@ -1,5 +1,5 @@
 import { MarkdownView, Menu, Notice, Plugin, TFile, type WorkspaceLeaf } from "obsidian";
-import type { BibleBook } from "./core/types";
+import type { BibleBook, ScriptureRef } from "./core/types";
 import { BIBLE_BOOKS } from "./data/bibleBooks";
 import { mergeSettings, type BibleStudySettings, type OpenLocation } from "./core/settings";
 import { isInsideBibleFolder, normalizePath } from "./core/pathResolver";
@@ -10,6 +10,7 @@ import { BibleStudySettingTab } from "./settings/SettingsTab";
 import { VaultVerseIndexer } from "./indexers/VaultVerseIndexer";
 import { MediaIndexManager } from "./indexers/MediaIndexManager";
 import { createTransclusionProcessor } from "./render/TransclusionProcessor";
+import { createLivePreviewEmbeds } from "./editor/livePreviewEmbeds";
 import { QuickInsertModal } from "./modals/QuickInsertModal";
 import { hidePopover } from "./ui/Popover";
 
@@ -128,13 +129,18 @@ export default class BibleStudyCompanionPlugin extends Plugin {
       }),
     );
 
-    // Versbereiche in Einbettungen rendert Obsidian nicht selbst.
+    // Versbereiche in Einbettungen rendert Obsidian nicht selbst. Es braucht
+    // beide Wege: der Nachbearbeiter greift in der Leseansicht, das
+    // CodeMirror-Plugin in der Live-Vorschau. Obsidians Einbettungs-Widget im
+    // Editor läuft nicht durch die Nachbearbeiter.
+    const imLeserOeffnen = (ref: ScriptureRef) =>
+      void this.zeigeStelle(ref.book, ref.chapter, ref.startVerse);
+
     this.registerMarkdownPostProcessor(
-      createTransclusionProcessor(
-        this.app,
-        () => this.settings,
-        (vm) => void this.zeigeStelle(vm.ref.book, vm.ref.chapter, vm.ref.startVerse),
-      ),
+      createTransclusionProcessor(this.app, () => this.settings, imLeserOeffnen),
+    );
+    this.registerEditorExtension(
+      createLivePreviewEmbeds(this.app, () => this.settings, imLeserOeffnen),
     );
 
     this.addSettingTab(new BibleStudySettingTab(this.app, this));

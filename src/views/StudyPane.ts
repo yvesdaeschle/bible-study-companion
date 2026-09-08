@@ -1,4 +1,12 @@
-import { App, Notice, TFile, setIcon, normalizePath as obsidianNormalizePath } from "obsidian";
+import {
+  App,
+  Component,
+  MarkdownRenderer,
+  Notice,
+  TFile,
+  setIcon,
+  normalizePath as obsidianNormalizePath,
+} from "obsidian";
 import type { BibleBook, HighlightColor, ScriptureRef } from "../core/types";
 import type { BibleStudySettings } from "../core/settings";
 import { formatRef } from "../core/referenceParser";
@@ -21,7 +29,7 @@ import { MediaPickerModal } from "./MediaPickerModal";
  * Notizen lassen sich hier bearbeiten, ohne die Bibel zu verlassen. Bei einem
  * Verswechsel mit offenem Feld wird gespeichert, nicht verworfen.
  */
-export class StudyPane {
+export class StudyPane extends Component {
   private wurzelEl: HTMLElement;
   private titelEl!: HTMLElement;
   private stromEl!: HTMLElement;
@@ -52,6 +60,15 @@ export class StudyPane {
    * doppelt.
    */
   private zeichenLauf = 0;
+  /**
+   * Lebenszyklus der gerenderten Notizvorschauen.
+   *
+   * `MarkdownRenderer.render` haengt Kindkomponenten an — fuer Einbettungen,
+   * Codebloecke, Aufklapper. Bekaeme es immer dieselbe Komponente, wuechse
+   * die Kinderliste mit jedem Verswechsel weiter. Stattdessen bekommt jeder
+   * Zeichenvorgang eine eigene, und die vorige wird entladen.
+   */
+  private renderTraeger: Component | null = null;
 
   constructor(
     private readonly app: App,
@@ -64,6 +81,7 @@ export class StudyPane {
     private readonly rohtextGeben: (verse: number) => string | null,
     private readonly medien: MediaIndexManager,
   ) {
+    super();
     this.wurzelEl = container.createDiv({ cls: "bsc-study" });
     this.baueGeruest();
   }
@@ -128,12 +146,21 @@ export class StudyPane {
     // Zwischen den Lesevorgängen kann ein neuerer Zeichenvorgang starten; der
     // ältere darf dann nichts mehr anhängen.
     const bau = createDiv();
-    await this.zeichneNotizen(bau, notizen, stelle);
-    if (lauf !== this.zeichenLauf) return;
+    const traeger = new Component();
+    this.addChild(traeger);
+
+    const verwerfen = () => {
+      this.removeChild(traeger);
+    };
+
+    await this.zeichneNotizen(bau, traeger, notizen, stelle);
+    if (lauf !== this.zeichenLauf) return verwerfen();
     this.zeichneErwaehnungen(bau, erwaehnungen);
     await this.zeichneMedien(bau, notizen);
-    if (lauf !== this.zeichenLauf) return;
+    if (lauf !== this.zeichenLauf) return verwerfen();
 
+    if (this.renderTraeger) this.removeChild(this.renderTraeger);
+    this.renderTraeger = traeger;
     this.stromEl.replaceChildren(...Array.from(bau.childNodes));
   }
 
@@ -141,13 +168,14 @@ export class StudyPane {
 
   private async zeichneNotizen(
     eltern: HTMLElement,
+    traeger: Component,
     notizen: VerseNoteHit[],
     stelle: ScriptureRef,
   ): Promise<void> {
     const bereich = this.abschnitt(eltern, "Notizen zum Vers", notizen.length);
 
     for (const notiz of notizen) {
-      await this.zeichneNotizkarte(bereich, notiz);
+      await this.zeichneNotizkarte(bereich, traeger, notiz);
     }
 
     const anlegen = bereich.createEl("button", { cls: "bsc-dashed" });
@@ -156,7 +184,11 @@ export class StudyPane {
     anlegen.onclick = () => void this.legeNotizAn(stelle);
   }
 
-  private async zeichneNotizkarte(bereich: HTMLElement, notiz: VerseNoteHit): Promise<void> {
+  private async zeichneNotizkarte(
+    bereich: HTMLElement,
+    traeger: Component,
+    notiz: VerseNoteHit,
+  ): Promise<void> {
     const inhalt = await this.app.vault.cachedRead(notiz.file);
     const wirdBearbeitet = this.bearbeitet === notiz.file.path;
 
@@ -237,10 +269,14 @@ export class StudyPane {
       }, 0);
     } else {
       const vorschau = noteBodyPreview(inhalt);
-      karte.createDiv({
-        cls: vorschau ? "bsc-card-body" : "bsc-card-body is-empty",
-        text: vorschau || "Noch nichts geschrieben.",
-      });
+      if (!vorschau) {
+        karte.createDiv({ cls: "bsc-card-body is-empty", text: "Noch nichts geschrieben." });
+        return;
+      }
+      // Gerendert statt als Rohtext gesetzt: sonst stehen **Sternchen**,
+      // [[Klammern]] und Aufzählungsstriche wörtlich in der Karte.
+      const koerper = karte.createDiv({ cls: "bsc-card-body markdown-rendered" });
+      await MarkdownRenderer.render(this.app, vorschau, koerper, notiz.file.path, traeger);
     }
   }
 

@@ -141,6 +141,9 @@ export class BibleReaderView extends ItemView {
       (verse) => this.rohtextVon(verse),
       this.medien,
     );
+    // Als Kind angemeldet: dann räumt Obsidian die Komponenten ab, die beim
+    // Rendern der Notizvorschauen entstehen.
+    this.addChild(this.studium);
 
     // Menü 2 hängt am Loslassen der Maus: erst dann steht die Auswahl fest.
     this.registerDomEvent(this.inhaltEl, "mouseup", () => {

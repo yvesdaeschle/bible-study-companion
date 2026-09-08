@@ -1,27 +1,28 @@
-import { App, MarkdownRenderChild, Notice, setIcon, type MarkdownPostProcessorContext } from "obsidian";
+import { App, MarkdownRenderChild, type MarkdownPostProcessorContext } from "obsidian";
 import type { BibleStudySettings } from "../core/settings";
+import type { ScriptureRef } from "../core/types";
 import { parseEmbedTarget } from "../core/embedParser";
-import { buildEmbedViewModel, type ScriptureEmbedVM } from "../core/embedViewModel";
-import { chapterPath } from "../core/pathResolver";
+import { buildEmbedViewModel } from "../core/embedViewModel";
 import { readChapter } from "../obsidian/vaultAccess";
+import { baueScriptureKarte, baueFehlendeKarte } from "./scriptureCard";
 
 /**
- * Rendert `![[1. Mose 49#14-15]]` als Scripture-Karte.
+ * Rendert `![[1. Mose 49#14-15]]` als Scripture-Karte — in der Leseansicht.
  *
- * Obsidian kann in einer Einbettung keinen Versbereich auflösen — es sucht
- * eine Überschrift namens „14-15“ und findet nichts. Der Nachbearbeiter
- * fängt solche Einbettungen ab und baut die Karte selbst.
+ * Obsidian kann in einer Einbettung keinen Versbereich auflösen: es sucht
+ * eine Überschrift namens „14-15“ und findet nichts.
  *
- * Bewusst nur ein Nachbearbeiter und kein zusätzliches CodeMirror-Plugin:
- * Obsidian lässt Nachbearbeiter auch über die gerenderten Blöcke der
- * Live-Vorschau laufen. Ein zweiter Mechanismus daneben würde dieselbe Karte
- * doppelt bauen.
+ * Für die Live-Vorschau reicht dieser Nachbearbeiter **nicht**. Obsidian baut
+ * Einbettungen dort in einem eigenen CodeMirror-Widget, das die Liste der
+ * Nachbearbeiter gar nicht erst durchläuft — nachzulesen in Obsidians app.js,
+ * wo der Einbettungs-Widget den `.internal-embed`-Knoten selbst anlegt und
+ * direkt an den Einbettungslader reicht. Dafür gibt es `editor/livePreviewEmbeds.ts`.
  */
 export function createTransclusionProcessor(
   app: App,
   einstellungen: () => BibleStudySettings,
   /** Springt im Bibelleser an die Stelle. */
-  imLeserOeffnen: (vm: ScriptureEmbedVM) => void,
+  imLeserOeffnen: (ref: ScriptureRef) => void,
 ) {
   return (element: HTMLElement, kontext: MarkdownPostProcessorContext): void => {
     const einbettungen = Array.from(
@@ -35,14 +36,15 @@ export function createTransclusionProcessor(
       const stelle = parseEmbedTarget(ziel);
       if (!stelle) continue; // keine Bibelstelle mit Vers — Obsidian macht weiter
 
-      const kind = new ScriptureEmbedChild(
-        app,
-        knoten,
-        stelle,
-        einstellungen,
-        imLeserOeffnen,
+      // Sofort, noch vor jedem await: Obsidian geht die Nachbearbeiter durch
+      // und lädt danach jede Einbettung, die noch nicht `is-loaded` trägt.
+      // Ohne diese Zeile baut es dieselbe Einbettung ein zweites Mal und
+      // konkurriert mit der Karte um denselben Knoten.
+      knoten.addClass("is-loaded");
+
+      kontext.addChild(
+        new ScriptureEmbedChild(app, knoten, stelle, einstellungen, imLeserOeffnen),
       );
-      kontext.addChild(kind);
     }
   };
 }
@@ -58,9 +60,9 @@ class ScriptureEmbedChild extends MarkdownRenderChild {
   constructor(
     private readonly app: App,
     container: HTMLElement,
-    private readonly stelle: NonNullable<ReturnType<typeof parseEmbedTarget>>,
+    private readonly stelle: ScriptureRef,
     private readonly einstellungen: () => BibleStudySettings,
-    private readonly imLeserOeffnen: (vm: ScriptureEmbedVM) => void,
+    private readonly imLeserOeffnen: (ref: ScriptureRef) => void,
   ) {
     super(container);
   }
@@ -84,81 +86,14 @@ class ScriptureEmbedChild extends MarkdownRenderChild {
     this.containerEl.empty();
 
     if (markdown === null) {
-      const fehlt = this.containerEl.createDiv({ cls: "jw-scripture-embed is-missing" });
-      fehlt.createDiv({
-        cls: "jw-embed-body",
-        text: `${this.stelle.book.name} ${this.stelle.chapter} wurde nicht gefunden.`,
-      });
-      fehlt.createEl("code", {
-        text: chapterPath(this.stelle.book, this.stelle.chapter, einstellungen.bibleFolder),
-      });
+      baueFehlendeKarte(this.containerEl, this.stelle, einstellungen);
       return;
     }
 
-    const vm = buildEmbedViewModel(this.stelle, markdown, einstellungen.language);
-    this.baueKarte(vm);
-  }
-
-  private baueKarte(vm: ScriptureEmbedVM): void {
-    const karte = this.containerEl.createDiv({ cls: "jw-scripture-embed" });
-
-    const kopf = karte.createDiv({ cls: "jw-embed-meta" });
-
-    const titel = kopf.createEl("a", { cls: "jw-embed-title", attr: { href: "#" } });
-    setIcon(titel.createSpan(), "book-open");
-    titel.createSpan({ text: vm.title });
-    titel.onclick = (ereignis) => {
-      ereignis.preventDefault();
-      this.imLeserOeffnen(vm);
-    };
-
-    kopf.createSpan({ cls: "bsc-badge", text: vm.translation });
-
-    const links = kopf.createDiv({ cls: "jw-embed-links" });
-    this.externerLink(links, "jw-embed-jwl-link", "smartphone", "JW Library", vm.jwLibrary);
-    this.externerLink(links, "jw-embed-wol-link", "globe", "wol.jw.org", vm.wol);
-
-    const koerper = karte.createDiv({ cls: "jw-embed-body" });
-
-    if (vm.verses.length === 0) {
-      koerper.createSpan({
-        cls: "jw-embed-empty",
-        text: `Vers ${vm.missing.join(", ")} steht nicht in ${vm.ref.book.name} ${vm.ref.chapter}.`,
-      });
-      return;
-    }
-
-    for (const vers of vm.verses) {
-      koerper.createSpan({ cls: "jw-embed-vnum", text: String(vers.number) });
-      koerper.createSpan({ text: `${vers.text} ` });
-    }
-
-    if (vm.missing.length > 0) {
-      koerper.createSpan({
-        cls: "jw-embed-empty",
-        text: ` (Vers ${vm.missing.join(", ")} nicht gefunden)`,
-      });
-    }
-  }
-
-  private externerLink(
-    eltern: HTMLElement,
-    klasse: string,
-    symbol: string,
-    beschriftung: string,
-    ziel: string,
-  ): void {
-    const link = eltern.createEl("a", { cls: klasse, attr: { href: "#" } });
-    setIcon(link.createSpan(), symbol);
-    link.createSpan({ text: beschriftung });
-    setIcon(link.createSpan({ cls: "jw-embed-ext" }), "external-link");
-    link.onclick = (ereignis) => {
-      ereignis.preventDefault();
-      try {
-        window.open(ziel);
-      } catch {
-        new Notice(`Konnte nicht geöffnet werden: ${ziel}`);
-      }
-    };
+    baueScriptureKarte(
+      this.containerEl,
+      buildEmbedViewModel(this.stelle, markdown, einstellungen.language),
+      { imLeserOeffnen: this.imLeserOeffnen },
+    );
   }
 }

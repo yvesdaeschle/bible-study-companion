@@ -19,6 +19,8 @@
   "author": "Yves",
   "license": "MIT",
   "devDependencies": {
+    "@codemirror/state": "^6.0.0",
+    "@codemirror/view": "^6.0.0",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^22.10.2",
     "builtin-modules": "^4.0.0",

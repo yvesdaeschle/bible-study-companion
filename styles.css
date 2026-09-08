@@ -1371,3 +1371,19 @@
   font-size: var(--font-ui-smaller);
   resize: vertical;
 }
+
+/*
+ * Scripture-Karte in der Live-Vorschau.
+ *
+ * Der Editor liefert kein Blockelement drumherum — die Karte sitzt direkt in
+ * einer CodeMirror-Zeile und braucht ihren eigenen Abstand.
+ */
+.cm-editor .bsc-embed-host.cm-embed-block {
+  display: block;
+  margin: var(--size-4-2) 0;
+}
+.cm-editor .bsc-embed-host.is-inline {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+}
