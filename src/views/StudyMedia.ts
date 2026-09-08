@@ -11,7 +11,7 @@ import type { VerseNoteHit } from "../indexers/VaultVerseIndexer";
 import type { MediaIndexManager, MediaHit } from "../indexers/MediaIndexManager";
 import { findNoteEmbeds } from "../core/noteEmbedScanner";
 import { mediaKind, fallbackTitle } from "../core/mediaIndex";
-import { MediaPickerModal } from "./MediaPickerModal";
+import { MediaPickerModal } from "../modals/MediaPickerModal";
 
 /** Der Vers, um den es gerade geht. */
 export interface Versstelle {

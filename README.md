@@ -529,15 +529,21 @@ npm run deploy    # bauen und in den Vault kopieren
 src/
 ├── core/        reine Logik — kein Obsidian, hier liegen die meisten Tests
 ├── data/        die 66 Bücher
-├── views/       Bibel-Ansicht, Studienbereich, Medienbereich, Buchraster
-├── modals/      Quick-Insert
+├── views/       Bibel-Ansicht, Studienbereich, Medienbereich
+├── modals/      Quick-Insert, Buchraster, Medienauswahl, Rückfrage
 ├── indexers/    Vault-Index, Medien-Index
 ├── obsidian/    dünne Adapter für Vault-Zugriff
 ├── editor/      CodeMirror-Erweiterung für die Live-Vorschau
 ├── render/      Scripture-Karten
 ├── settings/    Einstellungs-Tab
-└── ui/          Kontextmenü-Leiste und Rückfrage-Dialog
+└── ui/          Kontextmenü-Leiste
 ```
+
+Eine Regel für `modals/`: **was von `Modal` erbt, liegt dort** — unabhängig
+davon, welche Ansicht es öffnet. Vorher lagen vier Modale in drei Ordnern, weil
+jedes dort entstanden war, wo es gebraucht wurde; jede Einzelentscheidung war
+plausibel, zusammen ergaben sie keine Regel, und beim nächsten Modal hätte man
+wieder geraten.
 
 *Was* die drei Kontextmenüs anbieten, steht in `core/menus.ts` und nicht in der
 Ansicht: die Reihenfolge der Einträge, welcher davon gefährlich ist, welcher

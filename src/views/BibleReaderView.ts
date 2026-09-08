@@ -25,9 +25,9 @@ import { changeVerseHighlight } from "../obsidian/highlightWriter";
 import { createVerseNote } from "../obsidian/noteManager";
 import type { VaultVerseIndexer } from "../indexers/VaultVerseIndexer";
 import type { MediaIndexManager } from "../indexers/MediaIndexManager";
-import { BookPickerModal } from "./BookPickerModal";
+import { BookPickerModal } from "../modals/BookPickerModal";
 import { StudyPane } from "./StudyPane";
-import { MediaPickerModal } from "./MediaPickerModal";
+import { MediaPickerModal } from "../modals/MediaPickerModal";
 import { showPopover, hidePopover } from "../ui/Popover";
 import {
   versMenue,
@@ -35,7 +35,7 @@ import {
   markierungsMenue,
   type PopoverEntry,
 } from "../core/menus";
-import { ConfirmModal } from "../ui/ConfirmModal";
+import { ConfirmModal } from "../modals/ConfirmModal";
 
 export const BIBLE_VIEW_TYPE = "bible-reader-view";
 
