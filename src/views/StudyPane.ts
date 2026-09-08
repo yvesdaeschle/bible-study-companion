@@ -33,6 +33,15 @@ export class StudyPane {
   /** Pfad der Notiz, die gerade bearbeitet wird. */
   private bearbeitet: string | null = null;
   private entwurf = "";
+  /**
+   * Der Dateiinhalt, auf dem der Entwurf aufsetzt.
+   *
+   * Bearbeitet wird die ganze Datei. Steht beim Speichern etwas anderes auf
+   * der Platte als hier, hat jemand anders geschrieben — ein zweiter Tab, die
+   * Synchronisation, das Plugin selbst. Dann darf der Entwurf nicht einfach
+   * darübergebügelt werden; das verlöre die fremde Änderung vollständig.
+   */
+  private grundlage = "";
 
   constructor(
     private readonly app: App,
@@ -229,6 +238,7 @@ export class StudyPane {
     // Bearbeitet wird der ganze Dateiinhalt — Frontmatter und Zitat
     // eingeschlossen, damit nichts verloren geht, was der Nutzer nicht sieht.
     this.entwurf = inhalt;
+    this.grundlage = inhalt;
     await this.zeichne();
   }
 
@@ -240,24 +250,58 @@ export class StudyPane {
   private async verwirfEntwurf(): Promise<void> {
     this.bearbeitet = null;
     this.entwurf = "";
+    this.grundlage = "";
     await this.zeichne();
   }
 
-  /** Schreibt einen offenen Entwurf zurück, falls er sich geändert hat. */
+  /**
+   * Schreibt einen offenen Entwurf zurück, falls er sich geändert hat.
+   *
+   * Lesen, Vergleichen und Schreiben geschehen in einem `vault.process`, damit
+   * zwischen Prüfung und Schreibvorgang nichts dazwischenkommt. Hat sich die
+   * Datei seit dem Öffnen des Feldes geändert, wird **nicht** geschrieben —
+   * der Entwurf bleibt offen, damit der Nutzer entscheiden kann.
+   */
   private async sichereEntwurf(): Promise<void> {
     if (!this.bearbeitet) return;
     const pfad = this.bearbeitet;
-    this.bearbeitet = null;
 
     const datei = this.app.vault.getAbstractFileByPath(pfad);
-    if (!(datei instanceof TFile)) return;
-
-    const bisher = await this.app.vault.read(datei);
-    if (bisher !== this.entwurf && this.entwurf.trim() !== "") {
-      await this.app.vault.modify(datei, this.entwurf);
-      new Notice(`Gespeichert: ${datei.basename}`);
+    if (!(datei instanceof TFile)) {
+      this.bearbeitet = null;
+      this.entwurf = "";
+      this.grundlage = "";
+      return;
     }
+
+    const entwurf = this.entwurf;
+    const grundlage = this.grundlage;
+    let konflikt = false;
+    let geschrieben = false;
+
+    await this.app.vault.process(datei, (aktuell) => {
+      if (aktuell !== grundlage) {
+        konflikt = true;
+        return aktuell;
+      }
+      if (aktuell === entwurf || entwurf.trim() === "") return aktuell;
+      geschrieben = true;
+      return entwurf;
+    });
+
+    if (konflikt) {
+      // Feld offen lassen — der Entwurf ist das Einzige, was der Nutzer noch hat.
+      new Notice(
+        `${datei.basename} wurde inzwischen anderswo geändert. Nicht gespeichert — ` +
+          `Text sichern und die Bearbeitung neu beginnen.`,
+      );
+      return;
+    }
+
+    this.bearbeitet = null;
     this.entwurf = "";
+    this.grundlage = "";
+    if (geschrieben) new Notice(`Gespeichert: ${datei.basename}`);
   }
 
   private async legeNotizAn(stelle: ScriptureRef): Promise<void> {

@@ -247,6 +247,7 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
       "WorkspaceLeaf",
       "setIcon",
       "normalizePath",
+      "parseYaml",
       "__esModule",
       "default",
     ]);

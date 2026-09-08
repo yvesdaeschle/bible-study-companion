@@ -222,6 +222,25 @@
   color: var(--interactive-accent);
 }
 
+/*
+ * Obsidian schaltet Textauswahl global ab (app.css: `body { user-select: none }`)
+ * und erlaubt sie nur gezielt wieder — für contenteditable, .markdown-preview-view
+ * und ein paar Sonderfälle. Eine eigene ItemView fällt unter keine davon.
+ *
+ * Ohne diese Regel lässt sich kein Verstext markieren: window.getSelection()
+ * bleibt kollabiert, pruefeAuswahl() kehrt stumm zurück, und damit sind Menü 2,
+ * „Notiz aus Auswahl“, „Mit Quellenangabe kopieren“ und die gesamte
+ * Teilmarkierung über applyHighlight() unerreichbar.
+ *
+ * Die Versnummern und Knöpfe bleiben unselektierbar — Obsidians eigene
+ * button-Regel setzt dort user-select: none.
+ */
+.bsc-verse-text,
+.bsc-study-scroll {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
 .bsc-verse-text {
   flex: 1 1 auto;
   min-width: 0;

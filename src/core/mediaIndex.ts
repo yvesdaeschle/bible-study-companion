@@ -54,6 +54,17 @@ export function fallbackTitle(pfad: string): string {
 
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(\r?\n|$)/;
 
+/**
+ * Der YAML-Teil einer Datei, oder `null`, wenn sie keine Frontmatter hat.
+ *
+ * Nach aussen gegeben, damit der Adapter das Ergebnis eines Einfügens von
+ * einem echten YAML-Leser prüfen lassen kann statt von diesem Modul selbst.
+ */
+export function frontmatterOf(markdown: string): string | null {
+  const teil = teile(markdown);
+  return teil.hatFrontmatter ? teil.yaml : null;
+}
+
 /** Trennt Frontmatter und Rumpf. */
 function teile(markdown: string): { yaml: string; rumpf: string; hatFrontmatter: boolean } {
   const treffer = FRONTMATTER.exec(markdown);
@@ -177,8 +188,13 @@ export function addMediaEntry(
 ): string {
   if (hasMediaEntry(parseMediaIndex(markdown), schluessel, datei)) return markdown;
 
-  const neueZeilen = [`    - file: ${zitiere(datei)}`];
-  if (titel) neueZeilen.push(`      title: ${zitiere(titel)}`);
+  const zeilenFuer = (schluesselEinzug: string, eintragEinzug: string) => {
+    const raus = [`${eintragEinzug}- file: ${zitiere(datei)}`];
+    if (titel) raus.push(`${eintragEinzug}  title: ${zitiere(titel)}`);
+    return { schluesselZeile: `${schluesselEinzug}${zitiere(schluessel)}:`, eintrag: raus };
+  };
+
+  const vorgabe = zeilenFuer("  ", "    ");
 
   const { yaml, rumpf, hatFrontmatter } = teile(markdown);
 
@@ -187,8 +203,8 @@ export function addMediaEntry(
     const kopf = [
       "---",
       "media_attachments:",
-      `  ${zitiere(schluessel)}:`,
-      ...neueZeilen,
+      vorgabe.schluesselZeile,
+      ...vorgabe.eintrag,
       "---",
       "",
     ].join("\n");
@@ -200,8 +216,20 @@ export function addMediaEntry(
 
   // Fall 2: Frontmatter ohne media_attachments.
   if (blockStart < 0) {
-    zeilen.push("media_attachments:", `  ${zitiere(schluessel)}:`, ...neueZeilen);
+    zeilen.push("media_attachments:", vorgabe.schluesselZeile, ...vorgabe.eintrag);
     return `---\n${zeilen.join("\n")}\n---\n${rumpf}`;
+  }
+
+  // Steht rechts vom Doppelpunkt schon ein Wert, ist der Block keine
+  // Blockabbildung, sondern eine Fluss-Abbildung ("media_attachments: {}").
+  // Eine eingerückte Zeile darunter wäre dann ungültiges YAML — und zerstörte
+  // die gesamte Frontmatter der Datei, samt aller anderen Felder.
+  const wertRechts = /^media_attachments\s*:(.*)$/.exec(zeilen[blockStart])?.[1].trim() ?? "";
+  if (wertRechts !== "") {
+    // Die leere Fluss-Abbildung bedeutet dasselbe wie ein leerer Block und
+    // darf deshalb umgeschrieben werden. Alles andere bleibt unangetastet.
+    if (wertRechts !== "{}") return markdown;
+    zeilen[blockStart] = "media_attachments:";
   }
 
   // Ende des Blocks suchen: die erste Zeile ohne Einrückung danach.
@@ -225,16 +253,39 @@ export function addMediaEntry(
 
   if (schluesselZeile >= 0) {
     let einfuegeStelle = schluesselZeile + 1;
+    // Die Einrückung der vorhandenen Einträge übernehmen. Wer von Hand mit
+    // sechs Leerzeichen geschrieben hat, bekäme sonst eine Liste mit zwei
+    // verschiedenen Einrückungen — und damit ungültiges YAML.
+    let eintragEinzug: string | null = null;
     for (let i = schluesselZeile + 1; i < blockEnde; i++) {
       // Ein weiterer Versschlüssel beendet den eigenen Abschnitt.
       if (/^\s{1,4}(".*?"|'.*?'|\S.*?)\s*:\s*$/.test(zeilen[i])) break;
       if (zeilen[i].trim() === "") break;
+      const strich = /^(\s+)-\s/.exec(zeilen[i]);
+      if (strich && eintragEinzug === null) eintragEinzug = strich[1];
       einfuegeStelle = i + 1;
     }
-    zeilen.splice(einfuegeStelle, 0, ...neueZeilen);
+    const einzugDesSchluessels = /^(\s*)/.exec(zeilen[schluesselZeile])?.[1] ?? "  ";
+    const gewaehlt = zeilenFuer(einzugDesSchluessels, eintragEinzug ?? `${einzugDesSchluessels}  `);
+    zeilen.splice(einfuegeStelle, 0, ...gewaehlt.eintrag);
   } else {
-    // Fall 4: neuer Versschlüssel ans Blockende.
-    zeilen.splice(blockEnde, 0, `  ${zitiere(schluessel)}:`, ...neueZeilen);
+    // Fall 4: neuer Versschlüssel ans Blockende, in der Einrückung der
+    // vorhandenen Schlüssel.
+    let einzugDesSchluessels: string | null = null;
+    let eintragEinzug: string | null = null;
+    for (let i = blockStart + 1; i < blockEnde; i++) {
+      if (einzugDesSchluessels === null) {
+        const key = /^(\s{1,4})(".*?"|'.*?'|\S.*?)\s*:\s*$/.exec(zeilen[i]);
+        if (key) einzugDesSchluessels = key[1];
+      }
+      if (eintragEinzug === null) {
+        const strich = /^(\s+)-\s/.exec(zeilen[i]);
+        if (strich) eintragEinzug = strich[1];
+      }
+    }
+    const kEinzug = einzugDesSchluessels ?? "  ";
+    const gewaehlt = zeilenFuer(kEinzug, eintragEinzug ?? `${kEinzug}  `);
+    zeilen.splice(blockEnde, 0, gewaehlt.schluesselZeile, ...gewaehlt.eintrag);
   }
 
   return `---\n${zeilen.join("\n")}\n---\n${rumpf}`;
