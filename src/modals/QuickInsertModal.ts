@@ -26,6 +26,17 @@ export class QuickInsertModal extends Modal {
   private stelle: ScriptureRef | null = null;
   private verse: { number: number; text: string }[] = [];
   private ladeLauf = 0;
+  /**
+   * Das gerade laufende `lese()`.
+   *
+   * `lese()` setzt `this.stelle` synchron, `this.verse` erst nach dem
+   * Dateizugriff. `fuehreAus` prüfte nur `this.stelle` — wer die vorbelegte
+   * Stelle bestätigte, bevor die Kapiteldatei gelesen war, bekam einen
+   * Zitatblock ohne Verstext, ohne Meldung. Ausgerechnet der schnellste Weg
+   * (Stelle markieren, Kürzel, bestätigen) ist der gefährdete, und für den ist
+   * die Vorbelegung ja da.
+   */
+  private laden: Promise<void> = Promise.resolve();
 
   /** Der Editor, der beim Öffnen aktiv war. */
   private readonly zielAnsicht: MarkdownView | null;
@@ -60,11 +71,11 @@ export class QuickInsertModal extends Modal {
 
     this.baueKnoepfe(contentEl.createDiv({ cls: "bsc-quick-actions" }));
 
-    this.eingabeEl.addEventListener("input", () => void this.lese());
+    this.eingabeEl.addEventListener("input", () => void this.starteLesen());
     this.eingabeEl.addEventListener("keydown", (ereignis) => this.beiTaste(ereignis));
 
     this.eingabeEl.value = this.vorbelegung;
-    void this.lese();
+    void this.starteLesen();
     window.setTimeout(() => {
       this.eingabeEl.focus();
       this.eingabeEl.select();
@@ -113,6 +124,12 @@ export class QuickInsertModal extends Modal {
   }
 
   // ------------------------------------------------------------------- Lesen
+
+  /** Startet einen Lesevorgang und merkt ihn sich, damit `fuehreAus` warten kann. */
+  private starteLesen(): Promise<void> {
+    this.laden = this.lese();
+    return this.laden;
+  }
 
   private async lese(): Promise<void> {
     const eingabe = this.eingabeEl.value;
@@ -192,6 +209,10 @@ export class QuickInsertModal extends Modal {
   // ---------------------------------------------------------------- Ausführen
 
   private async fuehreAus(aktion: Aktion): Promise<void> {
+    // Erst zu Ende lesen. Der Verstext des Zitats hängt daran, und ein
+    // Tastendruck kommt schneller als eine kalte Datei.
+    await this.laden;
+
     if (!this.stelle) {
       new Notice("Bitte zuerst eine gültige Bibelstelle eingeben.");
       return;
@@ -213,7 +234,19 @@ export class QuickInsertModal extends Modal {
     let text: string;
     if (aktion === "link") text = buildLink(stelle);
     else if (aktion === "embed") text = buildEmbed(stelle);
-    else text = buildQuote(stelle, this.verse, translationLabel(this.einstellungen().language));
+    else {
+      // Link und Einbettung brauchen nur die Stelle; das Zitat braucht den
+      // Wortlaut. Steht der nicht zur Verfügung, wäre ein leerer Zitatblock
+      // die falsche Antwort — der Status daneben sagt schon, woran es liegt.
+      if (this.verse.length === 0) {
+        new Notice(
+          `Der Verstext zu ${formatRef(stelle)} konnte nicht gelesen werden — ` +
+            `kein Zitat eingefügt.`,
+        );
+        return;
+      }
+      text = buildQuote(stelle, this.verse, translationLabel(this.einstellungen().language));
+    }
 
     this.close();
     editor.replaceSelection(text);
