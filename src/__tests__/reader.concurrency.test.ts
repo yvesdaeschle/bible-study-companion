@@ -349,3 +349,65 @@ describe("BibleReaderView — ganzen Vers markieren", () => {
     expect(dateien[PFAD].inhalt).not.toContain("\u{1F534}");
   });
 });
+
+
+/*
+ * Woran das Auswahlmenü hängt.
+ *
+ * Es hing allein an `mouseup` am Verstext. Auf dem Telefon gibt es das beim
+ * Markieren nicht: dort wird mit langem Druck ausgewählt und dann an zwei
+ * Griffen gezogen, die Griffe gehören dem Betriebssystem, und das Loslassen
+ * erreicht die Seite nicht als Mausereignis. Gemeldet wird ausschliesslich
+ * `selectionchange` am Dokument.
+ *
+ * Ergebnis: auf Mobilgeräten erschien Menü 2 nie — Markieren aus der Auswahl,
+ * „Notiz aus Auswahl“ und „Mit Quellenangabe kopieren“ waren dort schlicht
+ * nicht erreichbar. Aufgefallen ist es nicht, weil beim Entwickeln niemand
+ * mit dem Finger markiert.
+ */
+describe("BibleReaderView — woran die Textauswahl hängt", () => {
+  async function offen() {
+    const view = new BibleReaderView(
+      { app } as any,
+      () => mergeSettings(undefined),
+      indexer,
+      medien,
+      async () => {},
+    );
+    (view as any).app = app;
+    await view.onOpen();
+    await view.gotoPosition(MATTHAEUS, 1, null);
+    return view;
+  }
+
+  it("hört auf mouseup am Verstext und auf selectionchange am Dokument", async () => {
+    const view = await offen();
+    const angemeldet = (view as any).domEreignisse as { ziel: unknown; typ: string }[];
+    const typen = angemeldet.map((e) => e.typ);
+
+    expect(typen, "der Weg mit der Maus").toContain("mouseup");
+    expect(typen, "der Weg mit dem Finger").toContain("selectionchange");
+
+    // Und jeweils am richtigen Ziel: der Verstext für die Maus, das Dokument
+    // für die Auswahl — `selectionchange` feuert nur dort.
+    const mouseup = angemeldet.find((e) => e.typ === "mouseup");
+    const auswahl = angemeldet.find((e) => e.typ === "selectionchange");
+    expect(mouseup?.ziel).toBe((view as any).inhaltEl);
+    expect(auswahl?.ziel).toBe((view as any).contentEl.ownerDocument);
+
+    await view.onClose();
+  });
+
+  it("legt den entprellten Blick beim Schliessen wieder ab", async () => {
+    const view = await offen();
+
+    // Wie ein Ziehen an den Auswahlgriffen: mehrfach gemeldet, einmal geprüft.
+    const auswahl = ((view as any).domEreignisse as { typ: string; ziel: unknown }[]).find(
+      (e) => e.typ === "selectionchange",
+    );
+    expect(auswahl).toBeDefined();
+
+    await view.onClose();
+    expect((view as any).auswahlWartet, "kein Zeitgeber bleibt liegen").toBe(null);
+  });
+});

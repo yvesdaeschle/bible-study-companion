@@ -28,7 +28,7 @@ import type { MediaIndexManager } from "../indexers/MediaIndexManager";
 import { BookPickerModal } from "../modals/BookPickerModal";
 import { StudyPane } from "./StudyPane";
 import { MediaPickerModal } from "../modals/MediaPickerModal";
-import { showPopover, hidePopover } from "../ui/Popover";
+import { showPopover, hidePopover, isPopoverOpen } from "../ui/Popover";
 import { oeffneExtern } from "../render/scriptureCard";
 import {
   versMenue,
@@ -90,6 +90,16 @@ export class BibleReaderView extends ItemView {
   private zeichenLauf = 0;
   /** Meldet den Index-Zuhörer beim Schliessen wieder ab. */
   private abmelden: (() => void) | null = null;
+  /** Der entprellte Blick auf die Textauswahl. */
+  private auswahlWartet: number | null = null;
+  /**
+   * Die Auswahl, für die das Menü zuletzt aufgegangen ist.
+   *
+   * Auf dem Rechner melden sich zwei Wege — `mouseup` und der entprellte
+   * `selectionchange` —, und ohne diese Kennung baute der zweite das Menü
+   * gleich noch einmal auf. Es sähe aus wie ein Flackern.
+   */
+  private zuletzteAuswahl: string | null = null;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -166,6 +176,28 @@ export class BibleReaderView extends ItemView {
       this.fenster.setTimeout(() => this.pruefeAuswahl(), 0);
     });
 
+    /*
+     * Auf dem Telefon gibt es kein `mouseup`, das eine Auswahl beendet.
+     *
+     * Markiert wird dort mit langem Druck und dann an zwei Griffen gezogen;
+     * die Griffe sind Sache des Betriebssystems, und das Loslassen erreicht
+     * die Seite nicht als Mausereignis. Gemeldet wird ausschliesslich
+     * `selectionchange` am Dokument. Ohne diesen Zuhörer erschien das
+     * Auswahlmenü auf Mobilgeräten nie — Markieren aus der Auswahl heraus,
+     * „Notiz aus Auswahl“ und „Mit Quellenangabe kopieren“ waren dort
+     * unerreichbar.
+     *
+     * Entprellt, weil `selectionchange` beim Ziehen im Dauerfeuer kommt: das
+     * Menü soll aufgehen, wenn die Auswahl steht, nicht bei jedem Pixel.
+     */
+    this.registerDomEvent(this.contentEl.ownerDocument, "selectionchange", () => {
+      if (this.auswahlWartet !== null) this.fenster.clearTimeout(this.auswahlWartet);
+      this.auswahlWartet = this.fenster.setTimeout(() => {
+        this.auswahlWartet = null;
+        this.pruefeAuswahl();
+      }, 300);
+    });
+
     // Ändert sich der Index im Hintergrund, ziehen Abzeichen und Karten nach.
     this.abmelden = this.indexer.onUpdate(() => {
       this.aktualisiereAbzeichen();
@@ -203,6 +235,8 @@ export class BibleReaderView extends ItemView {
   }
 
   override async onClose(): Promise<void> {
+    if (this.auswahlWartet !== null) this.fenster.clearTimeout(this.auswahlWartet);
+    this.auswahlWartet = null;
     hidePopover();
     this.abmelden?.();
     this.abmelden = null;
@@ -679,7 +713,11 @@ export class BibleReaderView extends ItemView {
 
   private pruefeAuswahl(): void {
     const auswahl = this.fenster.getSelection();
-    if (!auswahl || auswahl.isCollapsed || !auswahl.toString().trim()) return;
+    if (!auswahl || auswahl.isCollapsed || !auswahl.toString().trim()) {
+      // Aufgehobene Auswahl: die nächste darf dasselbe Menü wieder öffnen.
+      this.zuletzteAuswahl = null;
+      return;
+    }
 
     const anfang = this.klartextPosition(auswahl.anchorNode, auswahl.anchorOffset);
     const ende = this.klartextPosition(auswahl.focusNode, auswahl.focusOffset);
@@ -689,6 +727,11 @@ export class BibleReaderView extends ItemView {
     const bis = Math.max(anfang.offset, ende.offset);
     const verseNumber = anfang.verseNumber;
     const text = auswahl.toString().trim();
+
+    // Steht das Menü schon für genau diese Auswahl, bleibt es stehen.
+    const kennung = `${verseNumber}:${von}-${bis}`;
+    if (kennung === this.zuletzteAuswahl && isPopoverOpen()) return;
+    this.zuletzteAuswahl = kennung;
 
     void this.setzeAktivenVers(verseNumber);
 

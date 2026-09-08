@@ -62,7 +62,17 @@ export class Component {
     k.onunload();
     return k;
   }
-  registerDomEvent() {}
+  /**
+   * Was diese Komponente an DOM-Ereignissen angemeldet hat.
+   *
+   * Vorher eine leere Attrappe. Damit war nicht prüfbar, *woran* eine Ansicht
+   * hängt — und genau das war der Fehler auf Mobilgeräten: das Auswahlmenü
+   * hing allein an `mouseup`, das dort beim Markieren nie kommt.
+   */
+  domEreignisse: { ziel: unknown; typ: string }[] = [];
+  registerDomEvent(ziel: unknown, typ: string) {
+    this.domEreignisse.push({ ziel, typ });
+  }
   registerEvent() {}
   registerInterval() {}
 }

@@ -41,6 +41,12 @@ export class El {
     return kind;
   }
   get childNodes(): El[] { return [...this.children]; }
+  /** Liegt `k` in diesem Teilbaum? Das Menü fragt danach, bevor es schliesst. */
+  contains(k: El | null): boolean {
+    if (!k) return false;
+    if (k === this) return true;
+    return this.children.some((kind) => kind.contains(k));
+  }
   get firstChild(): El | null { return this.children[0] ?? null; }
   appendChild(k: El): El {
     if (k.parent) {

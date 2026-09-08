@@ -21,13 +21,20 @@ function fensterMitDokument() {
     addEventListener() {},
     removeEventListener() {},
   };
+  // Angemeldete Zuhörer merken: woran das Menü hängt, ist eine Entscheidung.
+  const zuhoerer: { typ: string; fn: (e: unknown) => void }[] = [];
   const dokument = {
     body,
     defaultView: fenster,
-    addEventListener() {},
-    removeEventListener() {},
+    addEventListener(typ: string, fn: (e: unknown) => void) {
+      zuhoerer.push({ typ, fn });
+    },
+    removeEventListener(typ: string, fn: (e: unknown) => void) {
+      const i = zuhoerer.findIndex((z) => z.typ === typ && z.fn === fn);
+      if (i >= 0) zuhoerer.splice(i, 1);
+    },
   };
-  return { body, dokument: dokument as unknown as Document };
+  return { body, zuhoerer, dokument: dokument as unknown as Document };
 }
 
 const anker = { top: 100, bottom: 120, left: 50, width: 40, height: 20 } as DOMRect;
@@ -96,5 +103,62 @@ describe("showPopover", () => {
     (punkte[2].onclick as (e: { stopPropagation(): void }) => void)({ stopPropagation() {} });
 
     expect(gedrueckt).toEqual(["blau"]);
+  });
+});
+
+
+/*
+ * Womit sich das Menü wieder schliesst.
+ *
+ * Angemeldet war nur `mousedown`. Auf dem Telefon kommt der Tipp als
+ * Berührung, und ein Mausereignis daraus erreicht die Seite erst spät oder
+ * gar nicht — das Menü wäre stehen geblieben, während daneben schon etwas
+ * anderes passiert.
+ */
+describe("Popover — Schliessen mit dem Finger", () => {
+  it("hört auf mousedown und auf touchstart", async () => {
+    const { body, zuhoerer, dokument } = fensterMitDokument();
+    showPopover(menue([]), anker, dokument);
+    // Die Zuhörer werden erst im nächsten Zyklus angemeldet, damit der Klick,
+    // der das Menü geöffnet hat, es nicht sofort wieder schliesst.
+    await new Promise((r) => setTimeout(r, 5));
+
+    const typen = zuhoerer.map((z) => z.typ);
+    expect(typen).toContain("mousedown");
+    expect(typen).toContain("touchstart");
+    expect(leisten(body)).toHaveLength(1);
+  });
+
+  it("schliesst bei einer Berührung ausserhalb", async () => {
+    const { body, zuhoerer, dokument } = fensterMitDokument();
+    showPopover(menue([]), anker, dokument);
+    await new Promise((r) => setTimeout(r, 5));
+
+    const beruehrung = zuhoerer.find((z) => z.typ === "touchstart")!;
+    beruehrung.fn({ target: new El("div") });
+
+    expect(isPopoverOpen()).toBe(false);
+    expect(leisten(body)).toHaveLength(0);
+  });
+
+  it("bleibt stehen, wenn die Berührung das Menü selbst trifft", async () => {
+    const { body, zuhoerer, dokument } = fensterMitDokument();
+    showPopover(menue([]), anker, dokument);
+    await new Promise((r) => setTimeout(r, 5));
+
+    const beruehrung = zuhoerer.find((z) => z.typ === "touchstart")!;
+    beruehrung.fn({ target: leisten(body)[0].children[0] });
+
+    expect(isPopoverOpen(), "sonst ginge kein Knopf mehr zu treffen").toBe(true);
+  });
+
+  it("meldet beim Schliessen alles wieder ab", async () => {
+    const { dokument, zuhoerer } = fensterMitDokument();
+    showPopover(menue([]), anker, dokument);
+    await new Promise((r) => setTimeout(r, 5));
+    expect(zuhoerer.length).toBeGreaterThan(0);
+
+    hidePopover();
+    expect(zuhoerer.map((z) => z.typ)).toEqual([]);
   });
 });

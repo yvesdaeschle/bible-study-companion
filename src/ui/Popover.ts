@@ -114,7 +114,7 @@ export function showPopover(
   positioniere(leiste, anker, dokument);
 
   // Ein Klick woanders, Escape oder Scrollen schliesst das Menü.
-  const beiKlick = (ereignis: MouseEvent) => {
+  const beiKlick = (ereignis: MouseEvent | TouchEvent) => {
     if (!leiste.contains(ereignis.target as Node)) hidePopover();
   };
   const beiTaste = (ereignis: KeyboardEvent) => {
@@ -130,6 +130,9 @@ export function showPopover(
   // Menü geöffnet hat, es sofort wieder.
   const angemeldet = fenster.setTimeout(() => {
     dokument.addEventListener("mousedown", beiKlick, true);
+    // Auf dem Telefon kommt der Tipp als Berührung; ein Mausereignis daraus
+    // bekommt die Seite erst spät oder gar nicht.
+    dokument.addEventListener("touchstart", beiKlick, true);
     dokument.addEventListener("keydown", beiTaste, true);
     fenster.addEventListener("scroll", beiScroll, true);
   }, 0);
@@ -137,6 +140,7 @@ export function showPopover(
   aufraeumen = () => {
     fenster.clearTimeout(angemeldet);
     dokument.removeEventListener("mousedown", beiKlick, true);
+    dokument.removeEventListener("touchstart", beiKlick, true);
     dokument.removeEventListener("keydown", beiTaste, true);
     fenster.removeEventListener("scroll", beiScroll, true);
   };
