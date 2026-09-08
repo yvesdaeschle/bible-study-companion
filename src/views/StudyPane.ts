@@ -101,10 +101,22 @@ export class StudyPane extends Component {
     this.stromEl = this.wurzelEl.createDiv({ cls: "bsc-study-scroll" });
   }
 
-  /** Setzt den Vers, auf den sich der Bereich bezieht. */
+  /**
+   * Setzt den Vers, auf den sich der Bereich bezieht.
+   *
+   * Konnte ein offener Entwurf nicht gesichert werden, bleibt der Bereich, wo
+   * er ist. Vorher wurde trotzdem gewechselt: das Feld verschwand mitsamt dem
+   * Entwurf vom Schirm — sichtbar nur wieder, wenn man zufällig auf denselben
+   * Vers zurückkam —, und `refresh()` stieg von da an immer aus, weil
+   * `bearbeitet` gesetzt blieb. Die Meldung sagte „der Entwurf bleibt stehen“,
+   * und genau das stimmte dann nicht mehr.
+   */
   async setVerse(book: BibleBook, chapter: number, verse: number | null): Promise<void> {
     const wechsel = this.book?.number !== book.number || this.chapter !== chapter || this.verse !== verse;
-    if (wechsel) await this.sichereEntwurf();
+    if (wechsel && !(await this.sichereEntwurf())) {
+      await this.zeichne();
+      return;
+    }
 
     this.book = book;
     this.chapter = chapter;
@@ -311,7 +323,10 @@ export class StudyPane extends Component {
   // ---------------------------------------------------------- Bearbeitung
 
   private async beginneBearbeitung(datei: TFile, inhalt: string): Promise<void> {
-    await this.sichereEntwurf();
+    // Konnte der vorige Entwurf nicht gesichert werden, wird er hier nicht
+    // überschrieben — sonst kostet ein Klick auf den Stift der Nachbarkarte
+    // genau den Text, den die Meldung gerade zu bewahren versprochen hat.
+    if (!(await this.sichereEntwurf())) return;
     this.bearbeitet = datei.path;
     // Bearbeitet wird der ganze Dateiinhalt — Frontmatter und Zitat
     // eingeschlossen, damit nichts verloren geht, was der Nutzer nicht sieht.
@@ -350,8 +365,8 @@ export class StudyPane extends Component {
    * Datei seit dem Öffnen des Feldes geändert, wird **nicht** geschrieben —
    * der Entwurf bleibt offen, damit der Nutzer entscheiden kann.
    */
-  private async sichereEntwurf(): Promise<void> {
-    if (!this.bearbeitet) return;
+  private async sichereEntwurf(): Promise<boolean> {
+    if (!this.bearbeitet) return true;
     const pfad = this.bearbeitet;
 
     const datei = this.app.vault.getAbstractFileByPath(pfad);
@@ -359,7 +374,7 @@ export class StudyPane extends Component {
       this.bearbeitet = null;
       this.entwurf = "";
       this.grundlage = "";
-      return;
+      return true;
     }
 
     const entwurf = this.entwurf;
@@ -382,7 +397,7 @@ export class StudyPane extends Component {
           `ginge zu leicht von der Hand — dafür bitte die Datei selbst öffnen. ` +
           `Der Entwurf bleibt stehen.`,
       );
-      return;
+      return false;
     }
 
     await this.app.vault.process(datei, (aktuell) => {
@@ -401,13 +416,14 @@ export class StudyPane extends Component {
         `${datei.basename} wurde inzwischen anderswo geändert. Nicht gespeichert — ` +
           `Text sichern und die Bearbeitung neu beginnen.`,
       );
-      return;
+      return false;
     }
 
     this.bearbeitet = null;
     this.entwurf = "";
     this.grundlage = "";
     if (geschrieben) new Notice(`Gespeichert: ${datei.basename}`);
+    return true;
   }
 
   private async legeNotizAn(stelle: ScriptureRef): Promise<void> {
@@ -550,8 +566,48 @@ export class StudyPane extends Component {
   }
 
 
-  /** Vor dem Schliessen der Ansicht: nichts Ungespeichertes zurücklassen. */
+  /**
+   * Vor dem Schliessen der Ansicht: nichts Ungespeichertes zurücklassen.
+   *
+   * „Der Entwurf bleibt stehen“ gilt nur, solange es ein Feld gibt, in dem er
+   * stehen kann. Hier gibt es das gleich nicht mehr — die Ansicht schliesst,
+   * das Objekt fällt weg, und mit ihm der Text. Deshalb ist dies die eine
+   * Stelle, an der ein nicht speicherbarer Entwurf trotzdem auf die Platte
+   * muss: daneben, unter einem eigenen Namen, statt fremde Änderungen zu
+   * überschreiben.
+   */
   async dispose(): Promise<void> {
-    await this.sichereEntwurf();
+    if (await this.sichereEntwurf()) return;
+    await this.retteEntwurf();
+  }
+
+  /**
+   * Legt einen Entwurf, der nicht in seine Datei kann, als eigene Datei ab.
+   *
+   * Der Name trägt den Zeitstempel, damit ein zweiter Versuch den ersten nicht
+   * überschreibt, und liegt neben dem Original, damit er dort auftaucht, wo
+   * der Nutzer ihn sucht.
+   */
+  private async retteEntwurf(): Promise<void> {
+    const pfad = this.bearbeitet;
+    const entwurf = this.entwurf;
+    this.bearbeitet = null;
+    this.entwurf = "";
+    this.grundlage = "";
+    if (!pfad || entwurf.trim() === "") return;
+
+    const stempel = new Date()
+      .toISOString()
+      .slice(0, 16)
+      .replace("T", "-")
+      .replace(":", "");
+    const ziel = `${pfad.replace(/\.md$/i, "")}.konflikt-${stempel}.md`;
+
+    try {
+      await this.app.vault.create(ziel, entwurf);
+      new Notice(`Nicht gespeicherter Entwurf abgelegt unter ${ziel}`, 12000);
+    } catch (fehler) {
+      new Notice(`Der Entwurf konnte nicht gerettet werden: ${String(fehler)}`, 12000);
+    }
   }
 }
