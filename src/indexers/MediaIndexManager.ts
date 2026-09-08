@@ -9,11 +9,12 @@ import {
 import type { BibleBook } from "../core/types";
 import type { BibleStudySettings } from "../core/settings";
 import {
-  parseMediaIndex,
+  readMediaAttachments,
   hasMediaEntry,
   addMediaEntry,
   emptyMediaIndex,
   frontmatterOf,
+  istFlussAbbildung,
   mediaKind,
   fallbackTitle,
   type MediaEntry,
@@ -49,18 +50,42 @@ export class MediaIndexManager {
     private readonly einstellungen: () => BibleStudySettings,
   ) {}
 
-  /** Liest die Indexdatei neu ein. */
-  async reload(): Promise<void> {
-    this.index.clear();
-    const datei = this.indexDatei();
-    if (!datei) return;
+  /**
+   * Laufende Nummer des Ladevorgangs.
+   *
+   * Zwischen `clear()` und dem Wiederbefüllen liegt ein `await`. Zwei Läufe,
+   * die sich darin überschnitten, leerten beide und hängten dann beide an —
+   * jeder Medieneintrag stand danach doppelt im Studienbereich. Ausgelöst hat
+   * das das Plugin selbst: `verknuepfe` lädt nach dem Schreiben neu, und der
+   * eigene Schreibvorgang feuert zugleich `vault.on("modify")`.
+   */
+  private ladeLauf = 0;
 
-    const roh = parseMediaIndex(await this.app.vault.cachedRead(datei));
+  /**
+   * Liest die Indexdatei neu ein.
+   *
+   * Gesammelt wird in einer eigenen Ablage und erst am Ende übernommen —
+   * derselbe Weg, den `VaultVerseIndexer.buildAll` schon geht.
+   */
+  async reload(): Promise<void> {
+    const lauf = ++this.ladeLauf;
+
+    const datei = this.indexDatei();
+    if (!datei) {
+      if (lauf === this.ladeLauf) this.index = new Map();
+      return;
+    }
+
+    const roh = this.lies(await this.app.vault.cachedRead(datei));
+    if (lauf !== this.ladeLauf) return; // überholt
+
+    const neu = new Map<string, MediaEntry[]>();
     for (const [schluessel, eintraege] of roh) {
       const kanonisch = this.kanonisiere(schluessel);
       if (!kanonisch) continue;
-      this.index.set(kanonisch, [...(this.index.get(kanonisch) ?? []), ...eintraege]);
+      neu.set(kanonisch, [...(neu.get(kanonisch) ?? []), ...eintraege]);
     }
+    this.index = neu;
   }
 
   /** Ist diese Datei der Medien-Index? */
@@ -79,6 +104,42 @@ export class MediaIndexManager {
     const stelle = parseReference(schluessel);
     if (!stelle || stelle.startVerse === null) return null;
     return verseKey(stelle.book, stelle.chapter, stelle.startVerse);
+  }
+
+  /**
+   * Meinen zwei geschriebene Schlüssel denselben Vers?
+   *
+   * Der Kern kennt keine Buchnamen; diese Auskunft kommt von hier. Ohne sie
+   * legte ein `1Mo 49:14` einen zweiten Block neben ein von Hand notiertes
+   * `1. Mose 49,14` — beim Lesen fielen beide wieder zusammen, und die
+   * Datei stand danach zweimal im Studienbereich.
+   */
+  private readonly gleicherVers = (a: string, b: string): boolean => {
+    if (a === b) return true;
+    const links = this.kanonisiere(a);
+    return links !== null && links === this.kanonisiere(b);
+  };
+
+  /**
+   * Liest die Frontmatter einer Indexdatei.
+   *
+   * Bewusst `parseYaml` über den gelesenen Text und nicht der Frontmatter-
+   * Eintrag aus dem `metadataCache`: der hinkt unmittelbar nach einem
+   * eigenen Schreibvorgang hinterher, und genau dann wird hier gelesen.
+   *
+   * Eine Datei, die kein gültiges YAML enthält, ergibt einen leeren Index —
+   * das ist die ehrliche Antwort. Beim Schreiben zählt sie als „nichts
+   * bekannt", und die Gültigkeitsprüfung dort verhindert, dass darauf
+   * aufgebaut wird.
+   */
+  private lies(markdown: string): Map<string, MediaEntry[]> {
+    const yaml = frontmatterOf(markdown);
+    if (yaml === null) return new Map();
+    try {
+      return readMediaAttachments(parseYaml(yaml));
+    } catch {
+      return new Map();
+    }
   }
 
   /** Medien eines Verses aus der Indexdatei. */
@@ -144,13 +205,17 @@ export class MediaIndexManager {
     // von Hand gedacht und kann offen in einem Tab liegen.
     type Ausgang = "geschrieben" | "vorhanden" | "unsicher";
     let zustand = "geschrieben" as Ausgang;
+    let grund = "";
 
     await this.app.vault.process(indexDatei, (vorher) => {
+      const bereitsDa = this.lies(vorher);
       const nachher = addMediaEntry(
         vorher,
+        bereitsDa,
         schluessel,
         datei.path,
         titel ?? fallbackTitle(datei.path),
+        this.gleicherVers,
       );
 
       if (nachher === vorher) {
@@ -158,9 +223,15 @@ export class MediaIndexManager {
         // der Einfüger hat sich vor einer Form gedrückt, die er nicht
         // beherrscht. Das muss unterschieden werden — sonst meldet das Plugin
         // „bereits verknüpft“, wo in Wahrheit nichts geschrieben wurde.
-        zustand = hasMediaEntry(parseMediaIndex(vorher), schluessel, datei.path)
-          ? "vorhanden"
-          : "unsicher";
+        if (hasMediaEntry(bereitsDa, schluessel, datei.path, this.gleicherVers)) {
+          zustand = "vorhanden";
+        } else {
+          zustand = "unsicher";
+          grund = istFlussAbbildung(vorher)
+            ? "`media_attachments` steht als einzeilige Abbildung da " +
+              "(`media_attachments: {…}`). Darunter lässt sich nichts einrücken."
+            : "Der Einfüger kommt mit dieser Form nicht zurecht.";
+        }
         return vorher;
       }
 
@@ -168,8 +239,10 @@ export class MediaIndexManager {
       // erhalten bleiben. Der Preis: er kann an von Hand geschriebenen
       // Sonderformen ungültiges YAML erzeugen. Lieber nichts schreiben als
       // die Frontmatter der Datei unlesbar machen.
-      if (!istGueltigesYaml(nachher, schluessel, datei.path)) {
+      const einwand = this.bleibtLesbar(vorher, nachher, schluessel, datei.path);
+      if (einwand !== null) {
         zustand = "unsicher";
+        grund = einwand;
         return vorher;
       }
 
@@ -181,10 +254,12 @@ export class MediaIndexManager {
       return false;
     }
     if (zustand === "unsicher") {
+      // Der Grund gehört dazu. „Hat eine Form, die das Einfügen nicht
+      // beherrscht" sagt dem Nutzer nicht, welche Zeile er ansehen soll.
       new Notice(
-        `Der Medien-Index konnte nicht sicher ergänzt werden — die Frontmatter von ` +
-          `${pfad} hat eine Form, die das Einfügen nicht beherrscht. Bitte den ` +
-          `Eintrag von Hand ergänzen.`,
+        `${pfad} wurde nicht geändert.\n${grund}\n` +
+          `Bitte den Eintrag von Hand ergänzen:\n  "${schluessel}":\n    - file: "${datei.path}"`,
+        12000,
       );
       return false;
     }
@@ -192,6 +267,78 @@ export class MediaIndexManager {
     await this.reload();
     new Notice(`${datei.basename} mit ${schluessel} verknüpft.`);
     return true;
+  }
+
+  /**
+   * Bleibt die Datei nach dem Einfügen lesbar — und steht alles noch drin?
+   *
+   * Geprüft wird mit Obsidians eigenem YAML-Leser, nicht mit den Regeln, nach
+   * denen der Einfüger arbeitet. Ein Prüfer, der seinen eigenen Schreiber
+   * bestätigt, bestätigt nur, dass beide dieselbe Fehlvorstellung haben.
+   *
+   * Drei Bedingungen, und die letzten beiden fehlten. Zurück kommt der
+   * Einwand im Klartext, damit die Meldung sagen kann, welche Zeile der
+   * Nutzer ansehen soll — `null`, wenn alles in Ordnung ist:
+   *
+   * 1. Die Frontmatter ist wieder gültiges YAML.
+   * 2. Der neue Eintrag steht drin.
+   * 3. **Nichts von dem, was vorher dastand, ist verschwunden** — weder ein
+   *    Medieneintrag noch ein fremdes Frontmatter-Feld. Ohne das ginge eine
+   *    Einfügung durch, die zwar lesbar ist und den neuen Eintrag enthält,
+   *    aber daneben etwas ausgelöscht hat.
+   */
+  private bleibtLesbar(
+    vorher: string,
+    nachher: string,
+    schluessel: string,
+    datei: string,
+  ): string | null {
+    const yaml = frontmatterOf(nachher);
+    if (yaml === null) return "Die Datei hätte danach gar keine Frontmatter mehr.";
+
+    let gelesen: unknown;
+    try {
+      gelesen = parseYaml(yaml);
+    } catch (fehler) {
+      const erste = String(fehler).split("\n")[0];
+      return `Die Frontmatter wäre danach kein gültiges YAML mehr: ${erste}`;
+    }
+    if (!gelesen || typeof gelesen !== "object" || Array.isArray(gelesen)) {
+      return "Die Frontmatter wäre danach keine Abbildung mehr.";
+    }
+
+    const danach = readMediaAttachments(gelesen);
+    if (!hasMediaEntry(danach, schluessel, datei, this.gleicherVers)) {
+      return "Der neue Eintrag stünde danach nicht im Index.";
+    }
+
+    for (const [vorhandener, eintraege] of this.lies(vorher)) {
+      for (const eintrag of eintraege) {
+        if (!hasMediaEntry(danach, vorhandener, eintrag.file, this.gleicherVers)) {
+          return `Der vorhandene Eintrag ${eintrag.file} unter "${vorhandener}" wäre verschwunden.`;
+        }
+      }
+    }
+
+    const vorherYaml = frontmatterOf(vorher);
+    if (vorherYaml !== null) {
+      let alt: unknown;
+      try {
+        alt = parseYaml(vorherYaml);
+      } catch {
+        // War die Frontmatter schon vorher unlesbar, gibt es nichts zu bewahren.
+        return null;
+      }
+      if (alt && typeof alt === "object" && !Array.isArray(alt)) {
+        const felderDanach = gelesen as Record<string, unknown>;
+        for (const feld of Object.keys(alt as Record<string, unknown>)) {
+          if (feld === "media_attachments") continue;
+          if (!(feld in felderDanach)) return `Das Frontmatter-Feld "${feld}" wäre verschwunden.`;
+        }
+      }
+    }
+
+    return null;
   }
 
   private async stelleOrdnerSicher(dateipfad: string): Promise<void> {
@@ -202,34 +349,4 @@ export class MediaIndexManager {
     if (vorhanden) throw new Error(`${ordner} ist eine Datei, kein Ordner.`);
     await this.app.vault.createFolder(ordner);
   }
-}
-
-/**
- * Bleibt die Datei nach dem Einfügen lesbar — und steht der Eintrag drin?
- *
- * Geprüft wird mit Obsidians eigenem YAML-Leser, nicht mit dem genügsamen
- * Parser dieses Plugins. Ein Parser, der seinen eigenen Schreiber bestätigt,
- * bestätigt nur, dass beide dieselbe Fehlvorstellung haben.
- */
-function istGueltigesYaml(markdown: string, schluessel: string, datei: string): boolean {
-  const yaml = frontmatterOf(markdown);
-  if (yaml === null) return false;
-
-  let gelesen: unknown;
-  try {
-    gelesen = parseYaml(yaml);
-  } catch {
-    return false;
-  }
-  if (gelesen === null || typeof gelesen !== "object") return false;
-
-  const block = (gelesen as Record<string, unknown>).media_attachments;
-  if (block === null || typeof block !== "object") return false;
-
-  const eintraege = (block as Record<string, unknown>)[schluessel];
-  if (!Array.isArray(eintraege)) return false;
-
-  return eintraege.some(
-    (e) => e !== null && typeof e === "object" && (e as Record<string, unknown>).file === datei,
-  );
 }

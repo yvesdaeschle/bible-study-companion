@@ -1,5 +1,6 @@
 import type { ScriptureRef } from "./types";
 import { formatRef, parseReference } from "./referenceParser";
+import { zitiere } from "./yaml";
 
 /**
  * Benennung der Versnotizen in Notes/Bibelstudium/.
@@ -95,8 +96,11 @@ export function noteTemplate(
 ): string {
   const anker = `[[${ref.book.name} ${ref.chapter}#${ref.startVerse ?? 1}|${formatRef(ref, true)}]]`;
 
-  const zeilen = ["---", `verse: "${anker}"`];
-  if (highlight) zeilen.push(`highlight: "${highlight.replace(/"/g, '\\"')}"`);
+  // Beide Werte durch dieselbe Regel wie der Medien-Index. Vorher wurde hier
+  // nur das Anführungszeichen maskiert — ein Rückstrich oder ein Zeilenumbruch
+  // im markierten Ausschnitt hätte die Frontmatter der neuen Notiz zerlegt.
+  const zeilen = ["---", `verse: ${zitiere(anker)}`];
+  if (highlight) zeilen.push(`highlight: ${zitiere(highlight)}`);
   zeilen.push("---", "");
 
   zeilen.push(`> [!quote] ${formatRef(ref)} (${uebersetzung})`);
