@@ -69,6 +69,7 @@ export class MediaIndexManager {
    * derselbe Weg, den `VaultVerseIndexer.buildAll` schon geht.
    */
   async reload(): Promise<void> {
+    if (this.abgemeldet) return;
     const lauf = ++this.ladeLauf;
 
     const datei = this.indexDatei();
@@ -78,7 +79,7 @@ export class MediaIndexManager {
     }
 
     const roh = this.lies(await this.app.vault.cachedRead(datei));
-    if (lauf !== this.ladeLauf) return; // überholt
+    if (lauf !== this.ladeLauf || this.abgemeldet) return; // überholt
 
     const neu = new Map<string, MediaEntry[]>();
     for (const [schluessel, eintraege] of roh) {
@@ -87,6 +88,24 @@ export class MediaIndexManager {
       neu.set(kanonisch, [...(neu.get(kanonisch) ?? []), ...eintraege]);
     }
     this.index = neu;
+  }
+
+  /**
+   * Abgeschaltet — ein laufender Ladevorgang soll sein Ergebnis wegwerfen.
+   *
+   * `VaultVerseIndexer` hat das seit dem ersten Review; hier fehlte die
+   * Entsprechung, und `main.onunload` raeumte nur den einen von beiden ab.
+   * Folgenlos war das nur, solange diese Klasse nichts weiter festhält als
+   * eine Map — die Asymmetrie lädt beim nächsten Zustand hier zum Fehler ein.
+   */
+  private abgemeldet = false;
+
+  dispose(): void {
+    this.abgemeldet = true;
+    // Weiterdrehen: ein laufender Durchgang erkennt daran, dass er überholt
+    // wurde, und wirft an seiner nächsten Prüfstelle weg.
+    this.ladeLauf++;
+    this.index = new Map();
   }
 
   /** Ist diese Datei der Medien-Index? */

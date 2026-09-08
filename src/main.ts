@@ -206,6 +206,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
   override onunload(): void {
     if (this.neuaufbau !== null) window.clearTimeout(this.neuaufbau);
     this.indexer?.dispose();
+    this.medien?.dispose();
     // Das Menü hängt an document.body, nicht an der Ansicht. Wird das Plugin
     // bei offenem Menü abgeschaltet, bliebe es samt seiner globalen Zuhörer
     // stehen.

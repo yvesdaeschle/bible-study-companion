@@ -82,3 +82,33 @@ describe("MediaIndexManager — Nebenläufigkeit", () => {
     expect(leer.forVerse(BIBLE_BOOKS[0], 49, 14)).toHaveLength(0);
   });
 });
+
+/*
+ * Abschalten.
+ *
+ * `VaultVerseIndexer.dispose()` gibt es seit dem ersten Review: ein
+ * Ladevorgang, der beim Abschalten mitten in einer Datei steht, liest sie zu
+ * Ende und trägt danach noch ein — beim Neuladen des Plugins läuft er neben
+ * dem des frischen Exemplars weiter. Hier fehlte die Entsprechung, und
+ * `main.onunload` räumte nur den einen von beiden ab.
+ */
+describe("MediaIndexManager — Abschalten", () => {
+  it("übernimmt nach dem Abmelden nichts mehr", async () => {
+    const m = new MediaIndexManager(fakeApp(INHALT, 20), () => mergeSettings(undefined));
+
+    const laeuft = m.reload();
+    m.dispose();
+    await laeuft;
+
+    expect(m.forVerse(BIBLE_BOOKS[0], 49, 14)).toEqual([]);
+  });
+
+  it("fängt nach dem Abmelden gar keinen neuen Durchgang mehr an", async () => {
+    const m = new MediaIndexManager(fakeApp(INHALT, 1), () => mergeSettings(undefined));
+    m.dispose();
+
+    await m.reload();
+
+    expect(m.forVerse(BIBLE_BOOKS[0], 49, 14)).toEqual([]);
+  });
+});
