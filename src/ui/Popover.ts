@@ -59,11 +59,21 @@ export function isPopoverOpen(): boolean {
  *
  * Passt die Leiste nicht darüber, klappt sie darunter; am Bildschirmrand
  * rutscht sie hinein, statt abgeschnitten zu werden.
+ *
+ * `dokument` ist das Dokument, zu dem der Anker gehört — nicht zwangsläufig
+ * das der Hauptansicht. Obsidian lässt sich in ein eigenes Fenster
+ * ausklappen; hing das Menü fest an `document.body`, erschien es dann im
+ * Hauptfenster, während geklickt wurde. Auch die Koordinaten stammen aus
+ * jenem Fenster und wären hier sinnlos.
  */
-export function showPopover(eintraege: PopoverEntry[], anker: DOMRect): void {
+export function showPopover(
+  eintraege: PopoverEntry[],
+  anker: DOMRect,
+  dokument: Document,
+): void {
   hidePopover();
 
-  const leiste = document.body.createDiv({ cls: "bsc-popover" });
+  const leiste = dokument.body.createDiv({ cls: "bsc-popover" });
   offenesPopover = leiste;
 
   for (const eintrag of eintraege) {
@@ -99,7 +109,7 @@ export function showPopover(eintraege: PopoverEntry[], anker: DOMRect): void {
     };
   }
 
-  positioniere(leiste, anker);
+  positioniere(leiste, anker, dokument);
 
   // Ein Klick woanders, Escape oder Scrollen schliesst das Menü.
   const beiKlick = (ereignis: MouseEvent) => {
@@ -110,28 +120,33 @@ export function showPopover(eintraege: PopoverEntry[], anker: DOMRect): void {
   };
   const beiScroll = () => hidePopover();
 
+  // Zuhören im Fenster des Ankers, nicht im Hauptfenster: dort geschieht der
+  // Klick, der das Menü wieder schliessen soll.
+  const fenster = dokument.defaultView ?? window;
+
   // Erst im nächsten Zyklus lauschen, sonst schliesst der Klick, der das
   // Menü geöffnet hat, es sofort wieder.
-  const angemeldet = window.setTimeout(() => {
-    document.addEventListener("mousedown", beiKlick, true);
-    document.addEventListener("keydown", beiTaste, true);
-    window.addEventListener("scroll", beiScroll, true);
+  const angemeldet = fenster.setTimeout(() => {
+    dokument.addEventListener("mousedown", beiKlick, true);
+    dokument.addEventListener("keydown", beiTaste, true);
+    fenster.addEventListener("scroll", beiScroll, true);
   }, 0);
 
   aufraeumen = () => {
-    window.clearTimeout(angemeldet);
-    document.removeEventListener("mousedown", beiKlick, true);
-    document.removeEventListener("keydown", beiTaste, true);
-    window.removeEventListener("scroll", beiScroll, true);
+    fenster.clearTimeout(angemeldet);
+    dokument.removeEventListener("mousedown", beiKlick, true);
+    dokument.removeEventListener("keydown", beiTaste, true);
+    fenster.removeEventListener("scroll", beiScroll, true);
   };
 }
 
-function positioniere(leiste: HTMLElement, anker: DOMRect): void {
+function positioniere(leiste: HTMLElement, anker: DOMRect, dokument: Document): void {
   const masse = leiste.getBoundingClientRect();
   const rand = 8;
+  const breite = dokument.defaultView?.innerWidth ?? window.innerWidth;
 
   let links = anker.left + anker.width / 2 - masse.width / 2;
-  links = Math.max(rand, Math.min(links, window.innerWidth - masse.width - rand));
+  links = Math.max(rand, Math.min(links, breite - masse.width - rand));
 
   let oben = anker.top - masse.height - 9;
   if (oben < rand) oben = anker.bottom + 9;

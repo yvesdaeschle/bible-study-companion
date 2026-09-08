@@ -8,6 +8,7 @@ import {
   highlightText,
   countHighlights,
   replaceVerseText,
+  applyToVerse,
   type OpResult,
 } from "./highlightOps";
 import { plain } from "./highlightCodec";
@@ -296,5 +297,38 @@ Er wird sehen, dass der Ruheort gut ist.
     expect(() => replaceVerseText(KAPITEL, -1, 5, "x")).toThrow(RangeError);
     expect(() => replaceVerseText(KAPITEL, 5, 999999, "x")).toThrow(RangeError);
     expect(() => replaceVerseText(KAPITEL, 50, 10, "x")).toThrow(RangeError);
+  });
+});
+
+describe("applyToVerse", () => {
+  const GEZEICHNET = "Ịssachar ist ein Esel mit starken Knochen.";
+
+  it("lässt die Änderung durch, solange der Vers derselbe ist", () => {
+    const ergebnis = applyToVerse(GEZEICHNET, GEZEICHNET, (t) =>
+      applyHighlight(t, ...bereich(t, "ein Esel"), "rot"),
+    );
+    expect(ergebnis.ok).toBe(true);
+    expect(md(ergebnis)).toContain("==\u{1F534} ein Esel==");
+  });
+
+  it("lehnt ab, sobald in der Datei ein anderer Wortlaut steht", () => {
+    const inzwischen = "Dann sagte Jakob: Ịssachar ist ein Esel mit starken Knochen.";
+    // Dieselben Zahlen wie oben — sie zeigen jetzt auf „Iss“ statt auf „ein Esel“.
+    const ergebnis = applyToVerse(GEZEICHNET, inzwischen, (t) => applyHighlight(t, 17, 25, "rot"));
+    expect(ergebnis.ok).toBe(false);
+    expect(ergebnis.ok === false && ergebnis.reason).toContain("geändert");
+  });
+
+  it("merkt auch den Unterschied, den nur die Auszeichnung ausmacht", () => {
+    // Klartext identisch, Markierungsnummern verschoben — genau der Fall,
+    // der `recolorHighlight` und `removeHighlight` danebengreifen liess.
+    const mitMarkierung = "==\u{1F534} Ịssachar== ist ein Esel mit starken Knochen.";
+    const ergebnis = applyToVerse(GEZEICHNET, mitMarkierung, (t) => removeHighlight(t, 0));
+    expect(ergebnis.ok).toBe(false);
+  });
+
+  it("reicht die Ablehnung der Operation selbst unverändert weiter", () => {
+    const ergebnis = applyToVerse(GEZEICHNET, GEZEICHNET, () => ({ ok: false, reason: "eigener Grund" }));
+    expect(ergebnis.ok === false && ergebnis.reason).toBe("eigener Grund");
   });
 });

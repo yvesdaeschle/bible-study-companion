@@ -156,6 +156,45 @@ export function removeAllHighlights(verseMarkdown: string): OpResult {
   return { ok: true, markdown: plain(verseMarkdown) };
 }
 
+/**
+ * Wendet eine Änderung nur an, wenn der Vers noch der ist, auf den sie sich bezieht.
+ *
+ * Jede Operation hier oben hängt an etwas, das *ausserhalb* des Verstextes
+ * festgelegt wurde: `applyHighlight` an zwei Klartextpositionen aus der
+ * gezeichneten Ansicht, `recolorHighlight` und `removeHighlight` an der
+ * laufenden Nummer einer Markierung. Beides gilt nur für genau den Wortlaut,
+ * der auf dem Schirm stand.
+ *
+ * Ein atomares Lesen-Ändern-Schreiben schützt davor nicht. Es sorgt dafür,
+ * dass keine Änderung *verloren* geht — nicht dafür, dass die richtige
+ * geschieht. Steht in der Datei inzwischen etwas anderes (Synchronisation,
+ * ein zweites Editorfenster, eine zweite Bibel-Ansicht, zwei Klicks vor dem
+ * Neuzeichnen), zeigen die Positionen auf fremden Text:
+ *
+ *     ausgewählt:  „Esel“ (Klartext 17–21)
+ *     inzwischen:  „Dann sagte Jakob: Ịssachar ist ein Esel …“
+ *     ohne Prüfung: Dann sagte Jakob: ==🔴 Iss==achar ist ein Esel …
+ *
+ * Deshalb reist der erwartete Wortlaut mit und wird unmittelbar vor dem
+ * Schreiben verglichen. Lieber nichts schreiben und neu zeichnen als an der
+ * falschen Stelle in eine Bibeldatei greifen.
+ */
+export function applyToVerse(
+  erwarteterVerstext: string,
+  aktuellerVerstext: string,
+  aenderung: (verseMarkdown: string) => OpResult,
+): OpResult {
+  if (aktuellerVerstext !== erwarteterVerstext) {
+    return {
+      ok: false,
+      reason:
+        "Der Vers hat sich geändert, seit die Ansicht ihn gezeichnet hat — " +
+        "nichts geschrieben. Bitte noch einmal auswählen.",
+    };
+  }
+  return aenderung(aktuellerVerstext);
+}
+
 /** Klartext einer bestimmten Markierung — Grundlage für Notiztitel. */
 export function highlightText(verseMarkdown: string, highlightIndex: number): string | null {
   const ziel = spans(verseMarkdown).find((a) => a.highlightIndex === highlightIndex);
