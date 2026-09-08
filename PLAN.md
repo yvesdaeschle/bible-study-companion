@@ -388,3 +388,64 @@ erste Anlauf des Wächters über `extractSnippet` machte den umgekehrten Fehler:
 er erlaubte das Fünffache, während das Quadrat nur das Vierfache kostet, und
 war grün, als der Fehler zur Probe wieder eingebaut wurde. Beide messen jetzt
 gegen eine feste Schranke mit belegtem Abstand nach beiden Seiten.
+
+---
+
+## Nachtrag — was das dritte Review vom 8. September 2026 geändert hat
+
+Die beiden ersten Durchgänge waren dateiweise, und was sie ausgeleuchtet
+haben, hält: der Schreibpfad in die Bibeldateien ist über alle 31 078 Verse
+zeichengenau, und zwar jetzt am *originalen* Verstext gemessen und nicht mehr
+an dem, was die geprüfte Funktion ohnehin liefert. Der Schaden sass eine Etage
+höher — in den **Übergängen** zwischen Teilen, die je für sich richtig sind.
+
+| Was | Wie es sich zeigte |
+| --- | --- |
+| **Der Entwurf im Studienbereich** | `sichereEntwurf` steigt bei einem Konflikt bewusst aus und meldet „der Entwurf bleibt stehen“. Gerufen wurde es aus `setVerse`, das danach den *neuen* Vers zeichnete — dort gab es die Karte nicht mehr, in der die Textarea sass. Das Feld verschwand, `refresh()` stieg von da an immer aus, und `dispose()` verlor den Text endgültig. Der einzige echte Datenverlust dieses Durchgangs, und er stand hinter einem Versprechen. |
+| **`buildAll` × `arbeiteAb`** | Das zweite Review hat beide gegen *sich selbst* abgesichert — den einen mit einer Laufnummer, den anderen mit einer Reihe. Gegeneinander war keins von beidem geschützt. Eine während des Neuaufbaus gelöschte Notiz kam als Erwähnung zurück, eine geänderte verlor ihre Änderung. Das Fenster steht am echten Vault 211 ms offen. |
+| **Zwei Leistungswächter über `findMentions`** | Mit dem zur Probe wieder eingebauten Quadrat lief der absolute in 267 ms *durch* und der Verhältnis-Wächter war in zwei von sechs Läufen grün. Beide sind durch eine feste Schranke bei 60 ms ersetzt, nachgeprüft in sechs Läufen mit dem Fehler (alle rot) und drei ohne (13–21 ms). |
+| **Quick-Insert** | `this.stelle` wird synchron gesetzt, `this.verse` erst nach dem Dateizugriff. Wer die vorbelegte Stelle sofort mit `⇧↵` bestätigte, bekam einen leeren Zitatblock — ausgerechnet auf dem schnellsten Weg, für den die Vorbelegung da ist. |
+| **Codeblöcke in der Live-Vorschau** | `![[…#v]]` in einem Zaun oder in Backticks wurde durch die Karte ersetzt, während die Leseansicht dort den Quelltext zeigt. Getroffen hat es den, der im Vault aufschreibt, wie die Syntax lautet. |
+| **Das Pfad-Eingabefeld** | Es schrieb roh und liess erst den nächsten Start bereinigen. Ein hineinkopiertes `/Resources/Bibel` machte bis dahin jeden Kapitelpfad unbrauchbar — und ein Neustart reparierte es lautlos. |
+| **Der Medien-Index** | Nur `modify` war registriert. Kam die Datei über eine Synchronisation herein, blieb der Bereich leer bis zum Neustart. Und als einziger Adapter suchte er nicht über beide Unicode-Schreibweisen. |
+| **Die leere Ausschlussliste** | Keine Zeile Code war falsch; es fehlte eine Rückmeldung. Von 9458 Bibelstellen im Vault stammen 9356 aus einem OneNote-Import — 99 % Rauschen, und nichts sagte, dass es dafür einen Schalter gibt. |
+
+Und drei Lehren, die über die einzelnen Befunde hinausgehen:
+
+**Ein behobener Fehler hat Geschwister.** Nicht dieselbe Zeile ein zweites Mal,
+sondern dieselbe Fehlvorstellung eine Schicht weiter. Die NFD-Lehre war in
+`pathResolver`, `vaultAccess` und `noteManager` angekommen, in
+`MediaIndexManager` nicht. Die Laufnummer war in `buildAll` und in `reload`
+angekommen — dass zwei *verschiedene* Mechanismen sich kreuzen können, hat
+niemand gefragt.
+
+**Ein Wächter, der einmal grün ist, sagt nichts.** Der
+Verhältnis-Wächter über `findMentions` fing den Fehler in zwei von drei
+Läufen — isoliert wirkte er wie ein Beleg. Für jeden Zeitwächter in diesem
+Projekt gilt: mindestens fünf Läufe, davon einige unter Last, und die Grenze
+fest statt relativ.
+
+**Was der Testharnisch nicht kann, wird nicht geprüft.** `addEventListener`
+war in `fakedom` eine leere Attrappe. Alles, was an einem Ereignis hängt — die
+Eingabetaste im Buchraster, die Tastenkürzel des Modals, das Ablegen auf dem
+Medienbereich —, liess sich nur nachstellen. Ein Test, der den Rückruf selbst
+nachbaut, prüft seine eigene Nachbildung. Seither merkt sich `El` die Zuhörer
+und kann sie auslösen.
+
+### Was dieser Durchgang nicht geprüft hat
+
+Damit der nächste dort anfangen kann:
+
+- **Das Plugin wurde nicht in Obsidian bedient.** Alles Sichtbare —
+  Kartenfarben, das Ausblenden des Emoji im Reader, das Umschalten auf Reiter
+  unter 650 px, die Menüpositionen — bleibt ungeprüft. Wer hier weitermacht,
+  fängt mit einer Vault-Kopie an.
+- **Ordner umbenennen und Ordner löschen.** `VaultVerseIndexer.events()`
+  behandelt in `delete` und `rename` nur `datei instanceof TFile`; ein
+  `TFolder`-Ereignis fällt durch. Ob Obsidian beim Löschen eines Ordners
+  zusätzlich je Kind ein `delete` feuert, sagt weder `obsidian.d.ts` noch die
+  Dokumentation. Feuert es nur für den Ordner, bleibt der ganze Inhalt im
+  Index stehen. Ein `console.log` in einem Testvault beantwortet das in zwei
+  Minuten — es ist die erste Frage für das nächste Review.
+- **`styles.css`** (34 KB) und der Vergleich von `mockup.html` mit der
+  Umsetzung. Kein einziger Blick.

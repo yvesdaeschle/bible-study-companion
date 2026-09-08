@@ -144,7 +144,8 @@ Stellensuche.
   Hebräisch-Aramäischen und Christlichen Griechischen Schriften. Wird das
   Fenster schmal, schaltet es selbsttätig auf Kurznamen um; „Auto“, „Volle
   Namen“ und „Kurznamen“ lassen sich auch von Hand wählen. Das Suchfeld
-  versteht `1mo`, `mat 24` oder `psalm` und springt bei Eingabetaste direkt.
+  versteht `1mo`, `mat 24` oder `psalm` und springt bei Eingabetaste direkt —
+  mit Versangabe (`1mo 49:14`) auch auf den Vers.
 - Die **Omnibox** springt an jede Stelle: `1Mo 49:14`, `gen 1:3`, `mt 24:14`.
   Der Vers rückt in die Mitte und blinkt kurz auf.
 
@@ -265,6 +266,13 @@ gespeichert, sondern gemeldet; der Entwurf bleibt stehen, damit nichts verloren
 geht. Dasselbe gilt für ein leergeräumtes Feld: eine Notiz ganz zu löschen ginge
 hier zu leicht von der Hand, dafür bitte die Datei selbst öffnen.
 
+**Und „bleibt stehen“ heisst wirklich stehen.** Ein Verswechsel wird in diesem
+Fall nicht ausgeführt — sonst verschwände das Feld mitsamt dem Entwurf vom
+Schirm, und sichtbar würde er erst wieder, wenn man zufällig auf denselben Vers
+zurückkäme. Wird die Ansicht geschlossen, während ein solcher Entwurf offen
+steht, landet er als eigene Datei daneben: `<name>.konflikt-<zeitstempel>.md`.
+Dort gibt es kein Feld mehr, in dem er stehen könnte.
+
 Solange das Feld offen steht, wird der Bereich **nicht** umgebaut. Der Index
 meldet sich nach jeder Änderung im Vault, und eine Synchronisation im
 Hintergrund genügte, damit das Eingabefeld neu entstand und der Cursor ans Ende
@@ -289,6 +297,12 @@ Ziel, eine Fliesstext-Stelle an ihrem Wortlaut.
 
 - `📍 Zeile X anspringen` öffnet die Datei mit dem Cursor auf der Zeile.
 - `↗ In neuem Tab öffnen` öffnet sie als eigenen Tab.
+
+Stammt die Mehrheit der Erwähnungen aus einem einzigen Ordner, sagt der Bereich
+das und bietet an, ihn auszunehmen — ein importiertes Archiv überdeckt das
+laufende Studium sonst vollständig. Der Hinweis kommt erst ab acht Fundstellen
+und nur, wenn ein Ordner mehr als 60 % davon stellt; einer, der immer kommt,
+wird weggeklickt.
 
 Der Suchausdruck wird aus den Buchnamen der Datenbasis gebaut. Uhrzeiten
 (`14:30`), Verhältnisse (`3:1`) und Seitenzahlen werden dadurch nicht
@@ -409,7 +423,9 @@ mit `RangeError: Block decorations may not be specified via plugins`.
 
 **Nicht übernommen** werden Einbettungen ohne Versangabe: `![[1. Mose 49]]`
 meint das ganze Kapitel und bleibt Obsidians eigene Einbettung. Gewöhnliche
-Notizen, Bilder und Blockverweise ebenso.
+Notizen, Bilder und Blockverweise ebenso. Und was in einem Codeblock oder in
+`Backticks` steht, bleibt Text — dort ist die Syntax ein Beispiel und keine
+Einbettung.
 
 Wird der Bereich am Kapitelende gekappt, richtet sich die Überschrift nach dem,
 was tatsächlich gezeigt wird — die Karte verspricht nicht mehr, als sie liefert.
@@ -442,7 +458,10 @@ zeigen. Die **Einbettung** schreibt den Bereich dagegen aus, denn die liest das
 Plugin selbst.
 
 Das Zitat stellt bei mehreren Versen die Nummern voran; bei einem einzelnen
-wären sie Rauschen, die Quellenangabe steht ja darüber.
+wären sie Rauschen, die Quellenangabe steht ja darüber. Es wartet ausserdem,
+bis die Kapiteldatei gelesen ist — Link und Einbettung brauchen nur die Stelle,
+das Zitat den Wortlaut, und ein Tastendruck kommt schneller als eine kalte
+Datei.
 
 ---
 
@@ -478,7 +497,7 @@ innerhalb des Modals und des Studienbereichs sind fest.
 
 | Einstellung | Vorgabe |
 | --- | --- |
-| Bibelsprache | `Deutsch (X)` |
+| Bibelsprache | `Deutsch (X)` — zur Wahl steht, wofür im Vault Bibeltext liegt |
 | Standard-Öffnungsort | Rechte Seitenleiste |
 | Bibel-Ordnerpfad | `Resources/Bibel` |
 | Studiennotizen-Ordnerpfad | `Notes/Bibelstudium` |
@@ -490,7 +509,9 @@ innerhalb des Modals und des Studienbereichs sind fest.
 zuerst braucht. Ein importiertes Archiv kann den Studienbereich vollständig
 überdecken: in einem echten Vault stammten 9192 von 9477 gefundenen
 Bibelstellen aus einem einzigen OneNote-Import. Ein Ordner je Zeile; verglichen
-wird ordnerweise, `_Archiv` nimmt also `_Archivierung` nicht mit.
+wird ordnerweise, `_Archiv` nimmt also `_Archivierung` nicht mit. Der
+Studienbereich weist von selbst darauf hin, sobald ein Ordner die Erwähnungen
+zu einem Vers überdeckt.
 
 Unbrauchbare Werte fallen auf die Vorgabe zurück, statt die Ansicht später mit
 einem undefinierten Pfad scheitern zu lassen. Eine ältere Konfiguration verliert
