@@ -3,7 +3,12 @@ import { RangeSetBuilder, StateField, type EditorState, type Extension } from "@
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import type { BibleStudySettings } from "../core/settings";
 import type { ScriptureRef } from "../core/types";
-import { findScriptureEmbeds, beruehrtAuswahl, alleinInDerZeile } from "../core/embedScanner";
+import {
+  findScriptureEmbeds,
+  beruehrtAuswahl,
+  alleinInDerZeile,
+  zaunWechsel,
+} from "../core/embedScanner";
 import { buildEmbedViewModel } from "../core/embedViewModel";
 import { readChapter } from "../obsidian/vaultAccess";
 import { baueScriptureKarte, baueFehlendeKarte } from "../render/scriptureCard";
@@ -113,8 +118,19 @@ export function createLivePreviewEmbeds(
 
     const auswahlen = state.selection.ranges;
     let zeilenAnfang = 0;
+    // Eine Umzäunung erstreckt sich über Zeilen, eine Einbettung nie — der
+    // Zustand muss also durch die Schleife mitwandern.
+    let zaun: string | null = null;
 
     for (const zeilentext of state.doc.iterLines()) {
+      const zaunVorher = zaun;
+      zaun = zaunWechsel(zeilentext, zaun);
+      // Die Zaunzeilen selbst und alles dazwischen bleiben Quelltext.
+      if (zaunVorher !== null || zaun !== null) {
+        zeilenAnfang += zeilentext.length + 1;
+        continue;
+      }
+
       for (const fund of findScriptureEmbeds(zeilentext)) {
         const von = zeilenAnfang + fund.from;
         const bis = zeilenAnfang + fund.to;

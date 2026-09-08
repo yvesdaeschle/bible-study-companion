@@ -118,3 +118,60 @@ describe("Live-Vorschau — Scripture-Karten", () => {
     expect(treffer.map((t) => t.block)).toEqual([true, false, true]);
   });
 });
+
+
+/*
+ * Was in Code steht, ist ein Beispiel und keine Einbettung.
+ *
+ * `baueDekorationen` ging zeilenweise über das Dokument und kannte keinen
+ * Kontext: ein `![[…#v]]` in einem umzäunten Block oder in Backticks wurde
+ * durch die Karte ersetzt, im Blockfall als Block-Dekoration mitten im Zaun.
+ * Die Leseansicht zeigte an derselben Stelle den Quelltext — der
+ * Nachbearbeiter findet im gerenderten `<code>` keinen `.internal-embed`.
+ * Dieselbe Notiz sah in beiden Ansichten anders aus, und getroffen hat es
+ * ausgerechnet den, der im Vault aufschreibt, wie die Syntax lautet.
+ */
+describe("Live-Vorschau — Einbettungssyntax als Beispiel", () => {
+  it("lässt einen umzäunten Codeblock in Ruhe", () => {
+    const doc = [
+      "So schreibt man eine Scripture-Karte:",
+      "",
+      "```markdown",
+      "![[1. Mose 49#14-15]]",
+      "```",
+      "",
+      "Fertig.",
+    ].join("\n");
+    expect(dekorationen(doc, 0)).toEqual([]);
+  });
+
+  it("lässt auch einen Tilden-Zaun in Ruhe", () => {
+    const doc = ["~~~", "![[1. Mose 49#14-15]]", "~~~"].join("\n");
+    expect(dekorationen(doc, 0)).toEqual([]);
+  });
+
+  it("lässt Backticks in Ruhe", () => {
+    const doc = "Die Syntax lautet `![[1. Mose 49#14-15]]` — nicht mehr.";
+    expect(dekorationen(doc, 0)).toEqual([]);
+  });
+
+  it("nimmt nach dem Ende des Zauns wieder auf", () => {
+    const doc = [
+      "```",
+      "![[1. Mose 49#14-15]]",
+      "```",
+      "",
+      "![[Matthäus 24#14]]",
+    ].join("\n");
+    const treffer = dekorationen(doc, 0);
+    expect(treffer).toHaveLength(1);
+    expect(doc.slice(treffer[0].von, treffer[0].bis)).toBe("![[Matthäus 24#14]]");
+  });
+
+  it("verwechselt einen einzelnen Backtick nicht mit einer Codespanne", () => {
+    const doc = "Ein Apostroph ` und dann ![[1. Mose 49#14-15]] dazu.";
+    const treffer = dekorationen(doc, 0);
+    expect(treffer).toHaveLength(1);
+    expect(treffer[0].block, "mitten im Absatz bleibt es inline").toBe(false);
+  });
+});

@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { findScriptureEmbeds, beruehrtAuswahl, alleinInDerZeile } from "./embedScanner";
+import {
+  findScriptureEmbeds,
+  beruehrtAuswahl,
+  alleinInDerZeile,
+  zaunWechsel,
+} from "./embedScanner";
 
 describe("findScriptureEmbeds", () => {
   it("findet einen Versbereich", () => {
@@ -103,5 +108,70 @@ describe("alleinInDerZeile", () => {
 
   it("gilt für keine von zwei Einbettungen in derselben Zeile", () => {
     expect(nur("![[1. Mose 49#14]] ![[Matthäus 24#14]]")).toEqual([false, false]);
+  });
+});
+
+describe("zaunWechsel", () => {
+  it("öffnet bei drei Backticks", () => {
+    expect(zaunWechsel("```", null)).toBe("```");
+  });
+
+  it("öffnet auch mit Infozeile", () => {
+    expect(zaunWechsel("```markdown", null)).toBe("```");
+  });
+
+  it("schliesst mit demselben Zeichen", () => {
+    expect(zaunWechsel("```", "```")).toBe(null);
+  });
+
+  it("schliesst auch mit einem längeren Zaun", () => {
+    expect(zaunWechsel("`````", "```")).toBe(null);
+  });
+
+  it("schliesst nicht mit einem kürzeren", () => {
+    expect(zaunWechsel("```", "`````")).toBe("`````");
+  });
+
+  it("schliesst nicht mit dem anderen Zeichen", () => {
+    expect(zaunWechsel("~~~", "```")).toBe("```");
+  });
+
+  it("schliesst nicht, wenn noch etwas auf der Zeile steht", () => {
+    expect(zaunWechsel("``` und mehr", "```")).toBe("```");
+  });
+
+  it("lässt gewöhnliche Zeilen den Zustand unverändert", () => {
+    expect(zaunWechsel("![[1. Mose 49#14-15]]", "```")).toBe("```");
+    expect(zaunWechsel("![[1. Mose 49#14-15]]", null)).toBe(null);
+  });
+
+  it("erlaubt bis zu drei Leerzeichen Einrückung", () => {
+    expect(zaunWechsel("   ```", null)).toBe("```");
+    expect(zaunWechsel("    ```", null)).toBe(null);
+  });
+
+  it("nimmt eine Backtick-Infozeile mit Backtick nicht als Zaun", () => {
+    expect(zaunWechsel("``` `nein`", null)).toBe(null);
+  });
+});
+
+describe("findScriptureEmbeds — Codespannen in der Zeile", () => {
+  it("übergeht, was zwischen Backticks steht", () => {
+    expect(findScriptureEmbeds("Syntax: `![[1. Mose 49#14-15]]`")).toEqual([]);
+  });
+
+  it("findet, was daneben steht", () => {
+    const funde = findScriptureEmbeds("`![[Ob#3]]` aber ![[1. Mose 49#14-15]] schon");
+    expect(funde).toHaveLength(1);
+    expect(funde[0].target).toBe("1. Mose 49#14-15");
+  });
+
+  it("braucht ein Gegenstück — ein einzelner Backtick ist keine Spanne", () => {
+    expect(findScriptureEmbeds("` ![[1. Mose 49#14-15]]")).toHaveLength(1);
+  });
+
+  it("beachtet die Länge des Backtick-Laufs", () => {
+    expect(findScriptureEmbeds("``![[1. Mose 49#14-15]]``")).toEqual([]);
+    expect(findScriptureEmbeds("``![[1. Mose 49#14-15]]`")).toHaveLength(1);
   });
 });
