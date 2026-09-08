@@ -22,7 +22,6 @@ export class BookPickerModal extends Modal {
   private inhaltEl!: HTMLElement;
   private autoLabelEl!: HTMLElement;
   private beobachter: ResizeObserver | null = null;
-  private zuletztKurz: boolean | null = null;
 
   constructor(
     app: App,
@@ -60,8 +59,7 @@ export class BookPickerModal extends Modal {
       ] as [HTMLElement, NameMode][]) {
         knopf.toggleClass("is-active", this.nameMode === m);
       }
-      this.zuletztKurz = null; // Neuzeichnen erzwingen
-      this.zeichne();
+      this.zeichneNeu();
     };
     autoKnopf.onclick = () => setzeModus("auto");
     vollKnopf.onclick = () => setzeModus("full");
@@ -76,8 +74,7 @@ export class BookPickerModal extends Modal {
       const stelle = parseReference(this.filter);
       const hatKapitelangabe = /\d/.test(this.filter.trim().replace(/^\D+/, ""));
       this.gewaehltesBuch = stelle && hatKapitelangabe ? stelle.book : null;
-      this.zuletztKurz = null;
-      this.zeichne();
+      this.zeichneNeu();
     });
 
     suche.addEventListener("keydown", (ereignis) => {
@@ -92,8 +89,7 @@ export class BookPickerModal extends Modal {
       const buch = findBook(suche.value);
       if (buch) {
         this.gewaehltesBuch = buch;
-        this.zuletztKurz = null;
-        this.zeichne();
+        this.zeichneNeu();
       }
     });
 
@@ -120,15 +116,29 @@ export class BookPickerModal extends Modal {
     return this.modalEl.getBoundingClientRect().width < 470;
   }
 
+  /** Zeichnet, auch wenn sich die Kennung nicht geändert hat. */
+  private zeichneNeu(): void {
+    this.zuletztKennung = null;
+    this.zeichne();
+  }
+
   private zeichne(): void {
     const kurz = this.nutzeKurznamen();
     this.autoLabelEl.setText(this.nameMode === "auto" ? `(${kurz ? "kurz" : "voll"})` : "");
 
-    // Nur neu zeichnen, wenn sich wirklich etwas ändert — der Beobachter
-    // feuert sonst bei jeder Pixeländerung und lässt das Raster flackern.
+    /*
+     * Nur neu zeichnen, wenn sich wirklich etwas ändert — der Beobachter feuert
+     * sonst bei jeder Pixeländerung und lässt das Raster flackern.
+     *
+     * Es war einmal ein Feld mehr, das nur noch auf Null/Nicht-Null geprüft
+     * wurde, während der Vergleich allein an `kennung` hing. Drei Stellen
+     * setzten mal das eine zurück, mal das andere, um dasselbe zu erreichen —
+     * jede für sich plausibel, zusammen keine Regel. `null` in
+     * `zuletztKennung` heisst jetzt „noch nichts gezeichnet, oder ausdrücklich
+     * erzwungen“, und `zeichneNeu()` ist der eine Weg dorthin.
+     */
     const kennung = `${kurz}|${this.filter}|${this.gewaehltesBuch?.number ?? ""}`;
-    if (this.zuletztKurz !== null && kennung === this.zuletztKennung) return;
-    this.zuletztKurz = kurz;
+    if (kennung === this.zuletztKennung) return;
     this.zuletztKennung = kennung;
 
     this.inhaltEl.empty();
@@ -141,7 +151,7 @@ export class BookPickerModal extends Modal {
     }
   }
 
-  private zuletztKennung = "";
+  private zuletztKennung: string | null = null;
 
   private zeichneBuecher(kurz: boolean): void {
     const suchbegriff = normalizeBookKey(this.filter);
@@ -178,8 +188,7 @@ export class BookPickerModal extends Modal {
             return;
           }
           this.gewaehltesBuch = buch;
-          this.zuletztKennung = "";
-          this.zeichne();
+          this.zeichneNeu();
         };
       }
     }
@@ -198,8 +207,7 @@ export class BookPickerModal extends Modal {
     zurueck.createSpan({ text: "Alle Bücher" });
     zurueck.onclick = () => {
       this.gewaehltesBuch = null;
-      this.zuletztKennung = "";
-      this.zeichne();
+      this.zeichneNeu();
     };
 
     this.inhaltEl.createDiv({
