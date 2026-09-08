@@ -27,7 +27,13 @@ export class BookPickerModal extends Modal {
     app: App,
     private readonly aktuellesBuch: BibleBook | null,
     private readonly aktuellesKapitel: number | null,
-    private readonly beiAuswahl: (book: BibleBook, chapter: number) => void,
+    /**
+     * Der Vers ist optional: aus dem Raster kommt keiner, aus dem Suchfeld
+     * schon. „1mo 49:14“ und Eingabetaste landete vorher bei Vers 1 — die
+     * Omnibox der Ansicht kann es laengst, und zwei Eingabefelder fuer
+     * dieselbe Sache sollten sich nicht verschieden verhalten.
+     */
+    private readonly beiAuswahl: (book: BibleBook, chapter: number, verse: number | null) => void,
   ) {
     super(app);
   }
@@ -81,7 +87,7 @@ export class BookPickerModal extends Modal {
       if (ereignis.key !== "Enter") return;
       const stelle = parseReference(suche.value);
       if (stelle) {
-        this.beiAuswahl(stelle.book, stelle.chapter);
+        this.beiAuswahl(stelle.book, stelle.chapter, stelle.startVerse);
         this.close();
         return;
       }
@@ -183,7 +189,7 @@ export class BookPickerModal extends Modal {
         zelle.onclick = () => {
           // Einkapitel-Bücher brauchen keine zweite Auswahl.
           if (buch.chapters === 1) {
-            this.beiAuswahl(buch, 1);
+            this.beiAuswahl(buch, 1, null);
             this.close();
             return;
           }
@@ -225,7 +231,7 @@ export class BookPickerModal extends Modal {
         zelle.addClass("is-active");
       }
       zelle.onclick = () => {
-        this.beiAuswahl(buch, kapitel);
+        this.beiAuswahl(buch, kapitel, null);
         this.close();
       };
     }

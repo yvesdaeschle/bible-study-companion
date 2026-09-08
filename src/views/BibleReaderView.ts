@@ -302,8 +302,8 @@ export class BibleReaderView extends ItemView {
   }
 
   private oeffneAuswahl(): void {
-    new BookPickerModal(this.app, this.book, this.chapter, (buch, kapitel) => {
-      void this.gotoPosition(buch, kapitel, null);
+    new BookPickerModal(this.app, this.book, this.chapter, (buch, kapitel, vers) => {
+      void this.gotoPosition(buch, kapitel, vers);
     }).open();
   }
 

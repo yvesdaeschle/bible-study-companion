@@ -12,7 +12,19 @@ export class El {
   text = "";
   tag: string;
   dataset: Record<string, string> = {};
-  style: Record<string, string> = {};
+  // Genug `style`, um CSS-Variablen zu setzen — das Raster tut das für die
+  // Spaltenbreite.
+  style: Record<string, string> & {
+    setProperty(name: string, wert: string): void;
+    getPropertyValue(name: string): string;
+  } = Object.assign(Object.create(null) as Record<string, string>, {
+    setProperty(this: Record<string, string>, name: string, wert: string) {
+      this[name] = wert;
+    },
+    getPropertyValue(this: Record<string, string>, name: string) {
+      return this[name] ?? "";
+    },
+  });
   onclick: unknown = null;
   // Was ein <textarea> mitbringt — die Inline-Bearbeitung fasst es an.
   value = "";
@@ -59,8 +71,38 @@ export class El {
   toggleClass(_c: string, _b: boolean) {}
   hasClass(_c: string) { return false; }
   setAttribute() {}
-  addEventListener() {}
-  removeEventListener() {}
+
+  /**
+   * Angemeldete Zuhörer, nach Ereignisnamen.
+   *
+   * Vorher war `addEventListener` eine leere Attrappe, und alles, was an einem
+   * Ereignis hängt — die Eingabetaste im Buchraster, die Tastenkürzel des
+   * Quick-Insert-Modals, das Ablegen auf dem Medienbereich — liess sich nur
+   * nachstellen statt auslösen. Ein Test, der den Rückruf selbst nachbaut,
+   * prüft seine eigene Nachbildung.
+   */
+  private zuhoerer = new Map<string, ((ereignis: any) => void)[]>();
+  addEventListener(name: string, fn: (ereignis: any) => void) {
+    const liste = this.zuhoerer.get(name) ?? [];
+    liste.push(fn);
+    this.zuhoerer.set(name, liste);
+  }
+  removeEventListener(name: string, fn: (ereignis: any) => void) {
+    const liste = this.zuhoerer.get(name);
+    if (!liste) return;
+    const i = liste.indexOf(fn);
+    if (i >= 0) liste.splice(i, 1);
+  }
+  /** Löst ein Ereignis aus. `preventDefault` und `stopPropagation` sind dabei. */
+  feuere(name: string, ereignis: Record<string, unknown> = {}): void {
+    const voll = {
+      preventDefault() {},
+      stopPropagation() {},
+      target: this,
+      ...ereignis,
+    };
+    for (const fn of [...(this.zuhoerer.get(name) ?? [])]) fn(voll);
+  }
   focus() {}
   getBoundingClientRect() {
     return { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 } as DOMRect;
