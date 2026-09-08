@@ -90,3 +90,25 @@ function assertChapterInRange(book: BibleBook, chapter: number): void {
     );
   }
 }
+
+/**
+ * Liegt der Pfad in einem der ausgeschlossenen Ordner?
+ *
+ * Gedacht für die Erwähnungssuche. Ein importiertes Archiv kann den
+ * Studienbereich sonst vollständig überdecken: aus 9477 gefundenen
+ * Bibelstellen eines Vaults stammten 9192 aus einem einzigen OneNote-Import.
+ *
+ * Verglichen wird ordnerweise, nicht als blosser Zeichenkettenanfang —
+ * "_Archiv" schliesst "_Archivierung" nicht mit ein. Ein leerer oder nur aus
+ * Leerraum bestehender Eintrag wird übergangen, sonst fiele der ganze Vault
+ * weg.
+ */
+export function isInsideExcludedFolder(pfad: string, ausgeschlossen: string[]): boolean {
+  const ziel = normalizePath(pfad);
+  for (const roh of ausgeschlossen) {
+    const ordner = normalizePath(roh.trim().replace(/^\/+/, "").replace(/\/+$/, ""));
+    if (!ordner) continue;
+    if (ziel === ordner || ziel.startsWith(`${ordner}/`)) return true;
+  }
+  return false;
+}

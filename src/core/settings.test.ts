@@ -96,3 +96,29 @@ describe("mergeSettings", () => {
     expect(JSON.stringify(DEFAULT_SETTINGS)).toBe(vorher);
   });
 });
+
+describe("excludedFolders", () => {
+  it("ist vorgabemässig leer", () => {
+    expect(mergeSettings(undefined).excludedFolders).toEqual([]);
+  });
+
+  it("fehlt es in einer älteren Konfiguration, kommt eine leere Liste", () => {
+    expect(mergeSettings({ bibleFolder: "X" }).excludedFolders).toEqual([]);
+  });
+
+  it("räumt Leerraum und Schrägstriche auf", () => {
+    expect(mergeSettings({ excludedFolders: ["  /_Archive/ ", "Vorlagen"] }).excludedFolders).toEqual([
+      "_Archive",
+      "Vorlagen",
+    ]);
+  });
+
+  it("wirft leere Zeilen weg", () => {
+    expect(mergeSettings({ excludedFolders: ["", "   ", "Notes"] }).excludedFolders).toEqual(["Notes"]);
+  });
+
+  it("ignoriert Unsinn statt ihn durchzureichen", () => {
+    expect(mergeSettings({ excludedFolders: "kein Array" }).excludedFolders).toEqual([]);
+    expect(mergeSettings({ excludedFolders: [1, null, "Notes"] }).excludedFolders).toEqual(["Notes"]);
+  });
+});

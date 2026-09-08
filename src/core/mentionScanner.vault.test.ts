@@ -17,6 +17,12 @@ import { BIBLE_BOOKS } from "../data/bibleBooks";
 const VAULT = process.env.VAULT_PATH ?? "/Users/yves/Documents/notes";
 const vorhanden = existsSync(join(VAULT, "Notes"));
 
+/**
+ * Alle Notizen des Vaults — nicht nur Notes/.
+ *
+ * Vorher lief dieser Test über 48 Dateien, der Indexer im Betrieb über 2634.
+ * Was den Studienbereich tatsächlich füllt, hatte damit nie ein Test gesehen.
+ */
 function alleNotizen(): { pfad: string; inhalt: string }[] {
   const ergebnis: { pfad: string; inhalt: string }[] = [];
   const gehe = (verzeichnis: string) => {
@@ -32,7 +38,7 @@ function alleNotizen(): { pfad: string; inhalt: string }[] {
       }
     }
   };
-  gehe(join(VAULT, "Notes"));
+  gehe(VAULT);
   return ergebnis;
 }
 
@@ -110,9 +116,11 @@ describe.skipIf(!vorhanden)("Erwähnungen im echten Vault", () => {
   });
 
   it("liefert für jede Fundstelle einen brauchbaren Auszug", () => {
+    // Genau die Einstellung, mit der der Indexer arbeitet: eine Fundstelle im
+    // Frontmatter liesse sich im Auszug gar nicht zeigen.
     const fehler: string[] = [];
     for (const notiz of notizen) {
-      for (const treffer of findMentions(notiz.inhalt)) {
+      for (const treffer of findMentions(notiz.inhalt, { skipFrontmatter: true })) {
         const auszug = extractSnippet(notiz.inhalt, treffer.offset, treffer.matchText.length);
         if (auszug.text.length === 0) fehler.push(`${notiz.pfad}: leerer Auszug`);
         if (auszug.text.startsWith("---")) fehler.push(`${notiz.pfad}: Frontmatter im Auszug`);

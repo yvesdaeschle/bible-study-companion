@@ -6,9 +6,10 @@
   "scripts": {
     "dev": "node esbuild.config.mjs",
     "build": "tsc --noEmit --skipLibCheck && node esbuild.config.mjs production",
-    "test": "vitest run",
+    "test": "npm run build && vitest run",
     "test:watch": "vitest",
-    "deploy": "npm run build && node scripts/deploy.mjs"
+    "deploy": "npm run build && node scripts/deploy.mjs",
+    "test:only": "vitest run"
   },
   "keywords": [
     "obsidian",
@@ -19,9 +20,13 @@
   "author": "Yves",
   "license": "MIT",
   "devDependencies": {
+    "@codemirror/state": "^6.0.0",
+    "@codemirror/view": "^6.0.0",
+    "@types/js-yaml": "^4.0.9",
     "@types/node": "^22.10.2",
     "builtin-modules": "^4.0.0",
     "esbuild": "^0.28.2",
+    "js-yaml": "^5.4.1",
     "obsidian": "^1.7.2",
     "typescript": "^5.7.2",
     "vitest": "^3.2.7"

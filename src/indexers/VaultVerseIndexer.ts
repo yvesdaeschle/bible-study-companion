@@ -3,7 +3,11 @@ import type { BibleBook } from "../core/types";
 import type { BibleStudySettings } from "../core/settings";
 import { findMentions, mentionKeys, verseKey, type Mention } from "../core/mentionScanner";
 import { extractSnippet, type Snippet } from "../core/snippetExtractor";
-import { isInsideBibleFolder, normalizePath } from "../core/pathResolver";
+import {
+  isInsideBibleFolder,
+  isInsideExcludedFolder,
+  normalizePath,
+} from "../core/pathResolver";
 import { parseReference } from "../core/referenceParser";
 import { parseNoteFileName } from "../core/noteNaming";
 
@@ -38,8 +42,17 @@ export class VaultVerseIndexer {
   /** Datei → Versschlüssel, damit eine Änderung gezielt aufräumen kann. */
   private dateiSchluessel = new Map<string, string[]>();
 
-  private ereignisse: EventRef[] = [];
   private wartend: number | null = null;
+  /**
+   * Laufende Nummer des Gesamtaufbaus.
+   *
+   * `buildAll` leert die Maps und fuellt sie in einer Schleife mit `await`
+   * wieder. Zwei ueberlappende Laeufe — etwa `onLayoutReady` und der
+   * entprellte Neuaufbau nach einer Pfadaenderung — loeschten einander nicht,
+   * sondern trugen beide ein: jede Erwaehnung stand danach doppelt im Index,
+   * das Abzeichen neben der Versnummer zeigte 4 statt 2.
+   */
+  private aufbauLauf = 0;
   private geaendert = new Set<string>();
   /**
    * Zuhörer für Index-Änderungen.
@@ -65,21 +78,41 @@ export class VaultVerseIndexer {
     for (const rueckruf of this.zuhoerer) rueckruf();
   }
 
-  /** Baut den Index einmal vollständig auf. */
+  /**
+   * Baut den Index einmal vollständig auf.
+   *
+   * Gesammelt wird in eigenen Maps und erst am Ende übernommen. Damit ist der
+   * Aufbau abbrechbar: startet währenddessen ein neuerer Lauf, verwirft der
+   * ältere sein Ergebnis, statt es dazuzumischen.
+   */
   async buildAll(): Promise<void> {
-    this.mentions.clear();
-    this.notes.clear();
-    this.dateiSchluessel.clear();
+    const lauf = ++this.aufbauLauf;
 
-    for (const datei of this.app.vault.getMarkdownFiles()) {
-      await this.indiziere(datei);
+    const mentions = new Map<string, MentionHit[]>();
+    const notes = new Map<string, VerseNoteHit[]>();
+    const dateiSchluessel = new Map<string, string[]>();
+
+    // Der Vault wird in Häppchen abgearbeitet, damit die Oberfläche zwischen
+    // den Blöcken atmen kann — bei einigen tausend Notizen ist das spürbar.
+    const dateien = this.app.vault.getMarkdownFiles();
+    for (let i = 0; i < dateien.length; i++) {
+      await this.indiziereIn(dateien[i], mentions, notes, dateiSchluessel);
+      if (i % 50 === 49) {
+        await new Promise((weiter) => window.setTimeout(weiter, 0));
+        if (lauf !== this.aufbauLauf) return; // überholt
+      }
     }
+    if (lauf !== this.aufbauLauf) return;
+
+    this.mentions = mentions;
+    this.notes = notes;
+    this.dateiSchluessel = dateiSchluessel;
     this.melde();
   }
 
   /** Hängt sich an die Vault-Ereignisse. Rückgabe für registerEvent(). */
   events(): EventRef[] {
-    this.ereignisse = [
+    return [
       this.app.vault.on("modify", (datei) => {
         if (datei instanceof TFile) this.vormerken(datei.path);
       }),
@@ -97,12 +130,12 @@ export class VaultVerseIndexer {
         if (datei instanceof TFile) this.vormerken(datei.path);
       }),
     ];
-    return this.ereignisse;
   }
 
   dispose(): void {
     if (this.wartend !== null) window.clearTimeout(this.wartend);
     this.wartend = null;
+    this.seitWann = null;
     this.zuhoerer.clear();
   }
 
@@ -114,14 +147,29 @@ export class VaultVerseIndexer {
    */
   private vormerken(pfad: string): void {
     this.geaendert.add(pfad);
+    // Obergrenze: Zieht eine Synchronisation hunderte Dateien mit weniger als
+    // 600 ms Abstand herein, setzte sich der Zähler immer wieder zurück und
+    // feuerte bis zum Ende des Sturms gar nicht — der Index bliebe alt.
+    if (this.seitWann === null) this.seitWann = Date.now();
+    if (Date.now() - this.seitWann >= 5000) {
+      if (this.wartend !== null) window.clearTimeout(this.wartend);
+      this.wartend = null;
+      void this.arbeiteAb();
+      return;
+    }
+
     if (this.wartend !== null) window.clearTimeout(this.wartend);
     this.wartend = window.setTimeout(() => {
       void this.arbeiteAb();
     }, 600);
   }
 
+  /** Wann die aktuelle Sammelphase begonnen hat. */
+  private seitWann: number | null = null;
+
   private async arbeiteAb(): Promise<void> {
     this.wartend = null;
+    this.seitWann = null;
     const pfade = [...this.geaendert];
     this.geaendert.clear();
 
@@ -157,8 +205,24 @@ export class VaultVerseIndexer {
   }
 
   private async indiziere(datei: TFile): Promise<void> {
+    await this.indiziereIn(datei, this.mentions, this.notes, this.dateiSchluessel);
+  }
+
+  /**
+   * Trägt eine Datei in die angegebenen Ablagen ein.
+   *
+   * Die Ablagen kommen von aussen, damit `buildAll` in eigene Maps sammeln
+   * kann, ohne den laufenden Index anzufassen.
+   */
+  private async indiziereIn(
+    datei: TFile,
+    mentions: Map<string, MentionHit[]>,
+    notes: Map<string, VerseNoteHit[]>,
+    dateiSchluessel: Map<string, string[]>,
+  ): Promise<void> {
     const einstellungen = this.einstellungen();
     if (isInsideBibleFolder(datei.path, einstellungen.bibleFolder)) return;
+    if (isInsideExcludedFolder(datei.path, einstellungen.excludedFolders)) return;
 
     const schluessel: string[] = [];
 
@@ -170,27 +234,29 @@ export class VaultVerseIndexer {
       const markierung = kopfdaten?.highlight;
       if (typeof markierung === "string" && markierung) eintrag.highlight = markierung;
 
-      const liste = this.notes.get(notizSchluessel) ?? [];
+      const liste = notes.get(notizSchluessel) ?? [];
       liste.push(eintrag);
-      this.notes.set(notizSchluessel, liste);
+      notes.set(notizSchluessel, liste);
       schluessel.push(notizSchluessel);
     }
 
     // Erwähnungen im Fliesstext und in Wiki-Links.
     const inhalt = await this.app.vault.cachedRead(datei);
-    for (const erwaehnung of findMentions(inhalt)) {
+    // Fundstellen im Frontmatter werden übergangen: der Studienbereich zeigt
+    // den Absatz um die Stelle herum, und das Frontmatter zeigt er nicht.
+    for (const erwaehnung of findMentions(inhalt, { skipFrontmatter: true })) {
       const auszug = extractSnippet(inhalt, erwaehnung.offset, erwaehnung.matchText.length);
       for (const s of mentionKeys(erwaehnung)) {
         // Die Versnotiz selbst soll nicht auch als Erwähnung auftauchen.
         if (s === notizSchluessel) continue;
-        const liste = this.mentions.get(s) ?? [];
+        const liste = mentions.get(s) ?? [];
         liste.push({ file: datei, mention: erwaehnung, snippet: auszug });
-        this.mentions.set(s, liste);
+        mentions.set(s, liste);
         schluessel.push(s);
       }
     }
 
-    if (schluessel.length) this.dateiSchluessel.set(datei.path, schluessel);
+    if (schluessel.length) dateiSchluessel.set(datei.path, schluessel);
   }
 
   /** Liest aus dem Frontmatter, auf welchen Vers eine Notiz sich bezieht. */

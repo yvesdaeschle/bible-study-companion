@@ -1,4 +1,12 @@
-import { App, Notice, TFile, setIcon, normalizePath as obsidianNormalizePath } from "obsidian";
+import {
+  App,
+  Component,
+  MarkdownRenderer,
+  Notice,
+  TFile,
+  setIcon,
+  normalizePath as obsidianNormalizePath,
+} from "obsidian";
 import type { BibleBook, HighlightColor, ScriptureRef } from "../core/types";
 import type { BibleStudySettings } from "../core/settings";
 import { formatRef } from "../core/referenceParser";
@@ -21,7 +29,7 @@ import { MediaPickerModal } from "./MediaPickerModal";
  * Notizen lassen sich hier bearbeiten, ohne die Bibel zu verlassen. Bei einem
  * Verswechsel mit offenem Feld wird gespeichert, nicht verworfen.
  */
-export class StudyPane {
+export class StudyPane extends Component {
   private wurzelEl: HTMLElement;
   private titelEl!: HTMLElement;
   private stromEl!: HTMLElement;
@@ -33,6 +41,34 @@ export class StudyPane {
   /** Pfad der Notiz, die gerade bearbeitet wird. */
   private bearbeitet: string | null = null;
   private entwurf = "";
+  /**
+   * Der Dateiinhalt, auf dem der Entwurf aufsetzt.
+   *
+   * Bearbeitet wird die ganze Datei. Steht beim Speichern etwas anderes auf
+   * der Platte als hier, hat jemand anders geschrieben — ein zweiter Tab, die
+   * Synchronisation, das Plugin selbst. Dann darf der Entwurf nicht einfach
+   * darübergebügelt werden; das verlöre die fremde Änderung vollständig.
+   */
+  private grundlage = "";
+  /**
+   * Laufende Nummer des Zeichenvorgangs.
+   *
+   * `zeichne` leert den Strom und haengt danach an — dazwischen liegen mehrere
+   * `await` (ein Lesevorgang je Notiz). Zwei Ausloeser dicht hintereinander,
+   * etwa ein Versklick und der Rueckruf des Indexers, verschraenkten sich:
+   * beide leerten, beide haengten an, und der Bereich zeigte jeden Abschnitt
+   * doppelt.
+   */
+  private zeichenLauf = 0;
+  /**
+   * Lebenszyklus der gerenderten Notizvorschauen.
+   *
+   * `MarkdownRenderer.render` haengt Kindkomponenten an — fuer Einbettungen,
+   * Codebloecke, Aufklapper. Bekaeme es immer dieselbe Komponente, wuechse
+   * die Kinderliste mit jedem Verswechsel weiter. Stattdessen bekommt jeder
+   * Zeichenvorgang eine eigene, und die vorige wird entladen.
+   */
+  private renderTraeger: Component | null = null;
 
   constructor(
     private readonly app: App,
@@ -45,6 +81,7 @@ export class StudyPane {
     private readonly rohtextGeben: (verse: number) => string | null,
     private readonly medien: MediaIndexManager,
   ) {
+    super();
     this.wurzelEl = container.createDiv({ cls: "bsc-study" });
     this.baueGeruest();
   }
@@ -89,6 +126,7 @@ export class StudyPane {
   }
 
   private async zeichne(): Promise<void> {
+    const lauf = ++this.zeichenLauf;
     const stelle = this.stelle();
     this.titelEl.setText(stelle ? formatRef(stelle) : "Kein Vers ausgewählt");
     this.stromEl.empty();
@@ -104,18 +142,40 @@ export class StudyPane {
     const notizen = this.indexer.notesFor(this.book, this.chapter, this.verse);
     const erwaehnungen = this.indexer.mentionsFor(this.book, this.chapter, this.verse);
 
-    await this.zeichneNotizen(notizen, stelle);
-    this.zeichneErwaehnungen(erwaehnungen);
-    await this.zeichneMedien(notizen);
+    // Der Strom wird in einem Rutsch aufgebaut und erst am Ende eingehängt.
+    // Zwischen den Lesevorgängen kann ein neuerer Zeichenvorgang starten; der
+    // ältere darf dann nichts mehr anhängen.
+    const bau = createDiv();
+    const traeger = new Component();
+    this.addChild(traeger);
+
+    const verwerfen = () => {
+      this.removeChild(traeger);
+    };
+
+    await this.zeichneNotizen(bau, traeger, notizen, stelle);
+    if (lauf !== this.zeichenLauf) return verwerfen();
+    this.zeichneErwaehnungen(bau, erwaehnungen);
+    await this.zeichneMedien(bau, notizen);
+    if (lauf !== this.zeichenLauf) return verwerfen();
+
+    if (this.renderTraeger) this.removeChild(this.renderTraeger);
+    this.renderTraeger = traeger;
+    this.stromEl.replaceChildren(...Array.from(bau.childNodes));
   }
 
   // ------------------------------------------------------------- Versnotizen
 
-  private async zeichneNotizen(notizen: VerseNoteHit[], stelle: ScriptureRef): Promise<void> {
-    const bereich = this.abschnitt("Notizen zum Vers", notizen.length);
+  private async zeichneNotizen(
+    eltern: HTMLElement,
+    traeger: Component,
+    notizen: VerseNoteHit[],
+    stelle: ScriptureRef,
+  ): Promise<void> {
+    const bereich = this.abschnitt(eltern, "Notizen zum Vers", notizen.length);
 
     for (const notiz of notizen) {
-      await this.zeichneNotizkarte(bereich, notiz);
+      await this.zeichneNotizkarte(bereich, traeger, notiz);
     }
 
     const anlegen = bereich.createEl("button", { cls: "bsc-dashed" });
@@ -124,7 +184,11 @@ export class StudyPane {
     anlegen.onclick = () => void this.legeNotizAn(stelle);
   }
 
-  private async zeichneNotizkarte(bereich: HTMLElement, notiz: VerseNoteHit): Promise<void> {
+  private async zeichneNotizkarte(
+    bereich: HTMLElement,
+    traeger: Component,
+    notiz: VerseNoteHit,
+  ): Promise<void> {
     const inhalt = await this.app.vault.cachedRead(notiz.file);
     const wirdBearbeitet = this.bearbeitet === notiz.file.path;
 
@@ -205,10 +269,14 @@ export class StudyPane {
       }, 0);
     } else {
       const vorschau = noteBodyPreview(inhalt);
-      karte.createDiv({
-        cls: vorschau ? "bsc-card-body" : "bsc-card-body is-empty",
-        text: vorschau || "Noch nichts geschrieben.",
-      });
+      if (!vorschau) {
+        karte.createDiv({ cls: "bsc-card-body is-empty", text: "Noch nichts geschrieben." });
+        return;
+      }
+      // Gerendert statt als Rohtext gesetzt: sonst stehen **Sternchen**,
+      // [[Klammern]] und Aufzählungsstriche wörtlich in der Karte.
+      const koerper = karte.createDiv({ cls: "bsc-card-body markdown-rendered" });
+      await MarkdownRenderer.render(this.app, vorschau, koerper, notiz.file.path, traeger);
     }
   }
 
@@ -229,6 +297,7 @@ export class StudyPane {
     // Bearbeitet wird der ganze Dateiinhalt — Frontmatter und Zitat
     // eingeschlossen, damit nichts verloren geht, was der Nutzer nicht sieht.
     this.entwurf = inhalt;
+    this.grundlage = inhalt;
     await this.zeichne();
   }
 
@@ -240,24 +309,58 @@ export class StudyPane {
   private async verwirfEntwurf(): Promise<void> {
     this.bearbeitet = null;
     this.entwurf = "";
+    this.grundlage = "";
     await this.zeichne();
   }
 
-  /** Schreibt einen offenen Entwurf zurück, falls er sich geändert hat. */
+  /**
+   * Schreibt einen offenen Entwurf zurück, falls er sich geändert hat.
+   *
+   * Lesen, Vergleichen und Schreiben geschehen in einem `vault.process`, damit
+   * zwischen Prüfung und Schreibvorgang nichts dazwischenkommt. Hat sich die
+   * Datei seit dem Öffnen des Feldes geändert, wird **nicht** geschrieben —
+   * der Entwurf bleibt offen, damit der Nutzer entscheiden kann.
+   */
   private async sichereEntwurf(): Promise<void> {
     if (!this.bearbeitet) return;
     const pfad = this.bearbeitet;
-    this.bearbeitet = null;
 
     const datei = this.app.vault.getAbstractFileByPath(pfad);
-    if (!(datei instanceof TFile)) return;
-
-    const bisher = await this.app.vault.read(datei);
-    if (bisher !== this.entwurf && this.entwurf.trim() !== "") {
-      await this.app.vault.modify(datei, this.entwurf);
-      new Notice(`Gespeichert: ${datei.basename}`);
+    if (!(datei instanceof TFile)) {
+      this.bearbeitet = null;
+      this.entwurf = "";
+      this.grundlage = "";
+      return;
     }
+
+    const entwurf = this.entwurf;
+    const grundlage = this.grundlage;
+    let konflikt = false;
+    let geschrieben = false;
+
+    await this.app.vault.process(datei, (aktuell) => {
+      if (aktuell !== grundlage) {
+        konflikt = true;
+        return aktuell;
+      }
+      if (aktuell === entwurf || entwurf.trim() === "") return aktuell;
+      geschrieben = true;
+      return entwurf;
+    });
+
+    if (konflikt) {
+      // Feld offen lassen — der Entwurf ist das Einzige, was der Nutzer noch hat.
+      new Notice(
+        `${datei.basename} wurde inzwischen anderswo geändert. Nicht gespeichert — ` +
+          `Text sichern und die Bearbeitung neu beginnen.`,
+      );
+      return;
+    }
+
+    this.bearbeitet = null;
     this.entwurf = "";
+    this.grundlage = "";
+    if (geschrieben) new Notice(`Gespeichert: ${datei.basename}`);
   }
 
   private async legeNotizAn(stelle: ScriptureRef): Promise<void> {
@@ -271,8 +374,8 @@ export class StudyPane {
 
   // -------------------------------------------------------------- Erwähnungen
 
-  private zeichneErwaehnungen(erwaehnungen: MentionHit[]): void {
-    const bereich = this.abschnitt("Erwähnungen im Vault", erwaehnungen.length);
+  private zeichneErwaehnungen(eltern: HTMLElement, erwaehnungen: MentionHit[]): void {
+    const bereich = this.abschnitt(eltern, "Erwähnungen im Vault", erwaehnungen.length);
 
     if (erwaehnungen.length === 0) {
       bereich.createDiv({
@@ -323,8 +426,8 @@ export class StudyPane {
 
   // ------------------------------------------------------------------ Gerüst
 
-  private abschnitt(beschriftung: string, anzahl: number): HTMLElement {
-    const bereich = this.stromEl.createDiv({ cls: "bsc-section" });
+  private abschnitt(eltern: HTMLElement, beschriftung: string, anzahl: number): HTMLElement {
+    const bereich = eltern.createDiv({ cls: "bsc-section" });
     const kopf = bereich.createEl("button", { cls: "bsc-section-head" });
     setIcon(kopf.createSpan({ cls: "bsc-section-chevron" }), "chevron-down");
     kopf.createSpan({ text: beschriftung });
@@ -344,14 +447,14 @@ export class StudyPane {
    * bereits in einer Versnotiz stehen. Letztere werden gekennzeichnet, damit
    * erkennbar bleibt, woher sie kommen.
    */
-  private async zeichneMedien(notizen: VerseNoteHit[]): Promise<void> {
+  private async zeichneMedien(eltern: HTMLElement, notizen: VerseNoteHit[]): Promise<void> {
     if (!this.book || this.verse === null) return;
 
     const ausIndex = this.medien.forVerse(this.book, this.chapter, this.verse);
     const ausNotizen = await this.medienAusNotizen(notizen, ausIndex);
     const alle = [...ausIndex, ...ausNotizen];
 
-    const bereich = this.abschnitt("Medien zum Vers", alle.length);
+    const bereich = this.abschnitt(eltern, "Medien zum Vers", alle.length);
     for (const medium of alle) this.zeichneMedium(bereich, medium);
 
     const verknuepfen = bereich.createEl("button", { cls: "bsc-dashed" });

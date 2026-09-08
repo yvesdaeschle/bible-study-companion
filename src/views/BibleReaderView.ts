@@ -63,6 +63,18 @@ export class BibleReaderView extends ItemView {
   /** Unveränderter Inhalt der Kapiteldatei. */
   private rohesKapitel: string | null = null;
   private schmal = false;
+  /**
+   * Laufende Nummer des Zeichenvorgangs.
+   *
+   * `zeichneKapitel` liest die Kapiteldatei mit `await`. Zwei Sprünge kurz
+   * hintereinander — zweimal auf ›, oder die Omnibox während das vorige
+   * Kapitel noch lädt — können in umgekehrter Reihenfolge zurückkommen. Ohne
+   * diesen Zähler zeichnete dann das ältere Ergebnis über das neuere: auf dem
+   * Schirm stand die Kopfzeile des einen und der Text des anderen Kapitels,
+   * und ein Klick auf eine Farbe schrieb in die Datei, die gar nicht zu sehen
+   * war.
+   */
+  private zeichenLauf = 0;
   /** Meldet den Index-Zuhörer beim Schliessen wieder ab. */
   private abmelden: (() => void) | null = null;
 
@@ -129,6 +141,9 @@ export class BibleReaderView extends ItemView {
       (verse) => this.rohtextVon(verse),
       this.medien,
     );
+    // Als Kind angemeldet: dann räumt Obsidian die Komponenten ab, die beim
+    // Rendern der Notizvorschauen entstehen.
+    this.addChild(this.studium);
 
     // Menü 2 hängt am Loslassen der Maus: erst dann steht die Auswahl fest.
     this.registerDomEvent(this.inhaltEl, "mouseup", () => {
@@ -140,6 +155,12 @@ export class BibleReaderView extends ItemView {
       this.aktualisiereAbzeichen();
       void this.studium.refresh();
     });
+
+    // Obsidian ruft onResize erst bei einer echten Grössenänderung. Der
+    // Standard-Öffnungsort ist die rechte Seitenleiste — dort ist die Ansicht
+    // von Anfang an schmal, und ohne diesen Anstoss bliebe sie bis zum ersten
+    // Ziehen am Rand im Zweispaltenlayout.
+    this.onResize();
 
     await this.zeichneKapitel();
   }
@@ -264,10 +285,19 @@ export class BibleReaderView extends ItemView {
   private async zeichneKapitel(): Promise<void> {
     if (!this.inhaltEl) return;
 
-    const einstellungen = this.einstellungen();
-    this.titelTextEl.setText(`${this.book.name} ${this.chapter}`);
+    const lauf = ++this.zeichenLauf;
+    // Buch und Kapitel werden festgehalten: `this.book` kann sich während des
+    // Lesens ändern, das gelesene Markdown gehört aber zu diesen beiden.
+    const buch = this.book;
+    const kapitel = this.chapter;
 
-    const markdown = await readChapter(this.app, this.book, this.chapter, einstellungen.bibleFolder);
+    const einstellungen = this.einstellungen();
+    this.titelTextEl.setText(`${buch.name} ${kapitel}`);
+
+    const markdown = await readChapter(this.app, buch, kapitel, einstellungen.bibleFolder);
+
+    // Inzwischen wurde ein neuerer Vorgang gestartet — dieses Ergebnis ist alt.
+    if (lauf !== this.zeichenLauf) return;
 
     const warGescrollt = this.inhaltEl.scrollTop > 0;
     this.inhaltEl.empty();
@@ -276,14 +306,14 @@ export class BibleReaderView extends ItemView {
 
     if (markdown === null) {
       this.modell = null;
-      this.zeigeFehlend(chapterPath(this.book, this.chapter, einstellungen.bibleFolder));
-      await this.studium.setVerse(this.book, this.chapter, null);
+      this.zeigeFehlend(chapterPath(buch, kapitel, einstellungen.bibleFolder));
+      await this.studium.setVerse(buch, kapitel, null);
       return;
     }
 
-    this.modell = buildChapterViewModel(this.book, this.chapter, markdown);
+    this.modell = buildChapterViewModel(buch, kapitel, markdown);
     this.zeichneModell(this.modell);
-    await this.studium.setVerse(this.book, this.chapter, this.activeVerse);
+    await this.studium.setVerse(buch, kapitel, this.activeVerse);
     this.aktualisiereStudienReiter();
 
     if (this.activeVerse !== null) this.springeZuVers(this.activeVerse, warGescrollt);
@@ -688,14 +718,24 @@ export class BibleReaderView extends ItemView {
     );
   }
 
+  /**
+   * Schreibt eine Markierung — in das Kapitel, das gerade *angezeigt* wird.
+   *
+   * Bewusst `this.modell` und nicht `this.book`/`this.chapter`: Der Nutzer
+   * markiert, was er sieht. Das Modell gehört zum gezeichneten Text, die
+   * beiden Felder nur zur zuletzt angeforderten Stelle.
+   */
   private async schreibeAenderung(
     verseNumber: number,
     aenderung: Parameters<typeof changeVerseHighlight>[5],
   ): Promise<void> {
+    const modell = this.modell;
+    if (!modell) return;
+
     const erfolg = await changeVerseHighlight(
       this.app,
-      this.book,
-      this.chapter,
+      modell.book,
+      modell.chapter,
       verseNumber,
       this.einstellungen().bibleFolder,
       aenderung,

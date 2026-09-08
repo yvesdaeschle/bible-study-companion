@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { createRequire } from "node:module";
 
 /**
@@ -22,6 +23,20 @@ import { createRequire } from "node:module";
 
 const gebaut = existsSync("main.js");
 
+/** Jüngstes Änderungsdatum unterhalb eines Verzeichnisses, Tests ausgenommen. */
+function neuestesAenderungsdatum(verzeichnis: string): number {
+  let neuestes = 0;
+  for (const eintrag of readdirSync(verzeichnis, { withFileTypes: true })) {
+    const pfad = join(verzeichnis, eintrag.name);
+    if (eintrag.isDirectory()) {
+      neuestes = Math.max(neuestes, neuestesAenderungsdatum(pfad));
+    } else if (eintrag.name.endsWith(".ts") && !eintrag.name.endsWith(".test.ts")) {
+      neuestes = Math.max(neuestes, statSync(pfad).mtimeMs);
+    }
+  }
+  return neuestes;
+}
+
 class Plugin {
   app: unknown;
   manifest: unknown;
@@ -37,6 +52,7 @@ class Plugin {
   registerView() {}
   registerEvent() {}
   registerMarkdownPostProcessor() {}
+  registerEditorExtension() {}
   async loadData() {
     return null;
   }
@@ -120,6 +136,13 @@ function ladeBundle() {
  * esbuild bindet das Modul an einen kurzen Alias (`var k = require("obsidian")`)
  * und greift danach als `k.Notice` darauf zu. Es können mehrere Aliase
  * auftreten, deshalb werden erst alle gesammelt.
+ *
+ * Der zweite Teil des Musters ist bewusst `\w+` und keine Aufzählung. Vorher
+ * stand dort `[A-Z]\w*|setIcon|normalizePath` — damit war *jede* andere
+ * kleingeschriebene Obsidian-API unsichtbar: requestUrl, debounce, parseYaml,
+ * editorLivePreviewField, moment. Der Wächter hätte die Hälfte dessen
+ * durchgelassen, was er bewachen soll. Gefiltert wird über die Erlaubnisliste,
+ * nicht über das Muster.
  */
 function statischeNamen(): Set<string> {
   const inhalt = readFileSync("main.js", "utf8");
@@ -129,7 +152,7 @@ function statischeNamen(): Set<string> {
   }
 
   const namen = new Set<string>();
-  for (const treffer of inhalt.matchAll(/(\w+)\.([A-Z]\w*|setIcon|normalizePath)\b/g)) {
+  for (const treffer of inhalt.matchAll(/(\w+)\.(\w+)\b/g)) {
     if (aliase.has(treffer[1])) namen.add(treffer[2]);
   }
   return namen;
@@ -207,6 +230,19 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
     expect(indexLaeuftVorLayout).toBe(false);
   });
 
+  it("ist nicht älter als die Quellen", () => {
+    // Alle anderen Prüfungen hier gelten dem gebauten Artefakt. Ist es
+    // veraltet, prüfen sie den Stand von gestern und melden trotzdem grün.
+    // `npm test` baut deshalb vorher; wer `vitest run` direkt aufruft, sieht
+    // hier, dass er ein altes main.js prüft.
+    const gebautAm = statSync("main.js").mtimeMs;
+    const juengsteQuelle = neuestesAenderungsdatum("src");
+    expect(
+      gebautAm,
+      "main.js ist älter als src/ — vor dem Testen `npm run build` laufen lassen",
+    ).toBeGreaterThanOrEqual(juengsteQuelle);
+  });
+
   it("bündelt obsidian nicht mit ein", () => {
     expect(readFileSync("main.js", "utf8")).toContain('require("obsidian")');
   });
@@ -237,6 +273,8 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
       "PluginSettingTab",
       "FuzzySuggestModal",
       "MarkdownRenderChild",
+      "MarkdownRenderer",
+      "Component",
       "MarkdownView",
       "Platform",
       "Setting",
@@ -247,6 +285,8 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
       "WorkspaceLeaf",
       "setIcon",
       "normalizePath",
+      "parseYaml",
+      "editorLivePreviewField",
       "__esModule",
       "default",
     ]);
