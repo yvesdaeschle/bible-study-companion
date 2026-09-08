@@ -50,6 +50,27 @@ export function chapterFileName(book: BibleBook, chapter: number): string {
   return book.chapters === 1 ? `${book.name}.md` : `${book.name} ${chapter}.md`;
 }
 
+/**
+ * Der Name, unter dem ein Wiki-Link die Kapiteldatei erreicht.
+ *
+ * Dasselbe wie `chapterFileName` ohne Endung — und aus demselben Grund nötig:
+ * Ein Einkapitel-Buch liegt als `Obadja.md` im Vault, also muss ein Link
+ * `[[Obadja#5]]` heissen und nicht `[[Obadja 1#5]]`.
+ *
+ * Diese Funktion ist der Grund, dass es überhaupt eine gibt: Der Sonderfall
+ * war in `chapterFileName` behoben, aber `insertBuilders` und `noteNaming`
+ * bauten `${book.name} ${chapter}` weiterhin von Hand zusammen. Fünf Bücher
+ * bekamen dadurch Links, Einbettungsanker und Frontmatter-Verweise auf
+ * Dateien, die es nicht gibt. Wer einen Anker braucht, holt ihn hier.
+ *
+ * Bewusst ohne Bereichsprüfung: ein Anker ist eine Zeichenkette, und eine
+ * Ausnahme mitten im Zeichnen einer Karte wäre schlimmer als ein Link, der
+ * ins Leere zeigt.
+ */
+export function chapterAnchor(book: BibleBook, chapter: number): string {
+  return book.chapters === 1 ? book.name : `${book.name} ${chapter}`;
+}
+
 /** Vollständiger Vault-Pfad einer Kapiteldatei. */
 export function chapterPath(
   book: BibleBook,

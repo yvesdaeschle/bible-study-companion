@@ -1,5 +1,6 @@
 import type { ScriptureRef } from "./types";
 import { formatRef } from "./referenceParser";
+import { chapterAnchor } from "./pathResolver";
 
 /**
  * Baut die Textbausteine, die das Quick-Insert-Modal in eine Notiz schreibt.
@@ -20,9 +21,15 @@ export interface QuoteVerse {
   text: string;
 }
 
-/** Anker für Wiki-Links: Buch, Kapitel und Anfangsvers. */
+/**
+ * Anker für Wiki-Links: Kapiteldatei und Anfangsvers.
+ *
+ * Der Dateiteil kommt aus `chapterAnchor` und nicht aus `${name} ${kapitel}`:
+ * bei einem Einkapitel-Buch heisst die Datei `Obadja.md`, ein `[[Obadja 1#5]]`
+ * fände sie nicht.
+ */
 export function anchorFor(ref: ScriptureRef): string {
-  return `${ref.book.name} ${ref.chapter}#${ref.startVerse ?? 1}`;
+  return `${chapterAnchor(ref.book, ref.chapter)}#${ref.startVerse ?? 1}`;
 }
 
 /**
@@ -32,7 +39,7 @@ export function anchorFor(ref: ScriptureRef): string {
  */
 export function buildLink(ref: ScriptureRef): string {
   if (ref.startVerse === null) {
-    return `[[${ref.book.name} ${ref.chapter}|${formatRef(ref, true)}]]`;
+    return `[[${chapterAnchor(ref.book, ref.chapter)}|${formatRef(ref, true)}]]`;
   }
   return `[[${anchorFor(ref)}|${formatRef(ref, true)}]]`;
 }
@@ -44,11 +51,11 @@ export function buildLink(ref: ScriptureRef): string {
  * Form liest das Plugin selbst.
  */
 export function buildEmbed(ref: ScriptureRef): string {
-  if (ref.startVerse === null) return `![[${ref.book.name} ${ref.chapter}]]`;
+  if (ref.startVerse === null) return `![[${chapterAnchor(ref.book, ref.chapter)}]]`;
 
   const ende = ref.endVerse ?? ref.startVerse;
   const bereich = ende > ref.startVerse ? `${ref.startVerse}-${ende}` : `${ref.startVerse}`;
-  return `![[${ref.book.name} ${ref.chapter}#${bereich}]]`;
+  return `![[${chapterAnchor(ref.book, ref.chapter)}#${bereich}]]`;
 }
 
 /**

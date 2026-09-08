@@ -272,3 +272,24 @@ describe("formatRef", () => {
     }
   });
 });
+
+/*
+ * Das Kapitel wurde von jeher gegen `book.chapters` geprüft — für den Vers
+ * fehlte die Entsprechung. Ein `[[1. Mose 1#1-500000]]` (ein Tippfehler, eine
+ * Jahreszahl, eine aus einem Import übernommene Bereichsangabe) liess
+ * `mentionKeys` eine halbe Million Schlüssel bauen und ebenso viele Einträge in
+ * den Index legen.
+ */
+describe("Versnummern haben eine Obergrenze", () => {
+  it("lehnt unmögliche Versnummern ab", () => {
+    expect(parseReference("1. Mose 1:500000")).toBeNull();
+    expect(parseReference("1. Mose 1:1-500000")).toBeNull();
+    expect(parseReference("1. Mose 1:201")).toBeNull();
+  });
+
+  it("lässt durch, was es wirklich gibt", () => {
+    // Psalm 119 ist mit 176 Versen das längste Kapitel der Bibel.
+    expect(parseReference("Psalm 119:176")).toMatchObject({ startVerse: 176 });
+    expect(parseReference("Psalm 119:1-176")).toMatchObject({ startVerse: 1, endVerse: 176 });
+  });
+});

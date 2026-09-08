@@ -1,5 +1,6 @@
 import type { ScriptureRef } from "./types";
 import { formatRef, parseReference } from "./referenceParser";
+import { chapterAnchor } from "./pathResolver";
 import { zitiere } from "./yaml";
 
 /**
@@ -20,9 +21,17 @@ const UNZULAESSIG = /[[\]#^|/\\:*?"<>]/g;
 
 export const DEFAULT_TITLE_MAX_LENGTH = 60;
 
-/** Bibelstellen-Präfix, z. B. "1Mo 49-14". */
+/**
+ * Bibelstellen-Präfix, z. B. "1Mo 49-14".
+ *
+ * Bewusst von Hand gebaut und nicht aus `formatRef` abgeleitet: `formatRef`
+ * folgt der Schreibweise der Publikationen und schreibt ein Einkapitel-Buch
+ * als „Ob 5“ ohne Kapitelzahl. Für einen Dateinamen ist das die falsche
+ * Regel — `parseNoteFileName` erwartet „Buch Kapitel-Vers“ und fände die
+ * Stelle sonst nicht mehr. Anzeige und Dateiname sind zwei Dinge.
+ */
 export function notePrefix(ref: ScriptureRef): string {
-  return formatRef(ref, true).replace(":", "-");
+  return `${ref.book.shortName} ${ref.chapter}-${ref.startVerse ?? 1}`;
 }
 
 /**
@@ -94,7 +103,9 @@ export function noteTemplate(
   uebersetzung: string,
   highlight?: string,
 ): string {
-  const anker = `[[${ref.book.name} ${ref.chapter}#${ref.startVerse ?? 1}|${formatRef(ref, true)}]]`;
+  // Über `chapterAnchor`, damit der Verweis auch bei einem Einkapitel-Buch
+  // die Datei trifft, die es wirklich gibt: `[[Obadja#5]]`, nicht `[[Obadja 1#5]]`.
+  const anker = `[[${chapterAnchor(ref.book, ref.chapter)}#${ref.startVerse ?? 1}|${formatRef(ref, true)}]]`;
 
   // Beide Werte durch dieselbe Regel wie der Medien-Index. Vorher wurde hier
   // nur das Anführungszeichen maskiert — ein Rückstrich oder ein Zeilenumbruch
