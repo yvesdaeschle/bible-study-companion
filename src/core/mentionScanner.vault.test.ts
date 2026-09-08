@@ -110,9 +110,11 @@ describe.skipIf(!vorhanden)("Erwähnungen im echten Vault", () => {
   });
 
   it("liefert für jede Fundstelle einen brauchbaren Auszug", () => {
+    // Genau die Einstellung, mit der der Indexer arbeitet: eine Fundstelle im
+    // Frontmatter liesse sich im Auszug gar nicht zeigen.
     const fehler: string[] = [];
     for (const notiz of notizen) {
-      for (const treffer of findMentions(notiz.inhalt)) {
+      for (const treffer of findMentions(notiz.inhalt, { skipFrontmatter: true })) {
         const auszug = extractSnippet(notiz.inhalt, treffer.offset, treffer.matchText.length);
         if (auszug.text.length === 0) fehler.push(`${notiz.pfad}: leerer Auszug`);
         if (auszug.text.startsWith("---")) fehler.push(`${notiz.pfad}: Frontmatter im Auszug`);

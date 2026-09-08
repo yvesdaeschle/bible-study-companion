@@ -43,6 +43,15 @@ export function extractSnippet(
   const beginnDesInhalts = frontmatterLength(text);
   const sicherOffset = Math.max(beginnDesInhalts, Math.min(offset, text.length));
 
+  /*
+   * Liegt die Fundstelle in der Frontmatter, wird der Offset nach vorn
+   * geschoben — der Auszug zeigt dann den ersten Absatz des Rumpfes, in dem
+   * die Bibelstelle gar nicht vorkommt. Die Positionen wären damit gelogen
+   * und der Studienbereich hübe die ersten Zeichen von irgendetwas anderem
+   * hervor. Lieber den Absatz zeigen und nichts hervorheben.
+   */
+  const inDerFrontmatter = offset < beginnDesInhalts;
+
   // Absatzgrenzen: Leerzeile davor und danach.
   let absatzVon = text.lastIndexOf("\n\n", sicherOffset);
   absatzVon = absatzVon < 0 ? beginnDesInhalts : absatzVon + 2;
@@ -80,6 +89,16 @@ export function extractSnippet(
   const ausschnitt = roh.trim();
 
   const matchStart = sicherOffset - von - vorneAbgeschnitten;
+
+  if (inDerFrontmatter) {
+    return {
+      text: ausschnitt,
+      matchStart: 0,
+      matchEnd: 0,
+      truncatedBefore: vorneGekuerzt,
+      truncatedAfter: hintenGekuerzt,
+    };
+  }
 
   return {
     text: ausschnitt,

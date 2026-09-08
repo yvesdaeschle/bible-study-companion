@@ -76,14 +76,21 @@ function teile(markdown: string): { yaml: string; rumpf: string; hatFrontmatter:
   };
 }
 
-/** Entfernt umschliessende Anführungszeichen. */
+/**
+ * Entfernt umschliessende Anführungszeichen.
+ *
+ * Die Maskierung muss genau die Umkehrung von `zitiere` sein — auch für den
+ * Rückstrich. Wurde er hier stehen gelassen, kam ein Pfad anders zurück, als
+ * er hineingeschrieben wurde; `hasMediaEntry` traf ihn dann nicht mehr und
+ * dieselbe Datei landete ein zweites Mal im Index.
+ */
 function entkleide(wert: string): string {
   const getrimmt = wert.trim();
   if (
     (getrimmt.startsWith('"') && getrimmt.endsWith('"') && getrimmt.length > 1) ||
     (getrimmt.startsWith("'") && getrimmt.endsWith("'") && getrimmt.length > 1)
   ) {
-    return getrimmt.slice(1, -1).replace(/\\"/g, '"');
+    return getrimmt.slice(1, -1).replace(/\\(["\\\\])/g, "$1");
   }
   return getrimmt;
 }
@@ -212,12 +219,16 @@ export function addMediaEntry(
   }
 
   const zeilen = yaml.split(/\r?\n/);
+  // Zeilenenden der Datei beibehalten. Eine mit CRLF geschriebene Datei soll
+  // nicht dadurch gemischte Enden bekommen, dass hier eine Zeile dazukommt.
+  const eol = yaml.includes("\r\n") ? "\r\n" : "\n";
+  const zusammen = (z: string[]) => `---${eol}${z.join(eol)}${eol}---${eol}${rumpf}`;
   const blockStart = zeilen.findIndex((z) => /^media_attachments\s*:/.test(z));
 
   // Fall 2: Frontmatter ohne media_attachments.
   if (blockStart < 0) {
     zeilen.push("media_attachments:", vorgabe.schluesselZeile, ...vorgabe.eintrag);
-    return `---\n${zeilen.join("\n")}\n---\n${rumpf}`;
+    return zusammen(zeilen);
   }
 
   // Steht rechts vom Doppelpunkt schon ein Wert, ist der Block keine
@@ -288,7 +299,7 @@ export function addMediaEntry(
     zeilen.splice(blockEnde, 0, gewaehlt.schluesselZeile, ...gewaehlt.eintrag);
   }
 
-  return `---\n${zeilen.join("\n")}\n---\n${rumpf}`;
+  return zusammen(zeilen);
 }
 
 /** Grundgerüst für eine neu angelegte Indexdatei. */

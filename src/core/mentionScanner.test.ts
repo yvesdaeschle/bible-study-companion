@@ -169,3 +169,83 @@ describe("Auszüge aus dem echten Vault", () => {
     expect(findMentions("")).toEqual([]);
   });
 });
+
+describe("Fundstellen im Frontmatter", () => {
+  const notiz = [
+    "---",
+    'verse: "[[1. Mose 49#14|1Mo 49:14]]"',
+    'siehe: "[[Matthäus 24#14]]"',
+    "---",
+    "",
+    "Im Rumpf steht 1. Mose 49:15.",
+    "",
+  ].join("\n");
+
+  it("findet sie normalerweise mit", () => {
+    const alle = findMentions(notiz);
+    expect(alle.map((m) => `${m.book.shortName} ${m.chapter}:${m.startVerse}`)).toEqual([
+      "1Mo 49:14",
+      "Mt 24:14",
+      "1Mo 49:15",
+    ]);
+  });
+
+  it("übergeht sie mit skipFrontmatter", () => {
+    const nurRumpf = findMentions(notiz, { skipFrontmatter: true });
+    expect(nurRumpf.map((m) => `${m.book.shortName} ${m.chapter}:${m.startVerse}`)).toEqual([
+      "1Mo 49:15",
+    ]);
+  });
+
+  it("lässt die Positionen absolut, damit der Auszug stimmt", () => {
+    const [treffer] = findMentions(notiz, { skipFrontmatter: true });
+    expect(notiz.slice(treffer.offset, treffer.offset + treffer.matchText.length)).toBe(
+      treffer.matchText,
+    );
+  });
+
+  it("stört sich nicht an einer Datei ganz ohne Frontmatter", () => {
+    const ohne = "Nur Text mit 1. Mose 49:14 darin.";
+    expect(findMentions(ohne, { skipFrontmatter: true })).toHaveLength(1);
+  });
+});
+
+describe("Mehrdeutige Kurzformen", () => {
+  const stumm = [
+    "Wir treffen uns am 3, 4 oder 5 Personen stark.",
+    "Das ist mal 3, 5 so viel.",
+    "Es ist da 2, 3 Wochen her.",
+    "na 1, 2, 3 — los!",
+    "Die Datei heisst hi 3,4.txt",
+    "Termin Mi 5, 6 Uhr",
+    "Ich weiss nicht, ob 2, 3 kommen.",
+  ];
+
+  it.each(stumm)("hält still bei %j", (satz) => {
+    expect(findMentions(satz)).toEqual([]);
+  });
+
+  it("findet dieselben Bücher weiterhin mit Doppelpunkt", () => {
+    const treffer = findMentions("Siehe Mi 5:6, Mal 3:10 und Da 2:44.");
+    expect(treffer.map((m) => `${m.book.shortName} ${m.chapter}:${m.startVerse}`)).toEqual([
+      "Mi 5:6",
+      "Mal 3:10",
+      "Da 2:44",
+    ]);
+  });
+
+  it("lässt ausgeschriebene Namen mit Komma unangetastet", () => {
+    const treffer = findMentions("Micha 5, 6 und Maleachi 3, 10 und Daniel 2, 44");
+    expect(treffer.map((m) => `${m.book.shortName} ${m.chapter}:${m.startVerse}`)).toEqual([
+      "Mi 5:6",
+      "Mal 3:10",
+      "Da 2:44",
+    ]);
+  });
+
+  it("greift nicht in Wiki-Links ein — dort ist die Absicht eindeutig", () => {
+    const treffer = findMentions("[[Mi 5#6]]");
+    expect(treffer).toHaveLength(1);
+    expect(treffer[0].form).toBe("wikilink");
+  });
+});

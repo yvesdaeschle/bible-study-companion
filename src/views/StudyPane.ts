@@ -42,6 +42,16 @@ export class StudyPane {
    * darübergebügelt werden; das verlöre die fremde Änderung vollständig.
    */
   private grundlage = "";
+  /**
+   * Laufende Nummer des Zeichenvorgangs.
+   *
+   * `zeichne` leert den Strom und haengt danach an — dazwischen liegen mehrere
+   * `await` (ein Lesevorgang je Notiz). Zwei Ausloeser dicht hintereinander,
+   * etwa ein Versklick und der Rueckruf des Indexers, verschraenkten sich:
+   * beide leerten, beide haengten an, und der Bereich zeigte jeden Abschnitt
+   * doppelt.
+   */
+  private zeichenLauf = 0;
 
   constructor(
     private readonly app: App,
@@ -98,6 +108,7 @@ export class StudyPane {
   }
 
   private async zeichne(): Promise<void> {
+    const lauf = ++this.zeichenLauf;
     const stelle = this.stelle();
     this.titelEl.setText(stelle ? formatRef(stelle) : "Kein Vers ausgewählt");
     this.stromEl.empty();
@@ -113,15 +124,27 @@ export class StudyPane {
     const notizen = this.indexer.notesFor(this.book, this.chapter, this.verse);
     const erwaehnungen = this.indexer.mentionsFor(this.book, this.chapter, this.verse);
 
-    await this.zeichneNotizen(notizen, stelle);
-    this.zeichneErwaehnungen(erwaehnungen);
-    await this.zeichneMedien(notizen);
+    // Der Strom wird in einem Rutsch aufgebaut und erst am Ende eingehängt.
+    // Zwischen den Lesevorgängen kann ein neuerer Zeichenvorgang starten; der
+    // ältere darf dann nichts mehr anhängen.
+    const bau = createDiv();
+    await this.zeichneNotizen(bau, notizen, stelle);
+    if (lauf !== this.zeichenLauf) return;
+    this.zeichneErwaehnungen(bau, erwaehnungen);
+    await this.zeichneMedien(bau, notizen);
+    if (lauf !== this.zeichenLauf) return;
+
+    this.stromEl.replaceChildren(...Array.from(bau.childNodes));
   }
 
   // ------------------------------------------------------------- Versnotizen
 
-  private async zeichneNotizen(notizen: VerseNoteHit[], stelle: ScriptureRef): Promise<void> {
-    const bereich = this.abschnitt("Notizen zum Vers", notizen.length);
+  private async zeichneNotizen(
+    eltern: HTMLElement,
+    notizen: VerseNoteHit[],
+    stelle: ScriptureRef,
+  ): Promise<void> {
+    const bereich = this.abschnitt(eltern, "Notizen zum Vers", notizen.length);
 
     for (const notiz of notizen) {
       await this.zeichneNotizkarte(bereich, notiz);
@@ -315,8 +338,8 @@ export class StudyPane {
 
   // -------------------------------------------------------------- Erwähnungen
 
-  private zeichneErwaehnungen(erwaehnungen: MentionHit[]): void {
-    const bereich = this.abschnitt("Erwähnungen im Vault", erwaehnungen.length);
+  private zeichneErwaehnungen(eltern: HTMLElement, erwaehnungen: MentionHit[]): void {
+    const bereich = this.abschnitt(eltern, "Erwähnungen im Vault", erwaehnungen.length);
 
     if (erwaehnungen.length === 0) {
       bereich.createDiv({
@@ -367,8 +390,8 @@ export class StudyPane {
 
   // ------------------------------------------------------------------ Gerüst
 
-  private abschnitt(beschriftung: string, anzahl: number): HTMLElement {
-    const bereich = this.stromEl.createDiv({ cls: "bsc-section" });
+  private abschnitt(eltern: HTMLElement, beschriftung: string, anzahl: number): HTMLElement {
+    const bereich = eltern.createDiv({ cls: "bsc-section" });
     const kopf = bereich.createEl("button", { cls: "bsc-section-head" });
     setIcon(kopf.createSpan({ cls: "bsc-section-chevron" }), "chevron-down");
     kopf.createSpan({ text: beschriftung });
@@ -388,14 +411,14 @@ export class StudyPane {
    * bereits in einer Versnotiz stehen. Letztere werden gekennzeichnet, damit
    * erkennbar bleibt, woher sie kommen.
    */
-  private async zeichneMedien(notizen: VerseNoteHit[]): Promise<void> {
+  private async zeichneMedien(eltern: HTMLElement, notizen: VerseNoteHit[]): Promise<void> {
     if (!this.book || this.verse === null) return;
 
     const ausIndex = this.medien.forVerse(this.book, this.chapter, this.verse);
     const ausNotizen = await this.medienAusNotizen(notizen, ausIndex);
     const alle = [...ausIndex, ...ausNotizen];
 
-    const bereich = this.abschnitt("Medien zum Vers", alle.length);
+    const bereich = this.abschnitt(eltern, "Medien zum Vers", alle.length);
     for (const medium of alle) this.zeichneMedium(bereich, medium);
 
     const verknuepfen = bereich.createEl("button", { cls: "bsc-dashed" });
