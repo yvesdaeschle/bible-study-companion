@@ -12,6 +12,7 @@ import type { MediaIndexManager, MediaHit } from "../indexers/MediaIndexManager"
 import { findNoteEmbeds } from "../core/noteEmbedScanner";
 import { mediaKind, fallbackTitle } from "../core/mediaIndex";
 import { MediaPickerModal } from "../modals/MediaPickerModal";
+import { stelleOrdnerSicher } from "../obsidian/vaultAccess";
 
 /** Der Vers, um den es gerade geht. */
 export interface Versstelle {
@@ -211,10 +212,25 @@ export class StudyMedia {
     await this.beiAenderung();
   }
 
-  /** Legt eine Datei von aussen neben dem Medien-Index ab. */
+  /**
+   * Legt eine Datei von aussen neben dem Medien-Index ab.
+   *
+   * Der Ordner wird zuerst sichergestellt. `vault.createBinary` legt ihn nicht
+   * an, und auf einem frischen Vault gibt es `Resources/Bibel/Medien/` noch
+   * nicht: das *erste* Ziehen-und-Ablegen scheiterte, und beim zweiten Versuch
+   * wieder. `verknuepfe` tut dasselbe — nur läuft es später, und bis dahin ist
+   * die Datei schon nicht angekommen.
+   */
   private async holeInDenVault(datei: File): Promise<TFile | null> {
     const einstellungen = this.einstellungen();
     const ordner = einstellungen.mediaIndexPath.split("/").slice(0, -1).join("/") || "Resources";
+
+    try {
+      await stelleOrdnerSicher(this.app, ordner);
+    } catch (fehler) {
+      new Notice(`${datei.name} konnte nicht abgelegt werden: ${String(fehler)}`);
+      return null;
+    }
 
     let ziel = obsidianNormalizePath(`${ordner}/${datei.name}`);
     // Vorhandenes nicht überschreiben.
