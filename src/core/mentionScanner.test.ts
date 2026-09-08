@@ -412,3 +412,55 @@ describe("linkZiel", () => {
     expect(linkZiel(fliess.matchText)).toBeNull();
   });
 });
+
+/*
+ * Zerlegte Umlaute im Fliesstext.
+ *
+ * Der Ausdruck läuft gegen den rohen Dateiinhalt, und unter macOS kommt ein
+ * Umlaut je nach Quelle als ein Zeichen oder als Buchstabe plus kombinierendes
+ * Trema an. Wiki-Links waren nie betroffen — die gehen durch `parseReference`
+ * und damit durch `normalizeBookKey`. Der Fliesstext schon: betroffen sind
+ * Matthäus, Römer, Sprüche, 1./2. Könige und Hebräer.
+ */
+describe("findMentions — beide Unicode-Schreibweisen", () => {
+  const mitUmlaut = [
+    "Siehe Matthäus 24:14 dazu.",
+    "Vergleiche Römer 8:28 damit.",
+    "In Sprüche 4:18 steht es.",
+    "Nach 1. Könige 8:27 nämlich.",
+    "Wie Hebräer 11:1 sagt.",
+  ];
+
+  for (const satz of mitUmlaut) {
+    it(`findet „${satz.trim()}“ in beiden Formen`, () => {
+      const nfc = satz.normalize("NFC");
+      const nfd = satz.normalize("NFD");
+      expect(nfc, "die beiden Formen sind wirklich verschieden").not.toBe(nfd);
+      expect(findMentions(nfc), "NFC").toHaveLength(1);
+      expect(findMentions(nfd), "NFD").toHaveLength(1);
+    });
+  }
+
+  it("liefert für beide Formen dieselbe Stelle", () => {
+    const [nfc] = findMentions("Siehe Matthäus 24:14 dazu.".normalize("NFC"));
+    const [nfd] = findMentions("Siehe Matthäus 24:14 dazu.".normalize("NFD"));
+    expect(nfd.book.number).toBe(nfc.book.number);
+    expect(nfd.chapter).toBe(nfc.chapter);
+    expect(nfd.startVerse).toBe(nfc.startVerse);
+  });
+
+  it("zeigt mit offset weiterhin auf den gefundenen Text", () => {
+    const text = "Siehe Matthäus 24:14 dazu.".normalize("NFD");
+    const [fund] = findMentions(text);
+    expect(text.slice(fund.offset, fund.offset + fund.matchText.length)).toBe(fund.matchText);
+  });
+
+  it("Wiki-Links waren nie betroffen und bleiben es nicht", () => {
+    expect(findMentions("Siehe [[Matthäus 24#14]] dazu.".normalize("NFD"))).toHaveLength(1);
+  });
+
+  it("erfindet nichts Neues — Bücher ohne Umlaut bleiben, wie sie waren", () => {
+    expect(findMentions("Siehe 1. Mose 49:14 dazu.")).toHaveLength(1);
+    expect(findMentions("Termin Mi 5, 6 Uhr")).toHaveLength(0);
+  });
+});

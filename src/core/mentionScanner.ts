@@ -40,15 +40,32 @@ function escapeRegex(text: string): string {
  *
  * Die Reihenfolge ist wesentlich: stünde "Mose" vor "1. Mose", bliebe die
  * führende Ziffer beim Treffer aussen vor.
+ *
+ * Jede Bezeichnung steht in beiden Unicode-Schreibweisen darin. Der Ausdruck
+ * läuft gegen den *rohen* Dateiinhalt, und unter macOS kommt ein Umlaut je nach
+ * Quelle als ein Zeichen oder als Buchstabe plus kombinierendes Trema an — aus
+ * dem Finder, aus einem Dateinamen, aus älteren Programmen. Ein zerlegtes
+ * „Matthäus 24:14" wurde dadurch schlicht nicht gefunden, während
+ * `[[Matthäus 24#14]]` weiterhin traf: Wiki-Links gehen durch `parseReference`
+ * und damit durch `normalizeBookKey`, das normalisiert.
+ *
+ * Den Heuhaufen zu normalisieren wäre der falsche Weg — das verschöbe alle
+ * Zeichenpositionen, an denen `extractSnippet` und „Zeile X anspringen" hängen.
+ * Die Nadel gibt es dafür zweimal; das `Set` wirft weg, was zusammenfällt, und
+ * für die 60 Bücher ohne Umlaut ändert sich nichts.
  */
 let buchMuster: string | null = null;
 function getBuchMuster(): string {
   if (buchMuster) return buchMuster;
   const bezeichnungen = new Set<string>();
+  const merke = (wort: string) => {
+    bezeichnungen.add(wort.normalize("NFC"));
+    bezeichnungen.add(wort.normalize("NFD"));
+  };
   for (const buch of BIBLE_BOOKS) {
-    bezeichnungen.add(buch.name);
-    bezeichnungen.add(buch.shortName);
-    for (const alias of buch.abbreviations) bezeichnungen.add(alias);
+    merke(buch.name);
+    merke(buch.shortName);
+    for (const alias of buch.abbreviations) merke(alias);
   }
   buchMuster = [...bezeichnungen]
     .sort((a, b) => b.length - a.length)
