@@ -29,6 +29,7 @@ import { BookPickerModal } from "../modals/BookPickerModal";
 import { StudyPane } from "./StudyPane";
 import { MediaPickerModal } from "../modals/MediaPickerModal";
 import { showPopover, hidePopover } from "../ui/Popover";
+import { oeffneExtern } from "../render/scriptureCard";
 import {
   versMenue,
   auswahlMenue,
@@ -596,7 +597,7 @@ export class BibleReaderView extends ItemView {
           void this.setzeAktivenVers(verseNumber);
           this.haengeMediumAn(verseNumber);
         },
-        oeffneExtern: (url) => this.fenster.open(url),
+        oeffneExtern: (url) => oeffneExtern(this.fenster, url),
         kopiere: (text, meldung) => void this.kopiere(text, meldung),
         faerbeVers: (farbe) => void this.markiereGanzenVers(verseNumber, farbe),
       }),

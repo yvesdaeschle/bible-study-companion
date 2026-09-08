@@ -83,6 +83,20 @@ export function baueFehlendeKarte(
   });
 }
 
+/**
+ * Ein Link nach draussen — JW Library oder wol.jw.org.
+ *
+ * Geöffnet wird über das Fenster, in dem die Karte steht, nicht über das
+ * globale `window`. Obsidian lässt sich in ein eigenes Fenster ausklappen; der
+ * Rest des Projekts ist darüber sorgfältig (`BibleReaderView.fenster`,
+ * `contentEl.ownerDocument.defaultView`), hier stand als einziges ein
+ * hartverdrahtetes `window`.
+ *
+ * Und der Fehlerfall wird am Rückgabewert erkannt, nicht am `catch`:
+ * `window.open` wirft bei einem unbekannten Schema wie `jwlibrary://` nicht,
+ * sondern liefert `null`. Der `catch` daneben war tot, und ein
+ * fehlgeschlagener Sprung in die JW Library blieb stumm.
+ */
 function externerLink(
   eltern: HTMLElement,
   klasse: string,
@@ -96,10 +110,26 @@ function externerLink(
   setIcon(link.createSpan({ cls: "jw-embed-ext" }), "external-link");
   link.onclick = (ereignis) => {
     ereignis.preventDefault();
-    try {
-      window.open(ziel);
-    } catch {
-      new Notice(`Konnte nicht geöffnet werden: ${ziel}`);
-    }
+    oeffneExtern(link.ownerDocument?.defaultView ?? window, ziel);
   };
+}
+
+/**
+ * Öffnet eine Adresse und sagt es, wenn nichts aufgeht.
+ *
+ * Das Fenster kommt von aussen: Obsidian lässt sich ausklappen, und dann
+ * gehört die Karte nicht mehr zum Hauptfenster.
+ */
+export function oeffneExtern(fenster: Window, ziel: string): void {
+  let geoeffnet: unknown = null;
+  try {
+    geoeffnet = fenster.open(ziel);
+  } catch {
+    geoeffnet = null;
+  }
+  // `null` heisst bei einem eigenen Schema nicht zwingend „fehlgeschlagen“ —
+  // aber wenn nichts aufgeht, ist eine Meldung besser als Stille.
+  if (geoeffnet === null) {
+    new Notice(`Konnte nicht geöffnet werden: ${ziel}`);
+  }
 }
