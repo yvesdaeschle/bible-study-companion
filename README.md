@@ -529,7 +529,7 @@ npm run deploy    # bauen und in den Vault kopieren
 src/
 ├── core/        reine Logik — kein Obsidian, hier liegen die meisten Tests
 ├── data/        die 66 Bücher
-├── views/       Bibel-Ansicht, Studienbereich, Buchraster
+├── views/       Bibel-Ansicht, Studienbereich, Medienbereich, Buchraster
 ├── modals/      Quick-Insert
 ├── indexers/    Vault-Index, Medien-Index
 ├── obsidian/    dünne Adapter für Vault-Zugriff
@@ -538,6 +538,12 @@ src/
 ├── settings/    Einstellungs-Tab
 └── ui/          Kontextmenü-Leiste und Rückfrage-Dialog
 ```
+
+*Was* die drei Kontextmenüs anbieten, steht in `core/menus.ts` und nicht in der
+Ansicht: die Reihenfolge der Einträge, welcher davon gefährlich ist, welcher
+Text beim Kopieren herauskommt — das sind Entscheidungen. Möglich ist das, weil
+ein Eintrag nichts tut, sondern einen Rückruf trägt, den der Aufrufer
+mitbringt. Gebaut wird die Leiste weiterhin in `ui/Popover.ts`.
 
 **Der Kern kennt Obsidian nicht.** Obsidians API lässt sich in Vitest nicht
 laden, ohne den halben Editor zu mocken; Fachlogik, die direkt dagegen schreibt,

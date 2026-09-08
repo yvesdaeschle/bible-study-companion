@@ -1,4 +1,4 @@
-import { App, TFile } from "obsidian";
+import { App, TFile, TFolder, normalizePath as obsidianNormalizePath } from "obsidian";
 import type { BibleBook } from "../core/types";
 import { chapterPath, pathVariants } from "../core/pathResolver";
 
@@ -45,4 +45,24 @@ export async function readChapter(
   if (!datei) return null;
   // cachedRead ist für reines Anzeigen gedacht und schont die Platte.
   return app.vault.cachedRead(datei);
+}
+
+/**
+ * Legt einen Ordner an, falls er fehlt.
+ *
+ * Stand zweimal fast gleich da — einmal für den Notizordner, einmal für den
+ * Ordner des Medien-Index. Der Unterschied war nur, woher der Pfad kam, und
+ * das entscheidet besser der Aufrufer.
+ *
+ * Liegt dort bereits eine Datei, wird geworfen statt sie zu überschreiben.
+ */
+export async function stelleOrdnerSicher(app: App, ordner: string): Promise<void> {
+  const pfad = obsidianNormalizePath(ordner);
+  if (!pfad) return;
+
+  const vorhanden = app.vault.getAbstractFileByPath(pfad);
+  if (vorhanden instanceof TFolder) return;
+  if (vorhanden) throw new Error(`${pfad} ist eine Datei, kein Ordner.`);
+
+  await app.vault.createFolder(pfad);
 }

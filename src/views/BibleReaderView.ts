@@ -2,7 +2,7 @@ import { ItemView, Notice, TFile, WorkspaceLeaf, setIcon } from "obsidian";
 import type { BibleBook, HighlightColor, ScriptureRef } from "../core/types";
 import type { BibleStudySettings } from "../core/settings";
 import { BIBLE_BOOKS } from "../data/bibleBooks";
-import { parseReference, formatRef } from "../core/referenceParser";
+import { parseReference } from "../core/referenceParser";
 import { nextChapter, previousChapter } from "../core/navigation";
 import {
   buildChapterViewModel,
@@ -10,7 +10,7 @@ import {
   type VerseVM,
 } from "../core/chapterViewModel";
 import { chapterPath, normalizePath } from "../core/pathResolver";
-import { translationLabel, jwLibraryUrl, wolUrl } from "../core/languageService";
+import { translationLabel } from "../core/languageService";
 import {
   applyHighlight,
   highlightWholeVerse,
@@ -28,7 +28,13 @@ import type { MediaIndexManager } from "../indexers/MediaIndexManager";
 import { BookPickerModal } from "./BookPickerModal";
 import { StudyPane } from "./StudyPane";
 import { MediaPickerModal } from "./MediaPickerModal";
-import { showPopover, hidePopover, type PopoverEntry } from "../ui/Popover";
+import { showPopover, hidePopover } from "../ui/Popover";
+import {
+  versMenue,
+  auswahlMenue,
+  markierungsMenue,
+  type PopoverEntry,
+} from "../core/menus";
 import { ConfirmModal } from "../ui/ConfirmModal";
 
 export const BIBLE_VIEW_TYPE = "bible-reader-view";
@@ -580,68 +586,21 @@ export class BibleReaderView extends ItemView {
   // ------------------------------------------------------------------- Menüs
 
   private zeigeVersMenue(verseNumber: number, anker: DOMRect): void {
-    const stelle = this.stelleFuer(verseNumber);
-    const sprache = this.einstellungen().language;
-
-    const eintraege: PopoverEntry[] = [
-      {
-        kind: "icon",
-        icon: "notebook-pen",
-        label: "Notiz zum Vers",
-        run: () => {
-          hidePopover();
-          void this.legeNotizAn(verseNumber);
-        },
-      },
-      {
-        kind: "icon",
-        icon: "paperclip",
-        label: "Datei oder Bild anhängen",
-        run: () => {
-          hidePopover();
+    this.zeigeMenue(
+      versMenue({
+        stelle: this.stelleFuer(verseNumber),
+        sprache: this.einstellungen().language,
+        notizAnlegen: () => void this.legeNotizAn(verseNumber),
+        mediumAnhaengen: () => {
           void this.setzeAktivenVers(verseNumber);
           this.haengeMediumAn(verseNumber);
         },
-      },
-      {
-        kind: "icon",
-        icon: "smartphone",
-        label: "In JW Library öffnen",
-        run: () => {
-          hidePopover();
-          window.open(jwLibraryUrl(stelle, sprache));
-        },
-      },
-      {
-        kind: "icon",
-        icon: "globe",
-        label: "Auf wol.jw.org öffnen",
-        run: () => {
-          hidePopover();
-          window.open(wolUrl(stelle, sprache));
-        },
-      },
-      {
-        kind: "icon",
-        icon: "link",
-        label: "Link kopieren",
-        run: () => {
-          hidePopover();
-          const link = `[[${this.book.name} ${this.chapter}#${verseNumber}|${formatRef(stelle, true)}]]`;
-          void this.kopiere(link, `Kopiert: ${link}`);
-        },
-      },
-      { kind: "divider" },
-      {
-        kind: "colors",
-        run: (farbe) => {
-          hidePopover();
-          void this.markiereGanzenVers(verseNumber, farbe);
-        },
-      },
-    ];
-
-    showPopover(eintraege, anker, this.contentEl.ownerDocument);
+        oeffneExtern: (url) => this.fenster.open(url),
+        kopiere: (text, meldung) => void this.kopiere(text, meldung),
+        faerbeVers: (farbe) => void this.markiereGanzenVers(verseNumber, farbe),
+      }),
+      anker,
+    );
   }
 
   /**
@@ -700,43 +659,29 @@ export class BibleReaderView extends ItemView {
 
     void this.setzeAktivenVers(verseNumber);
 
-    const eintraege: PopoverEntry[] = [
-      {
-        kind: "colors",
-        run: (farbe) => {
-          hidePopover();
-          this.fenster.getSelection()?.removeAllRanges();
+    // Die Auswahl aufheben, sobald etwas gewählt ist: sonst bliebe der Text
+    // hervorgehoben, während sich darüber schon die Karte oder das Modal öffnet.
+    const auswahlAufheben = () => this.fenster.getSelection()?.removeAllRanges();
+
+    this.zeigeMenue(
+      auswahlMenue({
+        stelle: this.stelleFuer(verseNumber),
+        sprache: this.einstellungen().language,
+        auswahl: text,
+        faerbeAuswahl: (farbe) => {
+          auswahlAufheben();
           void this.schreibeAenderung(verseNumber, (verstext) =>
             applyHighlight(verstext, von, bis, farbe),
           );
         },
-      },
-      { kind: "divider" },
-      {
-        kind: "icon",
-        icon: "notebook-pen",
-        label: "Notiz aus Auswahl",
-        run: () => {
-          hidePopover();
-          this.fenster.getSelection()?.removeAllRanges();
+        notizAusAuswahl: () => {
+          auswahlAufheben();
           void this.legeNotizAn(verseNumber, text);
         },
-      },
-      {
-        kind: "icon",
-        icon: "copy",
-        label: "Mit Quellenangabe kopieren",
-        run: () => {
-          hidePopover();
-          const zitat = `„${text}“ — ${formatRef(this.stelleFuer(verseNumber))} (${translationLabel(
-            this.einstellungen().language,
-          )})`;
-          void this.kopiere(zitat, "Mit Quellenangabe kopiert.");
-        },
-      },
-    ];
-
-    showPopover(eintraege, auswahl.getRangeAt(0).getBoundingClientRect(), this.contentEl.ownerDocument);
+        kopiere: (zitat, meldung) => void this.kopiere(zitat, meldung),
+      }),
+      auswahl.getRangeAt(0).getBoundingClientRect(),
+    );
   }
 
   private zeigeMarkierungsMenue(
@@ -745,44 +690,29 @@ export class BibleReaderView extends ItemView {
     aktuell: HighlightColor,
     anker: DOMRect,
   ): void {
-    const eintraege: PopoverEntry[] = [
-      {
-        kind: "colors",
-        active: aktuell,
-        run: (farbe) => {
-          hidePopover();
-          if (farbe === aktuell) return;
+    this.zeigeMenue(
+      markierungsMenue({
+        aktuelleFarbe: aktuell,
+        faerbeMarkierung: (farbe) =>
           void this.schreibeAenderung(verseNumber, (verstext) =>
             recolorHighlight(verstext, highlightIndex, farbe),
-          );
-        },
-      },
-      { kind: "divider" },
-      {
-        kind: "icon",
-        icon: "notebook-pen",
-        label: "Notiz zur Markierung",
-        run: () => {
-          hidePopover();
+          ),
+        notizZurMarkierung: () => {
           const roh = this.rohtextVon(verseNumber);
           const ausschnitt = roh ? highlightText(roh, highlightIndex) : null;
           void this.legeNotizAn(verseNumber, ausschnitt ?? undefined);
         },
-      },
-      {
-        kind: "icon",
-        icon: "trash-2",
-        label: "Markierung entfernen",
-        danger: true,
-        run: () => {
-          hidePopover();
+        entferneMarkierung: () =>
           void this.schreibeAenderung(verseNumber, (verstext) =>
             removeHighlight(verstext, highlightIndex),
-          );
-        },
-      },
-    ];
+          ),
+      }),
+      anker,
+    );
+  }
 
+  /** Zeigt ein Menü im Fenster dieser Ansicht. */
+  private zeigeMenue(eintraege: PopoverEntry[], anker: DOMRect): void {
     showPopover(eintraege, anker, this.contentEl.ownerDocument);
   }
 

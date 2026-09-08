@@ -10,25 +10,25 @@ import { HIGHLIGHT_COLORS } from "../core/types";
  * und Verhalten von Vers-, Auswahl- und Markierungsmenü zwangsläufig gleich.
  */
 
-export interface PopoverAction {
-  kind: "icon";
-  icon: string;
-  label: string;
-  danger?: boolean;
-  run: () => void;
-}
+/*
+ * Jede Auswahl schliesst das Menü.
+ *
+ * Vorher stand `hidePopover()` als erste Zeile in jedem einzelnen Eintrag —
+ * fünfzehnmal dieselbe Zeile, und ein vergessenes Vorkommen hätte ein Menü
+ * über der Aktion stehen lassen, die es gerade ausgelöst hat. Geschlossen wird
+ * *vor* dem Rückruf: einige Aktionen räumen die Textauswahl ab oder öffnen ein
+ * Modal, und beides gehört nicht hinter eine noch sichtbare Leiste.
+ */
 
-export interface PopoverColors {
-  kind: "colors";
-  active?: HighlightColor;
-  run: (farbe: HighlightColor) => void;
-}
-
-export interface PopoverDivider {
-  kind: "divider";
-}
-
-export type PopoverEntry = PopoverAction | PopoverColors | PopoverDivider;
+// Was ein Eintrag ist, steht in `core/menus.ts` — dort wird auch entschieden,
+// welche Einträge die drei Menüs haben. Hier wird nur gebaut.
+export type {
+  PopoverAction,
+  PopoverColors,
+  PopoverDivider,
+  PopoverEntry,
+} from "../core/menus";
+import type { PopoverEntry } from "../core/menus";
 
 const FARBNAMEN: Record<HighlightColor, string> = {
   gelb: "Gelb",
@@ -91,6 +91,7 @@ export function showPopover(
         if (eintrag.active === farbe) punkt.addClass("is-active");
         punkt.onclick = (ereignis) => {
           ereignis.stopPropagation();
+          hidePopover();
           eintrag.run(farbe);
         };
       }
@@ -105,6 +106,7 @@ export function showPopover(
     setIcon(knopf, eintrag.icon);
     knopf.onclick = (ereignis) => {
       ereignis.stopPropagation();
+      hidePopover();
       eintrag.run();
     };
   }

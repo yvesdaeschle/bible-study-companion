@@ -1,8 +1,9 @@
-import { App, Notice, TFile, TFolder, normalizePath as obsidianNormalizePath } from "obsidian";
+import { App, Notice, TFile, normalizePath as obsidianNormalizePath } from "obsidian";
 import type { ScriptureRef } from "../core/types";
 import type { BibleStudySettings } from "../core/settings";
 import { uniqueNoteFileName, noteTemplate } from "../core/noteNaming";
 import { pathVariants } from "../core/pathResolver";
+import { stelleOrdnerSicher } from "./vaultAccess";
 import { translationLabel } from "../core/languageService";
 
 /**
@@ -11,15 +12,6 @@ import { translationLabel } from "../core/languageService";
  * Der Dateiname entsteht im Kern (noteNaming); hier geht es nur noch um
  * Ordner anlegen, schreiben und im Editor öffnen.
  */
-
-/** Legt den Ordner an, falls er fehlt. */
-async function stelleOrdnerSicher(app: App, ordner: string): Promise<void> {
-  const pfad = obsidianNormalizePath(ordner);
-  const vorhanden = app.vault.getAbstractFileByPath(pfad);
-  if (vorhanden instanceof TFolder) return;
-  if (vorhanden) throw new Error(`${pfad} ist eine Datei, kein Ordner.`);
-  await app.vault.createFolder(pfad);
-}
 
 /**
  * Legt eine Versnotiz an und öffnet sie.
