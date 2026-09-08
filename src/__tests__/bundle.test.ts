@@ -2,6 +2,16 @@ import { describe, it, expect } from "vitest";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
+import * as CodeMirrorState from "@codemirror/state";
+import * as CodeMirrorView from "@codemirror/view";
+
+const { EditorState, StateField } = CodeMirrorState;
+const { EditorView } = CodeMirrorView;
+
+const editorLivePreviewField = StateField.define<boolean>({
+  create: () => true,
+  update: (wert) => wert,
+});
 
 /**
  * Prüft das gebaute Artefakt, nicht den Quellcode.
@@ -52,7 +62,18 @@ class Plugin {
   registerView() {}
   registerEvent() {}
   registerMarkdownPostProcessor() {}
-  registerEditorExtension() {}
+  /**
+   * Die Editor-Erweiterung wird aufgehoben, nicht weggeworfen.
+   *
+   * Sie war hier einmal eine leere Attrappe — und genau die Erweiterung, die
+   * beim Einhängen eine Ausnahme warf, wurde dadurch nie eingehängt. Der Test
+   * lud das Bundle, rief `onload()`, meldete grün, und in Obsidian brach die
+   * Live-Vorschau bei jeder Notiz mit einer Scripture-Karte.
+   */
+  editorErweiterungen: unknown[] = [];
+  registerEditorExtension(erweiterung: unknown) {
+    this.editorErweiterungen.push(erweiterung);
+  }
   async loadData() {
     return null;
   }
@@ -90,6 +111,9 @@ function ladeBundle() {
     Modal,
     PluginSettingTab,
     FuzzySuggestModal,
+    // Ein echtes StateField, damit sich die Editor-Erweiterung des Bundles
+    // tatsächlich in einen EditorState hängen lässt.
+    editorLivePreviewField,
   };
 
   const obsidianErsatz = new Proxy(
@@ -114,9 +138,24 @@ function ladeBundle() {
     },
   );
 
+  /*
+   * CodeMirror wird durchgereicht, nicht neu geladen.
+   *
+   * Das Bundle holt es über `require` (CommonJS), der Test über `import`
+   * (ES-Modul) — das sind zwei verschiedene Kopien des Pakets, und damit auch
+   * zwei verschiedene Facet-Objekte. Die Dekorationen des Bundles landeten
+   * dann in einem Facet, das der Test nie ansieht, und die Prüfung wäre
+   * stillschweigend wirkungslos.
+   */
+  const durchgereicht: Record<string, unknown> = {
+    obsidian: obsidianErsatz,
+    "@codemirror/state": CodeMirrorState,
+    "@codemirror/view": CodeMirrorView,
+  };
+
   const original = Module._load;
   Module._load = function (req: string, ...rest: unknown[]) {
-    if (req === "obsidian") return obsidianErsatz;
+    if (req in durchgereicht) return durchgereicht[req];
     return original.call(this, req, ...rest);
   };
 
@@ -197,6 +236,58 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
     };
     await expect(instanz.onload()).resolves.not.toThrow();
     expect(() => instanz.onunload()).not.toThrow();
+  });
+
+  it("hängt seine Editor-Erweiterung ein, ohne dass CodeMirror sie ablehnt", async () => {
+    /*
+     * Der Fall, den dieser Test hätte fangen müssen und lange nicht fing:
+     * die Karte für eine Einbettung, die allein in ihrer Zeile steht, ist
+     * eine Block-Dekoration — und die nimmt CodeMirror nur aus einem
+     * StateField entgegen, nicht aus einem ViewPlugin:
+     *
+     *     RangeError: Block decorations may not be specified via plugins
+     *
+     * Geprüft wird am gebauten Artefakt und ohne DOM: `EditorState` ist reine
+     * Rechnung, erst `EditorView` braucht einen Browser.
+     */
+    const { exportiert } = ladeBundle();
+    const app = {
+      vault: {
+        on: () => ({}),
+        getMarkdownFiles: () => [],
+        getAbstractFileByPath: () => null,
+        cachedRead: async () => "",
+      },
+      workspace: {
+        on: () => ({}),
+        onLayoutReady: (rueckruf: () => void) => rueckruf(),
+        getLeavesOfType: () => [],
+      },
+      metadataCache: { getFileCache: () => null, getFirstLinkpathDest: () => null },
+    };
+    const instanz = new exportiert(app, {}) as {
+      onload: () => Promise<void>;
+      editorErweiterungen: unknown[];
+    };
+    await instanz.onload();
+
+    expect(instanz.editorErweiterungen.length, "eine Editor-Erweiterung").toBe(1);
+
+    const state = EditorState.create({
+      doc: "Vorher\n\n![[1. Mose 49#14-15]]\n\nNachher",
+      extensions: [editorLivePreviewField, instanz.editorErweiterungen as never],
+    });
+
+    const bereiche: { block: boolean }[] = [];
+    for (const menge of state.facet(EditorView.decorations)) {
+      if (typeof menge === "function") continue;
+      menge.between(0, state.doc.length, (_von, _bis, wert) => {
+        bereiche.push({ block: Boolean((wert as { block?: boolean }).block) });
+      });
+    }
+
+    expect(bereiche, "die Einbettung wird übernommen").toHaveLength(1);
+    expect(bereiche[0].block, "und zwar als Block").toBe(true);
   });
 
   it("baut den Erwähnungsindex beim Start auf, nicht vorher", async () => {

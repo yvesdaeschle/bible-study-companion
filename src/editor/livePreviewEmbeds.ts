@@ -1,17 +1,9 @@
 import { App, editorLivePreviewField } from "obsidian";
-import { RangeSetBuilder, type Extension } from "@codemirror/state";
-import {
-  Decoration,
-  type DecorationSet,
-  type EditorView,
-  type PluginValue,
-  ViewPlugin,
-  type ViewUpdate,
-  WidgetType,
-} from "@codemirror/view";
+import { RangeSetBuilder, StateField, type EditorState, type Extension } from "@codemirror/state";
+import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import type { BibleStudySettings } from "../core/settings";
 import type { ScriptureRef } from "../core/types";
-import { findScriptureEmbeds, beruehrtAuswahl } from "../core/embedScanner";
+import { findScriptureEmbeds, beruehrtAuswahl, alleinInDerZeile } from "../core/embedScanner";
 import { buildEmbedViewModel } from "../core/embedViewModel";
 import { readChapter } from "../obsidian/vaultAccess";
 import { baueScriptureKarte, baueFehlendeKarte } from "../render/scriptureCard";
@@ -28,6 +20,25 @@ import { baueScriptureKarte, baueFehlendeKarte } from "../render/scriptureCard";
  * Blockrenderer läuft, in Callouts). Ein `![[1. Mose 49#14-15]]` auf einer
  * eigenen Zeile im Editor blieb ohne dieses Plugin Obsidians Fehlermeldung
  * „konnte Überschrift 14-15 nicht finden“.
+ *
+ * **Warum ein StateField und kein ViewPlugin.** Eine Einbettung, die allein
+ * in ihrer Zeile steht, wird durch eine Karte auf Blockebene ersetzt — und
+ * Block-Dekorationen ändern die Höhe von Zeilen. CodeMirror nimmt sie deshalb
+ * ausschliesslich aus einem StateField entgegen und wirft, sobald sie aus
+ * einem ViewPlugin kommen:
+ *
+ *     RangeError: Block decorations may not be specified via plugins
+ *
+ * Das ist keine Warnung in der Konsole, sondern eine Ausnahme mitten in
+ * CodeMirrors Update-Zyklus — der Editor zeichnet die Notiz danach nicht mehr.
+ * Genau der dokumentierte Hauptfall war davon betroffen.
+ *
+ * Der Preis: ein StateField sieht keinen Sichtbereich, es geht immer über das
+ * ganze Dokument. Gerechnet wird deshalb zeilenweise über `iterLines` statt
+ * über eine Zeichenkette des gesamten Textes, und nur dann, wenn sich
+ * wirklich etwas geändert hat. Nebenbei fällt damit ein zweiter Fehler weg:
+ * eine Einbettung genau auf der Grenze zweier Sichtbereiche wurde vorher
+ * übersehen.
  *
  * Der Adapter bleibt dünn: *welche* Einbettung übernommen wird, entscheidet
  * `core/embedScanner`, *was* auf der Karte steht `core/embedViewModel`, und
@@ -93,55 +104,54 @@ export function createLivePreviewEmbeds(
     }
   }
 
-  function baueDekorationen(view: EditorView): DecorationSet {
+  function baueDekorationen(state: EditorState): DecorationSet {
     const builder = new RangeSetBuilder<Decoration>();
-    // In der Quelltextansicht bleibt der Quelltext stehen.
-    if (!view.state.field(editorLivePreviewField)) return builder.finish();
+    // In der Quelltextansicht bleibt der Quelltext stehen. Der zweite
+    // Parameter verhindert eine Ausnahme in Editoren, in denen Obsidian das
+    // Feld gar nicht anmeldet.
+    if (!state.field(editorLivePreviewField, false)) return builder.finish();
 
-    const auswahlen = view.state.selection.ranges;
+    const auswahlen = state.selection.ranges;
+    let zeilenAnfang = 0;
 
-    for (const bereich of view.visibleRanges) {
-      const text = view.state.doc.sliceString(bereich.from, bereich.to);
-
-      for (const fund of findScriptureEmbeds(text)) {
-        const from = bereich.from + fund.from;
-        const to = bereich.from + fund.to;
+    for (const zeilentext of state.doc.iterLines()) {
+      for (const fund of findScriptureEmbeds(zeilentext)) {
+        const von = zeilenAnfang + fund.from;
+        const bis = zeilenAnfang + fund.to;
 
         // Steht der Cursor darin, zeigt die Live-Vorschau den Quelltext —
         // sonst liesse sich die Einbettung nicht mehr bearbeiten.
-        if (beruehrtAuswahl(from, to, auswahlen)) continue;
+        if (beruehrtAuswahl(von, bis, auswahlen)) continue;
 
-        const zeile = view.state.doc.lineAt(from);
-        const alleineInDerZeile = zeile.text.trim() === view.state.doc.sliceString(from, to).trim();
-
+        const alsBlock = alleinInDerZeile(zeilentext, fund);
         builder.add(
-          alleineInDerZeile ? zeile.from : from,
-          alleineInDerZeile ? zeile.to : to,
+          alsBlock ? zeilenAnfang : von,
+          alsBlock ? zeilenAnfang + zeilentext.length : bis,
           Decoration.replace({
-            widget: new ScriptureWidget(fund.ref, fund.target, alleineInDerZeile),
-            block: alleineInDerZeile,
+            widget: new ScriptureWidget(fund.ref, fund.target, alsBlock),
+            block: alsBlock,
           }),
         );
       }
+      zeilenAnfang += zeilentext.length + 1;
     }
 
     return builder.finish();
   }
 
-  return ViewPlugin.fromClass(
-    class implements PluginValue {
-      decorations: DecorationSet;
-
-      constructor(view: EditorView) {
-        this.decorations = baueDekorationen(view);
+  return StateField.define<DecorationSet>({
+    create: (state) => baueDekorationen(state),
+    update(alt, tr) {
+      // Ohne Änderung am Text, an der Auswahl oder am Ansichtsmodus bleibt
+      // alles, wie es ist — sonst liefe der Aufbau bei jeder Kleinigkeit.
+      const modusGewechselt =
+        tr.state.field(editorLivePreviewField, false) !==
+        tr.startState.field(editorLivePreviewField, false);
+      if (!tr.docChanged && !modusGewechselt && tr.startState.selection.eq(tr.state.selection)) {
+        return alt;
       }
-
-      update(update: ViewUpdate): void {
-        if (update.docChanged || update.viewportChanged || update.selectionSet) {
-          this.decorations = baueDekorationen(update.view);
-        }
-      }
+      return baueDekorationen(tr.state);
     },
-    { decorations: (wert) => wert.decorations },
-  );
+    provide: (feld) => EditorView.decorations.from(feld),
+  });
 }
