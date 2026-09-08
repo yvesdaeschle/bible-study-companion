@@ -28,7 +28,7 @@ function lese(rel: string): string | null {
 
 describe.skipIf(!vorhanden)("Markieren/Entfernen über die ganze Bibel", () => {
   it("stellt jeden Vers zeichengenau wieder her", () => {
-    let verse = 0, geprueft = 0;
+    let verse = 0, geprueft = 0, ganzeVerse = 0;
     const fehler: string[] = [];
     const codecFehler: string[] = [];
 
@@ -59,18 +59,30 @@ describe.skipIf(!vorhanden)("Markieren/Entfernen über die ganze Bibel", () => {
               fehler.push(`${b.name} ${k}:${v.number}: Verszahl ändert sich beim Schreiben`);
             }
           }
-          // 4) Ganzer Vers markieren -> entfernen
+          /*
+           * 4) Ganzer Vers markieren -> entfernen.
+           *
+           * Verglichen wird gegen den *originalen* Verstext, nicht gegen
+           * `plain(v.text).trim()`. Der lockere Massstab hätte bestätigt, was
+           * `highlightWholeVerse` ohnehin tut — auch dann, wenn das `.trim()`
+           * darin Zeichen aus der Bibeldatei entfernt. Über alle 31 078 Verse
+           * ist der strenge Massstab erfüllt: es gibt keinen Vers mit
+           * Leerraum an den Rändern, keinen mehrzeiligen, keinen mit `==`.
+           */
           const ganz = highlightWholeVerse(v.text, "blau");
           if (ganz.ok) {
+            ganzeVerse++;
             const zurueck = removeHighlight(ganz.markdown, 0);
-            if (zurueck.ok && zurueck.markdown !== plain(v.text).trim() && fehler.length < 15) {
-              fehler.push(`${b.name} ${k}:${v.number}: ganzer Vers nicht wiederhergestellt`);
+            if ((!zurueck.ok || zurueck.markdown !== v.text) && fehler.length < 15) {
+              fehler.push(
+                `${b.name} ${k}:${v.number}: ganzer Vers nicht zeichengenau wiederhergestellt`,
+              );
             }
           }
         }
       }
     }
-    console.log(`Verse: ${verse} · geprüfte Markierungen: ${geprueft}`);
+    console.log(`Verse: ${verse} · geprüfte Markierungen: ${geprueft} · ganze Verse: ${ganzeVerse}`);
     console.log(`Codec-Roundtrip-Verletzungen: ${codecFehler.length}`, codecFehler.slice(0, 5));
     console.log(`Fehler: ${fehler.length}`, fehler.slice(0, 10));
     expect(fehler).toEqual([]);
