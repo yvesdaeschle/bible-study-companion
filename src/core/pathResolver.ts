@@ -133,3 +133,56 @@ export function isInsideExcludedFolder(pfad: string, ausgeschlossen: string[]): 
   }
   return false;
 }
+
+/**
+ * Der oberste Ordner eines Pfades, oder `null` für eine Datei an der Wurzel.
+ */
+export function obersterOrdner(pfad: string): string | null {
+  const teile = normalizePath(pfad).split("/");
+  return teile.length > 1 && teile[0] !== "" ? teile[0] : null;
+}
+
+export interface Uebermacht {
+  /** Der oberste Ordner, aus dem die Mehrheit stammt. */
+  ordner: string;
+  /** Wie viele Fundstellen aus ihm kommen. */
+  davon: number;
+  /** Wie viele es insgesamt sind. */
+  gesamt: number;
+}
+
+/**
+ * Überdeckt ein einzelner Ordner die Erwähnungen zu einem Vers?
+ *
+ * Die Einstellung „Ordner von der Erwähnungssuche ausnehmen" ist die, die man
+ * in einem gewachsenen Vault zuerst braucht — und ab Werk ist sie leer.
+ * Nachgerechnet an einem echten Vault: von 9458 gefundenen Bibelstellen
+ * stammten 9356 aus einem einzigen OneNote-Import, 102 aus dem laufenden
+ * Studium. Der Studienbereich zeigte also 99 % Rauschen, und nichts im
+ * Programm sagte, dass es dafür einen Schalter gibt.
+ *
+ * Gemeldet wird erst ab `mindestens` Fundstellen und nur, wenn ein Ordner
+ * mehr als `anteil` davon stellt: bei drei Erwähnungen aus zwei Ordnern ist
+ * nichts überdeckt, und ein Hinweis, der immer kommt, wird weggeklickt.
+ */
+export function ueberdeckenderOrdner(
+  pfade: string[],
+  mindestens = 8,
+  anteil = 0.6,
+): Uebermacht | null {
+  if (pfade.length < mindestens) return null;
+
+  const gezaehlt = new Map<string, number>();
+  for (const pfad of pfade) {
+    const ordner = obersterOrdner(pfad);
+    if (ordner) gezaehlt.set(ordner, (gezaehlt.get(ordner) ?? 0) + 1);
+  }
+
+  let bester: Uebermacht | null = null;
+  for (const [ordner, davon] of gezaehlt) {
+    if (davon <= (bester?.davon ?? 0)) continue;
+    bester = { ordner, davon, gesamt: pfade.length };
+  }
+
+  return bester && bester.davon > pfade.length * anteil ? bester : null;
+}

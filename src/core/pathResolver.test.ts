@@ -8,6 +8,8 @@ import {
   isInsideBibleFolder,
   DEFAULT_BIBLE_FOLDER,
   isInsideExcludedFolder,
+  obersterOrdner,
+  ueberdeckenderOrdner,
 } from "./pathResolver";
 import { BIBLE_BOOKS } from "../data/bibleBooks";
 
@@ -191,5 +193,61 @@ describe("isInsideExcludedFolder", () => {
 
   it("gibt bei leerer Liste immer false", () => {
     expect(isInsideExcludedFolder("egal.md", [])).toBe(false);
+  });
+});
+
+describe("obersterOrdner", () => {
+  it("liefert den ersten Pfadteil", () => {
+    expect(obersterOrdner("_Archive/OneNoteImport/Notizen/a.md")).toBe("_Archive");
+  });
+
+  it("liefert null für eine Datei an der Wurzel", () => {
+    expect(obersterOrdner("a.md")).toBe(null);
+  });
+
+  it("vereinheitlicht die Unicode-Schreibweise", () => {
+    expect(obersterOrdner("Bücher/a.md".normalize("NFD"))).toBe("Bücher".normalize("NFC"));
+  });
+});
+
+/*
+ * Die Einstellung „Ordner von der Erwähnungssuche ausnehmen" ist die, die man
+ * in einem gewachsenen Vault zuerst braucht — und ab Werk ist sie leer.
+ * Nachgerechnet am echten Vault: von 9458 gefundenen Bibelstellen stammten
+ * 9356 aus einem OneNote-Import, 102 aus dem laufenden Studium. Der
+ * Studienbereich zeigte 99 % Rauschen, und nichts sagte, dass es dafür einen
+ * Schalter gibt.
+ */
+describe("ueberdeckenderOrdner", () => {
+  const ausArchiv = (n: number) =>
+    Array.from({ length: n }, (_, i) => `_Archive/OneNoteImport/n${i}.md`);
+  const ausNotizen = (n: number) => Array.from({ length: n }, (_, i) => `Notes/n${i}.md`);
+
+  it("meldet den Ordner, der die Mehrheit stellt", () => {
+    const treffer = ueberdeckenderOrdner([...ausArchiv(18), ...ausNotizen(2)]);
+    expect(treffer).toEqual({ ordner: "_Archive", davon: 18, gesamt: 20 });
+  });
+
+  it("schweigt bei wenigen Fundstellen, auch wenn alle aus einem Ordner kommen", () => {
+    expect(ueberdeckenderOrdner(ausArchiv(5))).toBe(null);
+  });
+
+  it("schweigt, wenn sich die Fundstellen verteilen", () => {
+    expect(ueberdeckenderOrdner([...ausArchiv(10), ...ausNotizen(10)])).toBe(null);
+  });
+
+  it("nimmt den grössten, wenn mehrere Ordner beteiligt sind", () => {
+    const treffer = ueberdeckenderOrdner([
+      ...ausArchiv(15),
+      ...ausNotizen(3),
+      "Vorlagen/a.md",
+      "Vorlagen/b.md",
+    ]);
+    expect(treffer?.ordner).toBe("_Archive");
+    expect(treffer?.gesamt).toBe(20);
+  });
+
+  it("übergeht Dateien an der Wurzel, statt sie zu einem Ordner zu zählen", () => {
+    expect(ueberdeckenderOrdner(Array.from({ length: 12 }, (_, i) => `n${i}.md`))).toBe(null);
   });
 });

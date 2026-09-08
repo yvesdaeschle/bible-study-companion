@@ -61,7 +61,7 @@ function textImBaum(e: El): string {
 describe("BibleReaderView — Nebenläufigkeit", () => {
   it("ein spät zurückkommendes Kapitel überschreibt das neuere", async () => {
     const leaf: any = { app };
-    const view = new BibleReaderView(leaf, () => mergeSettings(undefined), indexer, medien);
+    const view = new BibleReaderView(leaf, () => mergeSettings(undefined), indexer, medien, async () => {});
     (view as any).app = app;
     await view.onOpen();
 
@@ -107,7 +107,13 @@ describe("BibleReaderView — Folge der Verwechslung", () => {
       metadataCache: { getFirstLinkpathDest: () => null },
       workspace: { requestSaveLayout: () => {} },
     };
-    const view = new BibleReaderView({ app: app2 } as any, () => mergeSettings(undefined), indexer, medien);
+    const view = new BibleReaderView(
+      { app: app2 } as any,
+      () => mergeSettings(undefined),
+      indexer,
+      medien,
+      async () => {},
+    );
     (view as any).app = app2;
     await view.onOpen();
 
@@ -145,7 +151,13 @@ describe("BibleReaderView — Änderung der angezeigten Datei", () => {
   });
 
   async function offeneAnsicht() {
-    const view = new BibleReaderView({ app } as any, () => mergeSettings(undefined), indexer, medien);
+    const view = new BibleReaderView(
+      { app } as any,
+      () => mergeSettings(undefined),
+      indexer,
+      medien,
+      async () => {},
+    );
     (view as any).app = app;
     await view.onOpen();
     await view.gotoPosition(MATTHAEUS, 1, null);
@@ -217,7 +229,13 @@ describe("BibleReaderView — ganzen Vers markieren", () => {
   }
 
   async function ansicht(app2: any) {
-    const view = new BibleReaderView({ app: app2 } as any, () => mergeSettings(undefined), indexer, medien);
+    const view = new BibleReaderView(
+      { app: app2 } as any,
+      () => mergeSettings(undefined),
+      indexer,
+      medien,
+      async () => {},
+    );
     (view as any).app = app2;
     await view.onOpen();
     await view.gotoPosition(MATTHAEUS, 1, null);

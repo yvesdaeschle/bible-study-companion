@@ -42,6 +42,7 @@ describe("StudyPane — Nebenläufigkeit", () => {
       () => "Verstext",
       () => "Verstext",
       medien,
+      async () => {},
     );
 
     // Ein einzelner Durchlauf: drei Abschnitte, so ist es gedacht.
@@ -80,6 +81,7 @@ describe("StudyPane — offenes Bearbeitungsfeld", () => {
       () => "Verstext",
       () => "Verstext",
       medien,
+      async () => {},
     );
     return { container, pane };
   }
@@ -168,6 +170,7 @@ describe("StudyPane — Speichern", () => {
       () => "Verstext",
       () => "Verstext",
       medien,
+      async () => {},
     );
     return { pane, datei, inhalt: () => inhalt };
   }
@@ -253,6 +256,7 @@ describe("StudyPane — Erwähnungen", () => {
       () => "Verstext",
       () => "Verstext",
       medien,
+      async () => {},
     );
     await pane.setVerse(BIBLE_BOOKS[0], 1, 1);
     return container;
@@ -283,5 +287,81 @@ describe("StudyPane — Erwähnungen", () => {
     );
     expect(gerendert(container)).not.toContain("<span");
     expect(gerendert(container)).toBe("Siehe [[1. Mose 1#1]] dazu");
+  });
+});
+
+/*
+ * Ein Ordner, der die Erwähnungen überdeckt.
+ *
+ * Die Einstellung „Ordner von der Erwähnungssuche ausnehmen" gab es längst;
+ * sie ist ab Werk leer, und nichts sagte dem Nutzer, dass es sie gibt.
+ * Nachgerechnet am echten Vault: von 9458 gefundenen Bibelstellen stammten
+ * 9356 aus einem OneNote-Import und 102 aus dem laufenden Studium — der
+ * Studienbereich zeigte 99 % Rauschen.
+ */
+describe("StudyPane — Hinweis auf einen überdeckenden Ordner", () => {
+  function erwaehnung(pfad: string) {
+    return {
+      file: { path: pfad, basename: pfad.split("/").pop()!.replace(/\.md$/, "") },
+      quellpfad: pfad,
+      mention: { matchText: "1Mo 49:14", line: 1 },
+      snippet: { text: "…", matchStart: 0, matchEnd: 1, truncatedBefore: false, truncatedAfter: false },
+    };
+  }
+
+  async function bereichMit(pfade: string[]) {
+    const ausgenommen: string[] = [];
+    const container = new El();
+    const pane = new StudyPane(
+      app,
+      container as any,
+      () => mergeSettings(undefined),
+      { notesFor: () => [], mentionsFor: () => pfade.map(erwaehnung) } as any,
+      () => "Verstext",
+      () => "Verstext",
+      medien,
+      async (ordner: string) => { ausgenommen.push(ordner); },
+    );
+    await pane.setVerse(BIBLE_BOOKS[0], 49, 14);
+    return { container, ausgenommen };
+  }
+
+  /** Der Hinweiskasten, falls er gezeichnet wurde. */
+  function kasten(el: El): El | null {
+    if (el.cls.includes("bsc-study-uebermacht")) return el;
+    for (const kind of el.children) {
+      const treffer = kasten(kind);
+      if (treffer) return treffer;
+    }
+    return null;
+  }
+
+  const ausArchiv = (n: number) => Array.from({ length: n }, (_, i) => `_Archive/n${i}.md`);
+  const ausNotizen = (n: number) => Array.from({ length: n }, (_, i) => `Notes/n${i}.md`);
+
+  it("nennt den Ordner und wie viel er stellt", async () => {
+    const v = await bereichMit([...ausArchiv(18), ...ausNotizen(2)]);
+    const k = kasten(v.container);
+    expect(k, "der Hinweis steht da").not.toBeNull();
+    const text = k!.children.map((c) => c.text).join(" ");
+    expect(text).toContain("18 von 20");
+    expect(text).toContain("_Archive");
+  });
+
+  it("nimmt den Ordner aus, wenn der Knopf gedrückt wird", async () => {
+    const v = await bereichMit([...ausArchiv(18), ...ausNotizen(2)]);
+    const knopf = kasten(v.container)!.children.find((c) => c.tag === "button")!;
+    (knopf.onclick as () => void)();
+    expect(v.ausgenommen).toEqual(["_Archive"]);
+  });
+
+  it("schweigt, wenn sich die Erwähnungen verteilen", async () => {
+    const v = await bereichMit([...ausArchiv(10), ...ausNotizen(10)]);
+    expect(kasten(v.container)).toBeNull();
+  });
+
+  it("schweigt bei wenigen Erwähnungen", async () => {
+    const v = await bereichMit(ausArchiv(4));
+    expect(kasten(v.container)).toBeNull();
   });
 });

@@ -59,6 +59,7 @@ function baue(startInhalt: string) {
     () => "Verstext",
     () => "Verstext",
     { forVerse: () => [], loeseAuf: () => null } as any,
+    async () => {},
   );
 
   return { pane, datei, container, app, angelegt, inhalt: () => inhalt };

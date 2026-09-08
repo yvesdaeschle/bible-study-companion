@@ -92,6 +92,8 @@ export class BibleReaderView extends ItemView {
     private einstellungen: () => BibleStudySettings,
     private indexer: VaultVerseIndexer,
     private medien: MediaIndexManager,
+    /** Nimmt einen Ordner von der Erwähnungssuche aus — gereicht an StudyPane. */
+    private ordnerAusnehmen: (ordner: string) => Promise<void>,
   ) {
     super(leaf);
   }
@@ -149,6 +151,7 @@ export class BibleReaderView extends ItemView {
       (verse) => this.klartextVon(verse),
       (verse) => this.rohtextVon(verse),
       this.medien,
+      this.ordnerAusnehmen,
     );
     // Als Kind angemeldet: dann räumt Obsidian die Komponenten ab, die beim
     // Rendern der Notizvorschauen entstehen.

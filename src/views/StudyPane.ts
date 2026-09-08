@@ -12,6 +12,7 @@ import { formatRef } from "../core/referenceParser";
 import { noteBodyPreview, markiereFundstelle } from "../core/snippetExtractor";
 import { parse as parseHighlights } from "../core/highlightCodec";
 import { linkZiel } from "../core/mentionScanner";
+import { ueberdeckenderOrdner } from "../core/pathResolver";
 import type { VaultVerseIndexer, MentionHit, VerseNoteHit } from "../indexers/VaultVerseIndexer";
 import { createVerseNote, oeffneNotiz, oeffneBeiZeile } from "../obsidian/noteManager";
 import type { MediaIndexManager } from "../indexers/MediaIndexManager";
@@ -78,6 +79,8 @@ export class StudyPane extends Component {
     /** Liefert den rohen Verstext mit Auszeichnung, für die Kartenfarbe. */
     private readonly rohtextGeben: (verse: number) => string | null,
     medien: MediaIndexManager,
+    /** Nimmt einen Ordner von der Erwähnungssuche aus. */
+    private readonly ordnerAusnehmen: (ordner: string) => Promise<void>,
   ) {
     super();
     this.medienBereich = new StudyMedia(app, einstellungen, medien, () => this.zeichne());
@@ -452,6 +455,8 @@ export class StudyPane extends Component {
       return;
     }
 
+    this.zeigeUebermacht(bereich, erwaehnungen);
+
     for (const treffer of erwaehnungen) {
       const karte = bereich.createDiv({ cls: "bsc-card" });
 
@@ -518,6 +523,38 @@ export class StudyPane extends Component {
     await MarkdownRenderer.render(this.app, quelle, koerper, treffer.file.path, traeger);
 
     if (ziel !== null) this.hebeLinkHervor(koerper, ziel);
+  }
+
+  /**
+   * Weist auf einen Ordner hin, der die Erwähnungen überdeckt — und bietet an,
+   * ihn auszunehmen.
+   *
+   * Die Einstellung dafür gab es längst; sie ist ab Werk leer, und nichts sagte
+   * dem Nutzer, dass es sie gibt. Nachgerechnet an einem echten Vault: von 9458
+   * gefundenen Bibelstellen stammten 9356 aus einem einzigen OneNote-Import und
+   * 102 aus dem laufenden Studium. Der Studienbereich zeigte 99 % Rauschen.
+   *
+   * Der Hinweis erscheint nur, wo tatsächlich etwas überdeckt ist — ein
+   * Hinweis, der immer kommt, wird weggeklickt und hilft dann nicht mehr.
+   */
+  private zeigeUebermacht(bereich: HTMLElement, erwaehnungen: MentionHit[]): void {
+    const treffer = ueberdeckenderOrdner(erwaehnungen.map((e) => e.file.path));
+    if (!treffer) return;
+
+    const kasten = bereich.createDiv({ cls: "bsc-study-uebermacht" });
+    setIcon(kasten.createSpan({ cls: "bsc-card-icon" }), "filter");
+    kasten.createSpan({
+      text:
+        `${treffer.davon} von ${treffer.gesamt} Erwähnungen stehen in „${treffer.ordner}“. ` +
+        `Ein importiertes Archiv überdeckt das laufende Studium leicht.`,
+    });
+
+    const knopf = kasten.createEl("button", { cls: "bsc-chip" });
+    knopf.createSpan({ text: `„${treffer.ordner}“ ausnehmen` });
+    knopf.onclick = () => {
+      knopf.setAttribute("disabled", "true");
+      void this.ordnerAusnehmen(treffer.ordner);
+    };
   }
 
   /**

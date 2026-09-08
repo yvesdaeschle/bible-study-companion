@@ -695,6 +695,39 @@
   font-size: var(--font-ui-smaller);
 }
 
+/*
+ * Ein Ordner ueberdeckt die Erwaehnungen.
+ *
+ * Steht ueber den Karten und nicht als Karte: er gehoert nicht zum Bestand,
+ * sondern sagt etwas ueber ihn. Erscheint nur, wo tatsaechlich etwas
+ * ueberdeckt ist — ein Hinweis, der immer kommt, wird weggeklickt.
+ */
+.bsc-study-uebermacht {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-left: 2px solid var(--text-accent);
+  border-radius: 0 4px 4px 0;
+  background: var(--background-modifier-hover);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.5;
+}
+.bsc-study-uebermacht .bsc-card-icon {
+  color: var(--text-accent);
+  flex: 0 0 auto;
+}
+.bsc-study-uebermacht .bsc-chip {
+  margin-left: auto;
+}
+.bsc-study-uebermacht .bsc-chip[disabled] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
 /* ---------------------------------------------------------- Abschnitte */
 .bsc-section {
   margin-bottom: 18px;

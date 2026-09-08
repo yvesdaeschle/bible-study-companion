@@ -83,7 +83,9 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     this.registerView(
       BIBLE_VIEW_TYPE,
       (leaf: WorkspaceLeaf) =>
-        new BibleReaderView(leaf, () => this.settings, this.indexer, this.medien),
+        new BibleReaderView(leaf, () => this.settings, this.indexer, this.medien, (ordner) =>
+          this.nimmOrdnerAus(ordner),
+        ),
     );
 
     // Der erste Durchlauf wartet, bis Obsidian den Vault eingelesen hat —
@@ -350,6 +352,26 @@ export default class BibleStudyCompanionPlugin extends Plugin {
 
     const gesamt = mergeStats(teile);
     new Notice(`${dateien.length} Kapiteldateien geprüft\n${formatStats(gesamt)}`, 10000);
+  }
+
+  /**
+   * Nimmt einen Ordner von der Erwähnungssuche aus.
+   *
+   * Die Einstellung dafür gibt es längst, sie ist nur ab Werk leer, und nichts
+   * im Programm sagte, dass es sie gibt. Nachgerechnet an einem echten Vault:
+   * von 9458 gefundenen Bibelstellen stammten 9356 aus einem OneNote-Import.
+   * Der Studienbereich bietet den Ausschluss jetzt dort an, wo das auffällt —
+   * hier wird er nur eingetragen.
+   */
+  private async nimmOrdnerAus(ordner: string): Promise<void> {
+    if (this.settings.excludedFolders.includes(ordner)) return;
+    this.settings.excludedFolders = [...this.settings.excludedFolders, ordner];
+    await this.saveSettings();
+    new Notice(
+      `${ordner} wird nicht mehr nach Bibelstellen durchsucht. ` +
+        `Rückgängig unter Einstellungen → Bible Study Companion.`,
+      8000,
+    );
   }
 
   /** Liest den Medien-Index neu und zeichnet offene Ansichten nach. */
