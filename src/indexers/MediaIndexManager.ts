@@ -2,7 +2,6 @@ import {
   App,
   Notice,
   TFile,
-  TFolder,
   normalizePath as obsidianNormalizePath,
   parseYaml,
 } from "obsidian";
@@ -21,6 +20,7 @@ import {
   type MediaKind,
 } from "../core/mediaIndex";
 import { parseReference, formatRef } from "../core/referenceParser";
+import { stelleOrdnerSicher } from "../obsidian/vaultAccess";
 import { verseKey } from "../core/mentionScanner";
 
 /**
@@ -182,7 +182,7 @@ export class MediaIndexManager {
     const pfad = obsidianNormalizePath(einstellungen.mediaIndexPath);
 
     try {
-      await this.stelleOrdnerSicher(pfad);
+      await stelleOrdnerSicher(this.app, pfad.split("/").slice(0, -1).join("/"));
     } catch (fehler) {
       new Notice(String(fehler));
       return false;
@@ -339,14 +339,5 @@ export class MediaIndexManager {
     }
 
     return null;
-  }
-
-  private async stelleOrdnerSicher(dateipfad: string): Promise<void> {
-    const ordner = dateipfad.split("/").slice(0, -1).join("/");
-    if (!ordner) return;
-    const vorhanden = this.app.vault.getAbstractFileByPath(ordner);
-    if (vorhanden instanceof TFolder) return;
-    if (vorhanden) throw new Error(`${ordner} ist eine Datei, kein Ordner.`);
-    await this.app.vault.createFolder(ordner);
   }
 }
