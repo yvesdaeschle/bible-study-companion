@@ -235,9 +235,17 @@ Karte im Studienbereich nimmt dann den Farbton dieser Markierung an — und zwar
 **live aus dem Bibeltext**: änderst du die Markierung von Rot auf Blau, färbt
 sich die Karte mit.
 
+Die Vorschau wird als **Markdown gerendert** — Fettes ist fett, Listen sind
+Listen.
+
 Notizen lassen sich **an Ort und Stelle bearbeiten** (✏️): `⌘↵` speichert,
 `Esc` verwirft. Wechselst du mit offenem Feld den Vers, wird gespeichert, nicht
 verworfen. ↗ öffnet die Notiz als vollen Tab.
+
+Bearbeitet wird der ganze Dateiinhalt. Hat sich die Datei seit dem Öffnen des
+Feldes geändert — ein zweiter Tab, die Synchronisation —, wird **nicht**
+gespeichert, sondern gemeldet; der Entwurf bleibt stehen, damit nichts verloren
+geht.
 
 Auch Notizen **ohne Frontmatter** werden erkannt, sofern der Dateiname mit
 einer Bibelstelle beginnt — etwa von Hand angelegte oder solche aus einem
@@ -260,6 +268,22 @@ Der Suchausdruck wird aus den Buchnamen der Datenbasis gebaut. Uhrzeiten
 (`14:30`), Verhältnisse (`3:1`) und Seitenzahlen werden dadurch nicht
 mitgeschleift. Ein Link ohne Vers (`[[1. Mose 49]]`) zählt nicht als Erwähnung
 eines einzelnen Verses.
+
+Drei Regeln halten den Fliesstext ruhig:
+
+- **Kurzformen, die auch gewöhnliche Wörter sind** — `am`, `da`, `hi`, `mi`,
+  `na`, `mal`, `ob`, `job` — gelten nur mit Doppelpunkt. „Termin Mi 5, 6 Uhr“
+  ist kein Micha 5:6; `Mi 5:6` und `[[Micha 5#6]]` werden weiterhin gefunden.
+- **Ein Treffer bleibt in seiner Zeile.** Sonst läse eine Aufzählung
+  `- Jes 40:8` / `- 12 Punkte` als Jesaja 40:8-**12** — vier Verse, die niemand
+  erwähnt hat.
+- **Im Fliesstext kein Bereich mit Komma.** `2Ti 3:16, 17` wird als 3:16
+  gefunden, nicht als 3:16-17 — der Preis dafür, dass eine Aufzählung keine
+  Verse erfindet. In Wiki-Links und im Eingabefeld gilt die Kommaform.
+
+Fundstellen im **Frontmatter** werden übergangen. Der Auszug zeigt den Absatz um
+die Stelle, und das Frontmatter zeigt er nicht; eine Fundstelle dort liesse sich
+also gar nicht darstellen.
 
 ### Neben der Versnummer
 
@@ -296,7 +320,13 @@ media_attachments:
 **Geschrieben wird nur durch Einfügen von Zeilen** — nie durch Neubau aus einer
 geparsten Struktur. Kommentare, eigene Frontmatter-Felder, Reihenfolge und
 Fliesstext darunter bleiben unangetastet. Von Hand darf ergänzt werden;
-`1. Mose 49,14` trifft denselben Vers wie `1Mo 49:14`.
+`1. Mose 49,14` trifft denselben Vers wie `1Mo 49:14`, und die Einrückung, die
+du benutzt, wird übernommen.
+
+Vor dem Schreiben wird das Ergebnis **mit Obsidians eigenem YAML-Leser geprüft**.
+Kommt dabei nicht heraus, was herauskommen soll, schreibt das Plugin gar nicht
+und sagt es — lieber ein fehlender Eintrag als eine Frontmatter, die keiner mehr
+lesen kann.
 
 **Anhängen** über den Knopf *Medium hinzufügen*, über 📎 im Vers-Menü, oder
 durch **Ziehen und Ablegen** auf den Medienbereich. Eine Datei aus Obsidians
@@ -331,6 +361,13 @@ Der Titel springt in den Bibelleser. Erkannt werden alle Schreibweisen:
 `![[1. Mose 49#14-15]]`, `![[1Mo 49:14-15]]`, `![[Genesis 49#14-15]]`,
 `![[Matthäus 24#14]]`.
 
+Die Karte erscheint in **Leseansicht und Live-Vorschau**. Das sind zwei
+verschiedene Wege: die Leseansicht läuft über einen Markdown-Nachbearbeiter,
+die Live-Vorschau über eine CodeMirror-Erweiterung. Obsidian baut Einbettungen
+im Editor in einem eigenen Widget, das die Nachbearbeiter gar nicht durchläuft —
+mit nur einem der beiden Wege bliebe eine der beiden Ansichten leer. Steht der
+Cursor in der Einbettung, zeigt der Editor wie gewohnt wieder den Quelltext.
+
 **Nicht übernommen** werden Einbettungen ohne Versangabe: `![[1. Mose 49]]`
 meint das ganze Kapitel und bleibt Obsidians eigene Einbettung. Gewöhnliche
 Notizen, Bilder und Blockverweise ebenso.
@@ -343,8 +380,12 @@ Markierungen erscheinen auf der Karte nicht; sie ist ein Zitat.
 
 ## Bibelstelle suchen und einfügen
 
-`Alt+B` öffnet von überall im Vault die Suche. Ist im Editor bereits eine
-Bibelstelle markiert, ist sie vorbelegt.
+Der Befehl *Bibelstelle suchen / einfügen* öffnet von überall im Vault die
+Suche. Ist im Editor bereits eine Bibelstelle markiert, ist sie vorbelegt.
+
+> **Kein Kürzel voreingestellt.** Ein mitgeliefertes Kürzel kollidiert leicht
+> mit dem, was schon belegt ist. Unter *Einstellungen → Tastenkürzel* nach
+> „Bibelstelle suchen“ suchen und eines vergeben — `Alt+B` ist frei und passt.
 
 Das Modal zeigt die gelesene Stelle, den aufgelösten Dateipfad und eine
 Vorschau des echten Verstextes. Vier Aktionen:
@@ -370,7 +411,7 @@ wären sie Rauschen, die Quellenangabe steht ja darüber.
 
 | Kürzel | Wirkung |
 | --- | --- |
-| `Alt+B` | Bibelstelle suchen / einfügen |
+| *(selbst zu vergeben)* | Bibelstelle suchen / einfügen |
 | `⌘G` · `Strg+G` | im Modal: im Bibelleser öffnen |
 | `↵` | im Modal: als Link einfügen |
 | `⇧↵` | im Modal: als Zitat einfügen |
@@ -378,7 +419,8 @@ wären sie Rauschen, die Quellenangabe steht ja darüber.
 | `⌘↵` · `Strg+↵` | Notiz im Studienbereich speichern |
 | `Esc` | Bearbeitung verwerfen, Menü oder Modal schliessen |
 
-Alle Kürzel sind unter *Einstellungen → Tastenkürzel* änderbar.
+Alle Kürzel sind unter *Einstellungen → Tastenkürzel* änderbar. Die Kürzel
+innerhalb des Modals und des Studienbereichs sind fest.
 
 ---
 
@@ -387,7 +429,7 @@ Alle Kürzel sind unter *Einstellungen → Tastenkürzel* änderbar.
 | Befehl | Wirkung |
 | --- | --- |
 | `Bibel öffnen` | öffnet die Bibel-Ansicht |
-| `Bibelstelle suchen / einfügen` | öffnet das Modal (`Alt+B`) |
+| `Bibelstelle suchen / einfügen` | öffnet das Modal |
 | `Markierte Bibelstelle in der Bibel öffnen` | nur aktiv, wenn die Auswahl eine Stelle ist |
 | `Markierungen im Bibelordner zählen` | Bericht nach Farben, weist `==Text==` ohne Emoji gesondert aus |
 
@@ -403,6 +445,13 @@ Alle Kürzel sind unter *Einstellungen → Tastenkürzel* änderbar.
 | Studiennotizen-Ordnerpfad | `Notes/Bibelstudium` |
 | Medien-Indexpfad | `Resources/Bibel/Medien/medien-index.md` |
 | Maximale Titellänge einer Versnotiz | 60 Zeichen |
+| Ordner von der Erwähnungssuche ausnehmen | *(leer)* |
+
+**Ordner ausnehmen** ist die Einstellung, die man in einem gewachsenen Vault
+zuerst braucht. Ein importiertes Archiv kann den Studienbereich vollständig
+überdecken: in einem echten Vault stammten 9192 von 9477 gefundenen
+Bibelstellen aus einem einzigen OneNote-Import. Ein Ordner je Zeile; verglichen
+wird ordnerweise, `_Archiv` nimmt also `_Archivierung` nicht mit.
 
 Unbrauchbare Werte fallen auf die Vorgabe zurück, statt die Ansicht später mit
 einem undefinierten Pfad scheitern zu lassen. Eine ältere Konfiguration verliert
@@ -446,12 +495,13 @@ npm run deploy    # bauen und in den Vault kopieren
 
 ```
 src/
-├── core/        reine Logik — kein Obsidian, hier liegen die Tests
+├── core/        reine Logik — kein Obsidian, hier liegen die meisten Tests
 ├── data/        die 66 Bücher
 ├── views/       Bibel-Ansicht, Studienbereich, Buchraster
 ├── modals/      Quick-Insert
 ├── indexers/    Vault-Index, Medien-Index
 ├── obsidian/    dünne Adapter für Vault-Zugriff
+├── editor/      CodeMirror-Erweiterung für die Live-Vorschau
 ├── render/      Scripture-Karten
 ├── settings/    Einstellungs-Tab
 └── ui/          Kontextmenü-Leiste
@@ -463,26 +513,41 @@ ist nicht mehr prüfbar. Faustregel: was etwas *entscheidet* (parsen, benennen,
 umformen, eine URL bauen), gehört nach `core/` und bekommt einen Test; was nur
 *bewegt* (Datei lesen, DOM anhängen), bleibt Adapter.
 
+**Aber die Adapter werden trotzdem geprüft.** Zur Regel gehört eine
+Kategorie, die anfangs übersehen wurde: *Zustandsentscheidungen*. „Ist dieses
+Ergebnis noch aktuell?“, „läuft schon ein Aufbau?“, „in welche Datei gehört
+diese Markierung?“ sind Entscheidungen, keine Bewegungen — und sie sassen alle
+in `views/` und `indexers/`. `src/__tests__/support/obsidian-stub.ts` dampft
+Obsidian auf ein paar Dutzend Zeilen ein; damit laufen `BibleReaderView`,
+`StudyPane`, `VaultVerseIndexer` und `highlightWriter` unverändert im Test.
+Die `*.concurrency.test.ts` prüfen genau das: dass ein spät zurückkommender
+Lesevorgang kein neueres Ergebnis überschreibt, dass zwei Klicks kurz
+hintereinander keine Markierung verlieren, dass zwei überlappende
+Zeichenvorgänge nichts verdoppeln.
+
 Zwei Tests wachen darüber:
 
 - `architecture.test.ts` schlägt fehl, sobald in `src/core/` oder `src/data/`
   ein `from "obsidian"` auftaucht. Reine Typimporte bleiben erlaubt — sie
   werden wegkompiliert.
 - `bundle.test.ts` prüft das **gebaute** Artefakt: lädt als CommonJS, erbt von
-  `Plugin`, bündelt Obsidian nicht ein, und hält fest, welche Obsidian-Namen
-  überhaupt benutzt werden — statisch aus dem Bundle *und* zur Laufzeit, weil
-  keine der beiden Quellen allein genügt.
+  `Plugin`, bündelt Obsidian nicht ein, ist nicht älter als `src/`, und hält
+  fest, welche Obsidian-Namen überhaupt benutzt werden — statisch aus dem
+  Bundle *und* zur Laufzeit, weil keine der beiden Quellen allein genügt.
+  Deshalb baut `npm test` vorher; `npm run test:only` lässt nur die Tests
+  laufen.
 
 ### Tests gegen den echten Vault
 
-Drei Dateien prüfen nicht gegen erfundene Beispiele, sondern gegen die
+Vier Dateien prüfen nicht gegen erfundene Beispiele, sondern gegen die
 Wirklichkeit. Ohne Vault überspringen sie sich; ein anderer Ort geht über
 `VAULT_PATH=/pfad npm test`.
 
 | Datei | Prüft |
 | --- | --- |
-| `vaultIntegrity.test.ts` | alle **1189 Kapitel** lösen auf und liefern Verse; Markieren und Entfernen stellt jeden der 33 Verse von 1. Mose 49 zeichengenau wieder her |
-| `mentionScanner.vault.test.ts` | findet **71 Bibelstellen in 47 Notizen**, alle gültig, alle mit brauchbarem Auszug |
+| `vaultIntegrity.test.ts` | alle **1189 Kapitel** lösen auf und liefern Verse |
+| `highlightVault.test.ts` | **93 180 Markieroperationen an 31 078 Versen** — jeder Vers der ganzen Bibel wird markiert, wieder befreit und muss zeichengenau zurückkommen. Läuft in unter einer Sekunde; es gibt keinen Grund, sich mit einer Stichprobe zu begnügen |
+| `mentionScanner.vault.test.ts` | über **alle** Notizen des Vaults, nicht nur `Notes/`: jede Fundstelle löst auf ein gültiges Buch auf, zeigt auf ihren Text und liefert einen Auszug, in dem sie auch vorkommt |
 | `writeRoundtrip.test.ts` | schreibt wirklich auf die Platte (auf einer **Kopie**) und liest zurück: das Emoji bleibt ein einzelnes Zeichen, `Ịssachar` und `Sẹbulon` bleiben heil |
 
 ---

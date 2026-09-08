@@ -140,8 +140,23 @@ export function findMentions(text: string, optionen: FindMentionsOptions = {}): 
   }
 
   // 2) Fliesstext. Was schon in einem Wiki-Link steckt, zählt nicht doppelt.
+  /*
+   * Innen nur Leerzeichen und Tabulatoren, kein `\s`.
+   *
+   * Mit `\s*` lief der Ausdruck über Zeilen- und Absatzgrenzen. Eine
+   * Aufzählung
+   *
+   *     - Jes 40:8
+   *
+   *     - 12 Punkte
+   *
+   * wurde dadurch als *ein* Treffer "Jes 40:8\n\n- 12" gelesen: der Bindestrich
+   * des zweiten Listenpunktes galt als Bereichsstrich. Ergebnis war Jesaja
+   * 40:8-12 — vier Verse, die niemand erwähnt hat, mit Abzeichen und Karte.
+   * Eine Bibelstelle steht immer in einer Zeile.
+   */
   const plainMuster = new RegExp(
-    `(?<![\\w\\]])(${getBuchMuster()})\\s*(\\d{1,3})\\s*([:,])\\s*(\\d{1,3})(?:\\s*[-–—]\\s*(\\d{1,3}))?`,
+    `(?<![\\w\\]])(${getBuchMuster()})[ \\t]*(\\d{1,3})[ \\t]*([:,])[ \\t]*(\\d{1,3})(?:[ \\t]*[-–—][ \\t]*(\\d{1,3}))?`,
     "gi",
   );
   while ((m = plainMuster.exec(text)) !== null) {

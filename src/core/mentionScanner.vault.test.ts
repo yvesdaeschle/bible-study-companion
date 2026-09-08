@@ -17,6 +17,12 @@ import { BIBLE_BOOKS } from "../data/bibleBooks";
 const VAULT = process.env.VAULT_PATH ?? "/Users/yves/Documents/notes";
 const vorhanden = existsSync(join(VAULT, "Notes"));
 
+/**
+ * Alle Notizen des Vaults — nicht nur Notes/.
+ *
+ * Vorher lief dieser Test über 48 Dateien, der Indexer im Betrieb über 2634.
+ * Was den Studienbereich tatsächlich füllt, hatte damit nie ein Test gesehen.
+ */
 function alleNotizen(): { pfad: string; inhalt: string }[] {
   const ergebnis: { pfad: string; inhalt: string }[] = [];
   const gehe = (verzeichnis: string) => {
@@ -32,7 +38,7 @@ function alleNotizen(): { pfad: string; inhalt: string }[] {
       }
     }
   };
-  gehe(join(VAULT, "Notes"));
+  gehe(VAULT);
   return ergebnis;
 }
 

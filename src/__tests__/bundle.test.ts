@@ -233,6 +233,8 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
   it("ist nicht älter als die Quellen", () => {
     // Alle anderen Prüfungen hier gelten dem gebauten Artefakt. Ist es
     // veraltet, prüfen sie den Stand von gestern und melden trotzdem grün.
+    // `npm test` baut deshalb vorher; wer `vitest run` direkt aufruft, sieht
+    // hier, dass er ein altes main.js prüft.
     const gebautAm = statSync("main.js").mtimeMs;
     const juengsteQuelle = neuestesAenderungsdatum("src");
     expect(

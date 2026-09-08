@@ -249,3 +249,46 @@ describe("Mehrdeutige Kurzformen", () => {
     expect(treffer[0].form).toBe("wikilink");
   });
 });
+
+describe("Ein Treffer bleibt in seiner Zeile", () => {
+  it("verschmilzt zwei Listenpunkte nicht zu einem Bereich", () => {
+    const notiz = "- Jes 40:8\n\n- 12 Punkte\n";
+    const [treffer] = findMentions(notiz);
+    expect(treffer.matchText).toBe("Jes 40:8");
+    expect(treffer.startVerse).toBe(8);
+    expect(treffer.endVerse).toBe(8);
+    expect(mentionKeys(treffer)).toEqual(["Jesaja 40:8"]);
+  });
+
+  it("nimmt den Aufzählungsstrich der nächsten Zeile nicht mit", () => {
+    const notiz = "\t- Jes 40:8\n\n- 2Ti 3:16, 17\n";
+    const treffer = findMentions(notiz);
+    expect(treffer.map((m) => m.matchText)).toEqual(["Jes 40:8", "2Ti 3:16"]);
+  });
+
+  it("liest im Fliesstext keinen Bereich mit Komma", () => {
+    // Bewusst so: "Jes 40:8, 12 Punkte" wäre sonst wieder Jesaja 40:8-12.
+    // Der Anfangsvers wird gefunden, der Folgevers nicht — das ist der Preis
+    // dafür, dass eine Aufzählung keine Verse erfindet. In Wiki-Links und im
+    // Eingabefeld gilt die Kommaform weiterhin.
+    const [treffer] = findMentions("Siehe 2Ti 3:16, 17 dazu.");
+    expect(treffer.startVerse).toBe(16);
+    expect(treffer.endVerse).toBe(16);
+  });
+
+  it("findet einen Bereich weiterhin, wenn er in einer Zeile steht", () => {
+    const [treffer] = findMentions("Siehe Jes 40:8-11 dazu.");
+    expect(treffer.startVerse).toBe(8);
+    expect(treffer.endVerse).toBe(11);
+  });
+
+  it("lässt sich von einem Zeilenumbruch zwischen Buch und Kapitel nicht täuschen", () => {
+    expect(findMentions("Jesaja\n40:8")).toEqual([]);
+  });
+
+  it("hält den Treffer so kurz, dass der Auszug ihn zeigen kann", () => {
+    const notiz = "Absatz eins mit Jes 40:8\n\nAbsatz zwei.";
+    const [treffer] = findMentions(notiz);
+    expect(treffer.matchText).not.toContain("\n");
+  });
+});

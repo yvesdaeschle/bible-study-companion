@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { load as yamlLoad } from "js-yaml";
 import {
   parseMediaIndex,
   addMediaEntry,
@@ -7,6 +8,7 @@ import {
   fallbackTitle,
   emptyMediaIndex,
   zitiere,
+  frontmatterOf,
 } from "./mediaIndex";
 
 const INDEX = `---
@@ -333,5 +335,96 @@ Eine Erklärung, die stehen bleiben muss.
       expect(parseMediaIndex(aktuell).size, `Schritt ${i}`).toBeGreaterThan(0);
     }
     expect(parseMediaIndex(aktuell).size).toBe(12);
+  });
+});
+
+/**
+ * Unabhängiges Orakel.
+ *
+ * Alle Prüfungen darüber lesen das Ergebnis mit `parseMediaIndex` zurück —
+ * also mit demselben Modul, das es geschrieben hat. Teilen Schreiber und
+ * Leser eine Fehlvorstellung von YAML, bleiben sie grün und die Datei ist
+ * trotzdem kaputt. Genau das ist passiert: `media_attachments: {}` und eine
+ * von Hand abweichend eingerückte Liste erzeugten ungültiges YAML, und die
+ * gesamte Frontmatter der Indexdatei wurde damit unlesbar.
+ *
+ * Deshalb hier ein zweiter Leser, der nichts von diesem Modul weiss.
+ */
+function alsYaml(markdown: string): unknown {
+  const yaml = frontmatterOf(markdown);
+  expect(yaml, "keine Frontmatter entstanden").not.toBeNull();
+  return yamlLoad(yaml as string);
+}
+
+describe("Das Ergebnis ist echtes YAML", () => {
+  const faelle: [string, string][] = [
+    ["leere Datei", ""],
+    ["Datei ohne Frontmatter", "# Titel\n\nFliesstext"],
+    ["Frontmatter ohne media_attachments", "---\ntags:\n  - bibel\n---\n\nText"],
+    ["leerer Block", "---\nmedia_attachments:\n---\n"],
+    [
+      "vorhandener Schlüssel",
+      '---\nmedia_attachments:\n  "1Mo 49:14":\n    - file: "a.png"\n---\n',
+    ],
+    [
+      "anderer Schlüssel daneben",
+      '---\nmedia_attachments:\n  "Mt 24:14":\n    - file: "a.png"\ntags:\n  - x\n---\n',
+    ],
+    [
+      "leere Fluss-Abbildung",
+      "---\nmedia_attachments: {}\ntags:\n  - bibel\n---\n\nText",
+    ],
+    [
+      "von Hand mit sechs Leerzeichen eingerückt",
+      '---\nmedia_attachments:\n  "1Mo 49:14":\n      - file: "a.png"\n---\n',
+    ],
+    [
+      "Kommentar im Block",
+      '---\nmedia_attachments:\n  # meine Notiz\n  "1Mo 49:14":\n    - file: "a.png"\n---\n',
+    ],
+    [
+      "Leerzeile im Block",
+      '---\nmedia_attachments:\n  "1Mo 49:14":\n    - file: "a.png"\n\n  "Mt 24:14":\n    - file: "b.png"\n---\n',
+    ],
+  ];
+
+  it.each(faelle)("bleibt gültiges YAML: %s", (_name, vorher) => {
+    const nachher = addMediaEntry(vorher, "1Mo 49:14", "neu.png", "Neu");
+    expect(() => alsYaml(nachher)).not.toThrow();
+  });
+
+  it.each(faelle)("und der Eintrag steht wirklich drin: %s", (_name, vorher) => {
+    const nachher = addMediaEntry(vorher, "1Mo 49:14", "neu.png", "Neu");
+    const gelesen = alsYaml(nachher) as Record<string, unknown>;
+    const block = gelesen.media_attachments as Record<string, unknown>;
+    expect(block["1Mo 49:14"]).toContainEqual({ file: "neu.png", title: "Neu" });
+  });
+
+  it("verliert keine anderen Frontmatter-Felder", () => {
+    const vorher = "---\nmedia_attachments: {}\ntags:\n  - bibel\nalias: Medien\n---\n\nText";
+    const gelesen = alsYaml(addMediaEntry(vorher, "1Mo 49:14", "neu.png")) as Record<string, unknown>;
+    expect(gelesen.tags).toEqual(["bibel"]);
+    expect(gelesen.alias).toBe("Medien");
+  });
+
+  it("bleibt auch nach zwanzig Einfügungen gültiges YAML", () => {
+    let datei = "---\nmedia_attachments:\n---\n";
+    for (let n = 0; n < 20; n++) {
+      datei = addMediaEntry(datei, `1Mo 49:${(n % 5) + 1}`, `bild-${n}.png`, `Bild ${n}`);
+    }
+    const block = (alsYaml(datei) as Record<string, unknown>).media_attachments as Record<
+      string,
+      unknown[]
+    >;
+    expect(Object.keys(block)).toHaveLength(5);
+    expect(Object.values(block).flat()).toHaveLength(20);
+  });
+
+  it("fasst eine nicht-leere Fluss-Abbildung gar nicht erst an", () => {
+    // Diese Form kann der zeilenweise Einfüger nicht sicher ergänzen. Lieber
+    // unverändert lassen, als die Frontmatter zu zerlegen; der Adapter meldet
+    // das dem Nutzer.
+    const vorher = '---\nmedia_attachments: { "1Mo 1:1": [] }\n---\n';
+    expect(addMediaEntry(vorher, "1Mo 49:14", "neu.png")).toBe(vorher);
   });
 });
