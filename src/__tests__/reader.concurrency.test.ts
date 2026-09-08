@@ -286,6 +286,56 @@ describe("BibleReaderView — ganzen Vers markieren", () => {
     expect(dateien[PFAD].inhalt).not.toContain("\u{1F535}");
   });
 
+  /*
+   * Zwischen der Frage und dem Schreiben liegt beliebig viel Zeit: die
+   * Synchronisation kann den Vers ändern, während die Rückfrage offensteht.
+   * Der Wortlaut reiste über `applyToVerse` mit — die *Zahl* in der Frage tat
+   * es nicht. Wer „der Vers trägt bereits eine Markierung" bestätigt hatte,
+   * verlor dann drei.
+   */
+  it("fragt noch einmal, wenn inzwischen mehr Markierungen dazugekommen sind", async () => {
+    dateien[PFAD].inhalt = kapitel("Ein ==\u{1F535} blaues== Stück im Vers.");
+    const app2 = schreibenderApp();
+    const view = await ansicht(app2);
+
+    await (view as any).markiereGanzenVers(1, "rot");
+    expect(offeneModals(), "einmal gefragt").toHaveLength(1);
+
+    // Die Synchronisation legt zwei weitere Markierungen dazu, und die Ansicht
+    // zieht nach — genau das tut der modify-Zuhörer.
+    dateien[PFAD].inhalt = kapitel(
+      "Ein ==\u{1F535} blaues== und ==\u{1F7E2} grünes== und ==\u{1F7E1} gelbes== Stück.",
+    );
+    await (view as any).zeichneKapitel({ behaltePosition: true });
+
+    const knopf = letzterKnopf();
+    expect(knopf.text).toBe("Ersetzen");
+    knopf.klick?.();
+    await new Promise((r) => setTimeout(r, 20));
+
+    expect(dateien[PFAD].inhalt, "nicht geschrieben, sondern neu gefragt").toContain(
+      "==\u{1F7E2} grünes==",
+    );
+    expect(offeneModals(), "die neue Rückfrage steht offen").toHaveLength(1);
+  });
+
+  it("schreibt weiterhin, wenn inzwischen weniger geworden sind", async () => {
+    dateien[PFAD].inhalt = kapitel(
+      "Ein ==\u{1F535} blaues== und ==\u{1F7E2} grünes== Stück im Vers.",
+    );
+    const app2 = schreibenderApp();
+    const view = await ansicht(app2);
+
+    await (view as any).markiereGanzenVers(1, "rot");
+    dateien[PFAD].inhalt = kapitel("Ein ==\u{1F535} blaues== Stück im Vers.");
+    await (view as any).zeichneKapitel({ behaltePosition: true });
+
+    letzterKnopf().klick?.();
+    await new Promise((r) => setTimeout(r, 20));
+
+    expect(dateien[PFAD].inhalt, "die Zustimmung deckt weniger mit ab").toContain("\u{1F534}");
+  });
+
   it("lässt beim Abbrechen alles stehen", async () => {
     dateien[PFAD].inhalt = kapitel("Ein ==\u{1F535} blaues== Stück im Vers.");
     const app2 = schreibenderApp();

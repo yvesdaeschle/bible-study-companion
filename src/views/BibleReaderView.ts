@@ -617,15 +617,37 @@ export class BibleReaderView extends ItemView {
    * die immer kommt, wird weggeklickt und schützt dann nichts mehr.
    */
   private async markiereGanzenVers(verseNumber: number, farbe: HighlightColor): Promise<void> {
-    const schreiben = () =>
+    const zaehle = () => {
+      const roh = this.rohtextVon(verseNumber);
+      return roh === null ? 0 : countHighlights(roh);
+    };
+
+    /*
+     * Nach dem Bestätigen noch einmal nachzählen.
+     *
+     * Zwischen der Frage und dem Schreiben liegt beliebig viel Zeit: die
+     * Synchronisation kann den Vers ändern, während die Rückfrage offensteht.
+     * Wer „eine Markierung wird ersetzt" bestätigt hatte, verlor dann drei.
+     * Der Wortlaut reist über `applyToVerse` mit — die Zahl in der Frage tat
+     * es nicht.
+     *
+     * Sind es danach mehr, wird noch einmal gefragt; sind es weniger oder
+     * gleich viele, ist die Zustimmung gedeckt.
+     */
+    const schreiben = (bestaetigtFuer: number) => {
+      const jetzt = zaehle();
+      if (jetzt > bestaetigtFuer) {
+        void this.markiereGanzenVers(verseNumber, farbe);
+        return;
+      }
       void this.schreibeAenderung(verseNumber, (verstext) =>
         highlightWholeVerse(verstext, farbe),
       );
+    };
 
-    const roh = this.rohtextVon(verseNumber);
-    const bestehende = roh === null ? 0 : countHighlights(roh);
+    const bestehende = zaehle();
     if (bestehende === 0) {
-      schreiben();
+      schreiben(0);
       return;
     }
 
@@ -642,7 +664,7 @@ export class BibleReaderView extends ItemView {
         bestaetigen: "Ersetzen",
         gefaehrlich: true,
       },
-      schreiben,
+      () => schreiben(bestehende),
     ).open();
   }
 
