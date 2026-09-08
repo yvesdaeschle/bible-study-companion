@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { findMentions, mentionCoversVerse, mentionKeys, verseKey } from "./mentionScanner";
+import {
+  findMentions,
+  linkZiel,
+  mentionCoversVerse,
+  mentionKeys,
+  verseKey,
+} from "./mentionScanner";
 import { BIBLE_BOOKS } from "../data/bibleBooks";
 
 const buch = (nr: number) => BIBLE_BOOKS[nr - 1];
@@ -331,7 +337,16 @@ describe("findMentions — Aufwand", () => {
       return Date.now() - begonnen;
     };
     messe(500); // einmal warmlaufen, damit der Ausdruck übersetzt ist
-    const klein = Math.max(1, messe(1000));
+    /*
+     * Die Untergrenze ist nicht Kosmetik.
+     *
+     * Mit `Math.max(1, …)` wurde aus einem Messwert von 1 ms eine Schranke von
+     * 12 ms — und die reisst jede Verzögerung im Scheduler. Isoliert lief der
+     * Test durch, unter Last (ein Build daneben, ein CI-Läufer) wurde er rot,
+     * ohne dass am Ausdruck etwas falsch war. Ein Test, der aus fremden
+     * Gründen anschlägt, wird abgeschaltet und schützt danach gar nichts.
+     */
+    const klein = Math.max(20, messe(1000));
     const gross = messe(4000);
 
     // Viermal so viel Text darf nicht mehr als das Zwölffache kosten;
@@ -363,5 +378,37 @@ describe("findMentions — Zeilennummern", () => {
   it("gibt jeder Fundstelle ihre eigene Zeile", () => {
     const text = "[[1. Mose 49#14]]\nText\nSiehe Mt 24:14 dazu.\n\n[[Psalm 23#1]]";
     expect(findMentions(text).map((f) => f.line)).toEqual([1, 3, 5]);
+  });
+});
+
+/*
+ * Nach dem Rendern ist von `[[1. Mose 1#1-3]]` nur ein `<a>` übrig.
+ *
+ * Der Studienbereich erkennt es an seinem Ziel wieder — genau dem, was
+ * Obsidian in `data-href` schreibt.
+ */
+describe("linkZiel", () => {
+  it("liest das Ziel eines Wiki-Links", () => {
+    expect(linkZiel("[[1. Mose 1#1-3]]")).toBe("1. Mose 1#1-3");
+  });
+
+  it("lässt einen Anzeigetext weg", () => {
+    expect(linkZiel("[[Richter 5#15|15]]")).toBe("Richter 5#15");
+  });
+
+  it("nimmt auch eine Einbettung", () => {
+    expect(linkZiel("![[1. Mose 1#1-3]]")).toBe("1. Mose 1#1-3");
+  });
+
+  it("gibt bei einer Fliesstext-Stelle null zurück", () => {
+    expect(linkZiel("1Mo 49:14")).toBeNull();
+    expect(linkZiel("Gen 1:10")).toBeNull();
+  });
+
+  it("passt zu dem, was findMentions als Wortlaut liefert", () => {
+    const [wiki] = findMentions("Siehe [[1. Mose 49#14|1Mo 49:14]] dazu.");
+    expect(linkZiel(wiki.matchText)).toBe("1. Mose 49#14");
+    const [fliess] = findMentions("Siehe 1Mo 49:14 dazu.");
+    expect(linkZiel(fliess.matchText)).toBeNull();
   });
 });

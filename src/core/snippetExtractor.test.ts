@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { extractSnippet, frontmatterLength, noteBodyPreview } from "./snippetExtractor";
+import {
+  extractSnippet,
+  frontmatterLength,
+  markiereFundstelle,
+  noteBodyPreview,
+} from "./snippetExtractor";
 
 describe("frontmatterLength", () => {
   it("misst ein vorhandenes Frontmatter", () => {
@@ -177,5 +182,97 @@ describe("extractSnippet — Windows-Zeilenenden", () => {
     const auszug = extractSnippet(gemischt, gemischt.indexOf("1Mo 49:14"), "1Mo 49:14".length);
 
     expect(auszug.text).toBe("Hier 1Mo 49:14 drin.");
+  });
+});
+
+/*
+ * Die Hervorhebung wandert in den Quelltext, weil der Auszug gerendert wird.
+ *
+ * Vorher wurde der Auszug als Rohtext in fünf Spans zerlegt, und deshalb stand
+ * `![[1. Mose 1#1-3]]` wörtlich in der Karte. Jetzt geht er durch den
+ * Markdown-Renderer — die Zeichenpositionen überleben das nicht, also muss die
+ * Markierung vorher hinein.
+ */
+describe("markiereFundstelle", () => {
+  it("umschliesst genau den Bereich", () => {
+    expect(markiereFundstelle("Siehe 1Mo 49:14 dazu.", 6, 15)).toBe(
+      'Siehe <span class="bsc-mention">1Mo 49:14</span> dazu.',
+    );
+  });
+
+  it("lässt den übrigen Text zeichengenau stehen", () => {
+    const text = "Ein **fetter** Absatz mit 1Mo 49:14 und einem Rest.";
+    const markiert = markiereFundstelle(text, 26, 35);
+    expect(markiert.replace(/<\/?span[^>]*>/g, "")).toBe(text);
+  });
+
+  it("rührt einen leeren Bereich nicht an", () => {
+    // Eine Fundstelle in der Frontmatter liefert 0/0 — dort gibt es nichts
+    // hervorzuheben, und ein leeres Span am Textanfang wäre nur Rauschen.
+    expect(markiereFundstelle("Irgendein Absatz.", 0, 0)).toBe("Irgendein Absatz.");
+  });
+
+  it("rührt Bereiche ausserhalb des Textes nicht an", () => {
+    expect(markiereFundstelle("kurz", 2, 99)).toBe("kurz");
+    expect(markiereFundstelle("kurz", -1, 2)).toBe("kurz");
+  });
+});
+
+/*
+ * Der Auszug wird je Fundstelle geholt — also darf er die Datei nicht je
+ * Fundstelle durchsuchen.
+ *
+ * Hier stand einmal `lastIndexOf("\r\n\r\n", offset)` neben
+ * `lastIndexOf("\n\n", offset)`, damit auch Dateien mit CRLF ihre Absätze
+ * bekommen. In einer gewöhnlichen LF-Datei kommt `\r\n\r\n` aber nirgends vor,
+ * und beide Suchen liefen dann über die ganze Datei — einmal rückwärts, einmal
+ * vorwärts, je Fundstelle. Gemessen an einer erfundenen, aber nicht unmöglichen
+ * Datei: 0,5 MB 504 ms · 1 MB 1975 ms · 2 MB 8163 ms · 4 MB 32 091 ms. Eine
+ * Verdopplung kostete das Vierfache.
+ *
+ * `findMentions` hatte dasselbe Quadrat eine Schicht tiefer schon abgelegt —
+ * hier stand es unangetastet weiter, und `indiziereIn` gibt innerhalb einer
+ * Datei nicht nach: die Oberfläche stand still, beim Start und nach jedem
+ * Speichern derselben Datei erneut.
+ */
+describe("extractSnippet — Aufwand", () => {
+  const absatz =
+    "Der Bruder erklärte, dass Jehova die Seinen nicht verlässt, und verwies " +
+    "dabei auf Jes 40:8 sowie auf weitere Stellen im Text.\n\n";
+
+  function miss(mb: number): { dauer: number; stellen: number } {
+    const text = absatz.repeat(Math.round((mb * 1_000_000) / absatz.length));
+    const stellen: number[] = [];
+    for (let i = 0; i < text.length; i += absatz.length) stellen.push(i + 90);
+
+    const begonnen = performance.now();
+    for (const s of stellen) extractSnippet(text, s, 9);
+    return { dauer: performance.now() - begonnen, stellen: stellen.length };
+  }
+
+  /*
+   * Eine absolute Schranke, kein Wachstumsverhältnis.
+   *
+   * Ein Verhältnis wäre hier stumpf: quadratisch kostet die doppelte Datei das
+   * Vierfache, und jede Schranke, die gegen Rauschen bestehen soll, liegt schon
+   * darüber. Genau daran ist der erste Anlauf dieses Tests gescheitert — er war
+   * grün, während der Fehler wieder drinstand.
+   *
+   * Die Zahlen liegen weit genug auseinander, dass eine feste Grenze trägt:
+   * mit dem Quadrat 1975 ms, ohne es 2 ms. Alles unter einer Viertelsekunde
+   * ist gesund, und die Grenze hat gegen die gesunde Fassung das Hundertfache
+   * an Luft — für eine langsame oder ausgelastete Maschine reicht das.
+   */
+  it("bleibt bei einer Datei von 1 MB weit unter einer Viertelsekunde", () => {
+    miss(0.25); // warmlaufen
+    const { dauer, stellen } = miss(1);
+    expect(dauer, `${stellen} Auszüge aus 1 MB in ${dauer.toFixed(0)} ms`).toBeLessThan(250);
+  }, 120000);
+
+  it("findet Absatzgrenzen auch in einer Datei mit CRLF", () => {
+    const text = "Erster Absatz.\r\n\r\nZweiter mit 1Mo 49:14 darin.\r\n\r\nDritter Absatz.";
+    const auszug = extractSnippet(text, text.indexOf("1Mo"), 9);
+    expect(auszug.text).toBe("Zweiter mit 1Mo 49:14 darin.");
+    expect(auszug.text.slice(auszug.matchStart, auszug.matchEnd)).toBe("1Mo 49:14");
   });
 });

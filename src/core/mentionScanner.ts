@@ -233,6 +233,19 @@ export function findMentions(text: string, optionen: FindMentionsOptions = {}): 
   return treffer.sort((a, b) => a.offset - b.offset);
 }
 
+/**
+ * Das Linkziel einer Erwähnung, wenn sie ein Wiki-Link ist — sonst `null`.
+ *
+ * Gebraucht vom Studienbereich: der Auszug wird als Markdown gerendert, und
+ * danach ist von `[[1. Mose 1#1-3]]` nur noch ein `<a>` übrig. Woran man es
+ * wiedererkennt, ist sein Ziel — dasselbe, das Obsidian in `data-href` schreibt.
+ * Ein Anzeigetext hinter dem senkrechten Strich gehört nicht dazu.
+ */
+export function linkZiel(matchText: string): string | null {
+  const treffer = /^!?\[\[([^\]|]+)(?:\|[^\]]*)?\]\]$/.exec(matchText.trim());
+  return treffer ? treffer[1].trim() : null;
+}
+
 /** Deckt eine Erwähnung den gesuchten Vers ab? */
 export function mentionCoversVerse(
   mention: Mention,
