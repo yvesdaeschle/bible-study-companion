@@ -4,6 +4,7 @@
   "description": "Obsidian-Plugin: JW-Library-inspirierter Bibelleser für die NWÜ",
   "private": true,
   "scripts": {
+    "postinstall": "echo '\\n✅ Dependencies installed!\\n📚 Available commands:\\n  npm run dev       - Start development server\\n  npm run build     - Build production bundle\\n  npm test          - Run full test suite with build\\n  npm run test:only - Run tests only (no build)\\n  npm run test:watch - Watch mode for development\\n  npm run deploy    - Build and deploy\\n'",
     "dev": "node esbuild.config.mjs",
     "build": "tsc --noEmit --skipLibCheck && node esbuild.config.mjs production",
     "test": "npm run build && vitest run",
@@ -29,6 +30,11 @@
     "js-yaml": "^5.4.1",
     "obsidian": "^1.7.2",
     "typescript": "^5.7.2",
-    "vitest": "^3.2.7"
+    "vitest": "^5.0.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "esbuild@0.21.5": true,
+    "fsevents@2.3.3": true
   }
 }
