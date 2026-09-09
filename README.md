@@ -122,13 +122,15 @@ npm install
 npm run deploy
 ```
 
-Das baut das Plugin und kopiert `manifest.json`, `main.js` und `styles.css`
-nach `/Users/yves/Documents/Notes/.obsidian/plugins/bible-study-companion/`.
-Ein anderes Ziel geht über die Umgebungsvariable:
+Das baut das Plugin und kopiert die Artefakte (`manifest.json`, `main.js`, `styles.css`)
+in das Plugin-Verzeichnis des Obsidian-Vaults. Standardziel ist konfigurierbar über:
 
 ```bash
 OBSIDIAN_PLUGIN_DIR=/pfad/zum/vault/.obsidian/plugins/bible-study-companion npm run deploy
 ```
+
+Ist die Umgebungsvariable nicht gesetzt, wird ein persönlicher Standard-Pfad verwendet
+(siehe `scripts/deploy.mjs` für Details).
 
 Danach in Obsidian unter *Einstellungen → Community-Plugins* aktivieren. Nach
 jedem erneuten Deploy muss das Plugin **aus- und wieder eingeschaltet** werden —
@@ -250,8 +252,6 @@ verse: "[[1. Mose 49#14|1Mo 49:14]]"
 highlight: "ein Esel mit starken Knochen"
 ---
 
-> [!quote] 1. Mose 49:14 (NWÜ)
-> Ịssachar ist ein Esel mit starken Knochen, der sich zwischen den beiden Satteltaschen hinlegt.
 
 ```
 
@@ -551,18 +551,22 @@ jeden seiner Aliase gefunden wird und die Kapitel sich auf **1189** summieren.
 ## Entwicklung
 
 ```bash
-npm test          # gesamte Suite
-npm run test:watch
-npm run build     # Typprüfung und Bundle
+npm install       # Abhängigkeiten und Hilfstext
 npm run dev       # Bundle im Beobachtungsmodus
-npm run deploy    # bauen und in den Vault kopieren
+npm run build     # Typprüfung und optimiertes Bundle
+npm test          # Gesamte Test-Suite (build + tests)
+npm run test:only # Nur Tests (schneller beim Entwickeln)
+npm run test:watch # Tests im Watch-Modus
+npm run deploy    # Bauen und in Obsidian-Vault deployen
 ```
+
+Beim ersten `npm install` wird eine Übersicht der Befehle angezeigt.
 
 ### Aufbau
 
 ```
 src/
-├── core/        reine Logik — kein Obsidian, hier liegen die meisten Tests
+├── core/        reine Logik — kein Obsidian, hochgradig testbar
 ├── data/        die 66 Bücher
 ├── views/       Bibel-Ansicht, Studienbereich, Medienbereich
 ├── modals/      Quick-Insert, Buchraster, Medienauswahl, Rückfrage
