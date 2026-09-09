@@ -123,9 +123,9 @@ describe("noteTemplate", () => {
     expect(vorlage).toContain('verse: "[[1. Mose 49#14|1Mo 49:14]]"');
   });
 
-  it("führt den Verstext als Zitat mit Quellenangabe", () => {
-    expect(vorlage).toContain("> [!quote] 1. Mose 49:14 (NWÜ)");
-    expect(vorlage).toContain(`> ${VERS}`);
+  it("beginnt leer nach dem Frontmatter", () => {
+    expect(vorlage).not.toContain("> [!quote]");
+    expect(vorlage).not.toContain(`> ${VERS}`);
   });
 
   it("lässt highlight weg, wenn die Notiz nicht aus einer Markierung entstand", () => {
@@ -141,8 +141,8 @@ describe("noteTemplate", () => {
     expect(noteTemplate(V14, VERS, "NWÜ", 'sagte „so" und')).toContain('\\"');
   });
 
-  it("endet mit Platz zum Schreiben", () => {
-    expect(vorlage.endsWith("\n\n")).toBe(true);
+  it("endet zum Schreiben bereit", () => {
+    expect(vorlage.endsWith("\n")).toBe(true);
   });
 });
 

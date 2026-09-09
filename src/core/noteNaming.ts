@@ -99,8 +99,8 @@ export function uniqueNoteFileName(
  */
 export function noteTemplate(
   ref: ScriptureRef,
-  verstext: string,
-  uebersetzung: string,
+  _verstext: string,
+  _uebersetzung: string,
   highlight?: string,
 ): string {
   // Über `chapterAnchor`, damit der Verweis auch bei einem Einkapitel-Buch
@@ -113,10 +113,6 @@ export function noteTemplate(
   const zeilen = ["---", `verse: ${zitiere(anker)}`];
   if (highlight) zeilen.push(`highlight: ${zitiere(highlight)}`);
   zeilen.push("---", "");
-
-  zeilen.push(`> [!quote] ${formatRef(ref)} (${uebersetzung})`);
-  for (const zeile of verstext.split("\n")) zeilen.push(`> ${zeile}`);
-  zeilen.push("", "");
 
   return zeilen.join("\n");
 }

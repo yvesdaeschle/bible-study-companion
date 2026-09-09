@@ -13,6 +13,7 @@ offen; aktiv ist eine.
 
 - [Was das Plugin tut](#was-das-plugin-tut)
 - [Voraussetzungen an den Vault](#voraussetzungen-an-den-vault)
+- [Bible Format Documentation](#bible-format-documentation)
 - [Installation](#installation)
 - [Die Bibel-Ansicht](#die-bibel-ansicht)
 - [Markieren](#markieren)
@@ -105,6 +106,12 @@ fallen dadurch von selbst weg.
 - **macOS legt Umlaute zerlegt ab.** `Könige` steht auf der Platte als `Ko` plus
   kombinierendes Trema. Jeder Pfad wird deshalb in beiden Schreibweisen
   gesucht.
+
+---
+
+## Bible Format Documentation
+
+For a comprehensive explanation of the Bible markdown format, directory structure, and file conventions used in this plugin, see [docs/BIBLE_FORMAT.md](docs/BIBLE_FORMAT.md).
 
 ---
 

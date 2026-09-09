@@ -1,6 +1,11 @@
 import esbuild from "esbuild";
 import process from "process";
 import builtins from "builtin-modules";
+import { copyFileSync, mkdirSync } from "fs";
+import { dirname, resolve } from "path";
+import { fileURLToPath } from "url";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const banner = `/*
  * Bible Study Companion — generierte Datei, nicht bearbeiten.
@@ -35,13 +40,23 @@ const context = await esbuild.context({
   logLevel: "info",
   sourcemap: production ? false : "inline",
   treeShaking: true,
-  outfile: "main.js",
+  outfile: "dist/main.js",
   minify: production,
 });
 
+// Kopiert Manifest und Styles in die dist/ für Deployment
+function copyStaticFiles() {
+  const distDir = resolve(__dirname, "dist");
+  mkdirSync(distDir, { recursive: true });
+  copyFileSync(resolve(__dirname, "manifest.json"), resolve(distDir, "manifest.json"));
+  copyFileSync(resolve(__dirname, "styles.css"), resolve(distDir, "styles.css"));
+}
+
 if (production) {
   await context.rebuild();
+  copyStaticFiles();
   await context.dispose();
 } else {
   await context.watch();
+  copyStaticFiles();
 }
