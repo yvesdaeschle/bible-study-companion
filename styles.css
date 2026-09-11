@@ -916,6 +916,10 @@
   width: 12px;
   height: 12px;
 }
+.bsc-card-act.bsc-card-danger:hover {
+  background: var(--background-modifier-error-hover, var(--background-modifier-hover));
+  color: var(--text-error, var(--bsc-hl-rot));
+}
 .bsc-card-chevron svg {
   width: 11px;
   height: 11px;

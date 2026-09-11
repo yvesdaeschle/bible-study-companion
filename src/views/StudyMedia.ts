@@ -10,6 +10,7 @@ import type { BibleStudySettings } from "../core/settings";
 import type { MediaIndexManager, MediaHit } from "../indexers/MediaIndexManager";
 import { mediaKind, fallbackTitle } from "../core/mediaIndex";
 import { MediaPickerModal } from "../modals/MediaPickerModal";
+import { ConfirmModal } from "../modals/ConfirmModal";
 import { stelleOrdnerSicher } from "../obsidian/vaultAccess";
 
 /** Der Vers, um den es gerade geht. */
@@ -44,7 +45,7 @@ export class StudyMedia {
 
   /** Zeichnet die Medien in einen fertigen Abschnitt. */
   zeichneIn(bereich: HTMLElement, alle: MediaHit[], ziel: Versstelle): void {
-    for (const medium of alle) this.zeichneMedium(bereich, medium);
+    for (const medium of alle) this.zeichneMedium(bereich, medium, ziel);
 
     const verknuepfen = bereich.createEl("button", { cls: "bsc-dashed" });
     setIcon(verknuepfen.createSpan(), "paperclip");
@@ -54,7 +55,7 @@ export class StudyMedia {
     this.macheAblegbar(bereich, ziel);
   }
 
-  private zeichneMedium(bereich: HTMLElement, medium: MediaHit): void {
+  private zeichneMedium(bereich: HTMLElement, medium: MediaHit, ziel: Versstelle): void {
     const titel = medium.title ?? fallbackTitle(medium.file);
     const istBild = medium.kind === "image" && medium.resolved !== null;
 
@@ -81,6 +82,31 @@ export class StudyMedia {
     const beschriftung = zeile.createDiv({ cls: "bsc-media-meta" });
     beschriftung.createDiv({ cls: "bsc-media-name", text: titel });
     beschriftung.createDiv({ cls: "bsc-media-path", text: medium.file });
+
+    const unlink = zeile.createEl("button", {
+      cls: "bsc-card-act bsc-card-danger",
+      attr: { "aria-label": "Verknüpfung aufheben", title: "Verknüpfung aufheben" },
+    });
+    setIcon(unlink, "unlink");
+    unlink.onclick = (e: MouseEvent) => {
+      e.stopPropagation();
+      const refText = `${ziel.book.shortName} ${ziel.chapter}:${ziel.verse}`;
+      new ConfirmModal(
+        this.app,
+        {
+          titel: "Verknüpfung aufheben",
+          text: `Möchtest du die Verknüpfung von „${titel}“ mit ${refText} wirklich aufheben?\n(Die Datei selbst bleibt im Vault erhalten.)`,
+          bestaetigen: "Verknüpfung aufheben",
+          gefaehrlich: true,
+        },
+        () => {
+          void (async () => {
+            await this.medien.entferne(ziel.book, ziel.chapter, ziel.verse, medium.file);
+            await this.beiAenderung();
+          })();
+        },
+      ).open();
+    };
 
     if (medium.resolved) {
       karte.addClass("is-clickable");

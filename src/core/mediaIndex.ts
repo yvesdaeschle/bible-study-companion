@@ -381,3 +381,106 @@ export function emptyMediaIndex(): string {
     "",
   ].join("\n");
 }
+
+/**
+ * Entfernt einen Eintrag aus dem Medien-Index und gibt die modifizierte Datei zurück.
+ *
+ * Sucht die Zeile(n) des Eintrags unter dem angegebenen Vers.
+ * Bleibt der Versschlüssel danach ohne Einträge, wird auch der Schlüssel entfernt.
+ * Ist die Datei nicht eingetragen, bleibt alles unverändert.
+ */
+export function removeMediaEntry(
+  markdown: string,
+  vorhanden: Map<string, MediaEntry[]>,
+  schluessel: string,
+  datei: string,
+  gleicherVers: SchluesselVergleich = ZEICHENGLEICH,
+): string {
+  if (!hasMediaEntry(vorhanden, schluessel, datei, gleicherVers)) return markdown;
+
+  const { yaml, rumpf, hatFrontmatter } = teile(markdown);
+  if (!hatFrontmatter) return markdown;
+
+  const zeilen = yaml.split(/\r?\n/);
+  const eol = yaml.includes("\r\n") ? "\r\n" : "\n";
+  const zusammen = (z: string[]) => `---${eol}${z.join(eol)}${eol}---${eol}${rumpf}`;
+
+  const blockStart = zeilen.findIndex((z) => /^media_attachments\s*:/.test(z));
+  if (blockStart < 0) return markdown;
+
+  // Ende des Blocks suchen
+  let blockEnde = zeilen.length;
+  for (let i = blockStart + 1; i < zeilen.length; i++) {
+    if (zeilen[i].trim() !== "" && !/^\s/.test(zeilen[i])) {
+      blockEnde = i;
+      break;
+    }
+  }
+
+  // Passenden Versschlüssel suchen
+  let schluesselZeile = -1;
+  for (let i = blockStart + 1; i < blockEnde; i++) {
+    const treffer = /^\s{1,4}(".*?"|'.*?'|\S.*?)\s*:\s*$/.exec(zeilen[i]);
+    if (treffer && gleicherVers(entkleide(treffer[1]), schluessel)) {
+      schluesselZeile = i;
+      break;
+    }
+  }
+  if (schluesselZeile < 0) return markdown;
+
+  // Bereich dieses Verses finden
+  let versEnde = blockEnde;
+  for (let i = schluesselZeile + 1; i < blockEnde; i++) {
+    if (/^\s{1,4}(".*?"|'.*?'|\S.*?)\s*:\s*$/.test(zeilen[i])) {
+      versEnde = i;
+      break;
+    }
+  }
+
+  // Die einzelnen Einträge parsen
+  interface EintragBereich {
+    start: number;
+    ende: number;
+    datei: string;
+  }
+  const eintraege: EintragBereich[] = [];
+  let aktuellerEintrag: { start: number; datei: string } | null = null;
+
+  for (let i = schluesselZeile + 1; i < versEnde; i++) {
+    const zeile = zeilen[i];
+    // Eintrag beginnt mit Strich
+    const strichTreffer = /^\s*-\s+(.*)$/.exec(zeile);
+    if (strichTreffer) {
+      if (aktuellerEintrag) {
+        eintraege.push({ start: aktuellerEintrag.start, ende: i, datei: aktuellerEintrag.datei });
+      }
+      const rest = strichTreffer[1].trim();
+      const fileMatch = /^file:\s*(".*?"|'.*?'|\S.*?)\s*$/.exec(rest);
+      const gefundeneDatei = fileMatch ? entkleide(fileMatch[1]) : entkleide(rest);
+      aktuellerEintrag = { start: i, datei: gefundeneDatei };
+    } else if (aktuellerEintrag) {
+      const filePropMatch = /^\s+file:\s*(".*?"|'.*?'|\S.*?)\s*$/.exec(zeile);
+      if (filePropMatch) {
+        aktuellerEintrag.datei = entkleide(filePropMatch[1]);
+      }
+    }
+  }
+  if (aktuellerEintrag) {
+    eintraege.push({ start: aktuellerEintrag.start, ende: versEnde, datei: aktuellerEintrag.datei });
+  }
+
+  const indexZuLoeschen = eintraege.findIndex((e) => e.datei === datei);
+  if (indexZuLoeschen < 0) return markdown;
+
+  const zuLoeschen = eintraege[indexZuLoeschen];
+
+  // Wenn dies der einzige Eintrag für diesen Vers war: die gesamte Vers-Sektion entfernen
+  if (eintraege.length <= 1) {
+    zeilen.splice(schluesselZeile, versEnde - schluesselZeile);
+  } else {
+    // Nur die Zeilen dieses Eintrags entfernen
+    zeilen.splice(zuLoeschen.start, zuLoeschen.ende - zuLoeschen.start);
+  }
+
+  return zusammen(zeilen);
+}

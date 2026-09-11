@@ -3,6 +3,7 @@ import { load as yamlLoad } from "js-yaml";
 import {
   readMediaAttachments,
   addMediaEntry,
+  removeMediaEntry,
   hasMediaEntry,
   mediaKind,
   fallbackTitle,
@@ -564,5 +565,74 @@ describe("Schlüssel, die denselben Vers meinen", () => {
 
   it("ohne Vergleichsfunktion bleibt es bei Zeichengleichheit", () => {
     expect(hasMediaEntry(lies(LANGFORM), "1Mo 49:14", "karte.png")).toBe(false);
+  });
+});
+
+describe("removeMediaEntry", () => {
+  it("entfernt einen einzelnen Eintrag und lässt andere Einträge desselben Verses stehen", () => {
+    const original = [
+      "---",
+      "media_attachments:",
+      '  "Mt 24:14":',
+      '    - file: "Resources/Files/predigtwerk.mp3"',
+      '      title: "Weltweiter Predigtbericht"',
+      '    - file: "Resources/Files/karte.pdf"',
+      "---",
+      "",
+    ].join("\n");
+
+    const ergebnis = removeMediaEntry(
+      original,
+      lies(original),
+      "Mt 24:14",
+      "Resources/Files/predigtwerk.mp3",
+    );
+
+    const gelesen = lies(ergebnis);
+    expect(gelesen.get("Mt 24:14")).toEqual([{ file: "Resources/Files/karte.pdf" }]);
+  });
+
+  it("entfernt den Versschlüssel komplett, wenn es der einzige Eintrag war", () => {
+    const original = [
+      "---",
+      "media_attachments:",
+      '  "1Mo 49:14":',
+      '    - file: "karte.png"',
+      '  "Mt 24:14":',
+      '    - file: "predigt.mp3"',
+      "---",
+      "",
+    ].join("\n");
+
+    const ergebnis = removeMediaEntry(
+      original,
+      lies(original),
+      "1Mo 49:14",
+      "karte.png",
+    );
+
+    const gelesen = lies(ergebnis);
+    expect(gelesen.has("1Mo 49:14")).toBe(false);
+    expect(gelesen.has("Mt 24:14")).toBe(true);
+  });
+
+  it("lässt die Datei unangetastet, wenn die Datei gar nicht im Index steht", () => {
+    const original = [
+      "---",
+      "media_attachments:",
+      '  "1Mo 49:14":',
+      '    - file: "karte.png"',
+      "---",
+      "",
+    ].join("\n");
+
+    const ergebnis = removeMediaEntry(
+      original,
+      lies(original),
+      "1Mo 49:14",
+      "nicht-da.png",
+    );
+
+    expect(ergebnis).toBe(original);
   });
 });

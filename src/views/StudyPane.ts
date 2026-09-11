@@ -17,6 +17,7 @@ import type { VaultVerseIndexer, MentionHit, VerseNoteHit } from "../indexers/Va
 import { createVerseNote, oeffneNotiz, oeffneBeiZeile } from "../obsidian/noteManager";
 import type { MediaIndexManager } from "../indexers/MediaIndexManager";
 import { StudyMedia } from "./StudyMedia";
+import { ConfirmModal } from "../modals/ConfirmModal";
 
 /**
  * „Persönliches Studium“ — der Bereich neben dem Bibeltext.
@@ -287,6 +288,30 @@ export class StudyPane extends Component {
       });
       setIcon(oeffnen, "external-link");
       oeffnen.onclick = () => void oeffneNotiz(this.app, notiz.file);
+
+      const loeschen = kopf.createEl("button", {
+        cls: "bsc-card-act bsc-card-danger",
+        attr: { "aria-label": "Notiz löschen", title: "Notiz in den Papierkorb verschieben" },
+      });
+      setIcon(loeschen, "trash-2");
+      loeschen.onclick = (e: MouseEvent) => {
+        e.stopPropagation();
+        new ConfirmModal(
+          this.app,
+          {
+            titel: "Notiz löschen",
+            text: `Möchtest du „${notiz.file.basename}“ wirklich in den Papierkorb verschieben?`,
+            bestaetigen: "In den Papierkorb",
+            gefaehrlich: true,
+          },
+          () => {
+            void (async () => {
+              await this.app.vault.trash(notiz.file, true);
+              new Notice(`„${notiz.file.basename}“ in den Papierkorb verschoben.`);
+            })();
+          },
+        ).open();
+      };
     }
 
     const inhaltEl = karte.createDiv({ cls: "bsc-card-content" });

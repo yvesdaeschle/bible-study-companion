@@ -11,6 +11,7 @@ import {
   readMediaAttachments,
   hasMediaEntry,
   addMediaEntry,
+  removeMediaEntry,
   emptyMediaIndex,
   frontmatterOf,
   hatAngefangeneFrontmatter,
@@ -309,6 +310,51 @@ export class MediaIndexManager {
     await this.reload();
     new Notice(`${datei.basename} mit ${schluessel} verknüpft.`);
     return true;
+  }
+
+  /**
+   * Löst die Verknüpfung einer Mediendatei mit einem Vers auf.
+   *
+   * Die Mediendatei selbst wird nicht gelöscht, sondern lediglich
+   * der Eintrag aus der Indexdatei entfernt.
+   */
+  async entferne(
+    book: BibleBook,
+    chapter: number,
+    verse: number,
+    dateiPfad: string,
+  ): Promise<boolean> {
+    const indexDatei = this.indexDatei();
+    if (!indexDatei) return false;
+
+    const schluessel = formatRef(
+      { book, chapter, startVerse: verse, endVerse: verse },
+      true,
+    );
+    let geaendert = false;
+
+    await this.app.vault.process(indexDatei, (vorher) => {
+      const bereitsDa = this.lies(vorher);
+      const nachher = removeMediaEntry(
+        vorher,
+        bereitsDa,
+        schluessel,
+        dateiPfad,
+        this.gleicherVers,
+      );
+
+      if (nachher === vorher) return vorher;
+
+      geaendert = true;
+      return nachher;
+    });
+
+    if (geaendert) {
+      await this.reload();
+      new Notice(`Verknüpfung von ${schluessel} entfernt.`);
+      return true;
+    }
+    return false;
   }
 
   /**
