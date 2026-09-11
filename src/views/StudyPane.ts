@@ -236,7 +236,15 @@ export class StudyPane extends Component {
 
     const kopf = karte.createDiv({ cls: "bsc-card-head" });
     setIcon(kopf.createSpan({ cls: "bsc-card-icon" }), "notebook-pen");
-    kopf.createSpan({ cls: "bsc-card-title", text: notiz.file.basename, attr: { title: notiz.file.path } });
+    const titel = kopf.createSpan({
+      cls: "bsc-card-title is-clickable",
+      text: notiz.file.basename,
+      attr: { title: `${notiz.file.path} (Klick zum Öffnen)` },
+    });
+    titel.onclick = (e: MouseEvent) => {
+      e.stopPropagation();
+      void oeffneNotiz(this.app, notiz.file);
+    };
 
     if (wirdBearbeitet) {
       const speichern = kopf.createEl("button", {

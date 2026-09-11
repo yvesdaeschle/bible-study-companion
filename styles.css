@@ -863,6 +863,13 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.bsc-card-title.is-clickable {
+  cursor: pointer;
+}
+.bsc-card-title.is-clickable:hover {
+  color: var(--interactive-accent);
+  text-decoration: underline;
+}
 .bsc-card-act {
   flex: 0 0 auto;
   display: grid;
