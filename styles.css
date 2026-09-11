@@ -916,6 +916,17 @@
   width: 12px;
   height: 12px;
 }
+.bsc-card-chevron svg {
+  width: 11px;
+  height: 11px;
+  transition: transform 0.16s ease;
+}
+.bsc-card.is-collapsed .bsc-card-content {
+  display: none;
+}
+.bsc-card.is-collapsed .bsc-card-chevron svg {
+  transform: rotate(-90deg);
+}
 
 .bsc-card-quote {
   margin: 0 0 6px;

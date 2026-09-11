@@ -261,6 +261,19 @@ export class StudyPane extends Component {
       setIcon(verwerfen, "x");
       verwerfen.onclick = () => void this.verwirfEntwurf();
     } else {
+      const toggle = kopf.createEl("button", {
+        cls: "bsc-card-act bsc-card-chevron",
+        attr: { "aria-label": "Notiz einklappen", title: "Notiz einklappen" },
+      });
+      setIcon(toggle, "chevron-down");
+      toggle.onclick = (e: MouseEvent) => {
+        e.stopPropagation();
+        karte.toggleClass("is-collapsed", !karte.hasClass("is-collapsed"));
+        const eingeklappt = karte.hasClass("is-collapsed");
+        toggle.setAttribute("aria-label", eingeklappt ? "Notiz ausklappen" : "Notiz einklappen");
+        toggle.setAttribute("title", eingeklappt ? "Notiz ausklappen" : "Notiz einklappen");
+      };
+
       const bearbeiten = kopf.createEl("button", {
         cls: "bsc-card-act",
         attr: { "aria-label": "Hier bearbeiten" },
@@ -276,12 +289,14 @@ export class StudyPane extends Component {
       oeffnen.onclick = () => void oeffneNotiz(this.app, notiz.file);
     }
 
+    const inhaltEl = karte.createDiv({ cls: "bsc-card-content" });
+
     if (notiz.highlight) {
-      karte.createEl("blockquote", { cls: "bsc-card-quote", text: notiz.highlight });
+      inhaltEl.createEl("blockquote", { cls: "bsc-card-quote", text: notiz.highlight });
     }
 
     if (wirdBearbeitet) {
-      const feld = karte.createEl("textarea", { cls: "bsc-card-edit" });
+      const feld = inhaltEl.createEl("textarea", { cls: "bsc-card-edit" });
       feld.value = this.entwurf;
       feld.addEventListener("input", () => {
         this.entwurf = feld.value;
@@ -299,7 +314,7 @@ export class StudyPane extends Component {
           void this.verwirfEntwurf();
         }
       });
-      const hinweis = karte.createDiv({ cls: "bsc-card-hint" });
+      const hinweis = inhaltEl.createDiv({ cls: "bsc-card-hint" });
       hinweis.createSpan({ text: "⌘↵ speichern" });
       hinweis.createSpan({ text: "Esc verwerfen" });
 
@@ -312,12 +327,12 @@ export class StudyPane extends Component {
     } else {
       const vorschau = noteBodyPreview(inhalt);
       if (!vorschau) {
-        karte.createDiv({ cls: "bsc-card-body is-empty", text: "Noch nichts geschrieben." });
+        inhaltEl.createDiv({ cls: "bsc-card-body is-empty", text: "Noch nichts geschrieben." });
         return;
       }
       // Gerendert statt als Rohtext gesetzt: sonst stehen **Sternchen**,
       // [[Klammern]] und Aufzählungsstriche wörtlich in der Karte.
-      const koerper = karte.createDiv({ cls: "bsc-card-body markdown-rendered" });
+      const koerper = inhaltEl.createDiv({ cls: "bsc-card-body markdown-rendered" });
       await MarkdownRenderer.render(this.app, vorschau, koerper, notiz.file.path, traeger);
     }
   }
