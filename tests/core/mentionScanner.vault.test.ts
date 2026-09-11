@@ -24,6 +24,7 @@ const vorhanden = existsSync(join(VAULT, "Notes"));
  * Was den Studienbereich tatsächlich füllt, hatte damit nie ein Test gesehen.
  */
 function alleNotizen(): { pfad: string; inhalt: string }[] {
+  if (!vorhanden) return [];
   const ergebnis: { pfad: string; inhalt: string }[] = [];
   const gehe = (verzeichnis: string) => {
     for (const eintrag of readdirSync(verzeichnis)) {
