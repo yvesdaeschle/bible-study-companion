@@ -1,5 +1,7 @@
 # Bible Study Companion
 
+[![CI](https://github.com/yvesdaeschle/bible-study-companion/actions/workflows/ci.yml/badge.svg)](https://github.com/yvesdaeschle/bible-study-companion/actions/workflows/ci.yml)
+
 Ein Obsidian-Plugin, das die Lesart der JW Library in den eigenen Vault holt:
 Bibeltext ohne Ablenkung, sechs Farben zum Markieren, und daneben alles, was
 im Vault zu diesem einen Vers gehört.
