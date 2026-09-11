@@ -1,6 +1,10 @@
 # Bible Study Companion
 
 [![CI](https://github.com/yvesdaeschle/bible-study-companion/actions/workflows/ci.yml/badge.svg)](https://github.com/yvesdaeschle/bible-study-companion/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/badge/version-0.9.3-blue.svg)](https://github.com/yvesdaeschle/bible-study-companion/releases)
+[![Tests](https://img.shields.io/badge/tests-784%20passed-brightgreen.svg)](https://github.com/yvesdaeschle/bible-study-companion/actions/workflows/ci.yml)
+[![Obsidian](https://img.shields.io/badge/Obsidian-%E2%89%A5%201.4.0-purple.svg)](https://obsidian.md)
+[![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 Ein Obsidian-Plugin, das die Lesart der JW Library in den eigenen Vault holt:
 Bibeltext ohne Ablenkung, sechs Farben zum Markieren, und daneben alles, was
