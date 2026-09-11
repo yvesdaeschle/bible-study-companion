@@ -4,8 +4,6 @@ Ein Obsidian-Plugin, das die Lesart der JW Library in den eigenen Vault holt:
 Bibeltext ohne Ablenkung, sechs Farben zum Markieren, und daneben alles, was
 im Vault zu diesem einen Vers gehört.
 
-![Bible Study Companion Showcase](docs/images/showcase-reader-study.jpg)
-
 Aktive Sprache ist **Deutsch (NWÜ)**. Die Architektur hält weitere Sprachen
 offen; aktiv ist eine.
 
@@ -425,10 +423,6 @@ fehlende Datei zeigt einen Hinweis statt eines leeren Kastens.
 Das Plugin wurde von Grund auf für die Bedienung auf Smartphones und Tablets
 unter **Obsidian Mobile** (iOS & Android) optimiert.
 
-<p align="center">
-  <img src="docs/images/showcase-mobile.jpg" alt="Obsidian Mobile Ansicht" width="380" style="border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.3);" />
-</p>
-
 - **Smarte Reiter-Navigation:** Bei schmalen Bildschirmen (< 650 px) schaltet
   die Ansicht automatisch auf eine intuitive Segmented-Control-Leiste um. Die
   Reiter nutzen native Lucide-Icons (📖 `book-open` für Bibel, 💎 `gem` für Studium)
@@ -497,10 +491,6 @@ Markierungen erscheinen auf der Karte nicht; sie ist ein Zitat.
 
 Der Befehl *Bibelstelle suchen / einfügen* öffnet von überall im Vault die
 Suche. Ist im Editor bereits eine Bibelstelle markiert, ist sie vorbelegt.
-
-<p align="center">
-  <img src="docs/images/showcase-quick-insert.jpg" alt="Bibelstelle suchen & einfügen Modal" width="600" style="border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.3);" />
-</p>
 
 > **Kein Kürzel voreingestellt.** Ein mitgeliefertes Kürzel kollidiert leicht
 > mit dem, was schon belegt ist. Unter *Einstellungen → Tastenkürzel* nach
