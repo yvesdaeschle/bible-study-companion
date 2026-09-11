@@ -351,7 +351,6 @@ export class MediaIndexManager {
 
     if (geaendert) {
       await this.reload();
-      new Notice(`Verknüpfung von ${schluessel} entfernt.`);
       return true;
     }
     return false;

@@ -96,7 +96,8 @@ export class StudyMedia {
         ziel,
         titel,
         async (aktion) => {
-          await this.medien.entferne(ziel.book, ziel.chapter, ziel.verse, medium.file);
+          const entfernt = await this.medien.entferne(ziel.book, ziel.chapter, ziel.verse, medium.file);
+          if (!entfernt) return;
           if (aktion === "delete" && medium.resolved instanceof TFile) {
             await this.app.vault.trash(medium.resolved, true);
             new Notice(`Verknüpfung aufgehoben und „${titel}“ in den Papierkorb verschoben.`);
