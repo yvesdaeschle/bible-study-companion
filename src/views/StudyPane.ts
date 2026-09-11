@@ -470,25 +470,33 @@ export class StudyPane extends Component {
 
       const kopf = karte.createDiv({ cls: "bsc-card-head" });
       setIcon(kopf.createSpan({ cls: "bsc-card-icon" }), "file-text");
-      // Bewusst nur der Dateiname, kein Ordnerpfad — das lenkt nur ab.
-      kopf.createSpan({
-        cls: "bsc-card-title",
+      const titel = kopf.createSpan({
+        cls: "bsc-card-title is-clickable",
         text: treffer.file.basename,
-        attr: { title: treffer.file.path },
+        attr: { title: `${treffer.file.path} (Zeile ${treffer.mention.line} anspringen)` },
+      });
+      titel.onclick = (e: MouseEvent) => {
+        e.stopPropagation();
+        void oeffneBeiZeile(this.app, treffer.file, treffer.mention.line);
+      };
+
+      kopf.createSpan({
+        cls: "bsc-verse-badge",
+        text: `Z. ${treffer.mention.line}`,
+        attr: { title: `Zeile ${treffer.mention.line}` },
       });
 
+      const tab = kopf.createEl("button", {
+        cls: "bsc-card-act",
+        attr: { "aria-label": "In neuem Tab öffnen", title: "In neuem Tab öffnen" },
+      });
+      setIcon(tab, "external-link");
+      tab.onclick = (e: MouseEvent) => {
+        e.stopPropagation();
+        void oeffneNotiz(this.app, treffer.file);
+      };
+
       await this.zeichneAuszug(karte, traeger, treffer);
-
-      const fuss = karte.createDiv({ cls: "bsc-card-foot" });
-      const springen = fuss.createEl("button", { cls: "bsc-chip" });
-      setIcon(springen.createSpan(), "pin");
-      springen.createSpan({ text: `Zeile ${treffer.mention.line} anspringen` });
-      springen.onclick = () => void oeffneBeiZeile(this.app, treffer.file, treffer.mention.line);
-
-      const tab = fuss.createEl("button", { cls: "bsc-chip" });
-      setIcon(tab.createSpan(), "external-link");
-      tab.createSpan({ text: "In neuem Tab öffnen" });
-      tab.onclick = () => void oeffneNotiz(this.app, treffer.file);
     }
   }
 
