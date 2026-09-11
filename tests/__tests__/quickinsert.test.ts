@@ -112,4 +112,45 @@ describe("QuickInsertModal — sofort bestätigt, bevor die Datei gelesen ist", 
       "![[1. Mose 49#14-15]]",
     ]);
   });
+
+  it("fällt bei Enter ohne offenen Editor auf 'open' zurück", async () => {
+    let geoeffnet: any = null;
+    const app = {
+      workspace: {
+        getActiveViewOfType: () => null,
+        setActiveLeaf: () => {},
+      },
+      vault: {
+        getAbstractFileByPath: () => null,
+        cachedRead: () => Promise.resolve(""),
+      },
+    } as any;
+
+    const modal = new QuickInsertModal(
+      app,
+      () => mergeSettings(undefined),
+      (ref) => { geoeffnet = ref; },
+      "1Mo 49:14",
+    );
+    modal.open();
+
+    // Tastendruck Enter simulieren
+    let prevented = false;
+    (modal as any).beiTaste({
+      key: "Enter",
+      metaKey: false,
+      ctrlKey: false,
+      shiftKey: false,
+      preventDefault: () => { prevented = true; },
+    } as any);
+
+    // Auf den Lesevorgang warten
+    await (modal as any).laden;
+
+    expect(prevented).toBe(true);
+    expect(geoeffnet).not.toBeNull();
+    expect(geoeffnet?.book?.shortName).toBe("1Mo");
+    expect(geoeffnet?.chapter).toBe(49);
+    expect(geoeffnet?.startVerse).toBe(14);
+  });
 });

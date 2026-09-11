@@ -1489,6 +1489,14 @@ a.bsc-mention:hover {
 .bsc-quick-action.is-primary:hover {
   background: var(--interactive-accent-hover);
 }
+.bsc-quick-action.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.bsc-quick-action.is-disabled:hover {
+  border-color: var(--background-modifier-border);
+  background: var(--background-secondary);
+}
 .bsc-quick-action svg {
   flex: 0 0 auto;
   width: 14px;

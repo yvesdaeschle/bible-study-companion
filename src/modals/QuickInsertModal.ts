@@ -90,19 +90,26 @@ export class QuickInsertModal extends Modal {
 
   private baueKnoepfe(leiste: HTMLElement): void {
     const meta = Platform.isMacOS ? "⌘" : "Strg";
+    const hatEditor = this.zielAnsicht?.editor != null;
     const knoepfe: [Aktion, string, string, string, boolean][] = [
-      ["open", "book-open", "Im Bibelleser öffnen", `${meta}G`, true],
-      ["link", "link", "Als Link einfügen", "↵", false],
-      ["quote", "quote", "Als Text-Zitat einfügen", "⇧↵", false],
-      ["embed", "zap", "Als Einbettung einfügen", `${meta}↵`, false],
+      ["open", "book-open", "Im Bibelleser öffnen", hatEditor ? `${meta}G` : "↵", true],
+      ["link", "link", "Als Link einfügen", hatEditor ? "↵" : "", false],
+      ["quote", "quote", "Als Text-Zitat einfügen", hatEditor ? "⇧↵" : "", false],
+      ["embed", "zap", "Als Einbettung einfügen", hatEditor ? `${meta}↵` : "", false],
     ];
 
     for (const [aktion, symbol, beschriftung, kuerzel, betont] of knoepfe) {
       const knopf = leiste.createEl("button", { cls: "bsc-quick-action" });
       if (betont) knopf.addClass("is-primary");
+      if (!hatEditor && aktion !== "open") {
+        knopf.addClass("is-disabled");
+        knopf.setAttribute("title", "Keine Notiz offen zum Einfügen");
+      }
       setIcon(knopf.createSpan(), symbol);
       knopf.createSpan({ text: beschriftung });
-      knopf.createSpan({ cls: "bsc-quick-key", text: kuerzel });
+      if (kuerzel) {
+        knopf.createSpan({ cls: "bsc-quick-key", text: kuerzel });
+      }
       knopf.onclick = () => void this.fuehreAus(aktion);
     }
   }
@@ -118,9 +125,10 @@ export class QuickInsertModal extends Modal {
     if (ereignis.key !== "Enter") return;
 
     ereignis.preventDefault();
+    const hatEditor = this.zielAnsicht?.editor != null;
     if (meta) void this.fuehreAus("embed");
     else if (ereignis.shiftKey) void this.fuehreAus("quote");
-    else void this.fuehreAus("link");
+    else void this.fuehreAus(hatEditor ? "link" : "open");
   }
 
   // ------------------------------------------------------------------- Lesen
