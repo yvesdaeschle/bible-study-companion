@@ -1,7 +1,7 @@
 {
   "id": "bible-study-companion",
   "name": "Bible Study Companion",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "minAppVersion": "1.4.0",
   "description": "JW-Library-inspirierter Bibelleser für die NWÜ: Versnavigation, 6-Farben-Markierungen, verknüpfte Notizen, Medien und Scripture-Karten.",
   "author": "Yves",

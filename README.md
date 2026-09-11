@@ -4,6 +4,8 @@ Ein Obsidian-Plugin, das die Lesart der JW Library in den eigenen Vault holt:
 Bibeltext ohne Ablenkung, sechs Farben zum Markieren, und daneben alles, was
 im Vault zu diesem einen Vers gehört.
 
+![Bible Study Companion Showcase](docs/images/showcase-reader-study.jpg)
+
 Aktive Sprache ist **Deutsch (NWÜ)**. Die Architektur hält weitere Sprachen
 offen; aktiv ist eine.
 
@@ -19,13 +21,14 @@ offen; aktiv ist eine.
 - [Markieren](#markieren)
 - [Persönliches Studium](#persönliches-studium)
 - [Medien](#medien)
+- [Obsidian Mobile & Touchscreens](#obsidian-mobile--touchscreens)
 - [Scripture-Karten](#scripture-karten)
 - [Bibelstelle suchen und einfügen](#bibelstelle-suchen-und-einfügen)
 - [Tastenkürzel](#tastenkürzel)
 - [Befehle](#befehle)
 - [Einstellungen](#einstellungen)
 - [Bücher und Abkürzungen anpassen](#bücher-und-abkürzungen-anpassen)
-- [Entwicklung](#entwicklung)
+- [Entwicklung & CI/CD](#entwicklung--cicd)
 - [Nicht enthalten](#nicht-enthalten)
 
 ---
@@ -38,21 +41,21 @@ offen; aktiv ist eine.
 ├─────────────────────────────────────┼─────────────────────────────┤
 │                                     │  ▾ NOTIZEN ZUM VERS      2  │
 │  13   Sẹbulon wird am Meeresufer …  │  ┌───────────────────────┐  │
-│                                     │  │ 📝 1Mo 49-14 ein …    │  │
+│                                     │  │ 📝 1Mo 49-14 ein … ▾✏️↗🗑│  │
 │  14   Ịssachar ist ▓ein Esel mit▓   │  │ │ ein Esel mit …      │  │
-│  📝2  starken Knochen, der sich …   │  │ Kein Schimpfwort. …   │  │
-│                                     │  └───────────────────────┘  │
-│  15   Er wird sehen, dass der …     │  ▾ ERWÄHNUNGEN IM VAULT  2  │
-│  📝1                                │  ┌───────────────────────┐  │
-│                                     │  │ 📄 Issachar war …     │  │
-│  16   Dan wird als einer der …      │  │ … als „ein Esel mit   │  │
+│  📝2  starken Knochen, der sich …   │  │ [B][I][>][-][[[][🛡️]  │  │
+│                                     │  │ Kein Schimpfwort. …   │  │
+│  15   Er wird sehen, dass der …     │  └───────────────────────┘  │
+│  📝1                                │  ▾ ERWÄHNUNGEN IM VAULT  2  │
+│                                     │  ┌───────────────────────┐  │
+│  16   Dan wird als einer der …      │  │ 📄 Issachar war … Z. 1│ ↗│
+│                                     │  │ … als „ein Esel mit   │  │
 │                                     │  │ starken Knochen“      │  │
 │                                     │  │ (1. Mose 49:14) …     │  │
-│                                     │  │ [📍 Zeile 1] [↗ Tab]  │  │
 │                                     │  └───────────────────────┘  │
 │                                     │  ▾ MEDIEN ZUM VERS       1  │
 │                                     │  [ Bildvorschau        ]    │
-│                                     │  [ 📎 Medium hinzufügen ]   │
+│                                     │  [ 📎 Datei hinzufügen ]    │
 └─────────────────────────────────────┴─────────────────────────────┘
 ```
 
@@ -263,22 +266,45 @@ sich die Karte mit.
 Die Vorschau wird als **Markdown gerendert** — Fettes ist fett, Listen sind
 Listen.
 
-Notizen lassen sich **an Ort und Stelle bearbeiten** (✏️): `⌘↵` speichert,
-`Esc` verwirft. Wechselst du mit offenem Feld den Vers, wird gespeichert, nicht
-verworfen. ↗ öffnet die Notiz als vollen Tab.
+Notizen im Studienbereich bieten durchdachte Interaktionen:
 
-Bearbeitet wird der ganze Dateiinhalt. Hat sich die Datei seit dem Öffnen des
-Feldes geändert — ein zweiter Tab, die Synchronisation —, wird **nicht**
-gespeichert, sondern gemeldet; der Entwurf bleibt stehen, damit nichts verloren
-geht. Dasselbe gilt für ein leergeräumtes Feld: eine Notiz ganz zu löschen ginge
-hier zu leicht von der Hand, dafür bitte die Datei selbst öffnen.
+- **Einklappen & Ausklappen (▾):** Jede Notizkarte besitzt einen eigenen
+  Einklapp-Pfeil im Kartenkopf. Beim Verswechsel starten Karten stets
+  ausgeklappt, um den Gedanken sofort sichtbar zu machen.
+- **Titel-Klick:** Ein Klick auf den Notiztitel öffnet die Datei direkt im
+  Obsidian-Editor. Daneben steht `↗` zum Öffnen im neuen Tab.
+- **Löschen mit Schutz (🗑️):** Versehentliches Löschen ist ausgeschlossen.
+  Das Mülleimer-Symbol öffnet eine Sicherheits-Rückfrage (`ConfirmModal`) und
+  verschiebt die Datei über Obsidians System-Papierkorb (`app.vault.trash`),
+  sodass sie bei Bedarf jederzeit wiederhergestellt werden kann.
+
+#### Mini-Markdown-Editor & Frontmatter-Schutz (✏️)
+
+Notizen lassen sich **an Ort und Stelle bearbeiten**:
+
+- **Frontmatter geschützt:** Das YAML-Frontmatter (Bibelstellen-Link, Markierung)
+  wird beim Öffnen des Editors automatisch isoliert. Im Textfeld bearbeitest
+  du nur den eigentlichen Notizinhalt — kein Risiko, Metadaten versehentlich zu
+  beschädigen. Ein Shield-Badge („Frontmatter geschützt“) bestätigt den Schutz.
+- **Formatierungs-Toolbar:** Schnelle Formatierungswerkzeuge für Fett (`**`),
+  Kursiv (`*`), Zitat (`> `), Liste (`- `) und Wikilinks (`[[`) umschließen
+  markierten Text sofort.
+- **Tastenkürzel:** `⌘B` (fett), `⌘I` (kursiv), `⌘K` (Link), `Tab` (2 Leerzeichen),
+  `⌘↵` zum Speichern und `Esc` zum Verwerfen.
+- Wechselst du mit offenem Feld den Vers, wird gespeichert, nicht verworfen.
+
+Hat sich die Datei seit dem Öffnen des Feldes geändert — ein zweiter Tab,
+die Synchronisation —, wird **nicht** gespeichert, sondern gemeldet; der
+Entwurf bleibt stehen, damit nichts verloren geht. Dasselbe gilt für ein
+leergeräumtes Feld: eine Notiz ganz zu leeren wird abgefangen, dafür bitte
+das Papierkorb-Symbol nutzen.
 
 **Und „bleibt stehen“ heisst wirklich stehen.** Ein Verswechsel wird in diesem
 Fall nicht ausgeführt — sonst verschwände das Feld mitsamt dem Entwurf vom
 Schirm, und sichtbar würde er erst wieder, wenn man zufällig auf denselben Vers
 zurückkäme. Wird die Ansicht geschlossen, während ein solcher Entwurf offen
 steht, landet er als eigene Datei daneben: `<name>.konflikt-<zeitstempel>.md`.
-Dort gibt es kein Feld mehr, in dem er stehen könnte.
+Das Frontmatter wird dabei stets intakt vorangestellt.
 
 Solange das Feld offen steht, wird der Bereich **nicht** umgebaut. Der Index
 meldet sich nach jeder Änderung im Vault, und eine Synchronisation im
@@ -302,8 +328,9 @@ darüber: Links sind Links, `**fett**` ist fett, eine Aufzählung ist eine
 Aufzählung. Die Bibelstelle darin ist hervorgehoben — ein Wiki-Link an seinem
 Ziel, eine Fliesstext-Stelle an ihrem Wortlaut.
 
-- `📍 Zeile X anspringen` öffnet die Datei mit dem Cursor auf der Zeile.
-- `↗ In neuem Tab öffnen` öffnet sie als eigenen Tab.
+- **Klick auf Kartentitel:** Springt direkt an die exakte Zeile im Dokument.
+- **Zeilen-Badge (`Z. 14`):** Zeigt die Zeilennummer auf einen Blick.
+- `↗`: Öffnet die Datei in einem neuen Tab.
 
 Stammt die Mehrheit der Erwähnungen aus einem einzigen Ordner, sagt der Bereich
 das und bietet an, ihn auszunehmen — ein importiertes Archiv überdeckt das
@@ -344,11 +371,9 @@ dabei umgeschaltet.
 
 Bilder, Audio und PDFs am Vers, **ohne dass dafür leere Notizen entstehen**.
 
-Zwei Quellen laufen im Studienbereich zusammen:
-
-1. **Der Medien-Index** `Resources/Bibel/Medien/medien-index.md`
-2. **Einbettungen in Versnotizen** — ein `![[bild.png]]` erscheint zusätzlich,
-   gekennzeichnet mit `AUS NOTIZ`
+Dateien werden zentral im Medien-Index `Resources/Bibel/Medien/medien-index.md`
+verwaltet. Medien, die in Notizen eingebettet sind, verbleiben sauber innerhalb
+der Notizkarte und werden nicht redundant im Medienbereich dupliziert.
 
 Der Index:
 
@@ -382,13 +407,41 @@ negativ aus, schreibt das Plugin gar nicht und sagt, woran es lag, samt der
 Zeile, die von Hand zu ergänzen wäre. Lieber ein fehlender Eintrag als eine
 Frontmatter, die keiner mehr lesen kann.
 
-**Anhängen** über den Knopf *Medium hinzufügen*, über 📎 im Vers-Menü, oder
-durch **Ziehen und Ablegen** auf den Medienbereich. Eine Datei aus Obsidians
-Dateibaum wird nur verknüpft; eine Datei von aussen wird zuerst neben den
-Medien-Index gelegt und dann verknüpft — Bestehendes wird nie überschrieben.
+- **Anhängen:** Über den Knopf **„Datei hinzufügen“**, über 📎 im Vers-Menü, oder
+  durch **Ziehen und Ablegen** auf den Medienbereich. Eine Datei aus Obsidians
+  Dateibaum wird verknüpft; eine Datei von aussen wird zuerst neben den
+  Medien-Index gelegt und dann verknüpft — Bestehendes wird nie überschrieben.
+- **Verknüpfung aufheben:** Über das Entkoppeln-Symbol (`unlink`) an der
+  Medienkarte lässt sich eine Verknüpfung nach Bestätigung (`ConfirmModal`)
+  wieder aus dem Index entfernen. Die physische Datei bleibt im Vault erhalten.
 
 Bilder erscheinen als Vorschau, Audio und PDF als Symbolzeile. Eine im Vault
 fehlende Datei zeigt einen Hinweis statt eines leeren Kastens.
+
+---
+
+## Obsidian Mobile & Touchscreens
+
+Das Plugin wurde von Grund auf für die Bedienung auf Smartphones und Tablets
+unter **Obsidian Mobile** (iOS & Android) optimiert.
+
+<p align="center">
+  <img src="docs/images/showcase-mobile.jpg" alt="Obsidian Mobile Ansicht" width="380" style="border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.3);" />
+</p>
+
+- **Smarte Reiter-Navigation:** Bei schmalen Bildschirmen (< 650 px) schaltet
+  die Ansicht automatisch auf eine intuitive Segmented-Control-Leiste um. Die
+  Reiter nutzen native Lucide-Icons (📖 `book-open` für Bibel, 💎 `gem` für Studium)
+  und bieten mit 36 px Touch-Höhe eine mühelose Daumenbedienung.
+- **Touch-optimierte Klickzonen:** Alle Schaltflächen (Chevron, Stift, Löschen,
+  WOL/JWL-Links, Formatierungstools) sind für Touchscreens auf 28 px bis 32 px
+  vergrößert und nutzen `touch-action: manipulation` gegen Antipp-Verzögerungen.
+- **Tastatur- & Fokus-Erhalt:** Beim Antippen von Formatierknöpfen in der
+  Toolbar des Mini-Editors bleibt die Bildschirmtastatur geöffnet und der
+  Cursor an seiner exakten Stelle — kein lästiges Einklappen oder Flackern.
+- **Aufgeräumtes Layout:** Physische Tastenkürzel (`⌘↵`, `Esc`, `⌘B`), die auf
+  Telefonen nicht existieren, werden automatisch ausgeblendet, um den
+  Bildschirm für Notizen und Text freizuhalten.
 
 ---
 
@@ -445,6 +498,10 @@ Markierungen erscheinen auf der Karte nicht; sie ist ein Zitat.
 Der Befehl *Bibelstelle suchen / einfügen* öffnet von überall im Vault die
 Suche. Ist im Editor bereits eine Bibelstelle markiert, ist sie vorbelegt.
 
+<p align="center">
+  <img src="docs/images/showcase-quick-insert.jpg" alt="Bibelstelle suchen & einfügen Modal" width="600" style="border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.3);" />
+</p>
+
 > **Kein Kürzel voreingestellt.** Ein mitgeliefertes Kürzel kollidiert leicht
 > mit dem, was schon belegt ist. Unter *Einstellungen → Tastenkürzel* nach
 > „Bibelstelle suchen“ suchen und eines vergeben — `Alt+B` ist frei und passt.
@@ -454,10 +511,14 @@ Vorschau des echten Verstextes. Vier Aktionen:
 
 | Aktion | Kürzel | Ergebnis |
 | --- | --- | --- |
-| **Im Bibelleser öffnen** | `⌘G` / `Strg+G` | springt an die Stelle |
-| **Als Link einfügen** | `↵` | `[[1. Mose 49#14\|1Mo 49:14, 15]]` |
+| **Im Bibelleser öffnen** | `⌘G` / `Strg+G` (oder `↵` ohne Notiz) | springt an die Stelle im Leser |
+| **Als Link einfügen** | `↵` (wenn Notiz aktiv) | `[[1. Mose 49#14\|1Mo 49:14, 15]]` |
 | **Als Text-Zitat einfügen** | `⇧↵` | `> [!quote] 1. Mose 49:14, 15 (NWÜ)` … |
 | **Als Einbettung einfügen** | `⌘↵` / `Strg+↵` | `![[1. Mose 49#14-15]]` |
+
+**Kontext-intelligente Eingabetaste (`↵`):**
+- Ist eine Notiz im Obsidian-Editor aktiv, fügt die Eingabetaste sofort den Link an der Cursorposition ein.
+- Ist **keine** Notiz geöffnet (z. B. aus dem Bibelleser heraus aufgerufen), schaltet das Modal automatisch um: Die Eingabetaste springt direkt zur Stelle im Bibelleser, und Einfüge-Aktionen werden visuell gedimmt.
 
 Der **Link ankert auf dem Anfangsvers**, zeigt aber den ganzen Bereich — eine
 Überschrift „14-15“ gibt es in der Datei nicht, Obsidians Navigation muss auf 14
@@ -548,19 +609,36 @@ jeden seiner Aliase gefunden wird und die Kapitel sich auf **1189** summieren.
 
 ---
 
-## Entwicklung
+## Entwicklung & CI/CD
 
 ```bash
-npm install       # Abhängigkeiten und Hilfstext
-npm run dev       # Bundle im Beobachtungsmodus
-npm run build     # Typprüfung und optimiertes Bundle
-npm test          # Gesamte Test-Suite (build + tests)
-npm run test:only # Nur Tests (schneller beim Entwickeln)
-npm run test:watch # Tests im Watch-Modus
-npm run deploy    # Bauen und in Obsidian-Vault deployen
+npm install        # Abhängigkeiten installieren
+npm run dev        # Bundle im Beobachtungsmodus
+npm run build      # Typprüfung (tsc) und optimiertes Bundle (esbuild)
+npm test           # Gesamte Test-Suite (build + vitest)
+npm run test:only  # Nur Tests (schneller beim Entwickeln)
+npm run test:watch # Tests im interaktiven Watch-Modus
+npm run deploy     # Automatisch Version bumpen, bauen und in den Obsidian-Vault kopieren
+npm run deploy:only# Bauen und deployen ohne Versions-Bump
 ```
 
-Beim ersten `npm install` wird eine Übersicht der Befehle angezeigt.
+### Automatisches Versioning & Deployment
+Mit `npm run deploy` wird das Skript `scripts/version-bump.mjs` aufgerufen. Es inkrementiert automatisch die Version (standardmäßig Patch; über Argumente auch `minor`, `major` oder explizite Versionen) synchron über drei Dateien:
+1. `package.json`
+2. `manifest.json`
+3. `versions.json`
+
+Danach wird das Production-Bundle gebaut und über `scripts/deploy.mjs` direkt in das Plugin-Verzeichnis des lokalen Obsidian-Vaults kopiert.
+
+### GitHub Actions CI/CD Pipeline
+Das Repository ist mit zwei automatisierten GitHub Actions Workflows ausgestattet:
+
+- **CI Pipeline (`.github/workflows/ci.yml`):**
+  - Wird bei jedem `push` auf `main` und bei jedem Pull Request ausgeführt.
+  - Prüft Typen (`tsc`), baut das Bundle und führt alle 768 Tests mit Vitest aus.
+- **Release Pipeline (`.github/workflows/release.yml`):**
+  - Wird automatisch ausgelöst, sobald ein Tag (`v*`) gepusht wird, oder manuell per `workflow_dispatch`.
+  - Erstellt ein offizielles GitHub Release und hängt `main.js`, `manifest.json` und `styles.css` an (kompatibel mit Obsidian BRAT und Community Plugins).
 
 ### Aufbau
 

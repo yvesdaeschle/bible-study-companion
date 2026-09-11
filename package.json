@@ -1,6 +1,6 @@
 {
   "name": "bible-study-companion",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "Obsidian-Plugin: JW-Library-inspirierter Bibelleser für die NWÜ",
   "private": true,
   "scripts": {
