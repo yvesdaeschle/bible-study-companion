@@ -429,6 +429,7 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
       "normalizePath",
       "parseYaml",
       "editorLivePreviewField",
+      "Scope",
       "__esModule",
       "default",
     ]);

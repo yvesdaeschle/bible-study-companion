@@ -127,6 +127,20 @@ export const editorLivePreviewField = StateField.define<boolean>({
   update: (wert) => wert,
 });
 
+export class Scope {
+  registered: { modifiers: any; key: any; func: any }[] = [];
+  constructor(public parent?: any) {}
+  register(modifiers: any, key: any, func: any) {
+    const handler = { modifiers, key, func };
+    this.registered.push(handler);
+    return handler;
+  }
+  unregister(handler: any) {
+    const i = this.registered.indexOf(handler);
+    if (i >= 0) this.registered.splice(i, 1);
+  }
+}
+
 export type EventRef = unknown;
 export type TAbstractFile = { path: string };
 export type App = any;

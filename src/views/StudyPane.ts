@@ -3,6 +3,7 @@ import {
   Component,
   MarkdownRenderer,
   Notice,
+  Scope,
   TFile,
   setIcon,
 } from "obsidian";
@@ -49,6 +50,10 @@ export class StudyPane extends Component {
   private frontmatter = "";
   /** Das aktive Bearbeitungsfeld im Studienbereich, falls gerade eine Notiz editiert wird. */
   private aktivesTextfeld: HTMLTextAreaElement | null = null;
+  /** Obsidian Scope zur Bevorzugung der Editor-Shortcuts. */
+  private editorScope: Scope | null = null;
+  /** Window-Capture Tastatur-Listener während der aktiven Bearbeitung. */
+  private fensterKeydown: ((ereignis: KeyboardEvent) => void) | null = null;
   /**
    * Der Dateiinhalt, auf dem der Entwurf aufsetzt.
    *
@@ -379,9 +384,11 @@ export class StudyPane extends Component {
         feld.style.height = "auto";
         feld.style.height = `${feld.scrollHeight}px`;
       });
+      feld.addEventListener("focus", () => this.aktiviereEditorScope());
       feld.addEventListener(
         "keydown",
         (ereignis) => {
+          if (ereignis.defaultPrevented) return;
           const modKey = ereignis.metaKey || ereignis.ctrlKey;
           const keyLower = ereignis.key.toLowerCase();
 
@@ -505,6 +512,158 @@ export class StudyPane extends Component {
       this.entwurf = inhalt;
     }
     await this.zeichne();
+    this.aktiviereEditorScope();
+  }
+
+  private aktiviereEditorScope(): void {
+    if (this.editorScope) return;
+
+    const istImEditor = () => {
+      if (!this.istEditorAktiv() || !this.aktivesTextfeld) return false;
+      const dok = this.aktivesTextfeld.ownerDocument;
+      const aktiv = dok?.activeElement;
+      return (
+        aktiv === this.aktivesTextfeld ||
+        this.aktivesTextfeld.contains(aktiv as Node) ||
+        (aktiv instanceof HTMLElement && aktiv.closest(".bsc-card-editor") !== null)
+      );
+    };
+
+    const scope = new Scope(this.app.scope);
+
+    const handleBold = (evt: KeyboardEvent) => {
+      if (!istImEditor()) return;
+      evt.preventDefault();
+      this.formatiereFett();
+      return false;
+    };
+    scope.register(["Mod"], "b", handleBold);
+    scope.register(["Mod"], "B", handleBold);
+
+    const handleItalic = (evt: KeyboardEvent) => {
+      if (!istImEditor()) return;
+      evt.preventDefault();
+      this.formatiereKursiv();
+      return false;
+    };
+    scope.register(["Mod"], "i", handleItalic);
+    scope.register(["Mod"], "I", handleItalic);
+
+    const handleLink = (evt: KeyboardEvent) => {
+      if (!istImEditor()) return;
+      evt.preventDefault();
+      this.formatiereLink();
+      return false;
+    };
+    scope.register(["Mod"], "k", handleLink);
+    scope.register(["Mod"], "K", handleLink);
+
+    scope.register(["Mod"], "Enter", (evt: KeyboardEvent) => {
+      if (!istImEditor()) return;
+      evt.preventDefault();
+      void this.speichereEntwurf();
+      return false;
+    });
+
+    scope.register([], "Escape", (evt: KeyboardEvent) => {
+      if (!istImEditor()) return;
+      evt.preventDefault();
+      void this.verwirfEntwurf();
+      return false;
+    });
+
+    scope.register([], "Tab", (evt: KeyboardEvent) => {
+      if (!istImEditor()) return;
+      evt.preventDefault();
+      this.fuegeTabEin();
+      return false;
+    });
+
+    this.editorScope = scope;
+    if (this.app.keymap && typeof this.app.keymap.pushScope === "function") {
+      this.app.keymap.pushScope(scope);
+    }
+
+    const win = this.aktivesTextfeld?.ownerDocument?.defaultView ?? (typeof window !== "undefined" ? window : null);
+    if (win && typeof win.addEventListener === "function") {
+      this.fensterKeydown = (ereignis: KeyboardEvent) => {
+        if (ereignis.defaultPrevented) return;
+        if (!istImEditor()) return;
+
+        const modKey = ereignis.metaKey || ereignis.ctrlKey;
+        const keyLower = ereignis.key ? ereignis.key.toLowerCase() : "";
+
+        if (
+          modKey &&
+          (ereignis.key === "Enter" ||
+            ereignis.code === "Enter" ||
+            ereignis.code === "NumpadEnter")
+        ) {
+          ereignis.preventDefault();
+          ereignis.stopPropagation();
+          ereignis.stopImmediatePropagation();
+          void this.speichereEntwurf();
+          return;
+        }
+
+        if (ereignis.key === "Escape" || ereignis.code === "Escape") {
+          ereignis.preventDefault();
+          ereignis.stopPropagation();
+          ereignis.stopImmediatePropagation();
+          void this.verwirfEntwurf();
+          return;
+        }
+
+        if (modKey && (keyLower === "b" || ereignis.code === "KeyB")) {
+          ereignis.preventDefault();
+          ereignis.stopPropagation();
+          ereignis.stopImmediatePropagation();
+          this.formatiereFett();
+          return;
+        }
+
+        if (modKey && (keyLower === "i" || ereignis.code === "KeyI")) {
+          ereignis.preventDefault();
+          ereignis.stopPropagation();
+          ereignis.stopImmediatePropagation();
+          this.formatiereKursiv();
+          return;
+        }
+
+        if (modKey && (keyLower === "k" || ereignis.code === "KeyK")) {
+          ereignis.preventDefault();
+          ereignis.stopPropagation();
+          ereignis.stopImmediatePropagation();
+          this.formatiereLink();
+          return;
+        }
+
+        if (ereignis.key === "Tab" || ereignis.code === "Tab") {
+          ereignis.preventDefault();
+          ereignis.stopPropagation();
+          ereignis.stopImmediatePropagation();
+          this.fuegeTabEin();
+          return;
+        }
+      };
+      win.addEventListener("keydown", this.fensterKeydown, true);
+    }
+  }
+
+  private deaktiviereEditorScope(): void {
+    if (this.editorScope) {
+      if (this.app.keymap && typeof this.app.keymap.popScope === "function") {
+        this.app.keymap.popScope(this.editorScope);
+      }
+      this.editorScope = null;
+    }
+    if (this.fensterKeydown) {
+      const win = this.aktivesTextfeld?.ownerDocument?.defaultView ?? (typeof window !== "undefined" ? window : null);
+      if (win && typeof win.removeEventListener === "function") {
+        win.removeEventListener("keydown", this.fensterKeydown, true);
+      }
+      this.fensterKeydown = null;
+    }
   }
 
   /** Prüft, ob der Inline-Editor für eine Notiz gerade aktiv ist. */
@@ -605,12 +764,14 @@ export class StudyPane extends Component {
   }
 
   async speichereEntwurf(): Promise<void> {
+    this.deaktiviereEditorScope();
     const ok = await this.sichereEntwurf();
     if (ok) this.aktivesTextfeld = null;
     await this.zeichne();
   }
 
   async verwirfEntwurf(): Promise<void> {
+    this.deaktiviereEditorScope();
     this.bearbeitet = null;
     this.aktivesTextfeld = null;
     this.entwurf = "";
@@ -648,6 +809,7 @@ export class StudyPane extends Component {
       this.entwurf = "";
       this.frontmatter = "";
       this.grundlage = "";
+      this.deaktiviereEditorScope();
       return true;
     }
 
@@ -700,6 +862,7 @@ export class StudyPane extends Component {
     this.entwurf = "";
     this.frontmatter = "";
     this.grundlage = "";
+    this.deaktiviereEditorScope();
     if (geschrieben) new Notice(`Gespeichert: ${datei.basename}`);
     return true;
   }
@@ -897,6 +1060,7 @@ export class StudyPane extends Component {
    * überschreiben.
    */
   async dispose(): Promise<void> {
+    this.deaktiviereEditorScope();
     if (await this.sichereEntwurf()) return;
     await this.retteEntwurf();
   }
@@ -909,6 +1073,7 @@ export class StudyPane extends Component {
    * der Nutzer ihn sucht.
    */
   private async retteEntwurf(): Promise<void> {
+    this.deaktiviereEditorScope();
     const pfad = this.bearbeitet;
     const vollerEntwurf = this.vollerInhalt(this.entwurf);
     this.bearbeitet = null;

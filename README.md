@@ -1,7 +1,7 @@
 # Bible Study Companion
 
 [![CI](https://img.shields.io/badge/CI-passing-brightgreen.svg?logo=githubactions&logoColor=white)](https://github.com/yvesdaeschle/bible-study-companion/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-0.9.4-blue.svg)](https://github.com/yvesdaeschle/bible-study-companion/releases)
+[![Version](https://img.shields.io/badge/version-0.9.5-blue.svg)](https://github.com/yvesdaeschle/bible-study-companion/releases)
 [![Tests](https://img.shields.io/badge/tests-788%20passed-brightgreen.svg)](https://github.com/yvesdaeschle/bible-study-companion/actions/workflows/ci.yml)
 [![Obsidian](https://img.shields.io/badge/Obsidian-%E2%89%A5%201.4.0-purple.svg)](https://obsidian.md)
 [![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-yellow.svg)](https://opensource.org/licenses/MIT)

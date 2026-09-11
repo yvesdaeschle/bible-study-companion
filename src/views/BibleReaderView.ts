@@ -1,4 +1,4 @@
-import { ItemView, Notice, TFile, WorkspaceLeaf, setIcon } from "obsidian";
+import { ItemView, Notice, Scope, TFile, WorkspaceLeaf, setIcon } from "obsidian";
 import type { BibleBook, HighlightColor, ScriptureRef } from "../core/types";
 import type { BibleStudySettings } from "../core/settings";
 import { BIBLE_BOOKS } from "../data/bibleBooks";
@@ -110,6 +110,7 @@ export class BibleReaderView extends ItemView {
     private ordnerAusnehmen: (ordner: string) => Promise<void>,
   ) {
     super(leaf);
+    this.scope = new Scope(this.app.scope);
   }
 
   override getViewType(): string {
@@ -174,33 +175,51 @@ export class BibleReaderView extends ItemView {
     // Tastenkürzel für den Notiz-Editor in der View-Scope registrieren,
     // damit Obsidian sie nicht global abfängt.
     if (this.scope && typeof this.scope.register === "function") {
-      this.scope.register(["Mod"], "Enter", (checking) => {
-        if (checking) return this.studium?.istEditorAktiv() ?? false;
+      this.scope.register(["Mod"], "Enter", (evt) => {
+        if (!this.studium?.istEditorAktiv()) return;
+        evt.preventDefault();
         void this.studium?.speichereEntwurf();
         return false;
       });
 
-      this.scope.register([], "Escape", (checking) => {
-        if (checking) return this.studium?.istEditorAktiv() ?? false;
+      this.scope.register([], "Escape", (evt) => {
+        if (!this.studium?.istEditorAktiv()) return;
+        evt.preventDefault();
         void this.studium?.verwirfEntwurf();
         return false;
       });
 
-      this.scope.register(["Mod"], "b", (checking) => {
-        if (checking) return this.studium?.istEditorAktiv() ?? false;
+      const handleBold = (evt: KeyboardEvent) => {
+        if (!this.studium?.istEditorAktiv()) return;
+        evt.preventDefault();
         this.studium?.formatiereFett();
         return false;
-      });
+      };
+      this.scope.register(["Mod"], "b", handleBold);
+      this.scope.register(["Mod"], "B", handleBold);
 
-      this.scope.register(["Mod"], "i", (checking) => {
-        if (checking) return this.studium?.istEditorAktiv() ?? false;
+      const handleItalic = (evt: KeyboardEvent) => {
+        if (!this.studium?.istEditorAktiv()) return;
+        evt.preventDefault();
         this.studium?.formatiereKursiv();
         return false;
-      });
+      };
+      this.scope.register(["Mod"], "i", handleItalic);
+      this.scope.register(["Mod"], "I", handleItalic);
 
-      this.scope.register(["Mod"], "k", (checking) => {
-        if (checking) return this.studium?.istEditorAktiv() ?? false;
+      const handleLink = (evt: KeyboardEvent) => {
+        if (!this.studium?.istEditorAktiv()) return;
+        evt.preventDefault();
         this.studium?.formatiereLink();
+        return false;
+      };
+      this.scope.register(["Mod"], "k", handleLink);
+      this.scope.register(["Mod"], "K", handleLink);
+
+      this.scope.register([], "Tab", (evt) => {
+        if (!this.studium?.istEditorAktiv()) return;
+        evt.preventDefault();
+        this.studium?.fuegeTabEin();
         return false;
       });
     }
