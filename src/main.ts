@@ -21,6 +21,8 @@ import { createTransclusionProcessor } from "./render/TransclusionProcessor";
 import { createLivePreviewEmbeds } from "./editor/livePreviewEmbeds";
 import { QuickInsertModal } from "./modals/QuickInsertModal";
 import { hidePopover } from "./ui/Popover";
+import { parseBibleLink, addPipesToMarkdown } from "./core/pipeMigration";
+import { ConfirmModal } from "./modals/ConfirmModal";
 
 /**
  * Bible Study Companion
@@ -168,6 +170,31 @@ export default class BibleStudyCompanionPlugin extends Plugin {
       name: "Markierungen im Bibelordner zählen",
       callback: () => void this.zaehleMarkierungen(),
     });
+
+    this.addCommand({
+      id: "add-pipes-active-note",
+      name: "Bibelstellen in aktiver Notiz mit Pipe-Aliasen versehen",
+      editorCallback: (editor) => {
+        const inhalt = editor.getValue();
+        const { updated, replacements } = addPipesToMarkdown(inhalt);
+        if (replacements === 0) {
+          new Notice("Keine Bibelstellen ohne Pipe-Alias gefunden.");
+          return;
+        }
+        editor.setValue(updated);
+        new Notice(
+          `${replacements} Bibelstellen-Link${replacements > 1 ? "e" : ""} mit Pipe-Alias versehen.`,
+        );
+      },
+    });
+
+    this.addCommand({
+      id: "add-pipes-vault",
+      name: "Bibelstellen-Links im gesamten Vault mit Pipe-Aliasen versehen",
+      callback: () => void this.formatiereBibelLinksImVault(),
+    });
+
+    this.registriereLinkKlickInterception();
 
     // Rechtsklick auf eine Bibeldatei im Dateibaum.
     this.registerEvent(
@@ -403,5 +430,155 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     // Ohne Kapitelnummer im Namen: Einkapitel-Buch oder Buchübersicht.
     const treffer = BIBLE_BOOKS.find((b) => normalizePath(b.name) === name);
     return treffer ? { book: treffer, chapter: 1 } : null;
+  }
+
+  /**
+   * Sucht ein geöffnetes Leaf mit der Bibel-Ansicht.
+   * Bevorzugt Seitenleisten (links oder rechts), greift sonst auf das erste offene Leaf zurück.
+   */
+  holeOffenesBibelLeaf(): WorkspaceLeaf | null {
+    const leaves = this.app.workspace.getLeavesOfType(BIBLE_VIEW_TYPE);
+    if (leaves.length === 0) return null;
+
+    const inSeitenleiste = leaves.find((leaf) => {
+      const root = leaf.getRoot();
+      return root === this.app.workspace.leftSplit || root === this.app.workspace.rightSplit;
+    });
+
+    return inSeitenleiste ?? leaves[0] ?? null;
+  }
+
+  /**
+   * Prüft, ob ein Linktext zu einer Bibelstelle auflöst.
+   */
+  loeseBibelLinkAuf(linktext: string): ScriptureRef | null {
+    return parseBibleLink(linktext);
+  }
+
+  /**
+   * Fängt Klicks auf Bibelstellen-Links ab, wenn eine Bibel-Ansicht geöffnet ist,
+   * und navigiert direkt dorthin, statt ein neues Notiz-Tab zu öffnen.
+   */
+  private registriereLinkKlickInterception(): void {
+    // 1. Hooke in app.workspace.openLinkText ein (für Tastatur, API, etc.)
+    if (typeof this.app.workspace?.openLinkText === "function") {
+      const originalOpenLinkText = this.app.workspace.openLinkText.bind(this.app.workspace);
+      this.app.workspace.openLinkText = async (
+        linktext: string,
+        sourcePath: string,
+        newLeaf?: any,
+        openViewState?: any,
+      ) => {
+        if (this.settings.openLinksInBibleView) {
+          const stelle = this.loeseBibelLinkAuf(linktext);
+          if (stelle) {
+            const bibleLeaf = this.holeOffenesBibelLeaf();
+            if (bibleLeaf && bibleLeaf.view instanceof BibleReaderView) {
+              await this.app.workspace.revealLeaf(bibleLeaf);
+              await bibleLeaf.view.gotoPosition(stelle.book, stelle.chapter, stelle.startVerse);
+              return;
+            }
+          }
+        }
+        return originalOpenLinkText(linktext, sourcePath, newLeaf, openViewState);
+      };
+
+      if (typeof this.register === "function") {
+        this.register(() => {
+          this.app.workspace.openLinkText = originalOpenLinkText;
+        });
+      }
+    }
+
+    // 2. Erfasse DOM-Klicks auf interne Links in der Capture-Phase
+    if (typeof this.registerDomEvent === "function" && typeof document !== "undefined") {
+      this.registerDomEvent(
+        document,
+        "click",
+        (ereignis: MouseEvent) => {
+          if (!this.settings.openLinksInBibleView) return;
+          // Bei Zusatztasten (Strg, Cmd, Alt) soll das Obsidian-Standardverhalten gelten
+          if (ereignis.ctrlKey || ereignis.metaKey || ereignis.altKey) return;
+
+          const ziel = ereignis.target as HTMLElement | null;
+          const linkEl = ziel?.closest("a.internal-link, a.cm-underline[data-href]");
+          if (!linkEl) return;
+
+          const zielText = linkEl.getAttribute("data-href") || linkEl.getAttribute("href");
+          if (!zielText) return;
+
+          const stelle = this.loeseBibelLinkAuf(zielText);
+          if (!stelle) return;
+
+          const bibleLeaf = this.holeOffenesBibelLeaf();
+          if (!bibleLeaf || !(bibleLeaf.view instanceof BibleReaderView)) return;
+
+          // Verhindert das Öffnen eines neuen Tabs durch Obsidian
+          ereignis.preventDefault();
+          ereignis.stopPropagation();
+
+          void (async () => {
+            await this.app.workspace.revealLeaf(bibleLeaf);
+            await (bibleLeaf.view as BibleReaderView).gotoPosition(
+              stelle.book,
+              stelle.chapter,
+              stelle.startVerse,
+            );
+          })();
+        },
+        true,
+      );
+    }
+  }
+
+  /**
+   * Durchsucht alle Markdown-Dateien im Vault (ausserhalb des Bibelordners)
+   * nach Bibelstellen ohne Pipe-Alias und bietet deren Formatierung an.
+   */
+  private async formatiereBibelLinksImVault(): Promise<void> {
+    const dateien = this.app.vault
+      .getMarkdownFiles()
+      .filter((d) => !isInsideBibleFolder(d.path, this.settings.bibleFolder));
+
+    let betroffeneDateien = 0;
+    let gesamteErsetzungen = 0;
+    const zuAendern: { datei: TFile; inhalt: string; ersetzungen: number }[] = [];
+
+    for (const datei of dateien) {
+      const inhalt = await this.app.vault.read(datei);
+      const { updated, replacements } = addPipesToMarkdown(inhalt);
+      if (replacements > 0) {
+        betroffeneDateien++;
+        gesamteErsetzungen += replacements;
+        zuAendern.push({ datei, inhalt: updated, ersetzungen: replacements });
+      }
+    }
+
+    if (gesamteErsetzungen === 0) {
+      new Notice("Im Vault wurden keine Bibelstellen ohne Pipe-Alias gefunden.");
+      return;
+    }
+
+    new ConfirmModal(
+      this.app,
+      {
+        titel: "Bibelstellen im Vault formatieren",
+        text: `Es wurden ${gesamteErsetzungen} Bibelstellen-Links in ${betroffeneDateien} Notizen gefunden, die noch keinen Kurznamen-Alias haben.\n\nMöchtest du diese Links jetzt mit Pipe-Aliasen (z. B. [[1. Mose 49#14|1Mo 49:14]]) versehen?`,
+        bestaetigen: "Jetzt formatieren",
+      },
+      () => {
+        void (async () => {
+          let geaendert = 0;
+          for (const item of zuAendern) {
+            await this.app.vault.modify(item.datei, item.inhalt);
+            geaendert += item.ersetzungen;
+          }
+          new Notice(
+            `Fertig: ${geaendert} Bibelstellen-Link${geaendert > 1 ? "e" : ""} in ${betroffeneDateien} Notizen formatiert.`,
+            6000,
+          );
+        })();
+      },
+    ).open();
   }
 }

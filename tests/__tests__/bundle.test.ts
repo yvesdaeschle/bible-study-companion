@@ -74,6 +74,8 @@ class Plugin {
   registerEditorExtension(erweiterung: unknown) {
     this.editorErweiterungen.push(erweiterung);
   }
+  register(_cb: unknown) {}
+  registerDomEvent(_el: unknown, _type: string, _callback: unknown, _options?: unknown) {}
   async loadData() {
     return null;
   }

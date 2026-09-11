@@ -66,6 +66,20 @@ export class BibleStudySettingTab extends PluginSettingTab {
           });
       });
 
+    new Setting(containerEl)
+      .setName("Bibel-Links im Bibelleser öffnen")
+      .setDesc(
+        "Öffnet angeklickte Bibelstellen in der geöffneten Bibel-Ansicht (z. B. in der Seitenleiste), anstatt ein neues Notiz-Tab zu öffnen.",
+      )
+      .addToggle((toggle) => {
+        toggle
+          .setValue(this.plugin.settings.openLinksInBibleView)
+          .onChange(async (wert) => {
+            this.plugin.settings.openLinksInBibleView = wert;
+            await this.plugin.saveSettings();
+          });
+      });
+
     new Setting(containerEl).setName("Ordner und Dateien").setHeading();
 
     this.pfadFeld(

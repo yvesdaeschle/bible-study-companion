@@ -33,6 +33,11 @@ export interface BibleStudySettings {
    * haben.
    */
   excludedFolders: string[];
+  /**
+   * Öffnet angeklickte Bibelstellen in der geöffneten Bibel-Ansicht (z. B.
+   * in der Seitenleiste), statt ein neues Notiz-Tab zu öffnen.
+   */
+  openLinksInBibleView: boolean;
 }
 
 export const DEFAULT_SETTINGS: BibleStudySettings = {
@@ -43,6 +48,7 @@ export const DEFAULT_SETTINGS: BibleStudySettings = {
   defaultOpenLocation: "right",
   noteTitleMaxLength: 60,
   excludedFolders: [],
+  openLinksInBibleView: true,
 };
 
 const OPEN_LOCATIONS: OpenLocation[] = ["right", "tab", "left"];
@@ -114,5 +120,9 @@ export function mergeSettings(gespeichert: unknown): BibleStudySettings {
     defaultOpenLocation: ort,
     noteTitleMaxLength: laenge,
     excludedFolders: ordnerListe,
+    openLinksInBibleView:
+      typeof roh.openLinksInBibleView === "boolean"
+        ? roh.openLinksInBibleView
+        : DEFAULT_SETTINGS.openLinksInBibleView,
   };
 }

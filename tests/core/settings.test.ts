@@ -11,6 +11,7 @@ describe("Vorgabewerte", () => {
     expect(DEFAULT_SETTINGS.language).toBe("de");
     expect(DEFAULT_SETTINGS.defaultOpenLocation).toBe("right");
     expect(DEFAULT_SETTINGS.noteTitleMaxLength).toBe(60);
+    expect(DEFAULT_SETTINGS.openLinksInBibleView).toBe(true);
   });
 });
 

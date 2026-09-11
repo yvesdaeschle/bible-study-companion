@@ -558,6 +558,8 @@ innerhalb des Modals und des Studienbereichs sind fest.
 | `Bibelstelle suchen / einfügen` | öffnet das Modal |
 | `Markierte Bibelstelle in der Bibel öffnen` | nur aktiv, wenn die Auswahl eine Stelle ist |
 | `Markierungen im Bibelordner zählen` | Bericht nach Farben, weist `==Text==` ohne Emoji gesondert aus |
+| `Bibelstellen in aktiver Notiz mit Pipe-Aliasen versehen` | ergänzt Kurznamen-Aliase (`[[1. Mose 49#14\|1Mo 49:14]]`) in der aktuellen Notiz |
+| `Bibelstellen-Links im gesamten Vault mit Pipe-Aliasen versehen` | durchsucht den gesamten Vault (ausserhalb des Bibelordners) und formatiert Pipe-Aliase nach Bestätigung |
 
 ---
 
@@ -567,6 +569,7 @@ innerhalb des Modals und des Studienbereichs sind fest.
 | --- | --- |
 | Bibelsprache | `Deutsch (X)` — zur Wahl steht, wofür im Vault Bibeltext liegt |
 | Standard-Öffnungsort | Rechte Seitenleiste |
+| Bibel-Links im Bibelleser öffnen | `aktiviert` — Klicks auf Bibelstellen in Notizen navigieren direkt im geöffneten Bibelleser statt ein Roh-Tab zu öffnen |
 | Bibel-Ordnerpfad | `Resources/Bibel` |
 | Studiennotizen-Ordnerpfad | `Notes/Bibelstudium` |
 | Medien-Indexpfad | `Resources/Bibel/Medien/medien-index.md` |
