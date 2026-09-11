@@ -171,6 +171,40 @@ export class BibleReaderView extends ItemView {
     // Rendern der Notizvorschauen entstehen.
     this.addChild(this.studium);
 
+    // Tastenkürzel für den Notiz-Editor in der View-Scope registrieren,
+    // damit Obsidian sie nicht global abfängt.
+    if (this.scope && typeof this.scope.register === "function") {
+      this.scope.register(["Mod"], "Enter", (checking) => {
+        if (checking) return this.studium?.istEditorAktiv() ?? false;
+        void this.studium?.speichereEntwurf();
+        return false;
+      });
+
+      this.scope.register([], "Escape", (checking) => {
+        if (checking) return this.studium?.istEditorAktiv() ?? false;
+        void this.studium?.verwirfEntwurf();
+        return false;
+      });
+
+      this.scope.register(["Mod"], "b", (checking) => {
+        if (checking) return this.studium?.istEditorAktiv() ?? false;
+        this.studium?.formatiereFett();
+        return false;
+      });
+
+      this.scope.register(["Mod"], "i", (checking) => {
+        if (checking) return this.studium?.istEditorAktiv() ?? false;
+        this.studium?.formatiereKursiv();
+        return false;
+      });
+
+      this.scope.register(["Mod"], "k", (checking) => {
+        if (checking) return this.studium?.istEditorAktiv() ?? false;
+        this.studium?.formatiereLink();
+        return false;
+      });
+    }
+
     // Menü 2 hängt am Loslassen der Maus: erst dann steht die Auswahl fest.
     this.registerDomEvent(this.inhaltEl, "mouseup", () => {
       this.fenster.setTimeout(() => this.pruefeAuswahl(), 0);

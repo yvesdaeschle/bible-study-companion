@@ -47,6 +47,8 @@ export class StudyPane extends Component {
    * automatisch wieder vorangestellt.
    */
   private frontmatter = "";
+  /** Das aktive Bearbeitungsfeld im Studienbereich, falls gerade eine Notiz editiert wird. */
+  private aktivesTextfeld: HTMLTextAreaElement | null = null;
   /**
    * Der Dateiinhalt, auf dem der Entwurf aufsetzt.
    *
@@ -335,11 +337,7 @@ export class StudyPane extends Component {
       const addTool = (
         label: string,
         icon: string,
-        umschliessen: (vorher: string, auswahl: string, nachher: string) => {
-          text: string;
-          cursorStart: number;
-          cursorEnd: number;
-        },
+        aktion: () => void,
       ) => {
         const btn = formatGruppe.createEl("button", {
           cls: "bsc-card-tool-btn",
@@ -353,68 +351,15 @@ export class StudyPane extends Component {
         btn.onclick = (e: MouseEvent) => {
           e.preventDefault();
           e.stopPropagation();
-          const start = feld.selectionStart ?? 0;
-          const end = feld.selectionEnd ?? 0;
-          const val = feld.value;
-          const vorher = val.slice(0, start);
-          const auswahl = val.slice(start, end);
-          const nachher = val.slice(end);
-          const res = umschliessen(vorher, auswahl, nachher);
-          feld.value = res.text;
-          this.entwurf = res.text;
-          feld.focus();
-          feld.setSelectionRange(res.cursorStart, res.cursorEnd);
-          feld.style.height = "auto";
-          feld.style.height = `${feld.scrollHeight}px`;
+          aktion();
         };
       };
 
-      addTool("Fett (**)", "bold", (vorher, auswahl, nachher) => {
-        const t = auswahl || "Text";
-        return {
-          text: `${vorher}**${t}**${nachher}`,
-          cursorStart: vorher.length + 2,
-          cursorEnd: vorher.length + 2 + t.length,
-        };
-      });
-
-      addTool("Kursiv (*)", "italic", (vorher, auswahl, nachher) => {
-        const t = auswahl || "Text";
-        return {
-          text: `${vorher}*${t}*${nachher}`,
-          cursorStart: vorher.length + 1,
-          cursorEnd: vorher.length + 1 + t.length,
-        };
-      });
-
-      addTool("Zitat (>)", "quote", (vorher, auswahl, nachher) => {
-        const t = auswahl || "Zitat";
-        const praefix = vorher.endsWith("\n") || vorher === "" ? "> " : "\n> ";
-        return {
-          text: `${vorher}${praefix}${t}${nachher}`,
-          cursorStart: vorher.length + praefix.length,
-          cursorEnd: vorher.length + praefix.length + t.length,
-        };
-      });
-
-      addTool("Aufzählung (-)", "list", (vorher, auswahl, nachher) => {
-        const t = auswahl || "Punkt";
-        const praefix = vorher.endsWith("\n") || vorher === "" ? "- " : "\n- ";
-        return {
-          text: `${vorher}${praefix}${t}${nachher}`,
-          cursorStart: vorher.length + praefix.length,
-          cursorEnd: vorher.length + praefix.length + t.length,
-        };
-      });
-
-      addTool("Wikilink ([[)", "link", (vorher, auswahl, nachher) => {
-        const t = auswahl || "Link";
-        return {
-          text: `${vorher}[[${t}]]${nachher}`,
-          cursorStart: vorher.length + 2,
-          cursorEnd: vorher.length + 2 + t.length,
-        };
-      });
+      addTool("Fett (**)", "bold", () => this.formatiereFett());
+      addTool("Kursiv (*)", "italic", () => this.formatiereKursiv());
+      addTool("Zitat (>)", "quote", () => this.formatiereZitat());
+      addTool("Aufzählung (-)", "list", () => this.formatiereListe());
+      addTool("Wikilink ([[)", "link", () => this.formatiereLink());
 
       if (this.frontmatter) {
         const fmBadge = toolbar.createSpan({ cls: "bsc-card-fm-badge" });
@@ -427,75 +372,74 @@ export class StudyPane extends Component {
         cls: "bsc-card-edit",
         attr: { placeholder: "Notizinhalt eingeben…" },
       });
+      this.aktivesTextfeld = feld;
       feld.value = this.entwurf;
       feld.addEventListener("input", () => {
         this.entwurf = feld.value;
         feld.style.height = "auto";
         feld.style.height = `${feld.scrollHeight}px`;
       });
-      feld.addEventListener("keydown", (ereignis) => {
-        const modKey = ereignis.metaKey || ereignis.ctrlKey;
-        if (modKey && ereignis.key === "Enter") {
-          ereignis.preventDefault();
-          void this.speichereEntwurf();
-          return;
-        }
-        if (ereignis.key === "Escape") {
-          ereignis.preventDefault();
-          ereignis.stopPropagation();
-          void this.verwirfEntwurf();
-          return;
-        }
-        if (modKey && (ereignis.key === "b" || ereignis.key === "B")) {
-          ereignis.preventDefault();
-          const start = feld.selectionStart ?? 0;
-          const end = feld.selectionEnd ?? 0;
-          const val = feld.value;
-          const vorher = val.slice(0, start);
-          const auswahl = val.slice(start, end) || "Text";
-          const nachher = val.slice(end);
-          feld.value = `${vorher}**${auswahl}**${nachher}`;
-          this.entwurf = feld.value;
-          feld.setSelectionRange(start + 2, start + 2 + auswahl.length);
-          return;
-        }
-        if (modKey && (ereignis.key === "i" || ereignis.key === "I")) {
-          ereignis.preventDefault();
-          const start = feld.selectionStart ?? 0;
-          const end = feld.selectionEnd ?? 0;
-          const val = feld.value;
-          const vorher = val.slice(0, start);
-          const auswahl = val.slice(start, end) || "Text";
-          const nachher = val.slice(end);
-          feld.value = `${vorher}*${auswahl}*${nachher}`;
-          this.entwurf = feld.value;
-          feld.setSelectionRange(start + 1, start + 1 + auswahl.length);
-          return;
-        }
-        if (modKey && (ereignis.key === "k" || ereignis.key === "K")) {
-          ereignis.preventDefault();
-          const start = feld.selectionStart ?? 0;
-          const end = feld.selectionEnd ?? 0;
-          const val = feld.value;
-          const vorher = val.slice(0, start);
-          const auswahl = val.slice(start, end) || "Link";
-          const nachher = val.slice(end);
-          feld.value = `${vorher}[[${auswahl}]]${nachher}`;
-          this.entwurf = feld.value;
-          feld.setSelectionRange(start + 2, start + 2 + auswahl.length);
-          return;
-        }
-        if (ereignis.key === "Tab") {
-          ereignis.preventDefault();
-          const start = feld.selectionStart ?? 0;
-          const end = feld.selectionEnd ?? 0;
-          const val = feld.value;
-          feld.value = `${val.slice(0, start)}  ${val.slice(end)}`;
-          this.entwurf = feld.value;
-          feld.setSelectionRange(start + 2, start + 2);
-          return;
-        }
-      });
+      feld.addEventListener(
+        "keydown",
+        (ereignis) => {
+          const modKey = ereignis.metaKey || ereignis.ctrlKey;
+          const keyLower = ereignis.key.toLowerCase();
+
+          if (
+            modKey &&
+            (ereignis.key === "Enter" ||
+              ereignis.code === "Enter" ||
+              ereignis.code === "NumpadEnter")
+          ) {
+            ereignis.preventDefault();
+            ereignis.stopPropagation();
+            ereignis.stopImmediatePropagation();
+            void this.speichereEntwurf();
+            return;
+          }
+
+          if (ereignis.key === "Escape" || ereignis.code === "Escape") {
+            ereignis.preventDefault();
+            ereignis.stopPropagation();
+            ereignis.stopImmediatePropagation();
+            void this.verwirfEntwurf();
+            return;
+          }
+
+          if (modKey && (keyLower === "b" || ereignis.code === "KeyB")) {
+            ereignis.preventDefault();
+            ereignis.stopPropagation();
+            ereignis.stopImmediatePropagation();
+            this.formatiereFett();
+            return;
+          }
+
+          if (modKey && (keyLower === "i" || ereignis.code === "KeyI")) {
+            ereignis.preventDefault();
+            ereignis.stopPropagation();
+            ereignis.stopImmediatePropagation();
+            this.formatiereKursiv();
+            return;
+          }
+
+          if (modKey && (keyLower === "k" || ereignis.code === "KeyK")) {
+            ereignis.preventDefault();
+            ereignis.stopPropagation();
+            ereignis.stopImmediatePropagation();
+            this.formatiereLink();
+            return;
+          }
+
+          if (ereignis.key === "Tab" || ereignis.code === "Tab") {
+            ereignis.preventDefault();
+            ereignis.stopPropagation();
+            ereignis.stopImmediatePropagation();
+            this.fuegeTabEin();
+            return;
+          }
+        },
+        true,
+      );
       const hinweis = editorBox.createDiv({ cls: "bsc-card-hint" });
       hinweis.createSpan({ text: "⌘↵ speichern" });
       hinweis.createSpan({ text: "Esc verwerfen" });
@@ -563,13 +507,112 @@ export class StudyPane extends Component {
     await this.zeichne();
   }
 
-  private async speichereEntwurf(): Promise<void> {
-    await this.sichereEntwurf();
+  /** Prüft, ob der Inline-Editor für eine Notiz gerade aktiv ist. */
+  istEditorAktiv(): boolean {
+    return this.bearbeitet !== null && this.aktivesTextfeld !== null;
+  }
+
+  formatiereFett(): void {
+    this.wendeFormatierungAn((vorher, auswahl, nachher) => {
+      const t = auswahl || "Text";
+      return {
+        text: `${vorher}**${t}**${nachher}`,
+        cursorStart: vorher.length + 2,
+        cursorEnd: vorher.length + 2 + t.length,
+      };
+    });
+  }
+
+  formatiereKursiv(): void {
+    this.wendeFormatierungAn((vorher, auswahl, nachher) => {
+      const t = auswahl || "Text";
+      return {
+        text: `${vorher}*${t}*${nachher}`,
+        cursorStart: vorher.length + 1,
+        cursorEnd: vorher.length + 1 + t.length,
+      };
+    });
+  }
+
+  formatiereZitat(): void {
+    this.wendeFormatierungAn((vorher, auswahl, nachher) => {
+      const t = auswahl || "Zitat";
+      const praefix = vorher.endsWith("\n") || vorher === "" ? "> " : "\n> ";
+      return {
+        text: `${vorher}${praefix}${t}${nachher}`,
+        cursorStart: vorher.length + praefix.length,
+        cursorEnd: vorher.length + praefix.length + t.length,
+      };
+    });
+  }
+
+  formatiereListe(): void {
+    this.wendeFormatierungAn((vorher, auswahl, nachher) => {
+      const t = auswahl || "Punkt";
+      const praefix = vorher.endsWith("\n") || vorher === "" ? "- " : "\n- ";
+      return {
+        text: `${vorher}${praefix}${t}${nachher}`,
+        cursorStart: vorher.length + praefix.length,
+        cursorEnd: vorher.length + praefix.length + t.length,
+      };
+    });
+  }
+
+  formatiereLink(): void {
+    this.wendeFormatierungAn((vorher, auswahl, nachher) => {
+      const t = auswahl || "Link";
+      return {
+        text: `${vorher}[[${t}]]${nachher}`,
+        cursorStart: vorher.length + 2,
+        cursorEnd: vorher.length + 2 + t.length,
+      };
+    });
+  }
+
+  fuegeTabEin(): void {
+    this.wendeFormatierungAn((vorher, _auswahl, nachher) => {
+      return {
+        text: `${vorher}  ${nachher}`,
+        cursorStart: vorher.length + 2,
+        cursorEnd: vorher.length + 2,
+      };
+    });
+  }
+
+  private wendeFormatierungAn(
+    umschliessen: (vorher: string, auswahl: string, nachher: string) => {
+      text: string;
+      cursorStart: number;
+      cursorEnd: number;
+    },
+  ): void {
+    const feld = this.aktivesTextfeld;
+    if (!feld) return;
+    const start = feld.selectionStart ?? 0;
+    const end = feld.selectionEnd ?? 0;
+    const val = feld.value;
+    const vorher = val.slice(0, start);
+    const auswahl = val.slice(start, end);
+    const nachher = val.slice(end);
+    const res = umschliessen(vorher, auswahl, nachher);
+    feld.value = res.text;
+    this.entwurf = res.text;
+    feld.focus();
+    feld.setSelectionRange(res.cursorStart, res.cursorEnd);
+    feld.style.height = "auto";
+    feld.style.height = `${feld.scrollHeight}px`;
+    feld.dispatchEvent?.(new Event("input", { bubbles: true }));
+  }
+
+  async speichereEntwurf(): Promise<void> {
+    const ok = await this.sichereEntwurf();
+    if (ok) this.aktivesTextfeld = null;
     await this.zeichne();
   }
 
-  private async verwirfEntwurf(): Promise<void> {
+  async verwirfEntwurf(): Promise<void> {
     this.bearbeitet = null;
+    this.aktivesTextfeld = null;
     this.entwurf = "";
     this.frontmatter = "";
     this.grundlage = "";
@@ -601,6 +644,7 @@ export class StudyPane extends Component {
     const datei = this.app.vault.getAbstractFileByPath(pfad);
     if (!(datei instanceof TFile)) {
       this.bearbeitet = null;
+      this.aktivesTextfeld = null;
       this.entwurf = "";
       this.frontmatter = "";
       this.grundlage = "";
@@ -652,6 +696,7 @@ export class StudyPane extends Component {
     }
 
     this.bearbeitet = null;
+    this.aktivesTextfeld = null;
     this.entwurf = "";
     this.frontmatter = "";
     this.grundlage = "";

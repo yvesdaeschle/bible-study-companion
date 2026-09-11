@@ -40,6 +40,14 @@ export class El {
     this.children.push(kind);
     return kind;
   }
+  get textContent(): string {
+    const childTexts = this.children.map((c) => c.textContent).filter(Boolean).join(" ");
+    if (this.text && childTexts) return `${this.text} ${childTexts}`;
+    return this.text || childTexts;
+  }
+  set textContent(val: string) {
+    this.text = val;
+  }
   get childNodes(): El[] { return [...this.children]; }
   /** Liegt `k` in diesem Teilbaum? Das Menü fragt danach, bevor es schliesst. */
   contains(k: El | null): boolean {
@@ -108,6 +116,31 @@ export class El {
       ...ereignis,
     };
     for (const fn of [...(this.zuhoerer.get(name) ?? [])]) fn(voll);
+  }
+  dispatchEvent(evt: any): boolean {
+    this.feuere(evt.type, evt);
+    return true;
+  }
+  click(): void {
+    if (typeof this.onclick === "function") (this.onclick as any)({ preventDefault() {}, stopPropagation() {} });
+    this.feuere("click");
+  }
+  querySelectorAll(sel: string): El[] {
+    const treffer: El[] = [];
+    const selectorClass = sel.startsWith(".") ? sel.slice(1) : sel.includes(".") ? sel.split(".")[1] : "";
+    const selectorTag = sel.includes(".") ? sel.split(".")[0] : sel.startsWith(".") ? "" : sel;
+    const gehe = (k: El) => {
+      let match = true;
+      if (selectorTag && k.tag !== selectorTag) match = false;
+      if (selectorClass && !k.cls.includes(selectorClass)) match = false;
+      if (match && (selectorTag || selectorClass)) treffer.push(k);
+      k.children.forEach(gehe);
+    };
+    this.children.forEach(gehe);
+    return treffer;
+  }
+  querySelector(sel: string): El | null {
+    return this.querySelectorAll(sel)[0] ?? null;
   }
   focus() {}
   getBoundingClientRect() {

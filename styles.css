@@ -1731,3 +1731,42 @@ a.bsc-mention:hover {
   }
 }
 
+/* Modal: Medium entfernen (Unlink vs. Unlink + Löschen) */
+.bsc-media-delete-modal .bsc-media-delete-info {
+  margin-bottom: 16px;
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+}
+.bsc-media-delete-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.bsc-media-delete-option {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m, 6px);
+}
+.bsc-media-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  font-weight: var(--font-medium);
+}
+.bsc-media-delete-btn .bsc-btn-icon {
+  display: inline-flex;
+  align-items: center;
+}
+.bsc-media-delete-hint {
+  font-size: 0.85em;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+

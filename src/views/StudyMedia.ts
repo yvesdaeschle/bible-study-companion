@@ -10,7 +10,7 @@ import type { BibleStudySettings } from "../core/settings";
 import type { MediaIndexManager, MediaHit } from "../indexers/MediaIndexManager";
 import { mediaKind, fallbackTitle } from "../core/mediaIndex";
 import { MediaPickerModal } from "../modals/MediaPickerModal";
-import { ConfirmModal } from "../modals/ConfirmModal";
+import { MediaDeleteModal } from "../modals/MediaDeleteModal";
 import { stelleOrdnerSicher } from "../obsidian/vaultAccess";
 
 /** Der Vers, um den es gerade geht. */
@@ -83,27 +83,27 @@ export class StudyMedia {
     beschriftung.createDiv({ cls: "bsc-media-name", text: titel });
     beschriftung.createDiv({ cls: "bsc-media-path", text: medium.file });
 
-    const unlink = zeile.createEl("button", {
+    const delBtn = zeile.createEl("button", {
       cls: "bsc-card-act bsc-card-danger",
-      attr: { "aria-label": "Verknüpfung aufheben", title: "Verknüpfung aufheben" },
+      attr: { "aria-label": "Medium entfernen", title: "Medium entfernen" },
     });
-    setIcon(unlink, "unlink");
-    unlink.onclick = (e: MouseEvent) => {
+    setIcon(delBtn, "trash-2");
+    delBtn.onclick = (e: MouseEvent) => {
       e.stopPropagation();
-      const refText = `${ziel.book.shortName} ${ziel.chapter}:${ziel.verse}`;
-      new ConfirmModal(
+      new MediaDeleteModal(
         this.app,
-        {
-          titel: "Verknüpfung aufheben",
-          text: `Möchtest du die Verknüpfung von „${titel}“ mit ${refText} wirklich aufheben?\n(Die Datei selbst bleibt im Vault erhalten.)`,
-          bestaetigen: "Verknüpfung aufheben",
-          gefaehrlich: true,
-        },
-        () => {
-          void (async () => {
-            await this.medien.entferne(ziel.book, ziel.chapter, ziel.verse, medium.file);
-            await this.beiAenderung();
-          })();
+        medium,
+        ziel,
+        titel,
+        async (aktion) => {
+          await this.medien.entferne(ziel.book, ziel.chapter, ziel.verse, medium.file);
+          if (aktion === "delete" && medium.resolved instanceof TFile) {
+            await this.app.vault.trash(medium.resolved, true);
+            new Notice(`Verknüpfung aufgehoben und „${titel}“ in den Papierkorb verschoben.`);
+          } else {
+            new Notice(`Verknüpfung mit ${ziel.book.shortName} ${ziel.chapter}:${ziel.verse} aufgehoben.`);
+          }
+          await this.beiAenderung();
         },
       ).open();
     };

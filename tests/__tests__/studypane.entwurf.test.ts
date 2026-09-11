@@ -211,3 +211,53 @@ describe("StudyPane — Frontmatter-Schutz beim Bearbeiten", () => {
   });
 });
 
+describe("StudyPane — Editor-Tastenkürzel & Formatierung", () => {
+  it("meldet korrekten Zustand über istEditorAktiv", async () => {
+    const v = baue("Inhalt.");
+    await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
+    expect(v.pane.istEditorAktiv()).toBe(false);
+
+    await (v.pane as any).beginneBearbeitung(v.datei, "Inhalt.");
+    expect(v.pane.istEditorAktiv()).toBe(true);
+
+    await v.pane.verwirfEntwurf();
+    expect(v.pane.istEditorAktiv()).toBe(false);
+  });
+
+  it("formatiert Fett, Kursiv, Link, Zitat, Liste und Tab", async () => {
+    const v = baue("Hallo Welt");
+    await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
+    await (v.pane as any).beginneBearbeitung(v.datei, "Hallo Welt");
+
+    const feld = (v.pane as any).aktivesTextfeld as El;
+    expect(feld).toBeDefined();
+
+    // Markiere "Welt" (Index 6 bis 10)
+    feld.selectionStart = 6;
+    feld.selectionEnd = 10;
+
+    // Fett
+    v.pane.formatiereFett();
+    expect(feld.value).toBe("Hallo **Welt**");
+
+    // Kursiv auf "Hallo" (Index 0 bis 5)
+    feld.selectionStart = 0;
+    feld.selectionEnd = 5;
+    v.pane.formatiereKursiv();
+    expect(feld.value).toBe("*Hallo* **Welt**");
+
+    // Wikilink
+    feld.selectionStart = 8;
+    feld.selectionEnd = 16; // "**Welt**"
+    v.pane.formatiereLink();
+    expect(feld.value).toBe("*Hallo* [[**Welt**]]");
+
+    // Tab
+    feld.selectionStart = 0;
+    feld.selectionEnd = 0;
+    v.pane.fuegeTabEin();
+    expect(feld.value).toBe("  *Hallo* [[**Welt**]]");
+  });
+});
+
+

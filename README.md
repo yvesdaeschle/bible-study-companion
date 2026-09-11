@@ -1,8 +1,8 @@
 # Bible Study Companion
 
 [![CI](https://img.shields.io/badge/CI-passing-brightgreen.svg?logo=githubactions&logoColor=white)](https://github.com/yvesdaeschle/bible-study-companion/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-0.9.3-blue.svg)](https://github.com/yvesdaeschle/bible-study-companion/releases)
-[![Tests](https://img.shields.io/badge/tests-784%20passed-brightgreen.svg)](https://github.com/yvesdaeschle/bible-study-companion/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/badge/version-0.9.4-blue.svg)](https://github.com/yvesdaeschle/bible-study-companion/releases)
+[![Tests](https://img.shields.io/badge/tests-788%20passed-brightgreen.svg)](https://github.com/yvesdaeschle/bible-study-companion/actions/workflows/ci.yml)
 [![Obsidian](https://img.shields.io/badge/Obsidian-%E2%89%A5%201.4.0-purple.svg)](https://obsidian.md)
 [![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
@@ -415,9 +415,10 @@ Frontmatter, die keiner mehr lesen kann.
   durch **Ziehen und Ablegen** auf den Medienbereich. Eine Datei aus Obsidians
   Dateibaum wird verknüpft; eine Datei von aussen wird zuerst neben den
   Medien-Index gelegt und dann verknüpft — Bestehendes wird nie überschrieben.
-- **Verknüpfung aufheben:** Über das Entkoppeln-Symbol (`unlink`) an der
-  Medienkarte lässt sich eine Verknüpfung nach Bestätigung (`ConfirmModal`)
-  wieder aus dem Index entfernen. Die physische Datei bleibt im Vault erhalten.
+- **Entfernen & Löschen (🗑️):** Über das Mülleimer-Symbol an der Medienkarte öffnet sich
+  ein Auswahldialog (`MediaDeleteModal`), der dir die Wahl lässt:
+  1. *Nur Verknüpfung aufheben:* Entfernt den Bezug aus `medien-index.md` — die physische Datei bleibt im Vault erhalten.
+  2. *Verknüpfung aufheben & Datei löschen:* Entfernt den Bezug und verschiebt die Datei über Obsidians Papierkorb (`app.vault.trash`), sodass keine verwaisten Medien zurückbleiben.
 
 Bilder erscheinen als Vorschau, Audio und PDF als Symbolzeile. Eine im Vault
 fehlende Datei zeigt einen Hinweis statt eines leeren Kastens.
