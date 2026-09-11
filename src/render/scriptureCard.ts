@@ -41,8 +41,8 @@ export function baueScriptureKarte(
   kopf.createSpan({ cls: "bsc-badge", text: vm.translation });
 
   const links = kopf.createDiv({ cls: "jw-embed-links" });
-  externerLink(links, "jw-embed-jwl-link", "smartphone", "JW Library", vm.jwLibrary);
-  externerLink(links, "jw-embed-wol-link", "globe", "wol.jw.org", vm.wol);
+  externerIconLink(links, "jw-embed-jwl-link", "smartphone", "In JW Library öffnen", vm.jwLibrary);
+  externerIconLink(links, "jw-embed-wol-link", "globe", "Auf wol.jw.org lesen", vm.wol);
 
   const koerper = karte.createDiv({ cls: "jw-embed-body" });
 
@@ -97,17 +97,22 @@ export function baueFehlendeKarte(
  * sondern liefert `null`. Der `catch` daneben war tot, und ein
  * fehlgeschlagener Sprung in die JW Library blieb stumm.
  */
-function externerLink(
+function externerIconLink(
   eltern: HTMLElement,
   klasse: string,
   symbol: string,
-  beschriftung: string,
+  titel: string,
   ziel: string,
 ): void {
-  const link = eltern.createEl("a", { cls: klasse, attr: { href: "#" } });
-  setIcon(link.createSpan(), symbol);
-  link.createSpan({ text: beschriftung });
-  setIcon(link.createSpan({ cls: "jw-embed-ext" }), "external-link");
+  const link = eltern.createEl("a", {
+    cls: `jw-embed-icon-link ${klasse}`,
+    attr: {
+      href: "#",
+      "aria-label": titel,
+      title: titel,
+    },
+  });
+  setIcon(link, symbol);
   link.onclick = (ereignis) => {
     ereignis.preventDefault();
     oeffneExtern(link.ownerDocument?.defaultView ?? window, ziel);
