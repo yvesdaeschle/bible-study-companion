@@ -874,6 +874,7 @@
   height: 12px;
 }
 .bsc-card-title {
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   color: var(--text-normal);
@@ -1208,6 +1209,7 @@ a.bsc-mention:hover {
 
 /* ---------------------------------------------------------- Vers-Abzeichen */
 .bsc-verse-badge {
+  flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -1475,6 +1477,11 @@ a.bsc-mention:hover {
   border-top: none;
   padding-bottom: 0;
 }
+.bsc-confirm-modal .setting-item-control {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
 
 /* ============================================================
    Quick-Insert-Modal
@@ -1657,3 +1664,70 @@ a.bsc-mention:hover {
   max-width: 100%;
   vertical-align: top;
 }
+
+/* ============================================================
+   Mobilgeräte- und Touchscreen-Anpassungen (Obsidian Mobile)
+   ============================================================ */
+.is-mobile .bsc-card-act,
+.is-phone .bsc-card-act {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  touch-action: manipulation;
+}
+.is-mobile .bsc-card-act svg,
+.is-phone .bsc-card-act svg {
+  width: 14px;
+  height: 14px;
+}
+
+.is-mobile .bsc-card-tool-btn,
+.is-phone .bsc-card-tool-btn {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  touch-action: manipulation;
+}
+.is-mobile .bsc-card-tool-btn svg,
+.is-phone .bsc-card-tool-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.is-mobile .jw-embed-icon-link,
+.is-phone .jw-embed-icon-link {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  touch-action: manipulation;
+}
+.is-mobile .jw-embed-icon-link svg,
+.is-phone .jw-embed-icon-link svg {
+  width: 14px;
+  height: 14px;
+}
+
+.is-phone .bsc-tab {
+  padding: 7px 12px;
+  min-height: 36px;
+  touch-action: manipulation;
+}
+
+/* Auf Mobiltelefonen physische Tastatur-Kürzel ausblenden */
+.is-phone .bsc-card-hint {
+  display: none;
+}
+.is-phone .bsc-quick-key {
+  display: none;
+}
+
+/* Auf sehr schmalen Displays Frontmatter-Badge kompakt halten */
+@media (max-width: 420px) {
+  .bsc-card-fm-badge span {
+    display: none;
+  }
+}
+

@@ -346,6 +346,10 @@ export class StudyPane extends Component {
           attr: { "aria-label": label, title: label, type: "button" },
         });
         setIcon(btn, icon);
+        // Verhindert auf Mobilgeräten, dass das Textfeld den Fokus verliert
+        // und die Bildschirmtastatur beim Tippen eines Formatierknopfs einklappt.
+        btn.addEventListener("pointerdown", (e) => e.preventDefault());
+        btn.addEventListener("mousedown", (e) => e.preventDefault());
         btn.onclick = (e: MouseEvent) => {
           e.preventDefault();
           e.stopPropagation();
