@@ -190,7 +190,7 @@ export class StudyPane extends Component {
     if (lauf !== this.zeichenLauf) return verwerfen();
     await this.zeichneErwaehnungen(bau, traeger, erwaehnungen);
     if (lauf !== this.zeichenLauf) return verwerfen();
-    await this.zeichneMedien(bau, notizen);
+    await this.zeichneMedien(bau);
     if (lauf !== this.zeichenLauf) return verwerfen();
 
     if (this.renderTraeger) this.removeChild(this.renderTraeger);
@@ -625,11 +625,11 @@ export class StudyPane extends Component {
    * Gesammelt wird zuerst, gezeichnet danach: die Zahl im Abschnittskopf
    * steht erst fest, wenn beide Quellen zusammengelaufen sind.
    */
-  private async zeichneMedien(eltern: HTMLElement, notizen: VerseNoteHit[]): Promise<void> {
+  private async zeichneMedien(eltern: HTMLElement): Promise<void> {
     if (!this.book || this.verse === null) return;
     const ziel = { book: this.book, chapter: this.chapter, verse: this.verse };
 
-    const alle = await this.medienBereich.sammle(ziel, notizen);
+    const alle = await this.medienBereich.sammle(ziel);
     this.medienBereich.zeichneIn(this.abschnitt(eltern, "Medien zum Vers", alle.length), alle, ziel);
   }
 

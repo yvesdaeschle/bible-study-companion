@@ -7,9 +7,7 @@ import {
 } from "obsidian";
 import type { BibleBook } from "../core/types";
 import type { BibleStudySettings } from "../core/settings";
-import type { VerseNoteHit } from "../indexers/VaultVerseIndexer";
 import type { MediaIndexManager, MediaHit } from "../indexers/MediaIndexManager";
-import { findNoteEmbeds } from "../core/noteEmbedScanner";
 import { mediaKind, fallbackTitle } from "../core/mediaIndex";
 import { MediaPickerModal } from "../modals/MediaPickerModal";
 import { stelleOrdnerSicher } from "../obsidian/vaultAccess";
@@ -24,15 +22,9 @@ export interface Versstelle {
 /**
  * „Medien zum Vers“ — der dritte Abschnitt des Studienbereichs.
  *
- * Eigener Zustand, eigenes Ziehen-und-Ablegen, eigener Weg, eine Datei von
- * aussen in den Vault zu holen. Mit „Notizen und Erwähnungen zu diesem Vers“
- * hat das nur den Ort gemeinsam, an dem es erscheint — und solange beides in
- * derselben Datei stand, war die eine Hälfte immer im Weg, wenn man an der
- * anderen arbeitete.
- *
- * Zwei Quellen laufen hier zusammen: der Medien-Index und Einbettungen, die
- * bereits in einer Versnotiz stehen. Letztere werden gekennzeichnet, damit
- * erkennbar bleibt, woher sie kommen.
+ * Verwaltet die dem Vers im Medien-Index zugeordneten Dateien (Bilder, Audio,
+ * Video, PDFs). Medien, die in Versnotizen eingebettet sind, verbleiben
+ * direkt in der jeweiligen Notizkarte und werden hier nicht dupliziert.
  */
 export class StudyMedia {
   constructor(
@@ -44,15 +36,10 @@ export class StudyMedia {
   ) {}
 
   /**
-   * Alles, was zu diesem Vers gehört — aus beiden Quellen.
-   *
-   * Getrennt vom Zeichnen, weil hier gelesen wird: die Zahl im
-   * Abschnittskopf steht erst fest, wenn beide Quellen zusammengelaufen sind.
+   * Alles, was zu diesem Vers gehört — aus dem Medien-Index.
    */
-  async sammle(ziel: Versstelle, notizen: VerseNoteHit[]): Promise<MediaHit[]> {
-    const ausIndex = this.medien.forVerse(ziel.book, ziel.chapter, ziel.verse);
-    const ausNotizen = await this.medienAusNotizen(notizen, ausIndex);
-    return [...ausIndex, ...ausNotizen];
+  async sammle(ziel: Versstelle): Promise<MediaHit[]> {
+    return this.medien.forVerse(ziel.book, ziel.chapter, ziel.verse);
   }
 
   /** Zeichnet die Medien in einen fertigen Abschnitt. */
@@ -65,34 +52,6 @@ export class StudyMedia {
     verknuepfen.onclick = () => this.waehleMedium(ziel);
 
     this.macheAblegbar(bereich, ziel);
-  }
-
-  /** Eingebettete Medien aus den Versnotizen, ohne Doppelungen. */
-  private async medienAusNotizen(
-    notizen: VerseNoteHit[],
-    bereitsDa: MediaHit[],
-  ): Promise<MediaHit[]> {
-    const bekannt = new Set(bereitsDa.map((m) => m.resolved?.path ?? m.file));
-    const ergebnis: MediaHit[] = [];
-
-    for (const notiz of notizen) {
-      const inhalt = await this.app.vault.cachedRead(notiz.file);
-      for (const einbettung of findNoteEmbeds(inhalt)) {
-        const datei = this.medien.loeseAuf(einbettung.target, notiz.file.path);
-        const kennung = datei?.path ?? einbettung.target;
-        if (bekannt.has(kennung)) continue;
-        bekannt.add(kennung);
-
-        ergebnis.push({
-          file: datei?.path ?? einbettung.target,
-          ...(einbettung.alias ? { title: einbettung.alias } : {}),
-          kind: mediaKind(einbettung.target),
-          resolved: datei,
-          source: "note",
-        });
-      }
-    }
-    return ergebnis;
   }
 
   private zeichneMedium(bereich: HTMLElement, medium: MediaHit): void {
@@ -122,10 +81,6 @@ export class StudyMedia {
     const beschriftung = zeile.createDiv({ cls: "bsc-media-meta" });
     beschriftung.createDiv({ cls: "bsc-media-name", text: titel });
     beschriftung.createDiv({ cls: "bsc-media-path", text: medium.file });
-
-    if (medium.source === "note") {
-      zeile.createSpan({ cls: "bsc-media-src", text: "aus Notiz" });
-    }
 
     if (medium.resolved) {
       karte.addClass("is-clickable");

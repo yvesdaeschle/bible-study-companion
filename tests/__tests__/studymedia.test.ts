@@ -54,83 +54,13 @@ describe("StudyMedia.sammle", () => {
   it("liefert die Einträge des Index unverändert", async () => {
     const m = bereich({}, [ausIndex("Resources/Files/karte.png")]);
 
-    expect(await m.sammle(ZIEL, [])).toEqual([ausIndex("Resources/Files/karte.png")]);
+    expect(await m.sammle(ZIEL)).toEqual([ausIndex("Resources/Files/karte.png")]);
   });
 
-  it("nimmt Einbettungen aus Versnotizen dazu und kennzeichnet sie", async () => {
-    const n = notiz("Notes/Bibelstudium/1Mo 49-14 Esel.md");
-    const m = bereich({ [n.path]: "Ein Gedanke.\n\n![[bild.png]]\n" });
+  it("liefert eine leere Liste, wenn der Index keine Einträge hat", async () => {
+    const m = bereich({}, []);
 
-    const alle = await m.sammle(ZIEL, [{ file: n, quellpfad: n.path }]);
-
-    expect(alle).toHaveLength(1);
-    expect(alle[0].source).toBe("note");
-    expect(alle[0].file).toBe("Resources/Files/bild.png");
-    expect(alle[0].kind).toBe("image");
-  });
-
-  it("zeigt eine Datei nicht zweimal, wenn sie im Index und in der Notiz steht", async () => {
-    const n = notiz("Notes/Bibelstudium/1Mo 49-14 Esel.md");
-    const m = bereich(
-      { [n.path]: "![[karte.png]]" },
-      [ausIndex("Resources/Files/karte.png")],
-    );
-
-    const alle = await m.sammle(ZIEL, [{ file: n, quellpfad: n.path }]);
-
-    expect(alle).toHaveLength(1);
-    expect(alle[0].source, "der Index gewinnt").toBe("index");
-  });
-
-  it("zeigt dieselbe Einbettung aus zwei Notizen nur einmal", async () => {
-    const a = notiz("Notes/Bibelstudium/a.md");
-    const b = notiz("Notes/Bibelstudium/b.md");
-    const m = bereich({ [a.path]: "![[bild.png]]", [b.path]: "![[bild.png]]" });
-
-    const alle = await m.sammle(ZIEL, [
-      { file: a, quellpfad: a.path },
-      { file: b, quellpfad: b.path },
-    ]);
-
-    expect(alle).toHaveLength(1);
-  });
-
-  it("übergeht eingebettete Notizen — ein Medium ist das nicht", async () => {
-    const n = notiz("Notes/Bibelstudium/a.md");
-    const m = bereich({ [n.path]: "![[Eine andere Notiz]]\n[[bild.png]]" });
-
-    expect(await m.sammle(ZIEL, [{ file: n, quellpfad: n.path }])).toEqual([]);
-  });
-
-  it("nimmt den Alias als Titel, aber keine Breitenangabe", async () => {
-    const n = notiz("Notes/Bibelstudium/a.md");
-    const m = bereich({ [n.path]: "![[bild.png|Karte des Gebiets]]\n![[ton.mp3|300]]" });
-
-    const alle = await m.sammle(ZIEL, [{ file: n, quellpfad: n.path }]);
-
-    expect(alle.map((x) => x.title)).toEqual(["Karte des Gebiets", undefined]);
-    expect(alle.map((x) => x.kind)).toEqual(["image", "audio"]);
-  });
-
-  it("behält eine Einbettung, die im Vault nicht aufzulösen ist", async () => {
-    // Sie soll im Bereich als „nicht gefunden“ auffallen, nicht verschwinden.
-    const n = notiz("Notes/Bibelstudium/a.md");
-    const m = bereich({ [n.path]: "![[fehlt.png]]" });
-
-    const alle = await m.sammle(ZIEL, [{ file: n, quellpfad: n.path }]);
-
-    expect(alle).toHaveLength(1);
-    expect(alle[0].resolved).toBeNull();
-    expect(alle[0].file).toBe("fehlt.png");
-  });
-
-  it("stellt den Index vor die Einbettungen", async () => {
-    const n = notiz("Notes/Bibelstudium/a.md");
-    const m = bereich({ [n.path]: "![[aus-notiz.png]]" }, [ausIndex("Resources/Files/aus-index.png")]);
-
-    const alle = await m.sammle(ZIEL, [{ file: n, quellpfad: n.path }]);
-
-    expect(alle.map((x) => x.source)).toEqual(["index", "note"]);
+    expect(await m.sammle(ZIEL)).toEqual([]);
   });
 });
 
