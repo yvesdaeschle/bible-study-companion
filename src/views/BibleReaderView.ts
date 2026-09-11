@@ -44,7 +44,7 @@ export const BIBLE_VIEW_TYPE = "bible-reader-view";
 const SCHMAL_AB = 650;
 
 /** Der zweite Reiter, solange kein Vers gewählt ist. */
-const STUDIUM_OHNE_VERS = "💎 Studium";
+const STUDIUM_OHNE_VERS = "Studium";
 
 interface ReaderState {
   bookNumber: number;
@@ -322,13 +322,15 @@ export class BibleReaderView extends ItemView {
   }
 
   private baueReiter(leiste: HTMLElement): void {
-    const bibel = leiste.createEl("button", { cls: "bsc-tab is-active", text: "📖 Bibel" });
+    const bibel = leiste.createEl("button", { cls: "bsc-tab is-active" });
+    setIcon(bibel.createSpan({ cls: "bsc-tab-icon" }), "book-open");
+    bibel.createSpan({ text: "Bibel" });
     bibel.onclick = () => this.setzePane("bible");
 
     this.studienReiterEl = leiste.createEl("button", {
       cls: "bsc-tab",
-      text: STUDIUM_OHNE_VERS,
     });
+    this.aktualisiereStudienReiter();
     this.studienReiterEl.onclick = () => this.setzePane("study");
   }
 
@@ -512,9 +514,12 @@ export class BibleReaderView extends ItemView {
    * gemeint ist, ist die Auskunft, auf die es ankommt.
    */
   private aktualisiereStudienReiter(): void {
-    this.studienReiterEl?.setText(
-      this.activeVerse === null ? STUDIUM_OHNE_VERS : `💎 Vers ${this.activeVerse}`,
-    );
+    if (!this.studienReiterEl) return;
+    this.studienReiterEl.empty();
+    setIcon(this.studienReiterEl.createSpan({ cls: "bsc-tab-icon" }), "gem");
+    this.studienReiterEl.createSpan({
+      text: this.activeVerse === null ? STUDIUM_OHNE_VERS : `Vers ${this.activeVerse}`,
+    });
   }
 
   /**
