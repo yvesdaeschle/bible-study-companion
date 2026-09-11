@@ -174,3 +174,40 @@ describe("StudyPane — Schliessen mit einem Entwurf, der nicht gespeichert werd
     expect(v.inhalt()).toContain("Neu.");
   });
 });
+
+describe("StudyPane — Frontmatter-Schutz beim Bearbeiten", () => {
+  it("schneidet Frontmatter beim Bearbeiten ab und stellt es beim Speichern wieder voran", async () => {
+    const start = "---\nverse: \"[[1Mo 49#14|1Mo 49:14]]\"\nhighlight: Ein Esel\n---\n\nNotizentwurf.";
+    const v = baue(start);
+    await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
+
+    await (v.pane as any).beginneBearbeitung(v.datei, start);
+
+    // Im Editor/Entwurf steht nur der Body, kein Frontmatter
+    expect((v.pane as any).entwurf).toBe("\nNotizentwurf.");
+    expect((v.pane as any).frontmatter).toBe("---\nverse: \"[[1Mo 49#14|1Mo 49:14]]\"\nhighlight: Ein Esel\n---\n");
+
+    // Nutzer ändert den Text im Editor
+    (v.pane as any).entwurf = "Aktualisierter Notizentwurf mit **fett**.";
+    await (v.pane as any).speichereEntwurf();
+
+    // In der Datei steht wieder das vollständige Frontmatter + der neue Inhalt
+    expect(v.inhalt()).toBe("---\nverse: \"[[1Mo 49#14|1Mo 49:14]]\"\nhighlight: Ein Esel\n---\nAktualisierter Notizentwurf mit **fett**.");
+  });
+
+  it("funktioniert unverändert auch bei Notizen ohne Frontmatter", async () => {
+    const v = baue("Einfacher Text ohne YAML.");
+    await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
+
+    await (v.pane as any).beginneBearbeitung(v.datei, "Einfacher Text ohne YAML.");
+
+    expect((v.pane as any).entwurf).toBe("Einfacher Text ohne YAML.");
+    expect((v.pane as any).frontmatter).toBe("");
+
+    (v.pane as any).entwurf = "Neuer einfacher Text.";
+    await (v.pane as any).speichereEntwurf();
+
+    expect(v.inhalt()).toBe("Neuer einfacher Text.");
+  });
+});
+

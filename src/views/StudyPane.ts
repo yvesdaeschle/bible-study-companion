@@ -9,7 +9,7 @@ import {
 import type { BibleBook, HighlightColor, ScriptureRef } from "../core/types";
 import type { BibleStudySettings } from "../core/settings";
 import { formatRef } from "../core/referenceParser";
-import { noteBodyPreview, markiereFundstelle } from "../core/snippetExtractor";
+import { noteBodyPreview, markiereFundstelle, frontmatterLength } from "../core/snippetExtractor";
 import { parse as parseHighlights } from "../core/highlightCodec";
 import { linkZiel } from "../core/mentionScanner";
 import { ueberdeckenderOrdner } from "../core/pathResolver";
@@ -41,6 +41,12 @@ export class StudyPane extends Component {
   /** Pfad der Notiz, die gerade bearbeitet wird. */
   private bearbeitet: string | null = null;
   private entwurf = "";
+  /**
+   * Vorhandener YAML-Frontmatter der Datei, die bearbeitet wird.
+   * Wird beim Bearbeiten ausgeblendet und geschützt und beim Speichern
+   * automatisch wieder vorangestellt.
+   */
+  private frontmatter = "";
   /**
    * Der Dateiinhalt, auf dem der Entwurf aufsetzt.
    *
@@ -321,7 +327,102 @@ export class StudyPane extends Component {
     }
 
     if (wirdBearbeitet) {
-      const feld = inhaltEl.createEl("textarea", { cls: "bsc-card-edit" });
+      const editorBox = inhaltEl.createDiv({ cls: "bsc-card-editor" });
+
+      const toolbar = editorBox.createDiv({ cls: "bsc-card-edit-toolbar" });
+      const formatGruppe = toolbar.createDiv({ cls: "bsc-card-edit-tools" });
+
+      const addTool = (
+        label: string,
+        icon: string,
+        umschliessen: (vorher: string, auswahl: string, nachher: string) => {
+          text: string;
+          cursorStart: number;
+          cursorEnd: number;
+        },
+      ) => {
+        const btn = formatGruppe.createEl("button", {
+          cls: "bsc-card-tool-btn",
+          attr: { "aria-label": label, title: label, type: "button" },
+        });
+        setIcon(btn, icon);
+        btn.onclick = (e: MouseEvent) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const start = feld.selectionStart ?? 0;
+          const end = feld.selectionEnd ?? 0;
+          const val = feld.value;
+          const vorher = val.slice(0, start);
+          const auswahl = val.slice(start, end);
+          const nachher = val.slice(end);
+          const res = umschliessen(vorher, auswahl, nachher);
+          feld.value = res.text;
+          this.entwurf = res.text;
+          feld.focus();
+          feld.setSelectionRange(res.cursorStart, res.cursorEnd);
+          feld.style.height = "auto";
+          feld.style.height = `${feld.scrollHeight}px`;
+        };
+      };
+
+      addTool("Fett (**)", "bold", (vorher, auswahl, nachher) => {
+        const t = auswahl || "Text";
+        return {
+          text: `${vorher}**${t}**${nachher}`,
+          cursorStart: vorher.length + 2,
+          cursorEnd: vorher.length + 2 + t.length,
+        };
+      });
+
+      addTool("Kursiv (*)", "italic", (vorher, auswahl, nachher) => {
+        const t = auswahl || "Text";
+        return {
+          text: `${vorher}*${t}*${nachher}`,
+          cursorStart: vorher.length + 1,
+          cursorEnd: vorher.length + 1 + t.length,
+        };
+      });
+
+      addTool("Zitat (>)", "quote", (vorher, auswahl, nachher) => {
+        const t = auswahl || "Zitat";
+        const praefix = vorher.endsWith("\n") || vorher === "" ? "> " : "\n> ";
+        return {
+          text: `${vorher}${praefix}${t}${nachher}`,
+          cursorStart: vorher.length + praefix.length,
+          cursorEnd: vorher.length + praefix.length + t.length,
+        };
+      });
+
+      addTool("Aufzählung (-)", "list", (vorher, auswahl, nachher) => {
+        const t = auswahl || "Punkt";
+        const praefix = vorher.endsWith("\n") || vorher === "" ? "- " : "\n- ";
+        return {
+          text: `${vorher}${praefix}${t}${nachher}`,
+          cursorStart: vorher.length + praefix.length,
+          cursorEnd: vorher.length + praefix.length + t.length,
+        };
+      });
+
+      addTool("Wikilink ([[)", "link", (vorher, auswahl, nachher) => {
+        const t = auswahl || "Link";
+        return {
+          text: `${vorher}[[${t}]]${nachher}`,
+          cursorStart: vorher.length + 2,
+          cursorEnd: vorher.length + 2 + t.length,
+        };
+      });
+
+      if (this.frontmatter) {
+        const fmBadge = toolbar.createSpan({ cls: "bsc-card-fm-badge" });
+        setIcon(fmBadge, "shield-check");
+        fmBadge.createSpan({ text: "Frontmatter geschützt" });
+        fmBadge.setAttribute("title", "YAML-Metadaten bleiben beim Bearbeiten intakt");
+      }
+
+      const feld = editorBox.createEl("textarea", {
+        cls: "bsc-card-edit",
+        attr: { placeholder: "Notizinhalt eingeben…" },
+      });
       feld.value = this.entwurf;
       feld.addEventListener("input", () => {
         this.entwurf = feld.value;
@@ -329,19 +430,74 @@ export class StudyPane extends Component {
         feld.style.height = `${feld.scrollHeight}px`;
       });
       feld.addEventListener("keydown", (ereignis) => {
-        if ((ereignis.metaKey || ereignis.ctrlKey) && ereignis.key === "Enter") {
+        const modKey = ereignis.metaKey || ereignis.ctrlKey;
+        if (modKey && ereignis.key === "Enter") {
           ereignis.preventDefault();
           void this.speichereEntwurf();
+          return;
         }
         if (ereignis.key === "Escape") {
           ereignis.preventDefault();
           ereignis.stopPropagation();
           void this.verwirfEntwurf();
+          return;
+        }
+        if (modKey && (ereignis.key === "b" || ereignis.key === "B")) {
+          ereignis.preventDefault();
+          const start = feld.selectionStart ?? 0;
+          const end = feld.selectionEnd ?? 0;
+          const val = feld.value;
+          const vorher = val.slice(0, start);
+          const auswahl = val.slice(start, end) || "Text";
+          const nachher = val.slice(end);
+          feld.value = `${vorher}**${auswahl}**${nachher}`;
+          this.entwurf = feld.value;
+          feld.setSelectionRange(start + 2, start + 2 + auswahl.length);
+          return;
+        }
+        if (modKey && (ereignis.key === "i" || ereignis.key === "I")) {
+          ereignis.preventDefault();
+          const start = feld.selectionStart ?? 0;
+          const end = feld.selectionEnd ?? 0;
+          const val = feld.value;
+          const vorher = val.slice(0, start);
+          const auswahl = val.slice(start, end) || "Text";
+          const nachher = val.slice(end);
+          feld.value = `${vorher}*${auswahl}*${nachher}`;
+          this.entwurf = feld.value;
+          feld.setSelectionRange(start + 1, start + 1 + auswahl.length);
+          return;
+        }
+        if (modKey && (ereignis.key === "k" || ereignis.key === "K")) {
+          ereignis.preventDefault();
+          const start = feld.selectionStart ?? 0;
+          const end = feld.selectionEnd ?? 0;
+          const val = feld.value;
+          const vorher = val.slice(0, start);
+          const auswahl = val.slice(start, end) || "Link";
+          const nachher = val.slice(end);
+          feld.value = `${vorher}[[${auswahl}]]${nachher}`;
+          this.entwurf = feld.value;
+          feld.setSelectionRange(start + 2, start + 2 + auswahl.length);
+          return;
+        }
+        if (ereignis.key === "Tab") {
+          ereignis.preventDefault();
+          const start = feld.selectionStart ?? 0;
+          const end = feld.selectionEnd ?? 0;
+          const val = feld.value;
+          feld.value = `${val.slice(0, start)}  ${val.slice(end)}`;
+          this.entwurf = feld.value;
+          feld.setSelectionRange(start + 2, start + 2);
+          return;
         }
       });
-      const hinweis = inhaltEl.createDiv({ cls: "bsc-card-hint" });
+      const hinweis = editorBox.createDiv({ cls: "bsc-card-hint" });
       hinweis.createSpan({ text: "⌘↵ speichern" });
       hinweis.createSpan({ text: "Esc verwerfen" });
+      hinweis.createSpan({ text: "⌘B fett" });
+      hinweis.createSpan({ text: "⌘I kursiv" });
+      hinweis.createSpan({ text: "⌘K Link" });
 
       window.setTimeout(() => {
         feld.focus();
@@ -373,16 +529,33 @@ export class StudyPane extends Component {
 
   // ---------------------------------------------------------- Bearbeitung
 
+  /**
+   * Setzt den Bearbeitungsentwurf wieder mit dem geschützten Frontmatter zusammen.
+   * Falls der Entwurf bereits ein Frontmatter enthält (z. B. in Tests), wird
+   * dieses nicht doppelt vorangestellt.
+   */
+  private vollerInhalt(entwurf: string): string {
+    if (!this.frontmatter) return entwurf;
+    if (entwurf.startsWith("---")) return entwurf;
+    return `${this.frontmatter}${entwurf}`;
+  }
+
   private async beginneBearbeitung(datei: TFile, inhalt: string): Promise<void> {
     // Konnte der vorige Entwurf nicht gesichert werden, wird er hier nicht
     // überschrieben — sonst kostet ein Klick auf den Stift der Nachbarkarte
     // genau den Text, den die Meldung gerade zu bewahren versprochen hat.
     if (!(await this.sichereEntwurf())) return;
     this.bearbeitet = datei.path;
-    // Bearbeitet wird der ganze Dateiinhalt — Frontmatter und Zitat
-    // eingeschlossen, damit nichts verloren geht, was der Nutzer nicht sieht.
-    this.entwurf = inhalt;
     this.grundlage = inhalt;
+
+    const fmLang = frontmatterLength(inhalt);
+    if (fmLang > 0) {
+      this.frontmatter = inhalt.slice(0, fmLang);
+      this.entwurf = inhalt.slice(fmLang);
+    } else {
+      this.frontmatter = "";
+      this.entwurf = inhalt;
+    }
     await this.zeichne();
   }
 
@@ -394,6 +567,7 @@ export class StudyPane extends Component {
   private async verwirfEntwurf(): Promise<void> {
     this.bearbeitet = null;
     this.entwurf = "";
+    this.frontmatter = "";
     this.grundlage = "";
     await this.zeichne();
   }
@@ -424,6 +598,7 @@ export class StudyPane extends Component {
     if (!(datei instanceof TFile)) {
       this.bearbeitet = null;
       this.entwurf = "";
+      this.frontmatter = "";
       this.grundlage = "";
       return true;
     }
@@ -451,14 +626,16 @@ export class StudyPane extends Component {
       return false;
     }
 
+    const vollerEntwurf = this.vollerInhalt(entwurf);
+
     await this.app.vault.process(datei, (aktuell) => {
       if (aktuell !== grundlage) {
         konflikt = true;
         return aktuell;
       }
-      if (aktuell === entwurf) return aktuell;
+      if (aktuell === vollerEntwurf) return aktuell;
       geschrieben = true;
-      return entwurf;
+      return vollerEntwurf;
     });
 
     if (konflikt) {
@@ -472,6 +649,7 @@ export class StudyPane extends Component {
 
     this.bearbeitet = null;
     this.entwurf = "";
+    this.frontmatter = "";
     this.grundlage = "";
     if (geschrieben) new Notice(`Gespeichert: ${datei.basename}`);
     return true;
@@ -683,11 +861,12 @@ export class StudyPane extends Component {
    */
   private async retteEntwurf(): Promise<void> {
     const pfad = this.bearbeitet;
-    const entwurf = this.entwurf;
+    const vollerEntwurf = this.vollerInhalt(this.entwurf);
     this.bearbeitet = null;
     this.entwurf = "";
+    this.frontmatter = "";
     this.grundlage = "";
-    if (!pfad || entwurf.trim() === "") return;
+    if (!pfad || vollerEntwurf.trim() === "") return;
 
     const stempel = new Date()
       .toISOString()
@@ -697,7 +876,7 @@ export class StudyPane extends Component {
     const ziel = `${pfad.replace(/\.md$/i, "")}.konflikt-${stempel}.md`;
 
     try {
-      await this.app.vault.create(ziel, entwurf);
+      await this.app.vault.create(ziel, vollerEntwurf);
       new Notice(`Nicht gespeicherter Entwurf abgelegt unter ${ziel}`, 12000);
     } catch (fehler) {
       new Notice(`Der Entwurf konnte nicht gerettet werden: ${String(fehler)}`, 12000);
