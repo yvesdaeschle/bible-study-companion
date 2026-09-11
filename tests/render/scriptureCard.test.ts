@@ -4,12 +4,13 @@ import { oeffneExtern } from "../../src/render/scriptureCard";
 /**
  * Der Sprung nach draussen — JW Library und wol.jw.org.
  *
- * Zwei Dinge standen hier schief. Geöffnet wurde über das globale `window`,
- * obwohl der Rest des Projekts über ausgeklappte Fenster sorgfältig ist
- * (`BibleReaderView.fenster`, `contentEl.ownerDocument.defaultView`). Und der
- * Fehlerfall hing an einem `catch`, den es nie gab: `window.open` wirft bei
- * einem unbekannten Schema wie `jwlibrary://` nicht, sondern liefert `null`.
- * Ein fehlgeschlagener Sprung in die JW Library blieb dadurch stumm.
+ * Geöffnet wird über das Fenster, in dem die Karte steht, nicht über das
+ * globale `window` (`BibleReaderView.fenster`, `contentEl.ownerDocument.defaultView`).
+ *
+ * `window.open` liefert in Electron und bei Schemata wie `jwlibrary://`
+ * standardmäßig `null` zurück, weil kein DOM-Fenster geöffnet, sondern die
+ * Anfrage an das Betriebssystem weitergereicht wird. Ein Rückgabewert von `null`
+ * darf daher keine Fehlermeldung auslösen; nur Ausnahmen (Exceptions) werden gemeldet.
  */
 
 const meldungen = () => ((globalThis as any).__notices ?? []) as string[];
@@ -19,7 +20,7 @@ describe("oeffneExtern", () => {
 
   it("öffnet im übergebenen Fenster, nicht im globalen", () => {
     const geoeffnet: string[] = [];
-    const fenster = { open: (u: string) => { geoeffnet.push(u); return {}; } } as unknown as Window;
+    const fenster = { open: (u: string) => { geoeffnet.push(u); return null; } } as unknown as Window;
 
     oeffneExtern(fenster, "jwlibrary:///finder?bible=01049014&wtlocale=X");
 
@@ -27,15 +28,15 @@ describe("oeffneExtern", () => {
     expect(meldungen()).toEqual([]);
   });
 
-  it("meldet es, wenn nichts aufgeht — auch ohne Ausnahme", () => {
+  it("meldet keinen Fehler, wenn open wie in Electron/Browser für Protokolle null liefert", () => {
     const fenster = { open: () => null } as unknown as Window;
 
     oeffneExtern(fenster, "jwlibrary:///finder?bible=01049014");
 
-    expect(meldungen().join(" ")).toContain("Konnte nicht geöffnet werden");
+    expect(meldungen()).toEqual([]);
   });
 
-  it("meldet es auch, wenn open wirft", () => {
+  it("meldet es, wenn open wirft", () => {
     const fenster = {
       open: () => {
         throw new Error("blockiert");

@@ -91,11 +91,6 @@ export function baueFehlendeKarte(
  * Rest des Projekts ist darüber sorgfältig (`BibleReaderView.fenster`,
  * `contentEl.ownerDocument.defaultView`), hier stand als einziges ein
  * hartverdrahtetes `window`.
- *
- * Und der Fehlerfall wird am Rückgabewert erkannt, nicht am `catch`:
- * `window.open` wirft bei einem unbekannten Schema wie `jwlibrary://` nicht,
- * sondern liefert `null`. Der `catch` daneben war tot, und ein
- * fehlgeschlagener Sprung in die JW Library blieb stumm.
  */
 function externerIconLink(
   eltern: HTMLElement,
@@ -120,21 +115,21 @@ function externerIconLink(
 }
 
 /**
- * Öffnet eine Adresse und sagt es, wenn nichts aufgeht.
+ * Öffnet eine Adresse über das übergebene Fenster.
  *
  * Das Fenster kommt von aussen: Obsidian lässt sich ausklappen, und dann
  * gehört die Karte nicht mehr zum Hauptfenster.
+ *
+ * Wichtig: `fenster.open(ziel)` liefert bei benutzerdefinierten Schemas wie
+ * `jwlibrary://` sowie in Electron für externe URLs standardmäßig `null` zurück,
+ * weil kein DOM-Fenster geöffnet, sondern die Übergabe an das Betriebssystem
+ * delegiert wird. Ein Rückgabewert von `null` ist daher kein Fehlerindikator;
+ * nur wenn `open` eine Ausnahme wirft, wird ein Fehlerhinweis angezeigt.
  */
 export function oeffneExtern(fenster: Window, ziel: string): void {
-  let geoeffnet: unknown = null;
   try {
-    geoeffnet = fenster.open(ziel);
+    fenster.open(ziel);
   } catch {
-    geoeffnet = null;
-  }
-  // `null` heisst bei einem eigenen Schema nicht zwingend „fehlgeschlagen“ —
-  // aber wenn nichts aufgeht, ist eine Meldung besser als Stille.
-  if (geoeffnet === null) {
     new Notice(`Konnte nicht geöffnet werden: ${ziel}`);
   }
 }
