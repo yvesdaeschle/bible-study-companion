@@ -61,7 +61,7 @@ export class StudyMedia {
 
     const verknuepfen = bereich.createEl("button", { cls: "bsc-dashed" });
     setIcon(verknuepfen.createSpan(), "paperclip");
-    verknuepfen.createSpan({ text: "Medium hinzufügen" });
+    verknuepfen.createSpan({ text: "Datei hinzufügen" });
     verknuepfen.onclick = () => this.waehleMedium(ziel);
 
     this.macheAblegbar(bereich, ziel);

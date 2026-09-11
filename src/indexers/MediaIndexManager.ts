@@ -222,7 +222,7 @@ export class MediaIndexManager {
     if (!indexDatei) {
       // Gefangen, weil `create` an einer Datei scheitert, die es unter einer
       // anderen Schreibweise doch gibt — und weil ein geworfener Fehler hier
-      // ungefangen bis in den Klick auf „Medium hinzufügen" durchschlüge.
+      // ungefangen bis in den Klick auf „Datei hinzufügen" durchschlüge.
       try {
         indexDatei = await this.app.vault.create(pfad, emptyMediaIndex());
       } catch (fehler) {
