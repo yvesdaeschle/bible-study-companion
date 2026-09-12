@@ -2,38 +2,37 @@ import type { ScriptureRef } from "./types";
 import { parseEmbedTarget } from "./embedParser";
 
 /**
- * Findet Bibel-Einbettungen in einem Dokumenttext.
+ * Finds Bible embeds in a document's text.
  *
- * Gebraucht from der Live-Vorschau: dort gibt es kein gerendertes DOM, das man
- * nach `.internal-embed` absuchen könnte — der Editor arbeitet auf dem
- * Quelltext. Was found wird, entscheidet weiterhin `embedParser`; hier geht
- * es nur um die Stellen im Text.
+ * Needed by the live preview: there is no rendered DOM there to search for
+ * `.internal-embed` — the editor works on the source. What counts as a match
+ * is still `embedParser`'s decision; this is only about the positions in the
+ * text.
  *
- * Bewusst im Kern und nicht im CodeMirror-Plugin: Das Erkennen ist eine
- * Entscheidung, das Dekorieren nur eine Bewegung.
+ * Deliberately in the core and not in the CodeMirror plugin: recognising is a
+ * decision, decorating is only a motion.
  */
 
 export interface EmbedFund {
   ref: ScriptureRef;
-  /** Index des `!` from `![[…]]`. */
+  /** Index of the `!` in `![[…]]`. */
   from: number;
-  /** Index hinter dem schliessenden `]]`. */
+  /** Index just past the closing `]]`. */
   to: number;
-  /** Der Text zwischen den Klammern, without `![[` und `]]`. */
+  /** The text between the brackets, without `![[` and `]]`. */
   target: string;
 }
 
 /**
- * Öffnet oder schliesst diese Zeile einen umzäunten Codeblock?
+ * Does this line open or close a fenced code block?
  *
- * Gibt den neuen Zustand zurück: den Zaun (``` oder ~~~) einer eben geöffneten
- * Umzäunung, `null` für „ausserhalb". Die Live-Vorschau geht zeilenweise durch
- * das Dokument und braucht den Zustand mitgeführt — eine Umzäunung erstreckt
- * sich über Zeilen, eine Einbettung nie.
+ * Returns the new state: the fence (``` or ~~~) of a fence just opened, or
+ * `null` for "outside". The live preview walks the document line by line and
+ * needs the state carried along — a fence spans lines, an embed never does.
  *
- * Nach CommonMark: höchstens drei Leerzeichen eingerückt, mindestens drei
- * gleiche Zeichen. Ein Zaun schliesst nur, wenn er aus demselben Zeichen
- * besteht, mindestens so lang ist und nichts weiter auf der Zeile steht.
+ * Per CommonMark: indented by at most three spaces, at least three identical
+ * characters. A fence only closes when it consists of the same character, is
+ * at least as long, and nothing else stands on the line.
  */
 export function fenceToggle(lineText: string, openFence: string | null): string | null {
   const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(lineText);
@@ -43,7 +42,7 @@ export function fenceToggle(lineText: string, openFence: string | null): string 
   const rest = match[2];
 
   if (openFence === null) {
-    // Ein Zaun aus Backticks darf in seiner Infozeile keine Backticks tragen.
+    // A backtick fence may carry no backticks in its info string.
     if (fence[0] === "`" && rest.includes("`")) return null;
     return fence;
   }
@@ -54,10 +53,10 @@ export function fenceToggle(lineText: string, openFence: string | null): string 
 }
 
 /**
- * Bereiche einer Zeile, die in `Backticks` stehen.
+ * The stretches of a line that sit inside `backticks`.
  *
- * Nach CommonMark öffnet ein Lauf von n Backticks eine Spanne, die der nächste
- * Lauf von *genau* n Backticks schliesst. Ohne Gegenstück ist es kein Code.
+ * Per CommonMark a run of n backticks opens a span that the next run of
+ * *exactly* n backticks closes. With no counterpart it is not code.
  */
 function codeSpans(lineText: string): [number, number][] {
   const runs: [number, number][] = [];
@@ -81,20 +80,20 @@ function codeSpans(lineText: string): [number, number][] {
 }
 
 /**
- * Einbettungen, die das Plugin selbst rendert.
+ * Embeds the plugin renders itself.
  *
- * Ein Ausrufezeichen davor ist Pflicht — ein gewöhnliches `[[…]]` ist ein
- * Verweis und bleibt es. Ohne Versangabe (`![[1. Mose 49]]`) bleibt es
- * ebenfalls Obsidians eigene Einbettung.
+ * A leading exclamation mark is mandatory — an ordinary `[[…]]` is a reference
+ * and stays one. Without a verse (`![[1. Mose 49]]`) it likewise stays
+ * Obsidian's own embed.
  *
- * **Und was in Code steht, ist keine Einbettung, sondern ein Beispiel.** Die
- * Live-Vorschau ging zeilenweise über das Dokument und kannte keinen Kontext:
- * ein `![[1. Mose 49#14-15]]` in einem umzäunten Block oder in Backticks wurde
- * durch die Karte ersetzt, im Blockfall mitten im Zaun. Die Leseansicht zeigte
- * an derselben Stelle den Quelltext, weil der Nachbearbeiter im gerenderten
- * `<code>` gar keinen `.internal-embed` findet — dieselbe Notiz sah in beiden
- * Ansichten anders aus. Getroffen has es ausgerechnet den, der im Vault
- * aufschreibt, wie die Syntax lautet.
+ * **And what sits in code is not an embed but an example.** The live preview
+ * walked the document line by line and knew no context: a
+ * `![[1. Mose 49#14-15]]` inside a fenced block or in backticks was replaced
+ * by the card, in the fenced case in the middle of the fence. Reading view
+ * showed the source at the same spot, because the post-processor finds no
+ * `.internal-embed` inside a rendered `<code>` — the same note looked
+ * different in the two views. It hit precisely the person who writes down in
+ * their vault what the syntax is.
  */
 export function findScriptureEmbeds(text: string): EmbedFund[] {
   const hits: EmbedFund[] = [];
@@ -121,12 +120,11 @@ export function findScriptureEmbeds(text: string): EmbedFund[] {
 }
 
 /**
- * Überschneidet sich der Range mit einer der Auswahlen?
+ * Does the range overlap one of the selections?
  *
- * Die Live-Vorschau zeigt den Quelltext wieder, sobald der Cursor in einer
- * Einbettung steht — sonst liesse sie sich nicht bearbeiten. Ein Cursor
- * unmittelbar davor oder dahinter zählt mit, damit man die Einbettung mit den
- * Pfeiltasten erreichen kann.
+ * The live preview shows the source again as soon as the cursor sits inside an
+ * embed — otherwise it could not be edited. A cursor immediately before or
+ * after counts too, so the embed can be reached with the arrow keys.
  */
 export function touchesSelection(
   from: number,
@@ -137,12 +135,12 @@ export function touchesSelection(
 }
 
 /**
- * Steht die Einbettung als einziger Inhalt in ihrer Zeile?
+ * Is the embed the only content on its line?
  *
- * Davon hängt ab, ob die Karte als Block oder mitten im Absatz erscheint —
- * eine Entscheidung, keine Bewegung, und darum hier und nicht im
- * CodeMirror-Plugin. `hit.from` und `hit.to` sind Positionen *innerhalb*
- * dieser Zeile; eine Einbettung kann keine Zeile überspannen.
+ * That decides whether the card appears as a block or inline in the paragraph
+ * — a decision, not a motion, and hence here and not in the CodeMirror plugin.
+ * `hit.from` and `hit.to` are positions *within* this line; an embed cannot
+ * span lines.
  */
 export function aloneOnLine(lineText: string, hit: EmbedFund): boolean {
   return lineText.trim() === lineText.slice(hit.from, hit.to).trim();

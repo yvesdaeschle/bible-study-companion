@@ -1,28 +1,27 @@
 import type { Modifier, Scope } from "obsidian";
 
 /**
- * Die Tastenkürzel des Notiz-Editors im Studienbereich — an einer Stelle.
+ * The note editor's keyboard shortcuts in the study pane — in one place.
  *
- * Dieselben sechs Kürzel wurden an vier Stellen abgefangen: in der Scope der
- * Bibel-Ansicht, in einer eigenen Scope des Studienbereichs, in einem Zuhörer
- * am Fenster und in einem am Textfeld. Rund zweihundert fast gleiche Zeilen,
- * die schon auseinandergelaufen waren — die eine Fassung prüfte nur, ob ein
- * Entwurf openFence ist, die andere zusätzlich, ob der Fokus wirklich im Feld
- * steht.
+ * The same six shortcuts were intercepted in four places: in the Bible view's
+ * scope, in a scope of the study pane's own, in a listener on the window and
+ * in one on the textarea. Some two hundred nearly identical lines that had
+ * already drifted apart — one version only checked whether a draft was open,
+ * the other also whether focus really sat in the field.
  *
- * Die vier Stellen bleiben. Sie sind nicht aus Versehen entstanden: Obsidian
- * fing `Mod+B`, `Mod+K` und `Tab` before global ab, und welche der Schichten
- * das am Ende verhindert, lässt sich nur in Obsidian selbst feststellen, nicht
- * hier. Was hier zusammenläuft, ist die Frage *welche Taste was tut* — sie
- * wird jetzt einmal beantwortet statt viermal.
+ * The four places stay. They did not arise by accident: Obsidian used to
+ * intercept `Mod+B`, `Mod+K` and `Tab` globally, and which of the layers
+ * prevents that in the end can only be determined inside Obsidian, not here.
+ * What converges here is the question of *which key does what* — now answered
+ * once instead of four times.
  *
- * Die Reihenfolge der Prüfungen im Ereignis ist wesentlich: `key` meldet unter
- * einem anderen Tastaturlayout etwas anderes als `code`, und der Ziffernblock
- * meldet `NumpadEnter` statt `Enter`. Beide Wege werden geprüft, damit das
- * Kürzel auf einer Schweizer Tastatur genauso greift wie auf einer deutschen.
+ * The order of the checks in the event matters: `key` reports something
+ * different under another keyboard layout than `code` does, and the numeric
+ * keypad reports `NumpadEnter` instead of `Enter`. Both routes are checked so
+ * that the shortcut works on a Swiss keyboard just as on a German one.
  */
 
-/** Was der Editor können muss, damit die Kürzel etwas zu tun haben. */
+/** What the editor has to provide for the shortcuts to have anything to do. */
 export interface NoteEditorHost {
   saveDraft(): Promise<void>;
   discardDraft(): Promise<void>;
@@ -33,21 +32,21 @@ export interface NoteEditorHost {
 }
 
 interface Shortcut {
-  /** Modifikatoren für `Scope.register`. */
+  /** Modifiers for `Scope.register`. */
   scopeMod: Modifier[];
-  /** Tastenbezeichnungen für `Scope.register` — Gross und klein einzeln. */
+  /** Key names for `Scope.register` — upper and lower case separately. */
   scopeTasten: string[];
-  /** Trifft dieses rohe Tastaturereignis das Kürzel? */
+  /** Does this raw keyboard event match the shortcut? */
   fits(event: KeyboardEvent): boolean;
   execute(host: NoteEditorHost): void;
 }
 
-/** Die Befehlstaste auf dem Mac, Strg überall sonst. */
+/** Command on the Mac, Ctrl everywhere else. */
 function mod(event: KeyboardEvent): boolean {
   return event.metaKey || event.ctrlKey;
 }
 
-/** Ein Buchstabenkürzel, unabhängig from Layout und Gross-/Kleinschreibung. */
+/** A letter shortcut, independent of layout and letter case. */
 function letter(event: KeyboardEvent, klein: string, code: string): boolean {
   return mod(event) && ((event.key ?? "").toLowerCase() === klein || event.code === code);
 }
@@ -93,13 +92,13 @@ export const EDITOR_SHORTCUTS: Shortcut[] = [
 ];
 
 /**
- * Hängt die Kürzel in eine Obsidian-Scope.
+ * Registers the shortcuts into an Obsidian scope.
  *
- * `host` wird bei jedem Anschlag updated erfragt: die Bibel-Ansicht baut ihre
- * Scope im Konstruktor auf, den Studienbereich gibt es zu dem Zeitpunkt noch
- * nicht. `active` entscheidet, ob das Kürzel überhaupt greift — steht kein
- * Entwurf openFence, gibt der Rückruf `undefined` zurück und Obsidian reicht die
- * Taste an seine eigenen Befehle weiter.
+ * `host` is asked afresh on every keystroke: the Bible view builds its scope
+ * in the constructor, and the study pane does not exist at that point.
+ * `active` decides whether the shortcut applies at all — with no draft open
+ * the callback returns `undefined` and Obsidian passes the key on to its own
+ * commands.
  */
 export function registerEditorShortcuts(
   scope: Scope,
@@ -120,12 +119,12 @@ export function registerEditorShortcuts(
 }
 
 /**
- * Behandelt ein rohes `keydown` — für die Zuhörer am Fenster und am Textfeld.
+ * Handles a raw `keydown` — for the listeners on the window and the textarea.
  *
- * Liefert `true`, wenn die Taste verbraucht wurde. Die Ausbreitung wird dabei
- * vollständig gestoppt, auch zu weiteren Zuhörern am selben Element: sonst
- * fängt eine der anderen drei Schichten dasselbe Kürzel ein zweites Mal ab und
- * der Text wird doppelt formatiert.
+ * Returns `true` when the key was consumed. Propagation is stopped completely,
+ * including to further listeners on the same element: otherwise one of the
+ * other three layers intercepts the same shortcut a second time and the text
+ * gets formatted twice.
  */
 export function handleEditorKey(
   event: KeyboardEvent,

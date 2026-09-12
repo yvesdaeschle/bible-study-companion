@@ -3,25 +3,25 @@ import type { HighlightColor } from "../core/types";
 import { HIGHLIGHT_COLORS } from "../core/types";
 
 /**
- * Die schwebende Werkzeugleiste der drei Kontextmenüs.
+ * The floating toolbar of the three context menus.
  *
- * Bewusst eine einzige Leiste für all drei Fälle: In der JW Library ist
- * immer höchstens ein Menü openFence, und ein gemeinsamer Bauplan hält Aussehen
- * und Verhalten from Vers-, Auswahl- und Markierungsmenü zwangsläufig gleich.
+ * Deliberately one single bar for all three cases: in JW Library at most one
+ * menu is ever open, and a shared blueprint necessarily keeps the look and
+ * behaviour of the verse, selection and highlight menus identical.
  */
 
 /*
- * Jede Auswahl schliesst das Menü.
+ * Every choice closes the menu.
  *
- * Vorher stand `hidePopover()` als erste Zeile in jedem einzelnen Eintrag —
- * fünfzehnmal dieselbe Zeile, und ein vergessenes Vorkommen hätte ein Menü
- * über der Aktion stehen lassen, die es gerade ausgelöst has. Geschlossen wird
- * *vor* dem Rückruf: einige Aktionen räumen die Textauswahl ab oder öffnen ein
- * Modal, und beides gehört nicht hinter eine noch sichtbare Leiste.
+ * Before, `hidePopover()` stood as the first line of every single entry —
+ * fifteen times the same line, and one forgotten occurrence would have left a
+ * menu sitting over the action it had just triggered. It closes *before* the
+ * callback: some actions clear the text selection or open a modal, and neither
+ * belongs behind a bar that is still visible.
  */
 
-// Was ein Eintrag ist, steht in `core/menus.ts` — dort wird auch entschieden,
-// welche Einträge die drei Menüs haben. Hier wird nur built.
+// What an entry is lives in `core/menus.ts` — that is also where it is
+// decided which entries the three menus have. Here it is only built.
 export type {
   PopoverAction,
   PopoverColors,
@@ -42,7 +42,7 @@ const COLOR_NAMES: Record<HighlightColor, string> = {
 let openPopover: HTMLElement | null = null;
 let cleanup: (() => void) | null = null;
 
-/** Schliesst das offene Menü, falls es eines gibt. */
+/** Closes the open menu, if there is one. */
 export function hidePopover(): void {
   cleanup?.();
   cleanup = null;
@@ -55,16 +55,16 @@ export function isPopoverOpen(): boolean {
 }
 
 /**
- * Zeigt ein Menü über dem angegebenen Range.
+ * Shows a menu above the given rectangle.
  *
- * Passt die Leiste nicht darüber, klappt sie darunter; am Bildschirmrand
- * rutscht sie hinein, statt abgeschnitten zu werden.
+ * If the bar does not fit above, it flips below; at the screen edge it slides
+ * back in rather than being clipped.
  *
- * `doc` ist das Dokument, zu dem der Anker gehört — nicht zwangsläufig
- * das der Hauptansicht. Obsidian lässt sich in ein eigenes Fenster
- * ausklappen; hing das Menü fest an `document.body`, erschien es dann im
- * Hauptfenster, während geklickt wurde. Auch die Koordinaten stammen aus
- * jenem Fenster und wären hier sinnlos.
+ * `doc` is the document the anchor belongs to — not necessarily that of the
+ * main view. Obsidian can be popped out into its own window; when the menu
+ * hung permanently off `document.body` it appeared in the main window while
+ * the click happened elsewhere. The coordinates come from that window too and
+ * would be meaningless here.
  */
 export function showPopover(
   entries: PopoverEntry[],
@@ -113,7 +113,7 @@ export function showPopover(
 
   positioniere(bar, anchor, doc);
 
-  // Ein Klick woanders, Escape oder Scrollen schliesst das Menü.
+  // A click elsewhere, Escape or scrolling closes the menu.
   const beiKlick = (event: MouseEvent | TouchEvent) => {
     if (!bar.contains(event.target as Node)) hidePopover();
   };
@@ -122,16 +122,16 @@ export function showPopover(
   };
   const beiScroll = () => hidePopover();
 
-  // Zuhören im Fenster des Ankers, nicht im Hauptfenster: dort geschieht der
-  // Klick, der das Menü wieder schliessen soll.
+  // Listen in the anchor's window, not the main one: that is where the click
+  // that should close the menu happens.
   const win = doc.defaultView ?? window;
 
-  // Erst im nächsten Zyklus lauschen, sonst schliesst der Klick, der das
-  // Menü geöffnet has, es sofort wieder.
+  // Only start listening on the next tick, otherwise the click that opened
+  // the menu immediately closes it again.
   const registered = win.setTimeout(() => {
     doc.addEventListener("mousedown", beiKlick, true);
-    // Auf dem Telefon kommt der Tipp als Berührung; ein Mausereignis daraus
-    // bekommt die Seite erst spät oder gar nicht.
+    // On the phone a tap arrives as a touch; a mouse event derived from it
+    // reaches the page late or not at all.
     doc.addEventListener("touchstart", beiKlick, true);
     doc.addEventListener("keydown", beiTaste, true);
     win.addEventListener("scroll", beiScroll, true);
