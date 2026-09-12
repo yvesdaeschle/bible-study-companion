@@ -6,6 +6,7 @@ import { chapterPath, pathVariants } from "../../src/core/pathResolver";
 import { parseChapter } from "../../src/core/chapterParser";
 import { applyHighlight, removeHighlight, replaceVerseText, highlightWholeVerse } from "../../src/core/highlightOps";
 import { plain, parse, serialize } from "../../src/core/highlightCodec";
+import { neueMarkierungsNummer, schonMarkiert } from "../__tests__/support/highlights";
 
 /**
  * Markieren und Entfernen über *jeden* Vers des Vaults.
@@ -49,7 +50,10 @@ describe.skipIf(!vorhanden)("Markieren/Entfernen über die ganze Bibel", () => {
             const gesetzt = applyHighlight(v.text, von, bis, "rot");
             if (!gesetzt.ok) continue; // Ablehnung ist erlaubt
             geprueft++;
-            const zurueck = removeHighlight(gesetzt.markdown, 0);
+            // Nicht `0`: liegt im Vers schon eine Markierung vor der neuen,
+            // trägt die neue eine höhere Nummer.
+            const nummer = neueMarkierungsNummer(v.text, von);
+            const zurueck = removeHighlight(gesetzt.markdown, nummer);
             if (!zurueck.ok || zurueck.markdown !== v.text) {
               if (fehler.length < 15) fehler.push(`${b.name} ${k}:${v.number} [${von}-${bis}] → ${JSON.stringify(gesetzt.markdown.slice(0, 90))}`);
             }
@@ -69,7 +73,12 @@ describe.skipIf(!vorhanden)("Markieren/Entfernen über die ganze Bibel", () => {
            * ist der strenge Massstab erfüllt: es gibt keinen Vers mit
            * Leerraum an den Rändern, keinen mehrzeiligen, keinen mit `==`.
            */
-          const ganz = highlightWholeVerse(v.text, "blau");
+          // Nur für unmarkierte Verse: `highlightWholeVerse` verwirft
+          // bestehende Markierungen absichtlich, ein zeichengenaues Zurück
+          // gibt es dann nicht.
+          const ganz = schonMarkiert(v.text)
+            ? ({ ok: false } as const)
+            : highlightWholeVerse(v.text, "blau");
           if (ganz.ok) {
             ganzeVerse++;
             const zurueck = removeHighlight(ganz.markdown, 0);

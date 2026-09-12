@@ -7,6 +7,7 @@ import { parseChapter, lastVerseNumber } from "../../src/core/chapterParser";
 import { plain } from "../../src/core/highlightCodec";
 import { applyHighlight, removeHighlight, replaceVerseText } from "../../src/core/highlightOps";
 import { HIGHLIGHT_COLORS } from "../../src/core/types";
+import { neueMarkierungsNummer, schonMarkiert } from "../__tests__/support/highlights";
 
 /**
  * Prüft die Annahmen des Kerns gegen den echten Vault.
@@ -139,17 +140,28 @@ describe.skipIf(!vorhanden)("Markierungen gegen echte Verse", () => {
     const fehler: string[] = [];
 
     for (const vers of kapitel.verses) {
-      const woerter = vers.text.split(" ");
+      /*
+       * Gesucht wird im *Klartext*, nicht im Markdown.
+       *
+       * `applyHighlight` rechnet in Klartextpositionen. Solange der
+       * Bibelordner unmarkiert war, fielen beide zusammen; sobald ein `==`
+       * im Vers steht, verschiebt jede Auszeichnung die Markdown-Position
+       * gegen die Klartextposition, und die Markierung landete daneben.
+       */
+      const klartext = plain(vers.text);
+      const woerter = klartext.split(" ");
       if (woerter.length < 3) continue;
       const ausschnitt = woerter.slice(1, 3).join(" ");
-      const von = vers.text.indexOf(ausschnitt);
+      const von = klartext.indexOf(ausschnitt);
 
       const gesetzt = applyHighlight(vers.text, von, von + ausschnitt.length, "rot");
       if (!gesetzt.ok) {
-        fehler.push(`V${vers.number}: ${gesetzt.reason}`);
+        // Überschneidet die Auswahl eine bestehende Markierung, ist die
+        // Ablehnung richtig — das ist kein Fehler.
+        if (!schonMarkiert(vers.text)) fehler.push(`V${vers.number}: ${gesetzt.reason}`);
         continue;
       }
-      const zurueck = removeHighlight(gesetzt.markdown, 0);
+      const zurueck = removeHighlight(gesetzt.markdown, neueMarkierungsNummer(vers.text, von));
       if (!zurueck.ok || zurueck.markdown !== vers.text) {
         fehler.push(`V${vers.number}: nicht wiederhergestellt`);
       }

@@ -12,7 +12,9 @@
     "version:bump": "node scripts/version-bump.mjs",
     "deploy": "node scripts/version-bump.mjs && npm run build && node scripts/deploy.mjs",
     "deploy:only": "npm run build && node scripts/deploy.mjs",
-    "test:only": "vitest run"
+    "test:only": "vitest run",
+    "setup:testvault": "node scripts/setup-test-vault.mjs",
+    "test:vault": "VAULT_PATH=/Users/yves/Documents/dev/testVault vitest run tests/core/vaultIntegrity.test.ts tests/core/highlightVault.test.ts tests/core/writeRoundtrip.test.ts"
   },
   "keywords": [
     "obsidian",
