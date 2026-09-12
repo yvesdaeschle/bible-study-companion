@@ -72,8 +72,8 @@ function hatFeld(el: El): boolean {
 
 async function mitKonflikt(v: ReturnType<typeof baue>, entwurf: string) {
   await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
-  await (v.pane as any).beginneBearbeitung(v.datei, "---\nverse: x\n---\n\nAlt.");
-  (v.pane as any).entwurf = entwurf;
+  await (v.pane as any).editor.beginne(v.datei, "---\nverse: x\n---\n\nAlt.");
+  (v.pane as any).editor.entwurf = entwurf;
   // Ein zweiter Tab oder die Synchronisation schreibt dazwischen.
   await v.app.vault.process(v.datei, () => "---\nverse: x\n---\n\nVON AUSSEN.");
 }
@@ -98,8 +98,8 @@ describe("StudyPane — Verswechsel mit einem Entwurf, der nicht gespeichert wer
   it("dasselbe für ein leergeräumtes Feld", async () => {
     const v = baue("---\nverse: x\n---\n\nWichtiger Gedanke.");
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
-    await (v.pane as any).beginneBearbeitung(v.datei, "---\nverse: x\n---\n\nWichtiger Gedanke.");
-    (v.pane as any).entwurf = "   ";
+    await (v.pane as any).editor.beginne(v.datei, "---\nverse: x\n---\n\nWichtiger Gedanke.");
+    (v.pane as any).editor.entwurf = "   ";
 
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 15);
 
@@ -137,10 +137,10 @@ describe("StudyPane — Verswechsel mit einem Entwurf, der nicht gespeichert wer
       path: "Notes/Bibelstudium/1Mo 49-14 Zweite.md",
       basename: "1Mo 49-14 Zweite",
     });
-    await (v.pane as any).beginneBearbeitung(andere, "Etwas anderes.");
+    await (v.pane as any).editor.beginne(andere, "Etwas anderes.");
 
-    expect((v.pane as any).entwurf).toContain("halbe Stunde");
-    expect((v.pane as any).bearbeitet).toBe(PFAD);
+    expect((v.pane as any).editor.entwurf).toContain("halbe Stunde");
+    expect((v.pane as any).editor.pfad).toBe(PFAD);
   });
 });
 
@@ -165,8 +165,8 @@ describe("StudyPane — Schliessen mit einem Entwurf, der nicht gespeichert werd
   it("legt nichts an, wenn ganz normal gespeichert werden konnte", async () => {
     const v = baue("---\nverse: x\n---\n\nAlt.");
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
-    await (v.pane as any).beginneBearbeitung(v.datei, "---\nverse: x\n---\n\nAlt.");
-    (v.pane as any).entwurf = "---\nverse: x\n---\n\nNeu.";
+    await (v.pane as any).editor.beginne(v.datei, "---\nverse: x\n---\n\nAlt.");
+    (v.pane as any).editor.entwurf = "---\nverse: x\n---\n\nNeu.";
 
     await v.pane.dispose();
 
@@ -181,14 +181,14 @@ describe("StudyPane — Frontmatter-Schutz beim Bearbeiten", () => {
     const v = baue(start);
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
 
-    await (v.pane as any).beginneBearbeitung(v.datei, start);
+    await (v.pane as any).editor.beginne(v.datei, start);
 
     // Im Editor/Entwurf steht nur der Body, kein Frontmatter
-    expect((v.pane as any).entwurf).toBe("\nNotizentwurf.");
-    expect((v.pane as any).frontmatter).toBe("---\nverse: \"[[1Mo 49#14|1Mo 49:14]]\"\nhighlight: Ein Esel\n---\n");
+    expect((v.pane as any).editor.entwurf).toBe("\nNotizentwurf.");
+    expect((v.pane as any).editor.frontmatter).toBe("---\nverse: \"[[1Mo 49#14|1Mo 49:14]]\"\nhighlight: Ein Esel\n---\n");
 
     // Nutzer ändert den Text im Editor
-    (v.pane as any).entwurf = "Aktualisierter Notizentwurf mit **fett**.";
+    (v.pane as any).editor.entwurf = "Aktualisierter Notizentwurf mit **fett**.";
     await (v.pane as any).speichereEntwurf();
 
     // In der Datei steht wieder das vollständige Frontmatter + der neue Inhalt
@@ -199,12 +199,12 @@ describe("StudyPane — Frontmatter-Schutz beim Bearbeiten", () => {
     const v = baue("Einfacher Text ohne YAML.");
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
 
-    await (v.pane as any).beginneBearbeitung(v.datei, "Einfacher Text ohne YAML.");
+    await (v.pane as any).editor.beginne(v.datei, "Einfacher Text ohne YAML.");
 
-    expect((v.pane as any).entwurf).toBe("Einfacher Text ohne YAML.");
-    expect((v.pane as any).frontmatter).toBe("");
+    expect((v.pane as any).editor.entwurf).toBe("Einfacher Text ohne YAML.");
+    expect((v.pane as any).editor.frontmatter).toBe("");
 
-    (v.pane as any).entwurf = "Neuer einfacher Text.";
+    (v.pane as any).editor.entwurf = "Neuer einfacher Text.";
     await (v.pane as any).speichereEntwurf();
 
     expect(v.inhalt()).toBe("Neuer einfacher Text.");
@@ -217,7 +217,7 @@ describe("StudyPane — Editor-Tastenkürzel & Formatierung", () => {
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
     expect(v.pane.istEditorAktiv()).toBe(false);
 
-    await (v.pane as any).beginneBearbeitung(v.datei, "Inhalt.");
+    await (v.pane as any).editor.beginne(v.datei, "Inhalt.");
     expect(v.pane.istEditorAktiv()).toBe(true);
 
     await v.pane.verwirfEntwurf();
@@ -227,9 +227,9 @@ describe("StudyPane — Editor-Tastenkürzel & Formatierung", () => {
   it("formatiert Fett, Kursiv, Link, Zitat, Liste und Tab", async () => {
     const v = baue("Hallo Welt");
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
-    await (v.pane as any).beginneBearbeitung(v.datei, "Hallo Welt");
+    await (v.pane as any).editor.beginne(v.datei, "Hallo Welt");
 
-    const feld = (v.pane as any).aktivesTextfeld as El;
+    const feld = (v.pane as any).editor.aktivesTextfeld as El;
     expect(feld).toBeDefined();
 
     // Markiere "Welt" (Index 6 bis 10)

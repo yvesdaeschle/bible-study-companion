@@ -100,7 +100,7 @@ describe("StudyPane — offenes Bearbeitungsfeld", () => {
     const { container, pane } = bereich();
     await pane.setVerse(BIBLE_BOOKS[0], 49, 14);
 
-    await (pane as any).beginneBearbeitung(notizDatei, "Alter Inhalt");
+    await (pane as any).editor.beginne(notizDatei, "Alter Inhalt");
     expect(pane.bearbeitetGerade()).toBe(true);
     const offenesFeld = feld(container);
     expect(offenesFeld, "das Feld steht offen").not.toBeNull();
@@ -115,7 +115,7 @@ describe("StudyPane — offenes Bearbeitungsfeld", () => {
   it("holt den Neuaufbau nach, sobald das Feld zugeht", async () => {
     const { container, pane } = bereich();
     await pane.setVerse(BIBLE_BOOKS[0], 49, 14);
-    await (pane as any).beginneBearbeitung(notizDatei, "Alter Inhalt");
+    await (pane as any).editor.beginne(notizDatei, "Alter Inhalt");
     await pane.refresh();
     expect(pane.hatAusstehendenNeuaufbau()).toBe(true);
 
@@ -181,8 +181,8 @@ describe("StudyPane — Speichern", () => {
     const v = bereichMitDatei("---\nverse: x\n---\n\nAlt.");
     (globalThis as any).__notices = [];
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
-    await (v.pane as any).beginneBearbeitung(v.datei, "---\nverse: x\n---\n\nAlt.");
-    (v.pane as any).entwurf = "---\nverse: x\n---\n\nNeu.";
+    await (v.pane as any).editor.beginne(v.datei, "---\nverse: x\n---\n\nAlt.");
+    (v.pane as any).editor.entwurf = "---\nverse: x\n---\n\nNeu.";
     await (v.pane as any).speichereEntwurf();
 
     expect(v.inhalt()).toContain("Neu.");
@@ -192,9 +192,9 @@ describe("StudyPane — Speichern", () => {
   it("verwirft einen geleerten Entwurf nicht stillschweigend", async () => {
     const v = bereichMitDatei("---\nverse: x\n---\n\nWichtiger Gedanke.");
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
-    await (v.pane as any).beginneBearbeitung(v.datei, "---\nverse: x\n---\n\nWichtiger Gedanke.");
+    await (v.pane as any).editor.beginne(v.datei, "---\nverse: x\n---\n\nWichtiger Gedanke.");
     (globalThis as any).__notices = [];
-    (v.pane as any).entwurf = "   ";
+    (v.pane as any).editor.entwurf = "   ";
     await (v.pane as any).speichereEntwurf();
 
     expect(v.inhalt(), "die Datei bleibt, wie sie war").toContain("Wichtiger Gedanke.");
@@ -205,11 +205,11 @@ describe("StudyPane — Speichern", () => {
   it("meldet einen Konflikt, statt die fremde Änderung zu überschreiben", async () => {
     const v = bereichMitDatei("---\nverse: x\n---\n\nAlt.");
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
-    await (v.pane as any).beginneBearbeitung(v.datei, "---\nverse: x\n---\n\nAlt.");
+    await (v.pane as any).editor.beginne(v.datei, "---\nverse: x\n---\n\nAlt.");
     // Ein zweiter Tab oder die Synchronisation schreibt dazwischen.
     await (v as any).pane.app.vault.process(v.datei, () => "---\nverse: x\n---\n\nVON AUSSEN.");
     (globalThis as any).__notices = [];
-    (v.pane as any).entwurf = "---\nverse: x\n---\n\nMeins.";
+    (v.pane as any).editor.entwurf = "---\nverse: x\n---\n\nMeins.";
     await (v.pane as any).speichereEntwurf();
 
     expect(v.inhalt()).toContain("VON AUSSEN.");
