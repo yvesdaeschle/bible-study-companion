@@ -1,9 +1,10 @@
 import { ItemView, Notice, Scope, TFile, WorkspaceLeaf, setIcon } from "obsidian";
 import type { BibleBook, HighlightColor, ScriptureRef } from "../core/types";
 import type { BibleStudySettings } from "../core/settings";
-import { BIBLE_BOOKS } from "../data/bibleBooks";
+import { BIBLE_BOOKS, bookByNumber } from "../data/bibleBooks";
 import { parseReference } from "../core/referenceParser";
 import { nextChapter, previousChapter } from "../core/navigation";
+import { deuteSwipe, amRand } from "../core/swipe";
 import {
   buildChapterViewModel,
   type ChapterViewModel,
@@ -37,6 +38,7 @@ import {
   type PopoverEntry,
 } from "../core/menus";
 import { ConfirmModal } from "../modals/ConfirmModal";
+import { registriereEditorKuerzel } from "./noteEditorKeymap";
 
 export const BIBLE_VIEW_TYPE = "bible-reader-view";
 
@@ -100,6 +102,8 @@ export class BibleReaderView extends ItemView {
    * gleich noch einmal auf. Es sähe aus wie ein Flackern.
    */
   private zuletzteAuswahl: string | null = null;
+  /** Beginn der laufenden Wischgeste, solange eine läuft. */
+  private wischStart: { x: number; y: number; zeit: number } | null = null;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -135,7 +139,7 @@ export class BibleReaderView extends ItemView {
 
   override async setState(state: unknown, result: unknown): Promise<void> {
     const s = state as Partial<ReaderState> | null;
-    const buch = BIBLE_BOOKS[(s?.bookNumber ?? 1) - 1];
+    const buch = bookByNumber(s?.bookNumber ?? 1);
     if (buch) {
       this.book = buch;
       const kapitel = s?.chapter ?? 1;
@@ -172,56 +176,16 @@ export class BibleReaderView extends ItemView {
     // Rendern der Notizvorschauen entstehen.
     this.addChild(this.studium);
 
-    // Tastenkürzel für den Notiz-Editor in der View-Scope registrieren,
-    // damit Obsidian sie nicht global abfängt.
+    // Tastenkürzel für den Notiz-Editor in der Scope der Ansicht registrieren,
+    // damit Obsidian sie nicht global abfängt. Welche Taste was tut, steht in
+    // views/noteEditorKeymap.ts — dieselbe Liste, die auch der Studienbereich
+    // und der Zuhörer am Fenster benutzen.
     if (this.scope && typeof this.scope.register === "function") {
-      this.scope.register(["Mod"], "Enter", (evt) => {
-        if (!this.studium?.istEditorAktiv()) return;
-        evt.preventDefault();
-        void this.studium?.speichereEntwurf();
-        return false;
-      });
-
-      this.scope.register([], "Escape", (evt) => {
-        if (!this.studium?.istEditorAktiv()) return;
-        evt.preventDefault();
-        void this.studium?.verwirfEntwurf();
-        return false;
-      });
-
-      const handleBold = (evt: KeyboardEvent) => {
-        if (!this.studium?.istEditorAktiv()) return;
-        evt.preventDefault();
-        this.studium?.formatiereFett();
-        return false;
-      };
-      this.scope.register(["Mod"], "b", handleBold);
-      this.scope.register(["Mod"], "B", handleBold);
-
-      const handleItalic = (evt: KeyboardEvent) => {
-        if (!this.studium?.istEditorAktiv()) return;
-        evt.preventDefault();
-        this.studium?.formatiereKursiv();
-        return false;
-      };
-      this.scope.register(["Mod"], "i", handleItalic);
-      this.scope.register(["Mod"], "I", handleItalic);
-
-      const handleLink = (evt: KeyboardEvent) => {
-        if (!this.studium?.istEditorAktiv()) return;
-        evt.preventDefault();
-        this.studium?.formatiereLink();
-        return false;
-      };
-      this.scope.register(["Mod"], "k", handleLink);
-      this.scope.register(["Mod"], "K", handleLink);
-
-      this.scope.register([], "Tab", (evt) => {
-        if (!this.studium?.istEditorAktiv()) return;
-        evt.preventDefault();
-        this.studium?.fuegeTabEin();
-        return false;
-      });
+      registriereEditorKuerzel(
+        this.scope,
+        () => this.studium ?? null,
+        () => this.studium?.istEditorAktiv() ?? false,
+      );
     }
 
     // Menü 2 hängt am Loslassen der Maus: erst dann steht die Auswahl fest.
@@ -250,6 +214,80 @@ export class BibleReaderView extends ItemView {
         this.pruefeAuswahl();
       }, 300);
     });
+
+    /*
+     * Blättern mit dem Daumen.
+     *
+     * Nach links wischen heisst vorwärts, nach rechts zurück. Die Pfeile in
+     * der Kopfzeile sind auf dem Telefon der einzige Weg zum nächsten Kapitel
+     * und liegen ganz oben — einhändig kommt man dort nicht hin, ohne das
+     * Gerät umzugreifen.
+     *
+     * `passive: true` bei allen dreien: die Geste wird nur gelesen, nie
+     * abgebrochen. Ein nicht-passiver Zuhörer auf `touchstart` lässt das
+     * Scrollen auf jedem Telefon spürbar haken.
+     */
+    this.registerDomEvent(
+      this.inhaltEl,
+      "touchstart",
+      (ereignis: TouchEvent) => {
+        // Mehrere Finger heissen Zoomen.
+        if (ereignis.touches.length !== 1) {
+          this.wischStart = null;
+          return;
+        }
+        const finger = ereignis.touches[0];
+        // Am Rand zieht Obsidian seine Seitenleisten auf; die Geste gehört ihm.
+        if (amRand(finger.clientX, this.fenster.innerWidth)) {
+          this.wischStart = null;
+          return;
+        }
+        this.wischStart = { x: finger.clientX, y: finger.clientY, zeit: Date.now() };
+      },
+      { passive: true },
+    );
+
+    this.registerDomEvent(
+      this.inhaltEl,
+      "touchend",
+      (ereignis: TouchEvent) => {
+        const start = this.wischStart;
+        this.wischStart = null;
+        if (!start || ereignis.changedTouches.length !== 1) return;
+
+        // Wer Text markiert hat, wollte markieren und nicht blättern — und
+        // das Auswahlmenü steht womöglich schon offen.
+        const auswahl = this.fenster.getSelection();
+        if (auswahl && !auswahl.isCollapsed && auswahl.toString().trim()) return;
+        if (isPopoverOpen()) return;
+
+        const finger = ereignis.changedTouches[0];
+        const richtung = deuteSwipe({
+          dx: finger.clientX - start.x,
+          dy: finger.clientY - start.y,
+          dauerMs: Date.now() - start.zeit,
+        });
+        if (!richtung) return;
+
+        const ziel =
+          richtung === "vor"
+            ? nextChapter(this.book, this.chapter)
+            : previousChapter(this.book, this.chapter);
+        // Am Anfang von 1. Mose und am Ende der Offenbarung ist Schluss.
+        if (ziel) void this.gotoPosition(ziel.book, ziel.chapter, null);
+      },
+      { passive: true },
+    );
+
+    // Ein Anruf, ein Wechsel der App: die Geste gilt nicht als beendet.
+    this.registerDomEvent(
+      this.inhaltEl,
+      "touchcancel",
+      () => {
+        this.wischStart = null;
+      },
+      { passive: true },
+    );
 
     // Ändert sich der Index im Hintergrund, ziehen Abzeichen und Karten nach.
     this.abmelden = this.indexer.onUpdate(() => {

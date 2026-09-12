@@ -69,9 +69,13 @@ export class Component {
    * hängt — und genau das war der Fehler auf Mobilgeräten: das Auswahlmenü
    * hing allein an `mouseup`, das dort beim Markieren nie kommt.
    */
-  domEreignisse: { ziel: unknown; typ: string }[] = [];
-  registerDomEvent(ziel: unknown, typ: string) {
-    this.domEreignisse.push({ ziel, typ });
+  domEreignisse: { ziel: unknown; typ: string; rueckruf?: (e: any) => void }[] = [];
+  registerDomEvent(ziel: unknown, typ: string, rueckruf?: (e: any) => void) {
+    this.domEreignisse.push({ ziel, typ, rueckruf });
+  }
+  /** Löst einen angemeldeten Zuhörer aus — für Gesten und Tastendrücke. */
+  feuereDomEreignis(typ: string, ereignis: unknown) {
+    for (const e of this.domEreignisse) if (e.typ === typ) e.rueckruf?.(ereignis);
   }
   registerEvent() {}
   registerInterval() {}

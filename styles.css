@@ -1724,6 +1724,101 @@ a.bsc-mention:hover {
   display: none;
 }
 
+/*
+ * Die beiden Ziele, die am häufigsten getroffen werden.
+ *
+ * Die Versnummer öffnet das Menü, die Farbpunkte setzen die Markierung — das
+ * sind die beiden Handgriffe, die beim Lesen dauernd vorkommen. Auf dem
+ * Rechner sind sie 23 bzw. 19 Pixel gross, und das ist dort richtig: die Maus
+ * trifft einen Punkt. Die mobilen Anpassungen weiter oben haben die Knöpfe der
+ * Notizkarten vergrössert und ausgerechnet diese beiden vergessen.
+ *
+ * Eine Fingerkuppe deckt rund 44 Punkte ab. Sechs Farbpunkte mit 19 Pixeln und
+ * 3 Pixeln Abstand liegen in einem Raster von 22 Pixeln — man trifft die
+ * Nachbarfarbe, und die geht in eine Bibeldatei.
+ */
+.is-mobile .bsc-verse-num,
+.is-phone .bsc-verse-num {
+  min-width: 34px;
+  width: 34px;
+  height: 34px;
+  touch-action: manipulation;
+}
+
+.is-mobile .bsc-verse-badge,
+.is-phone .bsc-verse-badge {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 12px;
+  touch-action: manipulation;
+}
+
+.is-mobile .bsc-nav-arrow,
+.is-phone .bsc-nav-arrow {
+  width: 38px;
+  height: 38px;
+  touch-action: manipulation;
+}
+
+/*
+ * Das Menü darf umbrechen.
+ *
+ * Das Versmenü trägt fünf Knöpfe, einen Trenner und sechs Farben. In
+ * Fingergrösse nebeneinander wären das über 440 Pixel — auf einem 375 Pixel
+ * breiten Telefon stünde die Hälfte ausserhalb des Bildes, und `positioniere`
+ * kann nur schieben, nicht schrumpfen. Also zwei Reihen: Farben oben, Aktionen
+ * unten, getrennt durch einen Strich über die ganze Breite.
+ */
+.is-mobile .bsc-popover,
+.is-phone .bsc-popover {
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: min(264px, calc(100vw - 24px));
+  gap: 4px;
+  padding: 6px;
+  border-radius: 20px;
+}
+
+.is-mobile .bsc-popover-dot,
+.is-phone .bsc-popover-dot {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  margin: 0 2px;
+  touch-action: manipulation;
+}
+
+.is-mobile .bsc-popover-btn,
+.is-phone .bsc-popover-btn {
+  width: 38px;
+  height: 38px;
+  touch-action: manipulation;
+}
+
+/* Aus dem senkrechten Strich wird die Trennlinie zwischen beiden Reihen. */
+.is-mobile .bsc-popover-divider,
+.is-phone .bsc-popover-divider {
+  flex: 0 0 100%;
+  width: 100%;
+  height: 1px;
+  margin: 3px 0;
+}
+
+/*
+ * Kein Wachsen unter dem Finger.
+ *
+ * `:hover` gilt auf Touchgeräten nach dem Antippen weiter — der Punkt bliebe
+ * vergrössert stehen, bis woanders hingetippt wird.
+ */
+.is-mobile .bsc-popover-dot:hover,
+.is-phone .bsc-popover-dot:hover {
+  transform: none;
+}
+.is-mobile .bsc-popover-dot:active,
+.is-phone .bsc-popover-dot:active {
+  transform: scale(1.18);
+}
+
 /* Auf sehr schmalen Displays Frontmatter-Badge kompakt halten */
 @media (max-width: 420px) {
   .bsc-card-fm-badge span {
