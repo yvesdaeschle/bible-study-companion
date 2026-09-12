@@ -13,7 +13,7 @@ import { MediaPickerModal } from "../modals/MediaPickerModal";
 import { MediaDeleteModal } from "../modals/MediaDeleteModal";
 import { ensureFolder } from "../obsidian/vaultAccess";
 
-/** Der Vers, um den es gerade geht. */
+/** The verse currently in question. */
 export interface VerseRef {
   book: BibleBook;
   chapter: number;
@@ -21,29 +21,29 @@ export interface VerseRef {
 }
 
 /**
- * „Medien zum Vers“ — der dritte Abschnitt des Studienbereichs.
+ * „Medien zum Vers“ — the study pane's third section.
  *
- * Verwaltet die dem Vers im Medien-Index zugeordneten Dateien (Bilder, Audio,
- * Video, PDFs). Medien, die in Versnotizen eingebettet sind, verbleiben
- * direkt in der jeweiligen Notizkarte und werden hier nicht dupliziert.
+ * Manages the files assigned to the verse in the media index (images, audio,
+ * video, PDFs). Media embedded in verse notes stay in their own note card and
+ * are not duplicated here.
  */
 export class StudyMedia {
   constructor(
     private readonly app: App,
     private readonly settings: () => BibleStudySettings,
     private readonly media: MediaIndexManager,
-    /** Nach einer Änderung am Bestand: den Studienbereich updated zeichnen. */
+    /** After a change to the contents: redraw the study pane. */
     private readonly onChange: () => Promise<void>,
   ) {}
 
   /**
-   * Alles, was zu diesem Vers gehört — aus dem Medien-Index.
+   * Everything belonging to this verse — from the media index.
    */
   async sammle(target: VerseRef): Promise<MediaHit[]> {
     return this.media.forVerse(target.book, target.chapter, target.verse);
   }
 
-  /** Zeichnet die Medien in einen fertigen Abschnitt. */
+  /** Draws the media into a finished section. */
   drawInto(area: HTMLElement, all: MediaHit[], target: VerseRef): void {
     for (const medium of all) this.drawMedium(area, medium, target);
 
@@ -71,7 +71,7 @@ export class StudyMedia {
       });
       bild.onclick = () => void this.openMedium(medium);
     } else if (medium.resolved === null) {
-      // Eine fehlende Datei soll auffallen, nicht stumm verschwinden.
+      // A missing file should be noticed, not disappear silently.
       const missing2 = card.createDiv({ cls: "bsc-media-missing" });
       setIcon(missing2.createSpan(), "image-off");
       missing2.createSpan({ text: "Datei nicht im Vault gefunden" });
@@ -141,11 +141,11 @@ export class StudyMedia {
   }
 
   /**
-   * Nimmt Dateien per Ziehen und Ablegen entgegen.
+   * Accepts files by drag and drop.
    *
-   * Zwei Fälle: eine Datei aus Obsidians Dateibaum wird nur verknüpft; eine
-   * Datei from aussen wird zuerst neben den Medien-Index gelegt und dann
-   * verknüpft. In keinem Fall entsteht eine clear Notiz.
+   * Two cases: a file from Obsidian's file tree is only linked; a file from
+   * outside is first placed beside the media index and then linked. In neither
+   * case is an empty note created.
    */
   private makeDroppable(area: HTMLElement, target: VerseRef): void {
     area.addEventListener("dragover", (event) => {
@@ -162,7 +162,7 @@ export class StudyMedia {
   }
 
   private async takeDropped(event: DragEvent, target: VerseRef): Promise<void> {
-    // Fall 1: aus dem Vault gezogen — der Pfad steht im Nutzdatenblock.
+    // Case 1: dragged from the vault — the path is in the payload.
     const text = event.dataTransfer?.getData("text/plain")?.trim();
     if (text) {
       const verweis = text.replace(/^!?\[\[|\]\]$/g, "").split("|")[0];
@@ -174,7 +174,7 @@ export class StudyMedia {
       }
     }
 
-    // Fall 2: from ausserhalb — erst in den Vault holen, dann verknüpfen.
+    // Case 2: from outside — fetch into the vault first, then link.
     const files = event.dataTransfer?.files;
     if (!files || files.length === 0) {
       new Notice("Damit konnte nichts verknüpft werden.");
@@ -195,13 +195,13 @@ export class StudyMedia {
   }
 
   /**
-   * Legt eine Datei from aussen neben dem Medien-Index ab.
+   * Files an outside file beside the media index.
    *
-   * Der Ordner wird zuerst sichergestellt. `vault.createBinary` legt ihn nicht
-   * an, und auf einem frischen Vault gibt es `Resources/Bibel/Medien/` noch
-   * nicht: das *erste* Ziehen-und-Ablegen scheiterte, und beim zweiten Versuch
-   * wieder. `linkMedium` tut dasselbe — nur läuft es später, und to dahin ist
-   * die Datei schon nicht angekommen.
+   * The folder is ensured first. `vault.createBinary` does not create it, and
+   * on a fresh vault `Resources/Bibel/Medien/` does not exist yet: the *first*
+   * drag and drop failed, and so did the second attempt. `linkMedium` does the
+   * same thing — only it runs later, and by then the file has already failed
+   * to arrive.
    */
   private async fetchIntoVault(file: File): Promise<TFile | null> {
     const settings = this.settings();
@@ -215,7 +215,7 @@ export class StudyMedia {
     }
 
     let target = obsidianNormalizePath(`${folder}/${file.name}`);
-    // Vorhandenes nicht überschreiben.
+    // Do not overwrite what is already there.
     let counter = 2;
     while (this.app.vault.getAbstractFileByPath(target)) {
       const dot = file.name.lastIndexOf(".");

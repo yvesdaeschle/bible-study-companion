@@ -4,15 +4,15 @@ import { BIBLE_BOOKS } from "../data/bibleBooks";
 import { findBook, normalizeBookKey, parseReference } from "../core/referenceParser";
 import { TESTAMENT_LABELS } from "../core/chapterViewModel";
 
-/** Anzeigeform der Buchnamen im Raster. */
+/** How book names are displayed in the grid. */
 export type NameMode = "auto" | "full" | "short";
 
 /**
- * Buch- und Kapitelauswahl im Stil der JW Library.
+ * Book and chapter picker in the style of JW Library.
  *
- * Die Bücher stehen nach Hebräisch-Aramäischen und Christlichen Griechischen
- * Schriften getrennt. Ist wenig Platz, schaltet das Raster auf Kurznamen um —
- * gemessen wird der tatsächlich verfügbare Platz, nicht die Fenstergrösse.
+ * The books are separated into the Hebrew-Aramaic and the Christian Greek
+ * Scriptures. When space is tight the grid switches to short names — measured
+ * against the space actually available, not the window size.
  */
 export class BookPickerModal extends Modal {
   private nameMode: NameMode = "auto";
@@ -28,10 +28,10 @@ export class BookPickerModal extends Modal {
     private readonly currentBook: BibleBook | null,
     private readonly currentChapter: number | null,
     /**
-     * Der Vers ist optional: aus dem Raster kommt keiner, aus dem Suchfeld
-     * schon. „1mo 49:14“ und Eingabetaste landete before bei Vers 1 — die
-     * Omnibox der Ansicht kann es laengst, und zwei Eingabefelder fuer
-     * dieselbe Sache sollten sich nicht verschieden verhalten.
+     * The verse is optional: none comes from the grid, but one does come from
+     * the search field. „1mo 49:14“ plus Enter used to land on verse 1 — the
+     * view's omnibox has long handled it, and two input fields for the same
+     * thing should not behave differently.
      */
     private readonly onSelect: (book: BibleBook, chapter: number, verse: number | null) => void,
   ) {
@@ -76,7 +76,7 @@ export class BookPickerModal extends Modal {
 
     searchInput.addEventListener("input", () => {
       this.filter = searchInput.value;
-      // "1mo 3" soll direkt ins Kapitelraster des Buches führen.
+      // "1mo 3" should lead straight into the book's chapter grid.
       const reference = parseReference(this.filter);
       const hasChapterPart = /\d/.test(this.filter.trim().replace(/^\D+/, ""));
       this.selectedBook = reference && hasChapterPart ? reference.book : null;
@@ -91,7 +91,7 @@ export class BookPickerModal extends Modal {
         this.close();
         return;
       }
-      // Ohne Kapitelangabe: erstes passendes Buch öffnen.
+      // With no chapter given: open the first matching book.
       const book = findBook(searchInput.value);
       if (book) {
         this.selectedBook = book;
@@ -102,9 +102,9 @@ export class BookPickerModal extends Modal {
     this.draw();
     window.setTimeout(() => searchInput.focus(), 0);
 
-    // Der verfügbare Platz entscheidet über die Namensform. Der Beobachter
-    // wird in einem Feld gehalten — without festgehaltene Referenz kann er
-    // eingesammelt werden und feuert dann nie.
+    // The available space decides the name form. The observer is held in a
+    // field — without a retained reference it can be collected and then never
+    // fires.
     this.beobachter = new ResizeObserver(() => this.draw());
     this.beobachter.observe(modalEl);
   }
@@ -115,14 +115,14 @@ export class BookPickerModal extends Modal {
     this.contentEl.empty();
   }
 
-  /** Kurznamen, sobald der Platz für volle Namen nicht mehr reicht. */
+  /** Short names as soon as there is no longer room for full ones. */
   private useShortNames(): boolean {
     if (this.nameMode === "short") return true;
     if (this.nameMode === "full") return false;
     return this.modalEl.getBoundingClientRect().width < 470;
   }
 
-  /** Zeichnet, auch wenn sich die Kennung nicht geändert has. */
+  /** Draws even when the signature has not changed. */
   private redraw(): void {
     this.zuletztKennung = null;
     this.draw();
@@ -133,15 +133,14 @@ export class BookPickerModal extends Modal {
     this.autoLabelEl.setText(this.nameMode === "auto" ? `(${short ? "short" : "voll"})` : "");
 
     /*
-     * Nur updated zeichnen, wenn sich wirklich etwas ändert — der Beobachter feuert
-     * sonst bei jeder Pixeländerung und lässt das Raster flackern.
+     * Only redraw when something really changes — otherwise the observer fires
+     * on every pixel change and makes the grid flicker.
      *
-     * Es war einmal ein Feld mehr, das nur noch auf Null/Nicht-Null geprüft
-     * wurde, während der Vergleich allein an `kennung` hing. Drei Stellen
-     * setzten mal das eine zurück, mal das andere, um dasselbe zu erreichen —
-     * jede für sich plausibel, together keine Regel. `null` in
-     * `zuletztKennung` heisst jetzt „noch nichts drawn, oder ausdrücklich
-     * erzwungen“, und `redraw()` ist der eine Weg dorthin.
+     * There used to be one field more, checked only for null/non-null while
+     * the comparison hung on the signature alone. Three places reset sometimes
+     * the one and sometimes the other to achieve the same thing — each
+     * plausible on its own, together no rule at all. `null` now means "nothing
+     * drawn yet, or explicitly forced", and `redraw()` is the one way there.
      */
     const kennung = `${short}|${this.filter}|${this.selectedBook?.number ?? ""}`;
     if (kennung === this.zuletztKennung) return;
@@ -187,7 +186,7 @@ export class BookPickerModal extends Modal {
         });
         if (this.currentBook?.number === book.number) zelle.addClass("is-active");
         zelle.onclick = () => {
-          // Einkapitel-Bücher brauchen keine zweite Auswahl.
+          // Single-chapter books need no second choice.
           if (book.chapters === 1) {
             this.onSelect(book, 1, null);
             this.close();

@@ -1,19 +1,19 @@
 import { App, Modal, Setting } from "obsidian";
 
 /**
- * Rückfrage vor einem Schritt, der etwas wegnimmt.
+ * A prompt before a step that takes something away.
  *
- * Bewusst sparsam eingesetzt. Eine Rückfrage, die immer kommt, wird
- * weggeklickt, without readBack zu werden — und schützt dann gar nichts mehr.
- * Deshalb steht sie nur dort, wo tatsächlich etwas verloren ginge, und der
- * Text sagt, *was* verloren geht, nicht bloss „Sind Sie sicher?“.
+ * Used deliberately sparingly. A prompt that always fires gets clicked away
+ * without being read — and then protects nothing at all. So it only stands
+ * where something really would be lost, and the text says *what* is lost, not
+ * merely „Sind Sie sicher?“.
  */
 export interface ConfirmFrage {
   title: string;
   text: string;
-  /** Beschriftung des bestätigenden Knopfes, z. B. „Ersetzen“. */
+  /** Label of the confirming button, e.g. „Ersetzen“. */
   confirmLabel: string;
-  /** Färbt den bestätigenden Knopf als Warnung ein. */
+  /** Colours the confirming button as a warning. */
   danger?: boolean;
 }
 
@@ -47,16 +47,16 @@ export class ConfirmModal extends Modal {
           this.confirmed = true;
           this.close();
         });
-        // Wer die Rückfrage mit der Eingabetaste wegdrückt, soll den
-        // bestätigenden Knopf treffen und nicht ins Leere.
+        // Dismissing the prompt with Enter should hit the confirming button
+        // and not nothing at all.
         window.setTimeout(() => button.buttonEl.focus(), 0);
       });
   }
 
   override onClose(): void {
     this.contentEl.empty();
-    // Erst nach dem Schliessen: sonst läge das Menü der nächsten Aktion
-    // hinter einem Modal, das gerade noch verschwindet.
+    // Only after closing: otherwise the next action's menu would sit behind a
+    // modal that is still disappearing.
     if (this.confirmed) this.beiJa();
   }
 }

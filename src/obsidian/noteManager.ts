@@ -7,18 +7,18 @@ import { ensureFolder } from "./vaultAccess";
 import { translationLabel } from "../core/languageService";
 
 /**
- * Anlegen und Öffnen from Versnotizen.
+ * Creating and opening verse notes.
  *
- * Der Dateiname entsteht im Kern (noteNaming); hier geht es nur noch um
- * Ordner anlegen, write und im Editor öffnen.
+ * The filename is produced in the core (noteNaming); all that is left here is
+ * creating the folder, writing, and opening in the editor.
  */
 
 /**
- * Legt eine Versnotiz an und öffnet sie.
+ * Creates a verse note and opens it.
  *
- * `highlight` ist der markierte Ausschnitt, sofern die Notiz aus einer
- * Markierung entsteht — er wandert ins Frontmatter und dient als Titel.
- * Ohne Markierung dient der Verstext als Titel.
+ * `highlight` is the highlighted excerpt, when the note comes from a highlight
+ * — it goes into the frontmatter and serves as the title. Without a highlight
+ * the verse text serves as the title.
  */
 export async function createVerseNote(
   app: App,
@@ -38,10 +38,10 @@ export async function createVerseNote(
   const fileName = uniqueNoteFileName(
     ref,
     highlight ?? verseText,
-    // Beide Unicode-Schreibweisen prüfen. Unter macOS steht ein Umlaut auf der
-    // Platte zerlegt; ein Vergleich nur in NFC hielt „Sẹbulon …“ für frei,
-    // `vault.create` scheiterte dann an der schon vorhandenen Datei, und die
-    // Notiz entstand gar nicht.
+    // Check both Unicode spellings. On macOS an umlaut sits decomposed on
+    // disk; a comparison in NFC alone considered „Sẹbulon …“ free,
+    // `vault.create` then failed on the file that already existed, and the
+    // note was never created.
     (name) =>
       pathVariants(`${folder}/${name}`).some(
         (variante) => app.vault.getAbstractFileByPath(variante) !== null,
@@ -66,16 +66,16 @@ export async function createVerseNote(
   }
 }
 
-/** Öffnet eine Notiz in einem Tab im Hauptbereich. */
+/** Opens a note in a tab in the main area. */
 export async function openNote(app: App, file: TFile): Promise<void> {
   const leaf = app.workspace.getLeaf("tab");
   await leaf.openFile(file);
 }
 
 /**
- * Öffnet eine Datei und setzt den Cursor auf eine bestimmte Zeile.
+ * Opens a file and puts the cursor on a particular line.
  *
- * Gedacht für „Zeile X anspringen“ auf einer Erwähnungskarte.
+ * Meant for „Zeile X anspringen“ on a mention card.
  */
 export async function openAtLine(app: App, file: TFile, line: number): Promise<void> {
   const leaf = app.workspace.getLeaf("tab");

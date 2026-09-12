@@ -12,11 +12,11 @@ import { readChapter } from "../obsidian/vaultAccess";
 type Aktion = "open" | "link" | "quote" | "embed";
 
 /**
- * Bibelstelle suchen, ansehen, einfügen — from überall im Vault.
+ * Search, view and insert a scripture reference — from anywhere in the vault.
  *
- * Der Editor, in den eingefügt wird, wird beim Öffnen gemerkt. Sobald das
- * Modal den Fokus has, ist keine Notiz mehr „active“; without diese Notiz wüsste
- * das Modal beim Klick nicht mehr, wohin der Text soll.
+ * The editor to insert into is remembered on opening. Once the modal has
+ * focus, no note is "active" any more; without that note the modal would no
+ * longer know where the text should go when clicked.
  */
 export class QuickInsertModal extends Modal {
   private eingabeEl!: HTMLInputElement;
@@ -27,25 +27,25 @@ export class QuickInsertModal extends Modal {
   private verse: { number: number; text: string }[] = [];
   private loadRun = 0;
   /**
-   * Das gerade laufende `read2()`.
+   * The `read2()` currently in flight.
    *
-   * `read2()` setzt `this.reference` synchron, `this.verse` erst nach dem
-   * Dateizugriff. `execute` prüfte nur `this.reference` — wer die vorbelegte
-   * Stelle bestätigte, bevor die Kapiteldatei readBack war, bekam einen
-   * Zitatblock without Verstext, without Meldung. Ausgerechnet der schnellste Weg
-   * (Stelle markieren, Kürzel, bestätigen) ist der gefährdete, und für den ist
-   * die Vorbelegung ja da.
+   * `read2()` sets `this.reference` synchronously but `this.verse` only after
+   * the file access. `execute` checked only `this.reference` — confirming the
+   * prefilled reference before the chapter file had been read produced a quote
+   * block with no verse text and no notice. The fastest route of all (select
+   * the reference, shortcut, confirm) is the one at risk, and that is exactly
+   * what the prefill is for.
    */
   private laden: Promise<void> = Promise.resolve();
 
-  /** Der Editor, der beim Öffnen active war. */
+  /** The editor that was active when the modal opened. */
   private readonly targetView: MarkdownView | null;
 
   constructor(
     app: App,
     private readonly settings: () => BibleStudySettings,
     private readonly openInReader: (ref: ScriptureRef) => void,
-    /** Vorbelegung, z. B. aus der Auswahl im Editor. */
+    /** Prefill, e.g. from the selection in the editor. */
     private readonly vorbelegung = "",
   ) {
     super(app);
@@ -86,7 +86,7 @@ export class QuickInsertModal extends Modal {
     this.contentEl.empty();
   }
 
-  // ------------------------------------------------------------------ Aufbau
+  // ------------------------------------------------------------------- Build
 
   private buildButtons(bar: HTMLElement): void {
     const meta = Platform.isMacOS ? "⌘" : "Strg";
@@ -131,9 +131,9 @@ export class QuickInsertModal extends Modal {
     else void this.execute(hasEditor ? "link" : "open");
   }
 
-  // ------------------------------------------------------------------- Lesen
+  // ----------------------------------------------------------------- Reading
 
-  /** Startet einen Lesevorgang und merkt ihn sich, damit `execute` warten kann. */
+  /** Starts a read and remembers it so `execute` can wait for it. */
   private startReading(): Promise<void> {
     this.laden = this.read2();
     return this.laden;
@@ -144,7 +144,7 @@ export class QuickInsertModal extends Modal {
     this.reference = parseReference(input);
     this.verse = [];
 
-    // Ein späterer Tastendruck darf ein früheres Laden überholen.
+    // A later keystroke may overtake an earlier load.
     const run = ++this.loadRun;
 
     this.statusEl.empty();
@@ -214,11 +214,11 @@ export class QuickInsertModal extends Modal {
     }
   }
 
-  // ---------------------------------------------------------------- Ausführen
+  // --------------------------------------------------------------- Executing
 
   private async execute(action: Aktion): Promise<void> {
-    // Erst zu Ende read3. Der Verstext des Zitats hängt daran, und ein
-    // Tastendruck kommt schneller als eine kalte Datei.
+    // Finish reading first. The quote's verse text depends on it, and a
+    // keystroke arrives faster than a cold file.
     await this.laden;
 
     if (!this.reference) {
@@ -243,9 +243,9 @@ export class QuickInsertModal extends Modal {
     if (action === "link") text = buildLink(reference);
     else if (action === "embed") text = buildEmbed(reference);
     else {
-      // Link und Einbettung brauchen nur die Stelle; das Zitat braucht den
-      // Wortlaut. Steht der nicht zur Verfügung, wäre ein leerer Zitatblock
-      // die falsche Antwort — der Status daneben sagt schon, woran es liegt.
+      // Link and embed need only the reference; the quote needs the wording.
+      // When that is unavailable an empty quote block would be the wrong
+      // answer — the status beside it already says what the matter is.
       if (this.verse.length === 0) {
         new Notice(
           `Der Verstext zu ${formatRef(reference)} konnte nicht gelesen werden — ` +
@@ -258,7 +258,7 @@ export class QuickInsertModal extends Modal {
 
     this.close();
     editor.replaceSelection(text);
-    // Nach dem Einfügen soll weitergeschrieben werden können.
+    // After inserting, writing should be able to continue.
     this.app.workspace.setActiveLeaf(this.targetView!.leaf, { focus: true });
   }
 }

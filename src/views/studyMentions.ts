@@ -8,18 +8,17 @@ import { hoverPreviewInArea, hoverPreviewFor } from "./hoverPreview";
 import { section } from "./studySection";
 
 /**
- * „Erwähnungen im Vault“ — welche gewöhnliche Notiz diesen Vers zitiert.
+ * „Erwähnungen im Vault“ — which ordinary note quotes this verse.
  *
- * Eigene Datei, weil dieser Abschnitt mit dem Rest des Studienbereichs nichts
- * teilt: kein Entwurf, kein Bearbeitungszustand, keine Rückschreibpfade. Er
- * bekommt eine fertige Liste und zeichnet sie. Im `StudyPane` lag er zwischen
- * dem Notiz-Editor und den Medien und liess beide länger aussehen, als sie
- * sind.
+ * Its own file, because this section shares nothing with the rest of the study
+ * pane: no draft, no editing state, no write-back paths. It receives a
+ * finished list and draws it. In `StudyPane` it sat between the note editor
+ * and the media and made both look longer than they are.
  */
 export class MentionList {
   constructor(
     private readonly app: App,
-    /** Nimmt einen Ordner from der Erwähnungssuche aus. */
+    /** Excludes a folder from the mention search. */
     private readonly excludeFolder: (folder: string) => Promise<void>,
   ) {}
 
@@ -77,26 +76,26 @@ export class MentionList {
   }
 
   /**
-   * Auszug mit hervorgehobener Bibelstelle — als Markdown gerendert.
+   * Snippet with the scripture reference highlighted — rendered as Markdown.
    *
-   * Vorher standen hier fünf `createSpan`, und damit stand in der Karte, was
-   * in der Datei steht: `![[1. Mose 1#1-3]]`, `**fett**`, `- ` am Zeilenanfang.
-   * Die Notizkarten gehen längst durch `MarkdownRenderer`; hier fehlte es,
-   * weil die Hervorhebung an Zeichenpositionen des Quelltextes hängt und die
-   * das Rendern nicht überleben.
+   * Five `createSpan` calls used to stand here, so the card showed what is in
+   * the file: `![[1. Mose 1#1-3]]`, `**fett**`, `- ` at the start of a line.
+   * The note cards have long gone through `MarkdownRenderer`; it was missing
+   * here because the highlight hangs off character positions in the source,
+   * and those do not survive rendering.
    *
-   * Sie überleben es nicht — also geschieht die Hervorhebung auf beiden Seiten
-   * des Renderns, je nach Form der Fundstelle:
+   * They do not survive it — so the highlighting happens on both sides of the
+   * rendering, depending on the shape of the hit:
    *
-   *   Fliesstext  Die Markierung wandert *before* in den Quelltext. Eine
-   *               Bibelstelle wie `1Mo 49:14` enthält nichts, was Markdown
-   *               deuten könnte, ein `<span>` darum ist unschädlich.
-   *   Wiki-Link   Umschlossen würde Obsidian ihn nicht mehr auflösen. Er wird
-   *               *after* am fertigen `<a>` erkannt, über sein Ziel.
+   *   running text  The marker goes into the source *before*. A reference like
+   *                 `1Mo 49:14` contains nothing Markdown could interpret, so
+   *                 a `<span>` around it is harmless.
+   *   wiki link     Wrapped, Obsidian would stop resolving it. It is
+   *                 recognised *after*, on the finished `<a>`, via its target.
    *
-   * Die Auslassungspunkte stehen als Klasse am Rahmen und nicht im Text: ein
-   * „… “ vor einem Aufzählungsstrich oder einer Überschrift machte aus dem
-   * Absatz etwas anderes.
+   * The ellipsis sits as a class on the frame and not in the text: a „… “
+   * before a bullet dash or a heading turned the paragraph into something
+   * else.
    */
   private async drawSnippet(
     card: HTMLElement,
@@ -119,16 +118,16 @@ export class MentionList {
   }
 
   /**
-   * Weist auf einen Ordner hin, der die Erwähnungen überdeckt — und bietet an,
-   * ihn auszunehmen.
+   * Points out a folder that is swamping the mentions — and offers to exclude
+   * it.
    *
-   * Die Einstellung dafür gab es längst; sie ist ab Werk leer, und nichts sagte
-   * dem Nutzer, dass es sie gibt. Nachgerechnet an einem echten Vault: from 9458
-   * gefundenen Bibelstellen stammten 9356 aus einem einzigen OneNote-Import und
-   * 102 aus dem laufenden Studium. Der Studienbereich zeigte 99 % Rauschen.
+   * The setting has existed for a long time; it ships empty, and nothing told
+   * the user it was there. Measured against a real vault: of 9458 scripture
+   * references found, 9356 came from a single OneNote import and 102 from
+   * actual study. The study pane was showing 99 % noise.
    *
-   * Der Hinweis erscheint nur, wo tatsächlich etwas überdeckt ist — ein
-   * Hinweis, der immer kommt, wird weggeklickt und hilft dann nicht mehr.
+   * The hint only appears where something really is swamped — a hint that
+   * always fires gets clicked away and then helps no more.
    */
   private showOverflow(area: HTMLElement, mentions: MentionHit[]): void {
     const match = coveringFolder(mentions.map((e) => e.file.path));
@@ -151,12 +150,12 @@ export class MentionList {
   }
 
   /**
-   * Markiert den gerenderten Link, der die gesuchte Stelle nennt.
+   * Marks the rendered link that names the reference being looked for.
    *
-   * Obsidian schreibt das Linkziel unverändert nach `data-href`; verglichen
-   * wird also gegen genau das, was zwischen den Klammern stand. Steht dieselbe
-   * Stelle im Absatz mehrmals, werden all highlighted — das ist richtiger, als
-   * eine ofThose zu erraten.
+   * Obsidian writes the link target unchanged into `data-href`, so the
+   * comparison is against exactly what stood between the brackets. If the same
+   * reference appears several times in the paragraph, all are highlighted —
+   * that is more correct than guessing at one of them.
    */
   private hebeLinkHervor(body: HTMLElement, target: string): void {
     for (const link of Array.from(body.querySelectorAll?.("a") ?? [])) {

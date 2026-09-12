@@ -7,21 +7,21 @@ import { readChapter } from "../obsidian/vaultAccess";
 import { buildScriptureCard, buildMissingCard } from "./scriptureCard";
 
 /**
- * Rendert `![[1. Mose 49#14-15]]` als Scripture-Karte — in der Leseansicht.
+ * Renders `![[1. Mose 49#14-15]]` as a scripture card — in reading view.
  *
- * Obsidian kann in einer Einbettung keinen Versbereich auflösen: es sucht
- * eine Überschrift namens „14-15“ und findet nichts.
+ * Obsidian cannot resolve a verse range in an embed: it looks for a heading
+ * named „14-15“ and finds nothing.
  *
- * Für die Live-Vorschau reicht dieser Nachbearbeiter **nicht**. Obsidian baut
- * Einbettungen dort in einem eigenen CodeMirror-Widget, das die Liste der
- * Nachbearbeiter gar nicht erst durchläuft — nachzulesen in Obsidians app.js,
- * wo der Einbettungs-Widget den `.internal-embed`-Knoten selbst anlegt und
- * direkt an den Einbettungslader reicht. Dafür gibt es `editor/livePreviewEmbeds.ts`.
+ * This post-processor is **not** enough for live preview. There Obsidian
+ * builds embeds in a CodeMirror widget of its own that never walks the
+ * post-processor list — visible in Obsidian's app.js, where the embed widget
+ * creates the `.internal-embed` node itself and hands it straight to the embed
+ * loader. `editor/livePreviewEmbeds.ts` exists for that.
  */
 export function createTransclusionProcessor(
   app: App,
   settings: () => BibleStudySettings,
-  /** Springt im Bibelleser an die Stelle. */
+  /** Jumps to the reference in the Bible reader. */
   openInReader: (ref: ScriptureRef) => void,
 ) {
   return (element: HTMLElement, kontext: MarkdownPostProcessorContext): void => {
@@ -36,10 +36,10 @@ export function createTransclusionProcessor(
       const reference = parseEmbedTarget(target);
       if (!reference) continue; // keine Bibelstelle mit Vers — Obsidian macht weiter
 
-      // Sofort, noch vor jedem await: Obsidian geht die Nachbearbeiter durch
-      // und lädt danach jede Einbettung, die noch nicht `is-loaded` trägt.
-      // Ohne diese Zeile baut es dieselbe Einbettung ein zweites Mal und
-      // konkurriert mit der Karte um denselben Knoten.
+      // Immediately, before any await: Obsidian walks the post-processors and
+      // afterwards loads every embed not yet carrying `is-loaded`. Without
+      // this line it builds the same embed a second time and competes with the
+      // card for the same node.
       knoten.addClass("is-loaded");
 
       kontext.addChild(
@@ -50,11 +50,11 @@ export function createTransclusionProcessor(
 }
 
 /**
- * Lebenszyklus einer einzelnen Karte.
+ * Lifecycle of a single card.
  *
- * Als MarkdownRenderChild registered, damit Obsidian sie wieder abräumt, wenn
- * der Block verschwindet — sonst blieben beim Scrollen durch ein langes
- * Dokument Zuhörer und Zeitgeber zurück.
+ * Registered as a MarkdownRenderChild so Obsidian tears it down again when the
+ * block disappears — otherwise scrolling through a long document would leave
+ * listeners and timers behind.
  */
 class ScriptureEmbedChild extends MarkdownRenderChild {
   constructor(
@@ -80,8 +80,8 @@ class ScriptureEmbedChild extends MarkdownRenderChild {
       settings.bibleFolder,
     );
 
-    // Obsidians eigene Einbettungshülle wird stumm geschaltet, nicht entfernt:
-    // die Klasse bleibt, damit Themes und Obsidian selbst sich nicht wundern.
+    // Obsidian's own embed wrapper is silenced, not removed: the class stays
+    // so that themes and Obsidian itself are not surprised.
     this.containerEl.addClass("bsc-embed-host");
     this.containerEl.empty();
 

@@ -1,15 +1,15 @@
 import { setIcon } from "obsidian";
 
 /**
- * Ein aufklappbarer Abschnitt im Studienbereich.
+ * A collapsible section in the study pane.
  *
- * Alle vier Abschnitte — Notizen, Studienanmerkungen, Erwähnungen, Medien —
- * sehen gleich aus und verhalten sich gleich. Das ist Absicht: wer beim
- * Studium sucht, soll die Zahl im Kopf ablesen können, without erst zu
- * begreifen, welche Art Abschnitt vor ihm steht.
+ * All four sections — notes, study notes, mentions, media — look the same and
+ * behave the same. That is deliberate: someone searching while studying should
+ * be able to read the number in the header without first working out which
+ * kind of section is in front of them.
  *
- * Gibt den *Körper* zurück, nicht den Rahmen — der Aufrufer hängt seine
- * Karten hinein und kümmert sich nicht um Kopfzeile und Aufklappen.
+ * Returns the *body*, not the frame — the caller hangs its cards inside and
+ * does not deal with the header or the collapsing.
  */
 export function section(
   parent: HTMLElement,

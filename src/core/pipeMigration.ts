@@ -54,21 +54,21 @@ export function addPipesToMarkdown(markdown: string): { updated: string; replace
     return placeholder(idx);
   });
 
-  // Inline Code: `...`
+  // Inline code: `...`
   text = text.replace(/(`[^`\n]+`)/g, (match) => {
     const idx = codeBlocks.length;
     codeBlocks.push(match);
     return placeholder(idx);
   });
 
-  // 2. Wikilinks ohne Pipe finden: [[target]] aber NICHT ![[target]]
+  // 2. Find wiki links without a pipe: [[target]] but NOT ![[target]]
   text = text.replace(/(?<!\!)\[\[([^\[\]\|\n]+)\]\]/g, (wholeMatch, content: string) => {
     const target = content.trim();
     const ref = parseBibleLink(target);
     if (!ref) return wholeMatch;
 
     const shortLabel = formatRef(ref, true);
-    // Falls das Ziel bereits exakt dem Kurznamen entspricht, nichts ändern
+    // If the target already matches the short name exactly, change nothing
     if (target === shortLabel) return wholeMatch;
 
     replacements++;

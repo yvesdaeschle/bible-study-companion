@@ -5,19 +5,19 @@ import type { ScriptureRef } from "../core/types";
 import { chapterPath } from "../core/pathResolver";
 
 /**
- * Die Scripture-Karte als DOM.
+ * The scripture card as DOM.
  *
- * Bewusst eine einzige Stelle: Die Karte entsteht an zwei Orten — im
- * Markdown-Nachbearbeiter für die Leseansicht und im CodeMirror-Plugin für
- * die Live-Vorschau. Zwei Bauanleitungen nebeneinander liefen unweigerlich
- * auseinander.
+ * Deliberately one single place: the card is produced in two locations — in
+ * the Markdown post-processor for reading view and in the CodeMirror plugin
+ * for live preview. Two sets of build instructions side by side would
+ * inevitably drift apart.
  *
- * Was auf der Karte *steht*, entscheidet `core/embedViewModel.ts`. Hier wird
- * nur built.
+ * What *is* on the card is decided by `core/embedViewModel.ts`. Here it is
+ * only built.
  */
 
 export interface KartenHandler {
-  /** Springt im Bibelleser an die Stelle. */
+  /** Jumps to the reference in the Bible reader. */
   openInReader: (ref: ScriptureRef) => void;
 }
 
@@ -67,7 +67,7 @@ export function buildScriptureCard(
   }
 }
 
-/** Die Karte für ein Chapter, das im Vault nicht found wurde. */
+/** The card for a chapter that was not found in the vault. */
 export function buildMissingCard(
   target: HTMLElement,
   reference: ScriptureRef,
@@ -84,13 +84,13 @@ export function buildMissingCard(
 }
 
 /**
- * Ein Link nach draussen — JW Library oder wol.jw.org.
+ * A link to the outside — JW Library or wol.jw.org.
  *
- * Geöffnet wird über das Fenster, in dem die Karte steht, nicht über das
- * globale `window`. Obsidian lässt sich in ein eigenes Fenster ausklappen; der
- * Rest des Projekts ist darüber sorgfältig (`BibleReaderView.win`,
- * `contentEl.ownerDocument.defaultView`), hier stand als einziges ein
- * hartverdrahtetes `window`.
+ * Opened through the window the card sits in, not through the global `window`.
+ * Obsidian can be popped out into its own window; the rest of the project is
+ * careful about that (`BibleReaderView.win`,
+ * `contentEl.ownerDocument.defaultView`), and this was the one place with a
+ * hard-wired `window`.
  */
 function externerIconLink(
   parent: HTMLElement,
@@ -115,16 +115,16 @@ function externerIconLink(
 }
 
 /**
- * Öffnet eine Adresse über das übergebene Fenster.
+ * Opens an address through the window passed in.
  *
- * Das Fenster kommt from aussen: Obsidian lässt sich ausklappen, und dann
- * gehört die Karte nicht mehr zum Hauptfenster.
+ * The window comes from outside: Obsidian can be popped out, and then the card
+ * no longer belongs to the main window.
  *
- * Wichtig: `win.open(target)` liefert bei benutzerdefinierten Schemas wie
- * `jwlibrary://` sowie in Electron für externe URLs standardmäßig `null` zurück,
- * weil kein DOM-Fenster geöffnet, sondern die Übergabe an das Betriebssystem
- * delegiert wird. Ein Rückgabewert from `null` ist daher kein Fehlerindikator;
- * nur wenn `open` eine Ausnahme wirft, wird ein Fehlerhinweis displayed.
+ * Important: for custom schemes like `jwlibrary://`, and in Electron for
+ * external URLs, `win.open(target)` returns `null` by default, because no DOM
+ * window is opened — the handover is delegated to the operating system. A
+ * return value of `null` is therefore not an error indicator; only when `open`
+ * throws is an error shown.
  */
 export function openExternal(win: Window, target: string): void {
   try {

@@ -3,16 +3,16 @@ import type { BibleBook } from "../core/types";
 import { chapterPath, pathVariants } from "../core/pathResolver";
 
 /**
- * Zugriff auf Vault-Dateien.
+ * Access to vault files.
  *
- * Der einzige Grund, warum das eine eigene Datei ist: Obsidian vergleicht
- * Pfade als Zeichenketten. Unter macOS stehen Umlaute in Dateinamen als
- * zerlegte Form auf der Platte ("Ko" + kombinierendes Trema), unsere Pfade
- * dagegen composed. Ein direkter Vergleich träfe all Bücher mit
- * Umlaut nicht — deshalb wird hier immer über beide Schreibweisen gesucht.
+ * The only reason this is a file of its own: Obsidian compares paths as
+ * strings. On macOS umlauts in filenames sit decomposed on disk ("Ko" plus a
+ * combining diaeresis) while our paths are composed. A direct comparison would
+ * miss every book with an umlaut — so the lookup here always goes through both
+ * spellings.
  */
 
-/** Findet eine Datei, unabhängig from der Unicode-Schreibweise des Pfades. */
+/** Finds a file regardless of the path's Unicode spelling. */
 export function findFile(app: App, path: string): TFile | null {
   for (const variante of pathVariants(path)) {
     const file = app.vault.getAbstractFileByPath(variante);
@@ -21,7 +21,7 @@ export function findFile(app: App, path: string): TFile | null {
   return null;
 }
 
-/** Kapiteldatei eines Buches. */
+/** A book's chapter file. */
 export function findChapterFile(
   app: App,
   book: BibleBook,
@@ -32,8 +32,8 @@ export function findChapterFile(
 }
 
 /**
- * Liest ein Chapter. Gibt `null` zurück, wenn die Datei missing2 — der Aufrufer
- * soll das dem Nutzer zeigen, statt mit einer Ausnahme abzubrechen.
+ * Reads a chapter. Returns `null` when the file is missing — the caller should
+ * show that to the user rather than aborting with an exception.
  */
 export async function readChapter(
   app: App,
@@ -43,18 +43,18 @@ export async function readChapter(
 ): Promise<string | null> {
   const file = findChapterFile(app, book, chapter, bibleFolder);
   if (!file) return null;
-  // cachedRead ist für reines Anzeigen gedacht und schont die Platte.
+  // cachedRead is meant for pure display and spares the disk.
   return app.vault.cachedRead(file);
 }
 
 /**
- * Legt einen Ordner an, falls er missing2.
+ * Creates a folder if it is missing.
  *
- * Stand zweimal fast gleich da — einmal für den Notizordner, einmal für den
- * Ordner des Medien-Index. Der Unterschied war nur, woher der Pfad kam, und
- * das entscheidet besser der Aufrufer.
+ * This stood almost identically in two places — once for the notes folder,
+ * once for the media index's folder. The only difference was where the path
+ * came from, and the caller decides that better.
  *
- * Liegt dort bereits eine Datei, wird geworfen statt sie zu überschreiben.
+ * If a file already sits there, it throws rather than overwriting it.
  */
 export async function ensureFolder(app: App, folder: string): Promise<void> {
   const path = obsidianNormalizePath(folder);

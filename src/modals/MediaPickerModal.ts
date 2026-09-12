@@ -2,11 +2,11 @@ import { App, FuzzySuggestModal, TFile, type FuzzyMatch } from "obsidian";
 import { mediaKind } from "../core/mediaIndex";
 
 /**
- * Auswahl einer Mediendatei aus dem Vault.
+ * Picking a media file from the vault.
  *
- * Bewusst Obsidians eigene unscharfe Suche statt eines Dateidialogs des
- * Betriebssystems: verknüpft werden soll, was schon im Vault liegt.
- * Dateien from aussen kommen per Ziehen und Ablegen herein.
+ * Deliberately Obsidian's own fuzzy search rather than an operating-system
+ * file dialog: what should be linked is what already lies in the vault. Files
+ * from outside arrive by drag and drop.
  */
 export class MediaPickerModal extends FuzzySuggestModal<TFile> {
   constructor(
@@ -26,7 +26,7 @@ export class MediaPickerModal extends FuzzySuggestModal<TFile> {
   }
 
   override getItemText(file: TFile): string {
-    // Der Pfad zählt mit, damit auch nach Ordnern gesucht werden kann.
+    // The path counts too, so folders can be searched for as well.
     return `${file.basename} ${file.path}`;
   }
 

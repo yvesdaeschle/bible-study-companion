@@ -14,41 +14,37 @@ import { readChapter } from "../obsidian/vaultAccess";
 import { buildScriptureCard, buildMissingCard } from "../render/scriptureCard";
 
 /**
- * Scripture-Karten in der Live-Vorschau.
+ * Scripture cards in live preview.
  *
- * Warum das nötig ist, obwohl es schon einen Markdown-Nachbearbeiter gibt:
- * In der Live-Vorschau baut Obsidian Einbettungen in einem eigenen
- * CodeMirror-Widget. Dieses Widget legt den `.internal-embed`-Knoten selbst an
- * und reicht ihn direkt an den Einbettungslader — die Liste der
- * Nachbearbeiter wird dabei nie durchlaufen. Der Nachbearbeiter greift
- * deshalb nur in der Leseansicht (und, weil die über den allgemeinen
- * Blockrenderer läuft, in Callouts). Ein `![[1. Mose 49#14-15]]` auf einer
- * eigenen Zeile im Editor blieb without dieses Plugin Obsidians Fehlermeldung
- * „konnte Überschrift 14-15 nicht finden“.
+ * Why this is needed even though a Markdown post-processor already exists: in
+ * live preview Obsidian builds embeds inside a CodeMirror widget of its own.
+ * That widget creates the `.internal-embed` node itself and hands it straight
+ * to the embed loader — the post-processor list is never walked. The
+ * post-processor therefore only applies in reading view (and, because that
+ * goes through the general block renderer, in callouts). Without this plugin a
+ * `![[1. Mose 49#14-15]]` on its own line in the editor stayed Obsidian's
+ * error message „konnte Überschrift 14-15 nicht finden“.
  *
- * **Warum ein StateField und kein ViewPlugin.** Eine Einbettung, die allein
- * in ihrer Zeile steht, wird durch eine Karte auf Blockebene ersetzt — und
- * Block-Dekorationen ändern die Höhe from Zeilen. CodeMirror nimmt sie deshalb
- * ausschliesslich aus einem StateField entgegen und wirft, sobald sie aus
- * einem ViewPlugin kommen:
+ * **Why a StateField and not a ViewPlugin.** An embed alone on its line is
+ * replaced by a block-level card — and block decorations change line heights.
+ * CodeMirror therefore only accepts them from a StateField and throws as soon
+ * as they come from a ViewPlugin:
  *
  *     RangeError: Block decorations may not be specified via plugins
  *
- * Das ist keine Warnung in der Konsole, sondern eine Ausnahme mitten in
- * CodeMirrors Update-Zyklus — der Editor zeichnet die Notiz danach nicht mehr.
- * Genau der dokumentierte Hauptfall war ofThose affected.
+ * That is not a console warning but an exception in the middle of CodeMirror's
+ * update cycle — the editor stops drawing the note afterwards. The documented
+ * main case was precisely the one affected.
  *
- * Der Preis: ein StateField sieht keinen Sichtbereich, es geht immer über das
- * ganze Dokument. Gerechnet wird deshalb zeilenweise über `iterLines` statt
- * über eine Zeichenkette des gesamten Textes, und nur dann, wenn sich
- * wirklich etwas geändert has. Nebenbei fällt damit ein zweiter Fehler weg:
- * eine Einbettung genau auf der Grenze zweier Sichtbereiche wurde before
- * übersehen.
+ * The price: a StateField sees no viewport, it always covers the whole
+ * document. So the work goes line by line via `iterLines` rather than over a
+ * string of the entire text, and only when something really changed. A second
+ * bug falls away with it: an embed exactly on the boundary between two
+ * viewports used to be missed.
  *
- * Der Adapter bleibt dünn: *welche* Einbettung übernommen wird, entscheidet
- * `core/embedScanner`, *was* auf der Karte steht `core/embedViewModel`, und
- * built wird sie from `render/scriptureCard` — derselben Funktion, die auch
- * der Nachbearbeiter benutzt.
+ * The adapter stays thin: *which* embed is taken over is `core/embedScanner`'s
+ * decision, *what* is on the card is `core/embedViewModel`'s, and it is built
+ * by `render/scriptureCard` — the same function the post-processor uses.
  */
 export function createLivePreviewEmbeds(
   app: App,
@@ -59,30 +55,30 @@ export function createLivePreviewEmbeds(
     constructor(
       private readonly ref: ScriptureRef,
       private readonly source: string,
-      /** Steht die Einbettung allein in ihrer Zeile? */
+      /** Is the embed alone on its line? */
       private readonly alsBlock: boolean,
     ) {
       super();
     }
 
     /**
-     * Zwei Widgets gelten als gleich, wenn sie dieselbe Stelle zeigen.
+     * Two widgets count as equal when they show the same reference.
      *
-     * Ohne das baute CodeMirror bei jedem Tastendruck im Dokument all Karten
-     * updated auf — samt neuem Lesevorgang und sichtbarem Flackern.
+     * Without this CodeMirror rebuilt every card on every keystroke in the
+     * document — complete with a fresh read and visible flicker.
      */
     override eq(anderer: ScriptureWidget): boolean {
       return anderer.source === this.source && anderer.alsBlock === this.alsBlock;
     }
 
     override toDOM(): HTMLElement {
-      // Eine Block-Dekoration verlangt ein Element auf Blockebene; steht die
-      // Einbettung mitten in einem Absatz, muss es inline bleiben.
+      // A block decoration requires a block-level element; if the embed sits
+      // inside a paragraph it has to stay inline.
       const wrapper = this.alsBlock
         ? createDiv({ cls: "bsc-embed-host cm-embed-block" })
         : createSpan({ cls: "bsc-embed-host is-inline" });
-      // Der Inhalt kommt aus einem Lesevorgang und damit erst später;
-      // CodeMirror-Widgets müssen synchron ein Element liefern.
+      // The content comes from a read and therefore only later; CodeMirror
+      // widgets have to return an element synchronously.
       void this.fill(wrapper);
       return wrapper;
     }
@@ -103,7 +99,7 @@ export function createLivePreviewEmbeds(
       );
     }
 
-    /** Klicks gehören der Karte, nicht dem Editor. */
+    /** Clicks belong to the card, not the editor. */
     override ignoreEvent(): boolean {
       return true;
     }
@@ -111,21 +107,20 @@ export function createLivePreviewEmbeds(
 
   function buildDecorations(state: EditorState): DecorationSet {
     const builder = new RangeSetBuilder<Decoration>();
-    // In der Quelltextansicht bleibt der Quelltext stehen. Der zweite
-    // Parameter verhindert eine Ausnahme in Editoren, in denen Obsidian das
-    // Feld gar nicht anmeldet.
+    // In source view the source stays. The second parameter prevents an
+    // exception in editors where Obsidian does not register the field at all.
     if (!state.field(editorLivePreviewField, false)) return builder.finish();
 
     const selections = state.selection.ranges;
     let zeilenAnfang = 0;
-    // Eine Umzäunung erstreckt sich über Zeilen, eine Einbettung nie — der
-    // Zustand muss also durch die Schleife mitwandern.
+    // A fence spans lines, an embed never does — so the state has to travel
+    // through the loop.
     let fence: string | null = null;
 
     for (const lineText of state.doc.iterLines()) {
       const fenceBefore = fence;
       fence = fenceToggle(lineText, fence);
-      // Die Zaunzeilen selbst und everything dazwischen bleiben Quelltext.
+      // The fence lines themselves and everything between stay source.
       if (fenceBefore !== null || fence !== null) {
         zeilenAnfang += lineText.length + 1;
         continue;
@@ -135,8 +130,8 @@ export function createLivePreviewEmbeds(
         const from = zeilenAnfang + hit.from;
         const to = zeilenAnfang + hit.to;
 
-        // Steht der Cursor darin, zeigt die Live-Vorschau den Quelltext —
-        // sonst liesse sich die Einbettung nicht mehr bearbeiten.
+        // With the cursor inside, live preview shows the source — otherwise
+        // the embed could no longer be edited.
         if (touchesSelection(from, to, selections)) continue;
 
         const alsBlock = aloneOnLine(lineText, hit);
@@ -158,8 +153,8 @@ export function createLivePreviewEmbeds(
   return StateField.define<DecorationSet>({
     create: (state) => buildDecorations(state),
     update(previous, tr) {
-      // Ohne Änderung am Text, an der Auswahl oder am Ansichtsmodus bleibt
-      // everything, wie es ist — sonst liefe der Aufbau bei jeder Kleinigkeit.
+      // With no change to the text, the selection or the view mode everything
+      // stays as it is — otherwise the build would run on every trifle.
       const modusGewechselt =
         tr.state.field(editorLivePreviewField, false) !==
         tr.startState.field(editorLivePreviewField, false);

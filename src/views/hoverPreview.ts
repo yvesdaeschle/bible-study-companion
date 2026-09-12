@@ -1,33 +1,32 @@
 import type { App, Component } from "obsidian";
 
 /**
- * Obsidians eigene Seitenvorschau für die Karten im Studienbereich.
+ * Obsidian's own page preview for the cards in the study pane.
  *
- * Die Karten zeigen Notiztitel und gerenderten Notizinhalt, und darin stehen
- * Wiki-Links. Über einem solchen Link zu schweben zeigte bisher nichts — nicht
- * weil die Vorschau fehlte, sondern weil Obsidian sie nur dort anbietet, wo
- * eine Ansicht sie ausdrücklich anfordert. Das Kernmodul „Seitenvorschau"
- * lauscht auf das Ereignis `hover-link`; wer es nicht auslöst, bekommt keine.
+ * The cards show note titles and rendered note content, and wiki links sit
+ * inside them. Hovering such a link used to show nothing — not because the
+ * preview was missing, but because Obsidian only offers it where a view asks
+ * for it explicitly. The core "Page preview" module listens for the
+ * `hover-link` event; anyone who does not fire it gets none.
  *
- * Damit ist ein Griff weniger nötig: der Nachbarvers, auf den eine
- * Studiennotiz verweist, ist im Vorbeigehen zu sehen, without den Leser zu
- * verlassen und without ein Tab zu öffnen.
+ * That saves a step: the neighbouring verse a study note points at can be seen
+ * in passing, without leaving the reader and without opening a tab.
  *
- * Eigene Vorschaufenster zu build wäre hier der falsche Weg: die from Obsidian
- * folgt den Einstellungen des Nutzers (nur mit Strg, oder immer), kennt
- * Einbettungen und Überschriftenanker und wird gepflegt.
+ * Building our own preview popovers would be the wrong route here: Obsidian's
+ * follows the user's settings (only with Ctrl, or always), understands embeds
+ * and heading anchors, and is maintained.
  */
 
-/** Unter diesem Namen taucht die Quelle in den Einstellungen auf. */
+/** The name the source appears under in the settings. */
 export const HOVER_SOURCE = "bible-study-companion";
 
 /**
- * Meldet ein Schweben bei Obsidian an.
+ * Reports a hover to Obsidian.
  *
- * `hoverParent` hält das offene Vorschaufenster fest, damit es verschwindet,
- * wenn die Karte updated drawn wird. Defensiv geprüft, weil `trigger` in den
- * Tests nicht nachgebildet ist — und weil eine fehlende Vorschau nie den
- * Aufbau des Studienbereichs verhindern darf.
+ * `hoverParent` holds on to the open popover so it disappears when the card is
+ * redrawn. Checked defensively, because `trigger` is not modelled in the tests
+ * — and because a missing preview must never prevent the study pane from
+ * building.
  */
 function notifyListeners(
   app: App,
@@ -49,11 +48,11 @@ function notifyListeners(
 }
 
 /**
- * Hängt die Vorschau an einen ganzen Range — für gerenderten Notizinhalt.
+ * Attaches the preview to a whole area — for rendered note content.
  *
- * Ein einziger Zuhörer am Rahmen statt einer je Link: der Inhalt entsteht in
- * `MarkdownRenderer.render`, und wie viele Links darin stehen, weiss before
- * niemand.
+ * One listener on the frame rather than one per link: the content is produced
+ * by `MarkdownRenderer.render`, and nobody knows in advance how many links are
+ * in it.
  */
 export function hoverPreviewInArea(
   app: App,
@@ -66,8 +65,8 @@ export function hoverPreviewInArea(
     const link = target?.closest<HTMLElement>("a.internal-link");
     if (!link || !area.contains(link)) return;
 
-    // `data-href` trägt das Ziel, `href` nur den angezeigten Text — bei einem
-    // Link mit Alias sind das zwei verschiedene Dinge.
+    // `data-href` carries the target, `href` only the displayed text — for a
+    // link with an alias those are two different things.
     const linktext = link.getAttribute("data-href") ?? link.getAttribute("href");
     if (!linktext) return;
 
@@ -76,11 +75,11 @@ export function hoverPreviewInArea(
 }
 
 /**
- * Hängt die Vorschau an ein einzelnes Element — für Kartentitel.
+ * Attaches the preview to a single element — for card titles.
  *
- * Der Titel einer Notizkarte ist kein Link, sondern ein `span` mit einem
- * Klickrückruf. Die Datei dahinter ist trotzdem bekannt, und über den Titel zu
- * schweben ist die naheliegende Art nachzusehen, was darin steht.
+ * A note card's title is not a link but a `span` with a click callback. The
+ * file behind it is known all the same, and hovering the title is the obvious
+ * way to look at what is in it.
  */
 export function hoverPreviewFor(
   app: App,

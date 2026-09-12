@@ -5,9 +5,9 @@ import type { MediaHit } from "../indexers/MediaIndexManager";
 export type MediaDeleteAction = "unlink" | "delete";
 
 /**
- * Modal zur Auswahl, wie ein verknüpftes Medium entfernt werden soll:
- * 1. Nur Verknüpfung aufheben (Datei bleibt im Vault erhalten)
- * 2. Verknüpfung aufheben & Datei in den Papierkorb verschieben
+ * Modal for choosing how a linked medium should be removed:
+ * 1. Unlink only (the file stays in the vault)
+ * 2. Unlink and move the file to the trash
  */
 export class MediaDeleteModal extends Modal {
   constructor(
@@ -56,7 +56,7 @@ export class MediaDeleteModal extends Modal {
       void this.onAction("unlink");
     };
 
-    // Option 2: Verknüpfung aufheben & Datei löschen (nur wenn Datei physisch existiert)
+    // Option 2: unlink and delete the file (only when the file really exists)
     if (fileExists) {
       const opt2 = optGruppe.createDiv({ cls: "bsc-media-delete-option" });
       const btn2 = opt2.createEl("button", {

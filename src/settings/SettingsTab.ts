@@ -20,12 +20,12 @@ export class BibleStudySettingTab extends PluginSettingTab {
     new Setting(containerEl).setName("Bibel").setHeading();
 
     /*
-     * Nur die Sprachen, für die es im Vault auch Bibeltext gibt.
+     * Only the languages that actually have Bible text in the vault.
      *
-     * Aufgezählt wurde before die ganze Matrix. Wer Englisch wählte, bekam
-     * englische Links und das Kürzel „NWT" über einem Verstext, der weiterhin
-     * deutsch aus den Kapiteldateien kam — die Übersetzung kann das Plugin
-     * nicht liefern. Die Matrix bleibt openFence, das Angebot nicht.
+     * The whole matrix used to be listed. Choosing English gave you English
+     * links and the abbreviation „NWT" above verse text that still came in
+     * German from the chapter files — the plugin cannot supply the
+     * translation. The matrix stays open, the offer does not.
      */
     const sprachen = aktiveSprachen();
     const spracheinstellung = new Setting(containerEl)
@@ -162,17 +162,16 @@ export class BibleStudySettingTab extends PluginSettingTab {
   }
 
   /**
-   * Textfeld für einen Pfad.
+   * Text field for a path.
    *
-   * Bereinigt wird mit derselben Regel, die `mergeSettings` beim Laden
-   * anwendet — sie kommt als Parameter herein, statt hier ein zweites Mal
-   * dazustehen. Vorher wurde `value` raw written, und nur der whole clear
-   * Wert fiel auf die Vorgabe zurück: ein hineinkopiertes „/Resources/Bibel"
-   * oder ein Leerzeichen am Ende machte jeden Kapitelpfad unbrauchbar, to
-   * Obsidian updated startete und die Bereinigung nachholte.
+   * Cleaned with the same rule `mergeSettings` applies on load — it comes in
+   * as a parameter rather than standing here a second time. Before, `value`
+   * was written raw and only a wholly empty value fell back to the default: a
+   * pasted „/Resources/Bibel" or a trailing space made every chapter path
+   * unusable until Obsidian restarted and caught the cleanup up.
    *
-   * Das Feld selbst bleibt beim getippten Wortlaut stehen — wer mitten in
-   * einem Pfad ist, soll nicht unter den Fingern umgeschrieben bekommen.
+   * The field itself keeps the typed wording — someone in the middle of a path
+   * should not have it rewritten under their fingers.
    */
   private pfadFeld(
     container: HTMLElement,
