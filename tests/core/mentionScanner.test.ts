@@ -39,7 +39,7 @@ describe("Wiki-Links", () => {
   });
 
   it("übergeht Kapitel-Links ohne Vers", () => {
-    // "[[1. Mose 49]]" benennt ein Chapter; sonst wäre es bei jedem Vers dabei.
+    // "[[1. Mose 49]]" names a chapter; otherwise it would appear on every verse.
     expect(findMentions("[[1. Mose 49]] und [[1. Mose]]")).toEqual([]);
   });
 
@@ -89,7 +89,7 @@ describe("Fliesstext", () => {
   });
 
   it("zählt eine Stelle im Wiki-Link nicht doppelt", () => {
-    // Der Fliesstext-Ausdruck darf nicht in den Link hineinfassen.
+    // The running-text expression must not reach into the link.
     const match = findMentions("[[1. Mose 49#14]]");
     expect(match).toHaveLength(1);
     expect(match[0].form).toBe("wikilink");
@@ -273,10 +273,10 @@ describe("Ein Treffer bleibt in seiner Zeile", () => {
   });
 
   it("liest im Fliesstext keinen Bereich mit Komma", () => {
-    // Bewusst so: "Jes 40:8, 12 Punkte" wäre sonst wieder Jesaja 40:8-12.
-    // Der Anfangsvers wird found, der Folgevers nicht — das ist der Preis
-    // dafür, dass eine Aufzählung keine Verse erfindet. In Wiki-Links und im
-    // Eingabefeld gilt die Kommaform weiterhin.
+    // Deliberate: "Jes 40:8, 12 Punkte" would otherwise be Isaiah 40:8-12
+    // again. The first verse is found, the following one is not — that is the
+    // price of a list not inventing verses. In wiki links and in the input
+    // field the comma form still holds.
     const [match] = findMentions("Siehe 2Ti 3:16, 17 dazu.");
     expect(match.startVerse).toBe(16);
     expect(match.endVerse).toBe(16);
@@ -300,13 +300,13 @@ describe("Ein Treffer bleibt in seiner Zeile", () => {
 });
 
 /**
- * Der Aufwand wächst mit der Zahl der Fundstellen — nicht mit ihrem Quadrat.
+ * The cost grows with the number of hits — not with its square.
  *
- * Vorher zählte jede Fundstelle die Zeilenumbrüche from vorn, und jeder
- * Fliesstext-Treffer lief über all bisherigen Wiki-Links. Gemessen:
- * 1000 Fundstellen 50 ms, 2000 172 ms, 4000 842 ms, 8000 2757 ms. Da
- * `indexFileInto` innerhalb einer Datei nicht nachgibt, stand die Oberfläche
- * genau so lange still — und nach jedem Speichern erneut.
+ * Before, every hit counted line breaks from the top, and every running-text
+ * match ran over all the wiki links so far. Measured: 1000 hits 50 ms, 2000
+ * 172 ms, 4000 842 ms, 8000 2757 ms. Since `indexFileInto` does not yield
+ * within a file, the interface froze for exactly that long — and again after
+ * every save.
  */
 describe("findMentions — Aufwand", () => {
   function largeFile(count: number): string {
@@ -318,29 +318,28 @@ describe("findMentions — Aufwand", () => {
   }
 
   /*
-   * Eine absolute Schranke, kein Wachstumsverhältnis — und eine statt zweier.
+   * An absolute bound, not a growth ratio — and one instead of two.
    *
-   * Hier standen zwei Wächter, und mit dem zur Probe wieder eingebauten
-   * Quadrat hielt keiner from beiden:
+   * Two guards used to stand here, and with the quadratic put back in for a
+   * trial neither of them held:
    *
-   *   „weit unterhalb einer Sekunde" (< 500 ms)   lief in 267 ms durch. Grün.
-   *   „wächst nicht überproportional"             war in zwei from sechs Läufen
-   *                                               grün.
+   *   "well under a second" (< 500 ms)   passed in 267 ms. Green.
+   *   "does not grow disproportionately" was green in two runs out of six.
    *
-   * Beim zweiten lag es an der Untergrenze, die ihn gegen Rauschen schützen
-   * sollte: `Math.max(20, klein) * 12` hebt bei einer schnellen Kleinmessung
-   * die Schranke auf 240 ms, während die gesunde Fassung 6–9 ms braucht. Die
-   * Schranke stand damit beim Dreissigfachen des Gesunden und mitten im
-   * Streubereich des Fehlers. Ein Wächter, der würfelt, beruhigt nur.
+   * The second failed on the floor meant to protect it against noise:
+   * `Math.max(20, small) * 12` lifts the bound to 240 ms on a fast small
+   * measurement, while the healthy version needs 6–9 ms. The bound therefore
+   * stood at thirty times healthy and right in the bug's spread. A guard that
+   * rolls dice only reassures.
    *
-   * Gemessen an derselben Datei (4000 Absätze, 8000 Fundstellen):
+   * Measured against the same file (4000 paragraphs, 8000 hits):
    *
-   *     gesund            6–9 ms
-   *     mit dem Quadrat   254–491 ms
+   *     healthy             6–9 ms
+   *     with the quadratic  254–491 ms
    *
-   * Eine feste Grenze bei 60 ms has Faktor 7 gegen Rauschen und Faktor 4 gegen
-   * den Fehler. Dieselbe Bauart wie der Wächter über `extractSnippet`, der aus
-   * demselben Grund trägt.
+   * A fixed limit at 60 ms has a factor of 7 against noise and a factor of 4
+   * against the bug. The same construction as the guard over
+   * `extractSnippet`, which holds for the same reason.
    */
   it("braucht für 8000 Fundstellen keine 60 ms", () => {
     findMentions(largeFile(500)); // warmlaufen, damit der Ausdruck übersetzt ist
@@ -385,10 +384,10 @@ describe("findMentions — Zeilennummern", () => {
 });
 
 /*
- * Nach dem Rendern ist from `[[1. Mose 1#1-3]]` nur ein `<a>` übrig.
+ * After rendering, all that remains of `[[1. Mose 1#1-3]]` is an `<a>`.
  *
- * Der Studienbereich erkennt es an seinem Ziel wieder — genau dem, was
- * Obsidian in `data-href` schreibt.
+ * The study pane recognises it again by its target — exactly what Obsidian
+ * writes into `data-href`.
  */
 describe("linkZiel", () => {
   it("liest das Ziel eines Wiki-Links", () => {
@@ -417,13 +416,13 @@ describe("linkZiel", () => {
 });
 
 /*
- * Zerlegte Umlaute im Fliesstext.
+ * Decomposed umlauts in running text.
  *
- * Der Ausdruck läuft gegen den rohen Dateiinhalt, und unter macOS kommt ein
- * Umlaut je nach Quelle als ein Zeichen oder als Buchstabe plus kombinierendes
- * Trema an. Wiki-Links waren nie affected — die gehen durch `parseReference`
- * und damit durch `normalizeBookKey`. Der Fliesstext schon: affected sind
- * Matthäus, Römer, Sprüche, 1./2. Könige und Hebräer.
+ * The expression runs against the raw file content, and on macOS an umlaut
+ * arrives either as one character or as a letter plus a combining diaeresis,
+ * depending on the source. Wiki links were never affected — they go through
+ * `parseReference` and hence through `normalizeBookKey`. Running text was:
+ * Matthäus, Römer, Sprüche, 1./2. Könige and Hebräer are the books concerned.
  */
 describe("findMentions — beide Unicode-Schreibweisen", () => {
   const withUmlaut = [

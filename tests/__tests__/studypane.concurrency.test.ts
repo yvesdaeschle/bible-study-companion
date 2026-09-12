@@ -6,18 +6,18 @@ import { El } from "./support/fakedom";
 import { TFile } from "obsidian";
 
 /**
- * Nebenläufigkeit der Adapter.
+ * Concurrency in the adapters.
  *
- * Diese Fälle liessen sich mit dem obsidianfreien Kern allein nicht prüfen —
- * sie entstehen erst daraus, *wann* die Adapter etwas tun. Jeder from ihnen
- * has einmal echten Schaden angerichtet.
+ * These cases could not be checked against the Obsidian-free core alone — they
+ * arise only from *when* the adapters do something. Every one of them has done
+ * real damage at some point.
  */
 
 const noteFile = { path: "Notes/Bibelstudium/1Mo 49-14 Esel.md", basename: "1Mo 49-14 Esel" };
 
 const app: any = {
   vault: {
-    // Ein Lesevorgang, der nicht sofort auflöst — wie eine echte Platte.
+    // A read that does not resolve immediately — like a real disk.
     cachedRead: () =>
       new Promise<string>((res) => setTimeout(() => res("---\nverse: x\n---\n\nGedanke."), 5)),
     getResourcePath: () => "",
@@ -45,13 +45,13 @@ describe("StudyPane — Nebenläufigkeit", () => {
       async () => {},
     );
 
-    // Ein einzelner Durchlauf: drei Abschnitte, so ist es gedacht.
+    // A single pass: three sections, as intended.
     await pane.setVerse(BIBLE_BOOKS[0], 49, 14);
     const einzeln = container.spans();
     console.log("einzeln:", einzeln);
 
-    // Zwei Auslöser dicht hintereinander: ein Versklick und gleichzeitig
-    // der Rückruf des Indexers (indexer.onUpdate -> study.refresh()).
+    // Two triggers in quick succession: a verse click and at the same time
+    // the indexer's callback (indexer.onUpdate -> study.refresh()).
     const a = pane.setVerse(BIBLE_BOOKS[0], 49, 15);
     const b = pane.refresh();
     await Promise.all([a, b]);
@@ -63,12 +63,12 @@ describe("StudyPane — Nebenläufigkeit", () => {
 });
 
 /**
- * Unter einem offenen Bearbeitungsfeld wird nicht umgebaut.
+ * Nothing is rebuilt underneath an open editing field.
  *
- * Der Indexer meldet sich nach *jeder* Änderung im Vault — eine
- * Synchronisation im Hintergrund genügt, und die Bibel-Ansicht reicht das an
- * `refresh()` weiter. Wurde daraufhin updated drawn, entstand die Textarea
- * updated: der Entwurf überlebte, aber der Cursor sprang ans Ende.
+ * The indexer reports after *every* change in the vault — a background sync is
+ * enough, and the Bible view passes it on to `refresh()`. Redrawing on that
+ * recreated the textarea: the draft survived, but the cursor jumped to the
+ * end.
  */
 describe("StudyPane — offenes Bearbeitungsfeld", () => {
   function area() {
@@ -86,7 +86,7 @@ describe("StudyPane — offenes Bearbeitungsfeld", () => {
     return { container, pane };
   }
 
-  /** Die Textarea im aufgebauten Baum, falls eine dasteht. */
+  /** The textarea in the built tree, if there is one. */
   function field(e: El): El | null {
     if (e.tag === "textarea") return e;
     for (const kind of e.children) {
@@ -105,7 +105,7 @@ describe("StudyPane — offenes Bearbeitungsfeld", () => {
     const openField = field(container);
     expect(openField, "das Feld steht offen").not.toBeNull();
 
-    // Der Indexer meldet sich — irgendeine Datei im Vault has sich geändert.
+    // The indexer reports — some file in the vault has changed.
     await pane.refresh();
 
     expect(field(container), "dieselbe Textarea, nicht eine neue").toBe(openField);
@@ -139,12 +139,12 @@ describe("StudyPane — offenes Bearbeitungsfeld", () => {
 });
 
 /**
- * Was beim Speichern aus dem Feld in die Datei geht — und was nicht.
+ * What goes from the field into the file on save — and what does not.
  */
 describe("StudyPane — Speichern", () => {
   function areaWithFile(startContent: string) {
     let content = startContent;
-    // Eine echte TFile-Instanz: `sichereEntwurf` prüft mit `instanceof`.
+    // A real TFile instance: the save path checks with `instanceof`.
     const file: any = Object.assign(new TFile(), {
       path: noteFile.path,
       basename: noteFile.basename,
@@ -206,7 +206,7 @@ describe("StudyPane — Speichern", () => {
     const v = areaWithFile("---\nverse: x\n---\n\nAlt.");
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
     await (v.pane as any).editor.begin(v.file, "---\nverse: x\n---\n\nAlt.");
-    // Ein zweiter Tab oder die Synchronisation schreibt dazwischen.
+    // A second tab or sync writes in between.
     await (v as any).pane.app.vault.process(v.file, () => "---\nverse: x\n---\n\nVON AUSSEN.");
     (globalThis as any).__notices = [];
     (v.pane as any).editor.draft = "---\nverse: x\n---\n\nMeins.";
@@ -219,16 +219,17 @@ describe("StudyPane — Speichern", () => {
 });
 
 /*
- * Der Auszug einer Erwähnung geht durch den Markdown-Renderer.
+ * A mention's snippet goes through the Markdown renderer.
  *
- * Vorher wurde er in fünf `createSpan` zerlegt und stand damit als Rohtext in
- * der Karte: `![[1. Mose 1#1-3]]`, `**fett**` und Aufzählungsstriche waren
- * wörtlich zu read3 — während die Notizkarten direkt darüber längst gerendert
- * wurden. Der Ersatz für `MarkdownRenderer` legt den übergebenen Quelltext in
- * ein Kind; daran lässt sich prüfen, *dass* und *womit* gerendert wurde.
+ * Before, it was split into five `createSpan` calls and therefore sat in the
+ * card as raw text: `![[1. Mose 1#1-3]]`, `**fett**` and bullet dashes were
+ * readable literally — while the note cards directly above had long been
+ * rendered. The stand-in for `MarkdownRenderer` puts the source it receives
+ * into a child; that is how *whether* and *with what* it rendered can be
+ * checked.
  */
 describe("StudyPane — Erwähnungen", () => {
-  /** Der Text, den der Renderer bekommen has — oder null. */
+  /** The text the renderer received — or null. */
   function gerendert(container: El): string | null {
     let match: string | null = null;
     const walk = (e: El) => {
@@ -291,13 +292,13 @@ describe("StudyPane — Erwähnungen", () => {
 });
 
 /*
- * Ein Ordner, der die Erwähnungen überdeckt.
+ * A folder that swamps the mentions.
  *
- * Die Einstellung „Ordner from der Erwähnungssuche ausnehmen" gab es längst;
- * sie ist ab Werk leer, und nichts sagte dem Nutzer, dass es sie gibt.
- * Nachgerechnet am echten Vault: from 9458 gefundenen Bibelstellen stammten
- * 9356 aus einem OneNote-Import und 102 aus dem laufenden Studium — der
- * Studienbereich zeigte 99 % Rauschen.
+ * The setting „Ordner von der Erwähnungssuche ausnehmen" had existed for a
+ * long time; it ships empty, and nothing told the user it was there. Measured
+ * against the real vault: of 9458 scripture references found, 9356 came from a
+ * OneNote import and 102 from actual study — the study pane was showing 99 %
+ * noise.
  */
 describe("StudyPane — Hinweis auf einen überdeckenden Ordner", () => {
   function mention(path: string) {
@@ -326,7 +327,7 @@ describe("StudyPane — Hinweis auf einen überdeckenden Ordner", () => {
     return { container, excluded };
   }
 
-  /** Der Hinweiskasten, falls er drawn wurde. */
+  /** The hint box, if it was drawn. */
   function box(el: El): El | null {
     if (el.cls.includes("bsc-study-uebermacht")) return el;
     for (const kind of el.children) {

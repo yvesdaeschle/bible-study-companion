@@ -75,7 +75,7 @@ Letzter Absatz.
     expect(s.text.length).toBeLessThanOrEqual(140);
     expect(s.truncatedBefore).toBe(true);
     expect(s.truncatedAfter).toBe(true);
-    // Und die Bibelstelle ist trotzdem noch zu sehen.
+    // And the scripture reference is still visible all the same.
     expect(s.text).toContain("[[1. Mose 49#14]]");
     expect(s.text.slice(s.matchStart, s.matchEnd)).toBe("[[1. Mose 49#14]]");
   });
@@ -116,7 +116,7 @@ Kein Schimpfwort. Der Esel war das Lasttier schlechthin.
   });
 
   it("blendet das eingefügte Verszitat aus", () => {
-    // Der Vers steht im Studienbereich ohnehin direkt daneben.
+    // The verse sits right beside it in the study pane anyway.
     expect(noteBodyPreview(NOTE)).not.toContain("[!quote]");
     expect(noteBodyPreview(NOTE)).not.toContain("Ịssachar");
   });
@@ -139,12 +139,12 @@ Kein Schimpfwort. Der Esel war das Lasttier schlechthin.
 });
 
 /**
- * Notizen mit Windows-Zeilenenden.
+ * Notes with Windows line endings.
  *
- * Zwischen zwei Absätzen steht dort `\r\n\r\n`; darin kommt `\n\n` nicht
- * vor. Die Absatzsuche griff deshalb nie, der Auszug umfasste die ganze Datei
- * und wurde stumpf um die Fundstelle herum beschnitten — quer über
- * Absatzgrenzen hinweg.
+ * Between two paragraphs there stands `\r\n\r\n`, which does not contain
+ * `\n\n`. The paragraph search therefore never matched, the snippet spanned
+ * the whole file and was bluntly trimmed around the hit — straight across
+ * paragraph boundaries.
  */
 describe("extractSnippet — Windows-Zeilenenden", () => {
   const CRLF = [
@@ -186,12 +186,12 @@ describe("extractSnippet — Windows-Zeilenenden", () => {
 });
 
 /*
- * Die Hervorhebung wandert in den Quelltext, weil der Auszug gerendert wird.
+ * The highlight goes into the source, because the snippet is rendered.
  *
- * Vorher wurde der Auszug als Rohtext in fünf Spans zerlegt, und deshalb stand
- * `![[1. Mose 1#1-3]]` wörtlich in der Karte. Jetzt geht er durch den
- * Markdown-Renderer — die Zeichenpositionen überleben das nicht, also muss die
- * Markierung before hinein.
+ * Before, the snippet was split as raw text into five spans, which is why
+ * `![[1. Mose 1#1-3]]` stood literally in the card. Now it goes through the
+ * Markdown renderer — the character positions do not survive that, so the
+ * marker has to go in beforehand.
  */
 describe("markiereFundstelle", () => {
   it("umschliesst genau den Bereich", () => {
@@ -207,8 +207,8 @@ describe("markiereFundstelle", () => {
   });
 
   it("rührt einen leeren Bereich nicht an", () => {
-    // Eine Fundstelle in der Frontmatter liefert 0/0 — dort gibt es nichts
-    // hervorzuheben, und ein leeres Span am Textanfang wäre nur Rauschen.
+    // A hit in the frontmatter yields 0/0 — there is nothing to highlight
+    // there, and an empty span at the start of the text would be noise.
     expect(markHit("Irgendein Absatz.", 0, 0)).toBe("Irgendein Absatz.");
   });
 
@@ -219,21 +219,18 @@ describe("markiereFundstelle", () => {
 });
 
 /*
- * Der Auszug wird je Fundstelle geholt — also darf er die Datei nicht je
- * Fundstelle durchsuchen.
+ * The snippet is fetched per hit — so it must not search the file per hit.
  *
- * Hier stand einmal `lastIndexOf("\r\n\r\n", offset)` neben
- * `lastIndexOf("\n\n", offset)`, damit auch Dateien mit CRLF ihre Absätze
- * bekommen. In einer gewöhnlichen LF-Datei kommt `\r\n\r\n` aber nirgends vor,
- * und beide Suchen liefen dann über die ganze Datei — einmal rückwärts, einmal
- * vorwärts, je Fundstelle. Gemessen an einer erfundenen, aber nicht unmöglichen
- * Datei: 0,5 MB 504 ms · 1 MB 1975 ms · 2 MB 8163 ms · 4 MB 32 091 ms. Eine
- * Verdopplung kostete das Vierfache.
+ * `lastIndexOf("\r\n\r\n", offset)` used to stand here beside
+ * `lastIndexOf("\n\n", offset)`, so that CRLF files got their paragraphs too.
+ * But in an ordinary LF file `\r\n\r\n` occurs nowhere, and both searches
+ * then ran over the whole file — once backwards, once forwards, per hit.
+ * Measured against an invented but not impossible file: 0.5 MB 504 ms · 1 MB
+ * 1975 ms · 2 MB 8163 ms · 4 MB 32 091 ms. Doubling cost four times as much.
  *
- * `findMentions` hatte dasselbe Quadrat eine Schicht tiefer schon abgelegt —
- * hier stand es unangetastet weiter, und `indexFileInto` gibt innerhalb einer
- * Datei nicht nach: die Oberfläche stand still, beim Start und nach jedem
- * Speichern derselben Datei erneut.
+ * `findMentions` had already shed the same quadratic one layer down — here it
+ * stood untouched, and `indexFileInto` does not yield within a file: the
+ * interface froze, at startup and again after every save of the same file.
  */
 describe("extractSnippet — Aufwand", () => {
   const absatz =
@@ -251,17 +248,17 @@ describe("extractSnippet — Aufwand", () => {
   }
 
   /*
-   * Eine absolute Schranke, kein Wachstumsverhältnis.
+   * An absolute bound, not a growth ratio.
    *
-   * Ein Verhältnis wäre hier stumpf: quadratisch kostet die doppelte Datei das
-   * Vierfache, und jede Schranke, die gegen Rauschen bestehen soll, liegt schon
-   * darüber. Genau daran ist der erste Anlauf dieses Tests gescheitert — er war
-   * grün, während der Fehler wieder drinstand.
+   * A ratio would be blunt here: quadratically, twice the file costs four
+   * times as much, and any bound meant to survive noise already sits above
+   * that. That is exactly what the first attempt at this test foundered on —
+   * it was green while the bug was back in.
    *
-   * Die Zahlen liegen weit genug auseinander, dass eine feste Grenze trägt:
-   * mit dem Quadrat 1975 ms, without es 2 ms. Alles unter einer Viertelsekunde
-   * ist gesund, und die Grenze has gegen die gesunde Fassung das Hundertfache
-   * an Luft — für eine langsame oder ausgelastete Maschine reicht das.
+   * The numbers are far enough apart that a fixed limit holds: 1975 ms with
+   * the quadratic, 2 ms without it. Anything under a quarter of a second is
+   * healthy, and the limit leaves a hundredfold headroom over the healthy
+   * version — enough for a slow or busy machine.
    */
   it("bleibt bei einer Datei von 1 MB weit unter einer Viertelsekunde", () => {
     miss(0.25); // warmlaufen

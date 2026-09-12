@@ -30,8 +30,8 @@ Freier Text darunter.
 `;
 
 /**
- * Lesen wie der Adapter: erst ein echter YAML-Leser, dann die Struktur
- * durchsehen. `readMediaAttachments` bekommt nie Markdown zu Gesicht.
+ * Reading the way the adapter does: a real YAML parser first, then walking the
+ * structure. `readMediaAttachments` never sees Markdown.
  */
 function readFile(markdown: string): Map<string, MediaEntry[]> {
   const yaml = frontmatterOf(markdown);
@@ -39,11 +39,11 @@ function readFile(markdown: string): Map<string, MediaEntry[]> {
 }
 
 /**
- * Einfügen wie der Adapter: erst read3, dann einfügen.
+ * Inserting the way the adapter does: read first, then insert.
  *
- * Der Schreiber ermittelt nicht selbst, was schon dasteht — das ist der Kern
- * der Sache. Ein Schreiber, der sein eigenes Lesen bestätigt, bestätigt nur,
- * dass beide dieselbe Fehlvorstellung haben.
+ * The writer does not work out for itself what is already there — that is the
+ * heart of it. A writer that confirms its own reading only confirms that both
+ * share the same misconception.
  */
 function insert(markdown: string, key: string, file: string, title?: string): string {
   return addMediaEntry(markdown, readFile(markdown), key, file, title);
@@ -265,8 +265,8 @@ describe("zitiere", () => {
 });
 
 describe("Einfügen verliert nichts", () => {
-  // Eine from Hand gepflegte Datei mit allem, was schiefgehen könnte:
-  // weitere Frontmatter-Felder, Kommentare, Text darunter.
+  // A hand-maintained file with everything that could go wrong: further
+  // frontmatter fields, comments, text beneath.
   const HANDMADE = `---
 tags: [studium, medien]
 aliases:
@@ -321,12 +321,12 @@ Eine Erklärung, die stehen bleiben muss.
     const before = readFile(HANDMADE);
 
     for (let i = 0; i < 50; i++) {
-      // Mal ein neuer Schlüssel, mal ein bestehender.
+      // Sometimes a new key, sometimes an existing one.
       const key = i % 3 === 0 ? "1Mo 49:14" : `1Mo 1:${i}`;
       current = insert(current, key, `datei-${i}.png`, `Titel ${i}`);
     }
 
-    // Die Ausgangseinträge stehen unverändert drin …
+    // The original entries are still in it unchanged …
     const after = readFile(current);
     for (const [key, entries] of before) {
       for (const entry of entries) {
@@ -337,13 +337,13 @@ Eine Erklärung, die stehen bleiben muss.
       }
     }
 
-    // … und jede eingefügte Datei ist genau einmal auffindbar.
+    // … and every inserted file is findable exactly once.
     const allFiles = [...after.values()].flat().map((e) => e.file);
     for (let i = 0; i < 50; i++) {
       expect(allFiles.filter((d) => d === `datei-${i}.png`), `datei-${i}`).toHaveLength(1);
     }
 
-    // Und der Rest der Datei ist immer noch da.
+    // And the rest of the file is still there.
     expect(current).toContain("tags: [studium, medien]");
     expect(current).toContain("# Von Hand ergänzt, bitte behalten");
     expect(current).toContain("Eine Erklärung, die stehen bleiben muss.");
@@ -353,7 +353,7 @@ Eine Erklärung, die stehen bleiben muss.
     let current = HANDMADE;
     for (let i = 0; i < 10; i++) {
       current = insert(current, `1Mo 2:${i}`, `x-${i}.png`);
-      // Nach jedem Schritt muss die Datei erneut parsebar sein.
+      // After every step the file has to be parseable again.
       expect(readFile(current).size, `Schritt ${i}`).toBeGreaterThan(0);
     }
     expect(readFile(current).size).toBe(12);
@@ -361,16 +361,16 @@ Eine Erklärung, die stehen bleiben muss.
 });
 
 /**
- * Unabhängiges Orakel.
+ * An independent oracle.
  *
- * Alle Prüfungen darüber read3 das Ergebnis mit `parseMediaIndex` zurück —
- * also mit demselben Modul, das es written has. Teilen Schreiber und
- * Leser eine Fehlvorstellung from YAML, bleiben sie grün und die Datei ist
- * trotzdem kaputt. Genau das ist passiert: `media_attachments: {}` und eine
- * from Hand abweichend eingerückte Liste erzeugten ungültiges YAML, und die
- * gesamte Frontmatter der Indexdatei wurde damit unlesbar.
+ * Every check above reads the result back with `parseMediaIndex` — the same
+ * module that wrote it. If writer and reader share a misconception about YAML
+ * they both stay green and the file is broken anyway. That is exactly what
+ * happened: `media_attachments: {}` and a list indented differently by hand
+ * produced invalid YAML, and the index file's entire frontmatter became
+ * unreadable.
  *
- * Deshalb hier ein zweiter Leser, der nichts from diesem Modul weiss.
+ * Hence a second reader here that knows nothing of this module.
  */
 function asYaml(markdown: string): unknown {
   const yaml = frontmatterOf(markdown);
@@ -443,23 +443,22 @@ describe("Das Ergebnis ist echtes YAML", () => {
   });
 
   it("fasst eine nicht-leere Fluss-Abbildung gar nicht erst an", () => {
-    // Diese Form kann der zeilenweise Einfüger nicht sicher ergänzen. Lieber
-    // unverändert lassen, als die Frontmatter zu zerlegen; der Adapter meldet
-    // das dem Nutzer.
+    // The line-by-line inserter cannot safely extend this form. Better leave
+    // it unchanged than take the frontmatter apart; the adapter reports it to
+    // the user.
     const before = '---\nmedia_attachments: { "1Mo 1:1": [] }\n---\n';
     expect(insert(before, "1Mo 49:14", "neu.png")).toBe(before);
   });
 });
 
 /**
- * Von Hand geschriebene Formen.
+ * Hand-written forms.
  *
- * Das README lädt ausdrücklich dazu ein, den Index from Hand zu ergänzen —
- * geprüft wurden bisher aber nur Formen, die das Plugin selbst erzeugt. Genau
- * dort sassen zwei stille Fehler: ein Eintrag mit `title` vor `file` war für
- * den alten, selbstgebauten Leser unsichtbar, und ein Schlüssel in Langform
- * bekam einen zweiten Block daneben. Beide Male stand die Datei danach
- * zweimal im Studienbereich.
+ * The README explicitly invites extending the index by hand — but only forms
+ * the plugin produces itself had been checked. Two silent bugs sat exactly
+ * there: an entry with `title` before `file` was invisible to the old
+ * home-made reader, and a key in long form got a second block beside it. Both
+ * times the file then appeared twice in the study pane.
  */
 describe("Von Hand geschriebene Einträge", () => {
   it("liest einen Eintrag, bei dem title vor file steht", () => {
@@ -499,7 +498,7 @@ describe("Von Hand geschriebene Einträge", () => {
   });
 
   it("liest einen Schlüssel, der mit mehr als vier Leerzeichen eingerückt ist", () => {
-    // Dem zeilenweisen Leser entging das — sein Muster liess nur 1 to 4 zu.
+    // The line-by-line reader missed this — its pattern allowed only 1 to 4.
     const raw = [
       "---",
       "media_attachments:",
@@ -532,8 +531,8 @@ describe("Von Hand geschriebene Einträge", () => {
 });
 
 describe("Schlüssel, die denselben Vers meinen", () => {
-  // So kanonisiert der Adapter: über den Referenz-Parser. Hier nachgebaut,
-  // damit der Kern selbst keine Buchnamen kennen muss.
+  // This is how the adapter canonicalises: through the reference parser.
+  // Rebuilt here so the core itself need not know any book names.
   const sameVerse = (a: string, b: string) => a.replace(/1\. Mose/, "1Mo") === b.replace(/1\. Mose/, "1Mo");
 
   const LANGFORM = [

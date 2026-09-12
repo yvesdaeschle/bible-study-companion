@@ -7,14 +7,13 @@ import { frontmatterOf } from "../../src/core/mediaIndex";
 import { BIBLE_BOOKS } from "../../src/data/bibleBooks";
 
 /**
- * Schreiben in den Medien-Index, durch den ganzen Adapter.
+ * Writing into the media index, through the whole adapter.
  *
- * Der Kern kennt keine Buchnamen — ob zwei geschriebene Schlüssel denselben
- * Vers meinen, weiss nur der Adapter. Genau an dieser Naht sassen zwei stille
- * Fehler, und beide zeigten sich erst hier: der eine liess einen from Hand
- * gesetzten Eintrag unsichtbar werden, der andere legte einen zweiten
- * Schlüsselblock für denselben Vers an. In beiden Fällen stand die Datei
- * danach doppelt im Studienbereich.
+ * The core knows no book names — whether two written keys mean the same verse
+ * is something only the adapter knows. Two silent bugs sat exactly on that
+ * seam, and both showed up only here: one made a hand-made entry invisible,
+ * the other created a second key block for the same verse. In both cases the
+ * file then appeared twice in the study pane.
  */
 
 const INDEXPFAD = "Resources/Bibel/Medien/medien-index.md";
@@ -160,9 +159,9 @@ describe("MediaIndexManager.verknuepfe — von Hand geschriebene Indexdatei", ()
 
 describe("MediaIndexManager.verknuepfe — das Netz", () => {
   it("schreibt nicht, wenn dabei ungültiges YAML entstünde", async () => {
-    // Tabulatoren als Einrückung: der zeilenweise Einfüger übernimmt sie, und
-    // YAML verbietet sie. Lieber ein fehlender Eintrag als eine Frontmatter,
-    // die keiner mehr read3 kann.
+    // Tabs as indentation: the line-by-line inserter adopts them, and YAML
+    // forbids them. Better a missing entry than a frontmatter nobody can read
+    // any more.
     const raw = ["---", "media_attachments:", '\t"1Mo 49:14":', '\t\t- file: "a.png"', "---", ""].join(
       "\n",
     );
@@ -219,8 +218,8 @@ describe("MediaIndexManager.verknuepfe — das Netz", () => {
   });
 
   /*
-   * Ein YAML-Anker ist keine Fluss-Abbildung — die Meldung sagte es trotzdem.
-   * Wer daraufhin nach `{…}` sucht, findet nichts und weiss nicht weiter.
+   * A YAML anchor is not a flow mapping — the notice said so anyway. Anyone
+   * going on to look for `{…}` finds nothing and is stuck.
    */
   it("nennt bei einem Anker denselben, jetzt zutreffenden Grund", async () => {
     const raw = [
@@ -241,9 +240,9 @@ describe("MediaIndexManager.verknuepfe — das Netz", () => {
   });
 
   it("schreibt nicht, wenn dabei ein fremdes Frontmatter-Feld verschwände", async () => {
-    // Kein Weg dorthin über den Einfüger from heute — die Prüfung ist das Netz
-    // für morgen. Sie war before blind dafür: geprüft wurde nur, ob der neue
-    // Eintrag dasteht, nicht ob die alten noch da sind.
+    // No route there through today's inserter — the check is the net for
+    // tomorrow. It used to be blind to this: it only checked whether the new
+    // entry was there, not whether the old ones still were.
     const v = fakeVault('---\ntags: [x]\nmedia_attachments:\n---\n');
     const media = new MediaIndexManager(v.app, settings);
     const kaputt = media as unknown as {
@@ -279,15 +278,14 @@ describe("MediaIndexManager.verknuepfe — das Netz", () => {
 });
 
 /*
- * Eine angefangene Frontmatter ist kein „noch keine Frontmatter".
+ * An unfinished frontmatter is not "no frontmatter yet".
  *
- * `parts` unterscheidet die beiden nicht — für sie ist eine Datei, die mit
- * `---` beginnt und den Abschluss vermissen lässt, schlicht without Frontmatter.
- * Der Einfüger setzte daraufhin eine ganze neue davor, und die angefangene
- * rutschte samt ihrer Einträge in den Rumpf. Verloren war nichts, aber der
- * Index sah die Einträge nicht mehr und hätte dieselbe Datei ein zweites Mal
- * eingetragen. `staysReadable` konnte das nicht auffangen: es has before nichts
- * readBack und deshalb nichts zu bewahren found.
+ * `parts` does not tell the two apart — to it, a file that starts with `---`
+ * and never closes simply has no frontmatter. The inserter then put a whole
+ * new one in front, and the unfinished one slid into the body along with its
+ * entries. Nothing was lost, but the index no longer saw the entries and would
+ * have entered the same file a second time. `staysReadable` could not catch
+ * it: it had read nothing beforehand and therefore found nothing to preserve.
  */
 describe("MediaIndexManager.verknuepfe — angefangene Frontmatter", () => {
   const kaputt = `---
@@ -330,23 +328,23 @@ media_attachments:
 });
 
 /*
- * Die Indexdatei über beide Unicode-Schreibweisen finden.
+ * Finding the index file through both Unicode spellings.
  *
- * `getAbstractFileByPath` vergleicht Zeichenketten, und unter macOS steht ein
- * Umlaut auf der Platte zerlegt. Genau dafür gibt es `vaultAccess.findFile`,
- * und `noteManager` benutzt `pathVariants` sogar für die Kollisionsprüfung —
- * `MediaIndexManager` war der einzige Adapter mit einer direkten Abfrage.
+ * `getAbstractFileByPath` compares strings, and on macOS an umlaut sits
+ * decomposed on disk. That is exactly what `vaultAccess.findFile` is for, and
+ * `noteManager` even uses `pathVariants` for its collision check —
+ * `MediaIndexManager` was the one adapter with a direct lookup.
  *
- * Mit der Vorgabe `Resources/Bibel/Medien/media-index.md` fiel das nicht auf:
- * kein Umlaut darin. Verlegt der Nutzer den Index — die Einstellung lädt dazu
- * ein —, fand `indexFile2()` die vorhandene Datei nicht und `linkMedium` lief
- * in ein ungefangenes `vault.create` auf einen Pfad, den es schon gibt.
+ * With the default `Resources/Bibel/Medien/media-index.md` it never showed: no
+ * umlaut in it. Move the index — and the setting invites that — and
+ * `indexFile2()` did not find the existing file, so `linkMedium` ran into an
+ * uncaught `vault.create` on a path that already exists.
  */
 describe("MediaIndexManager — zerlegte Schreibweise im Indexpfad", () => {
   const NFC = "Resources/Bibel/Medien/medien-übersicht.md";
   const NFD = NFC.normalize("NFD");
 
-  /** Ein Vault, der den Pfad nur zerlegt kennt — so legt macOS ihn ab. */
+  /** A vault that knows the path only decomposed — as macOS stores it. */
   function vaultWithNfdFile(content: string) {
     let gespeichert = content;
     const created: string[] = [];
@@ -395,8 +393,8 @@ describe("MediaIndexManager — zerlegte Schreibweise im Indexpfad", () => {
   });
 
   it("meldet es, statt eine Ausnahme durchschlagen zu lassen", async () => {
-    // Ein Vault, in dem die Datei unter keiner Schreibweise auftaucht, aber
-    // `create` trotzdem scheitert — etwa weil dort ein Ordner liegt.
+    // A vault where the file appears under no spelling but `create` fails all
+    // the same — because a folder sits there, say.
     const app: any = {
       vault: {
         getAbstractFileByPath: (p: string) =>
