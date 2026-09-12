@@ -36,12 +36,12 @@ describe("shortenTitle", () => {
     const truncated = shortenTitle(VERSE, 40);
     expect(truncated.length).toBeLessThanOrEqual(41);
     expect(truncated.endsWith("…")).toBe(true);
-    // Kein abgehacktes Wort vor den Auslassungspunkten.
+    // No chopped-off word before the ellipsis.
     expect(truncated).not.toMatch(/\s\S{1,2}…$/);
   });
 
   it("schneidet ein einzelnes überlanges Wort hart", () => {
-    // Sonst bliebe der Titel leer und der Dateiname nur das Präfix.
+    // Otherwise the title would be empty and the filename just the prefix.
     const truncated = shortenTitle("A".repeat(200), 60);
     expect(truncated).toBe(`${"A".repeat(60)}…`);
   });

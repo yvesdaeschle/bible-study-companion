@@ -17,7 +17,7 @@ import { HIGHLIGHT_COLORS } from "../../src/core/types";
 const VERSE =
   "Ịssachar ist ein Esel mit starken Knochen, der sich zwischen den beiden Satteltaschen hinlegt.";
 
-/** Bequemer Zugriff auf das Ergebnis, wenn es gelingen soll. */
+/** Convenient access to the result when it is meant to succeed. */
 function md(ergebnis: OpResult): string {
   if (!ergebnis.ok) throw new Error(`Unerwartet fehlgeschlagen: ${ergebnis.reason}`);
   return ergebnis.markdown;
@@ -54,7 +54,7 @@ describe("applyHighlight", () => {
   });
 
   it("schneidet Leerraum an den Rändern ab", () => {
-    // Beim Ziehen mit der Maus rutscht regelmässig ein Leerzeichen mit hinein.
+    // Dragging with the mouse regularly pulls a space in with it.
     const [from, to] = area(VERSE, "ein Esel");
     const ergebnis = md(applyHighlight(VERSE, from - 1, to + 1, "gruen"));
     expect(ergebnis).toContain("==🟢 ein Esel==");
@@ -108,7 +108,7 @@ describe("applyHighlight", () => {
   });
 
   it("lehnt eine Auswahl ab, die über eine Markierung hinausreicht", () => {
-    // Verschachtelte == wären im Markdown nicht mehr eindeutig lesbar.
+    // Nested == would no longer be unambiguously readable in the Markdown.
     const highlighted = md(applyHighlight(VERSE, ...area(VERSE, "ein Esel"), "rot"));
     const ergebnis = applyHighlight(highlighted, ...area(VERSE, "ist ein Esel mit"), "blau");
     expect(ergebnis.ok).toBe(false);
@@ -157,8 +157,8 @@ describe("recolorHighlight", () => {
   });
 
   it("gibt einer Markierung ohne Emoji nun eine ausdrückliche Farbe", () => {
-    // Von Hand gesetztes ==…== bleibt beim Lesen unverändert, aber wenn der
-    // Nutzer ausdrücklich eine Farbe wählt, wird sie auch written.
+    // Hand-made ==…== stays unchanged on reading, but when the user picks a
+    // colour explicitly it is written too.
     const byHand = "A ==von Hand== B";
     expect(md(recolorHighlight(byHand, 0, "orange"))).toBe("A ==🟠 von Hand== B");
   });
@@ -313,15 +313,15 @@ describe("applyToVerse", () => {
 
   it("lehnt ab, sobald in der Datei ein anderer Wortlaut steht", () => {
     const inzwischen = "Dann sagte Jakob: Ịssachar ist ein Esel mit starken Knochen.";
-    // Dieselben Zahlen wie top — sie zeigen jetzt auf „Iss“ statt auf „ein Esel“.
+    // The same numbers as above — they now point at „Iss“ instead of „ein Esel“.
     const ergebnis = applyToVerse(DRAWN, inzwischen, (t) => applyHighlight(t, 17, 25, "rot"));
     expect(ergebnis.ok).toBe(false);
     expect(ergebnis.ok === false && ergebnis.reason).toContain("geändert");
   });
 
   it("merkt auch den Unterschied, den nur die Auszeichnung ausmacht", () => {
-    // Klartext identisch, Markierungsnummern verschoben — genau der Fall,
-    // der `recolorHighlight` und `removeHighlight` danebengreifen liess.
+    // Plain text identical, highlight indices shifted — exactly the case that
+    // made `recolorHighlight` and `removeHighlight` reach beside the mark.
     const withHighlight = "==\u{1F534} Ịssachar== ist ein Esel mit starken Knochen.";
     const ergebnis = applyToVerse(DRAWN, withHighlight, (t) => removeHighlight(t, 0));
     expect(ergebnis.ok).toBe(false);

@@ -4,16 +4,16 @@ import { BIBLE_BOOKS } from "../../src/data/bibleBooks";
 import { El } from "./support/fakedom";
 
 /**
- * Das Buch- und Kapitelraster an der Stelle, an der es etwas entscheidet.
+ * The book and chapter grid, at the place where it decides something.
  *
- * Aus dem Raster kommt kein Vers — dort gibt es nur Buch und Chapter. Aus dem
- * Suchfeld schon: „1mo 49:14“ und Eingabetaste ist eine vollständige Stelle.
- * `onSelect(reference.book, reference.chapter)` liess den Vers fallen, und der
- * Sprung landete bei Vers 1 — während die Omnibox derselben Ansicht es längst
- * konnte. Zwei Eingabefelder für dieselbe Sache, mit verschiedenem Verhalten.
+ * No verse comes from the grid — there is only book and chapter there. From
+ * the search field there is: „1mo 49:14“ plus Enter is a complete reference.
+ * `onSelect(reference.book, reference.chapter)` dropped the verse and the jump
+ * landed on verse 1 — while the same view's omnibox had long handled it. Two
+ * input fields for the same thing, behaving differently.
  */
 
-// Das Raster hält einen ResizeObserver in einem Feld; im Node-Lauf gibt es keinen.
+// The grid holds a ResizeObserver in a field; there is none in the Node run.
 (globalThis as any).ResizeObserver ??= class {
   observe() {}
   disconnect() {}
@@ -31,7 +31,7 @@ function openModal() {
   return { modal, selected };
 }
 
-/** Das erste Element im Baum, auf das `fits` zutrifft. */
+/** The first element in the tree that `fits` matches. */
 function finde(el: El, fits: (e: El) => boolean): El | null {
   if (fits(el)) return el;
   for (const kind of el.children) {
@@ -88,9 +88,9 @@ describe("BookPickerModal — Eingabetaste im Suchfeld", () => {
 });
 
 /*
- * Im Testharnisch meldet `getBoundingClientRect()` die Breite 0, und das Raster
- * schaltet unter 470 px auf Kurznamen um — die Zellen tragen also „1Mo" und
- * „Ob", nicht die vollen Namen.
+ * In the harness `getBoundingClientRect()` reports width 0, and below 470 px
+ * the grid switches to short names — so the cells carry „1Mo" and „Ob", not the
+ * full names.
  */
 describe("BookPickerModal — Auswahl im Raster", () => {
   beforeEach(() => { (globalThis as any).__openModals = []; });

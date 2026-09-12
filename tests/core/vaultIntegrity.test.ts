@@ -10,22 +10,22 @@ import { HIGHLIGHT_COLORS } from "../../src/core/types";
 import { newHighlightIndex, schonMarkiert } from "../__tests__/support/highlights";
 
 /**
- * Prüft die Annahmen des Kerns gegen den echten Vault.
+ * Checks the core's assumptions against the real vault.
  *
- * Alle anderen Tests arbeiten mit erfundenen Beispielen und können deshalb
- * nur bestätigen, dass der Code tut, was ich mir gedacht habe. Dieser hier
- * prüft, ob das Gedachte mit der Wirklichkeit übereinstimmt — genau daran ist
- * im Prototyp der Sonderfall der Einkapitel-Bücher aufgefallen.
+ * Every other test works with invented examples and can therefore only confirm
+ * that the code does what was intended. This one checks whether the intention
+ * matches reality — that is exactly how the single-chapter special case
+ * surfaced in the prototype.
  *
- * Ohne Vault überspringt er sich, damit die Suite anderswo lauffähig bleibt.
- * Anderer Ort: VAULT_PATH=/path/zum/vault npm test
+ * Without a vault it skips itself so the suite stays runnable elsewhere.
+ * Another location: VAULT_PATH=/path/to/vault npm test
  */
 
 const VAULT = process.env.VAULT_PATH ?? "/Users/yves/Documents/Notes";
 const BIBLE_FOLDER = join(VAULT, "Resources/Bibel");
 const existing = existsSync(BIBLE_FOLDER);
 
-/** Liest eine Vault-Datei und probiert dabei beide Unicode-Schreibweisen. */
+/** Reads a vault file, trying both Unicode spellings. */
 function readVaultFile(relativerPfad: string): string | null {
   for (const variante of pathVariants(relativerPfad)) {
     const absolut = join(VAULT, variante);
@@ -65,7 +65,7 @@ describe.skipIf(!existing)("Kern gegen echten Vault", () => {
   });
 
   it("erreicht Bücher mit Umlaut im Namen", () => {
-    // Der Vault legt sie in NFD ab; ein reiner NFC-Pfad allein träfe nichts.
+    // The vault stores them in NFD; an NFC path alone would match nothing.
     const withUmlaut = BIBLE_BOOKS.filter((b) => /[äöüÄÖÜ]/.test(b.name));
     expect(withUmlaut.length).toBeGreaterThanOrEqual(5);
     for (const b of withUmlaut) {
@@ -133,20 +133,20 @@ describe.skipIf(!existing)("Kapitelparser gegen echte Dateien", () => {
 
 describe.skipIf(!existing)("Markierungen gegen echte Verse", () => {
   it("stellt jeden Vers von 1. Mose 49 zeichengenau wieder her", () => {
-    // Der gefährlichste Weg des Plugins, gegen echten Text geprüft:
-    // markieren, wieder entfernen, Original muss zurückkommen.
+    // The plugin's most dangerous path, checked against real text: highlight,
+    // remove again, and the original must come back.
     const content = readVaultFile(chapterPath(BIBLE_BOOKS[0], 49))!;
     const chapter = parseChapter(content);
     const error: string[] = [];
 
     for (const verse of chapter.verses) {
       /*
-       * Gesucht wird im *Klartext*, nicht im Markdown.
+       * The search runs in the *plain text*, not in the Markdown.
        *
-       * `applyHighlight` rechnet in Klartextpositionen. Solange der
-       * Bibelordner unmarkiert war, fielen beide together; sobald ein `==`
-       * im Vers steht, verschiebt jede Auszeichnung die Markdown-Position
-       * gegen die Klartextposition, und die Markierung landete daneben.
+       * `applyHighlight` computes in plain-text positions. While the Bible
+       * folder was unhighlighted the two coincided; as soon as a `==` stands
+       * in the verse, every piece of markup shifts the Markdown position
+       * against the plain-text one, and the highlight landed beside it.
        */
       const klartext = plain(verse.text);
       const words = klartext.split(" ");
@@ -156,8 +156,8 @@ describe.skipIf(!existing)("Markierungen gegen echte Verse", () => {
 
       const applied = applyHighlight(verse.text, from, from + excerpt.length, "rot");
       if (!applied.ok) {
-        // Überschneidet die Auswahl eine bestehende Markierung, ist die
-        // Ablehnung richtig — das ist kein Fehler.
+        // If the selection overlaps an existing highlight, refusing is
+        // correct — that is not a failure.
         if (!schonMarkiert(verse.text)) error.push(`V${verse.number}: ${applied.reason}`);
         continue;
       }
@@ -182,11 +182,11 @@ describe.skipIf(!existing)("Markierungen gegen echte Verse", () => {
 
     const updated = replaceVerseText(content, verse.textStart, verse.textEnd, applied.markdown);
 
-    // Alles vor und nach dem Vers ist identisch geblieben.
+    // Everything before and after the verse stayed identical.
     expect(updated.slice(0, verse.textStart)).toBe(content.slice(0, verse.textStart));
     expect(updated.slice(verse.textStart + applied.markdown.length)).toBe(content.slice(verse.textEnd));
 
-    // Und die Datei bleibt lesbar: gleiche Verse, gleicher Klartext.
+    // And the file stays readable: same verses, same plain text.
     const wieder = parseChapter(updated);
     expect(wieder.verses.map((v) => v.number)).toEqual(chapter.verses.map((v) => v.number));
     expect(plain(wieder.byNumber.get(14)!.text)).toBe(verse.text);

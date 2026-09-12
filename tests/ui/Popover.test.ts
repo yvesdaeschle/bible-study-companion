@@ -3,13 +3,13 @@ import { showPopover, hidePopover, isPopoverOpen, type PopoverEntry } from "../.
 import { El } from "../__tests__/support/fakedom";
 
 /**
- * Das Kontextmenü hängt nicht an der Ansicht, sondern am Dokument — es muss
- * über den Verstext hinausragen können.
+ * The context menu hangs off the document, not off the view — it has to be
+ * able to extend past the verse text.
  *
- * Genau deshalb war „am Dokument“ zu ungenau. Obsidian lässt sich in ein
- * eigenes Fenster ausklappen; hing das Menü fest an `document.body`, erschien
- * es im Hauptfenster, während im ausgeklappten geklickt wurde — und die
- * Koordinaten stammten ohnehin aus jenem anderen Fenster.
+ * Which is exactly why "off the document" was too vague. Obsidian can be
+ * popped out into its own window; with the menu fixed to `document.body` it
+ * appeared in the main window while the click happened in the popped-out one —
+ * and the coordinates came from that other window anyway.
  */
 
 function windowWithDocument(innerWidth = 1200, innerHeight = 900) {
@@ -22,7 +22,7 @@ function windowWithDocument(innerWidth = 1200, innerHeight = 900) {
     addEventListener() {},
     removeEventListener() {},
   };
-  // Angemeldete Zuhörer merken: woran das Menü hängt, ist eine Entscheidung.
+  // Remember registered listeners: what the menu hangs on is a decision.
   const listeners: { typ: string; fn: (e: unknown) => void }[] = [];
   const doc = {
     body,
@@ -109,19 +109,18 @@ describe("showPopover", () => {
 
 
 /*
- * Womit sich das Menü wieder schliesst.
+ * What closes the menu again.
  *
- * Angemeldet war nur `mousedown`. Auf dem Telefon kommt der Tipp als
- * Berührung, und ein Mausereignis daraus erreicht die Seite erst spät oder
- * gar nicht — das Menü wäre stehen geblieben, während daneben schon etwas
- * anderes passiert.
+ * Only `mousedown` was registered. On the phone a tap arrives as a touch, and
+ * a mouse event derived from it reaches the page late or not at all — the menu
+ * would have stayed up while something else was already happening beside it.
  */
 describe("Popover — Schliessen mit dem Finger", () => {
   it("hört auf mousedown und auf touchstart", async () => {
     const { body, listeners, doc } = windowWithDocument();
     showPopover(menu([]), anchor, doc);
-    // Die Zuhörer werden erst im nächsten Zyklus registered, damit der Klick,
-    // der das Menü geöffnet has, es nicht sofort wieder schliesst.
+    // The listeners are only registered on the next tick, so the click that
+    // opened the menu does not immediately close it again.
     await new Promise((r) => setTimeout(r, 5));
 
     const typen = listeners.map((z) => z.typ);

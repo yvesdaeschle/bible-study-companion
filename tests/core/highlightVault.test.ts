@@ -9,15 +9,14 @@ import { plain, parse, serialize } from "../../src/core/highlightCodec";
 import { newHighlightIndex, schonMarkiert } from "../__tests__/support/highlights";
 
 /**
- * Markieren und Entfernen über *jeden* Vers des Vaults.
+ * Highlighting and removing across *every* verse in the vault.
  *
- * vaultIntegrity.test.ts prüft denselben Weg an einem einzigen Chapter. Über
- * die ganze Bibel sind es 93 180 Operationen an 31 078 Versen — und sie
- * kosten unter einer Sekunde. Es gibt keinen Grund, sich mit einer Stichprobe
- * zu begnügen, wenn die riskanteste Operation des Plugins so vollständig
- * prüfbar ist.
+ * vaultIntegrity.test.ts checks the same path on a single chapter. Across the
+ * whole Bible that is 93 180 operations on 31 078 verses — and they cost under
+ * a second. There is no reason to settle for a sample when the plugin's
+ * riskiest operation is this completely checkable.
  *
- * Ohne Vault überspringt sich die Datei; ein anderer Ort geht über
+ * Without a vault the file skips itself; another location goes through
  * VAULT_PATH=/path npm test.
  */
 const VAULT = process.env.VAULT_PATH ?? "/Users/yves/Documents/Notes";
@@ -40,42 +39,42 @@ describe.skipIf(!existing)("Markieren/Entfernen über die ganze Bibel", () => {
         const kap = parseChapter(content);
         for (const v of kap.verses) {
           verse++;
-          // 1) Codec-Roundtrip: parse -> serialize muss die Identität sein.
+          // 1) Codec round trip: parse -> serialize has to be the identity.
           if (serialize(parse(v.text)) !== v.text) codecErrors.push(`${b.name} ${k}:${v.number}`);
 
-          // 2) Markieren und wieder entfernen an drei Stellen.
+          // 2) Highlight and remove again at three places.
           const kt = plain(v.text);
           if (kt.length < 12) continue;
           for (const [from, to] of [[0, 8], [Math.floor(kt.length / 2), Math.floor(kt.length / 2) + 6], [kt.length - 8, kt.length]] as const) {
             const applied = applyHighlight(v.text, from, to, "rot");
             if (!applied.ok) continue; // Ablehnung ist erlaubt
             checked++;
-            // Nicht `0`: liegt im Vers schon eine Markierung vor der neuen,
-            // trägt die neue eine höhere Nummer.
+            // Not `0`: if a highlight already lies before the new one in the
+            // verse, the new one carries a higher index.
             const num = newHighlightIndex(v.text, from);
             const back = removeHighlight(applied.markdown, num);
             if (!back.ok || back.markdown !== v.text) {
               if (error.length < 15) error.push(`${b.name} ${k}:${v.number} [${from}-${to}] → ${JSON.stringify(applied.markdown.slice(0, 90))}`);
             }
-            // 3) Und die Datei muss danach noch dieselben Verse haben.
+            // 3) And the file has to hold the same verses afterwards.
             const updated = replaceVerseText(content, v.textStart, v.textEnd, applied.markdown);
             if (parseChapter(updated).verses.length !== kap.verses.length && error.length < 15) {
               error.push(`${b.name} ${k}:${v.number}: Verszahl ändert sich beim Schreiben`);
             }
           }
           /*
-           * 4) Ganzer Vers markieren -> entfernen.
+           * 4) Highlight the whole verse -> remove it.
            *
-           * Verglichen wird gegen den *originalen* Verstext, nicht gegen
-           * `plain(v.text).trim()`. Der lockere Massstab hätte bestätigt, was
-           * `highlightWholeVerse` ohnehin tut — auch dann, wenn das `.trim()`
-           * darin Zeichen aus der Bibeldatei entfernt. Über all 31 078 Verse
-           * ist der strenge Massstab erfüllt: es gibt keinen Vers mit
-           * Leerraum an den Rändern, keinen mehrzeiligen, keinen mit `==`.
+           * Compared against the *original* verse text, not against
+           * `plain(v.text).trim()`. The looser measure would have confirmed
+           * what `highlightWholeVerse` does anyway — including when the
+           * `.trim()` in it removes characters from the Bible file. Across all
+           * 31 078 verses the strict measure holds: there is no verse with
+           * whitespace at its edges, none spanning lines, none with `==`.
            */
-          // Nur für unmarkierte Verse: `highlightWholeVerse` verwirft
-          // bestehende Highlights absichtlich, ein zeichengenaues Zurück
-          // gibt es dann nicht.
+          // Only for unhighlighted verses: `highlightWholeVerse` discards
+          // existing highlights deliberately, so there is no
+          // character-for-character way back.
           const whole = schonMarkiert(v.text)
             ? ({ ok: false } as const)
             : highlightWholeVerse(v.text, "blau");

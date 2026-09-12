@@ -3,14 +3,13 @@ import { load as yamlLoad } from "js-yaml";
 import { zitiere, strip } from "../../src/core/yaml";
 
 /**
- * An zwei Stellen schreibt das Plugin YAML from Hand — Medien-Index und
- * Versnotiz. Beide hatten die Regel einmal unvollständig: der Medien-Index
- * liess beim Zurücklesen den Rückstrich stehen, die Versnotiz maskierte nur
- * das Anführungszeichen.
+ * The plugin writes YAML by hand in two places — the media index and verse
+ * notes. Both had an incomplete version of the rule once: the media index left
+ * the backslash standing on read-back, the verse note escaped only the quote.
  *
- * Geprüft wird deshalb gegen einen echten YAML-Leser, nicht gegen
- * `strip` allein — sonst bestätigten sich nur zwei Hälften derselben
- * Fehlvorstellung.
+ * So the check runs against a real YAML parser and not against `strip` alone —
+ * otherwise two halves of the same misconception would just confirm each
+ * other.
  */
 function asYaml(value: string): unknown {
   return yamlLoad(`w: ${zitiere(value)}\n`) as { w: unknown };
@@ -56,8 +55,8 @@ describe("entkleide", () => {
   });
 
   it("versteht einfache Anführungszeichen nach YAML-Regeln", () => {
-    // Einfach zitiert kennt YAML keine Rückstrich-Maskierung; `''` ist das
-    // Anführungszeichen, und ein Rückstrich bleibt ein Rückstrich.
+    // Single-quoted YAML has no backslash escaping; `''` is the quote, and a
+    // backslash stays a backslash.
     expect(strip("'a''b'")).toBe("a'b");
     expect(strip("'C:\\Pfad'")).toBe("C:\\Pfad");
   });

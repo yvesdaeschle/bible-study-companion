@@ -124,13 +124,12 @@ describe("Sprachtabelle", () => {
 });
 
 /*
- * Angeboten wird, was auch geliefert werden kann.
+ * What is offered is what can also be delivered.
  *
- * Der Einstellungs-Tab zählte die ganze Matrix auf. Wer Englisch wählte, bekam
- * englische Links und das Kürzel „NWT" über einem Verstext, der weiterhin
- * deutsch aus den Kapiteldateien kam — die Übersetzung kann das Plugin nicht
- * liefern. README und PLAN sagen „active ist eine"; die Oberfläche sagte etwas
- * anderes.
+ * The settings tab listed the whole matrix. Choosing English gave you English
+ * links and the abbreviation „NWT" above verse text that still came in German
+ * from the chapter files — the plugin cannot supply the translation. README
+ * and PLAN say "one is active"; the interface said otherwise.
  */
 describe("aktiveSprachen", () => {
   it("nennt genau die Sprachen, für die es Bibeltext gibt", () => {

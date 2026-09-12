@@ -44,7 +44,7 @@ describe("scanChapter", () => {
   });
 
   it("übersieht Markierungen ausserhalb von Versen", () => {
-    // Was vor dem ersten "###### N" steht, gehört zu keinem Vers.
+    // Whatever stands before the first "###### N" belongs to no verse.
     expect(scanChapter("# Titel mit ==🔴 Markierung==\n").total).toBe(0);
   });
 });

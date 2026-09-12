@@ -32,7 +32,7 @@ describe("buildEmbedViewModel", () => {
   });
 
   it("zeigt Markierungen nicht an", () => {
-    // Die Karte ist ein Zitat; Highlights gehören in den Reader.
+    // The card is a quote; highlights belong in the reader.
     const text = vm("1. Mose 49#14").verses[0].text;
     expect(text).toBe("Ịssachar ist ein Esel mit starken Knochen, der sich hinlegt.");
     expect(text).not.toContain("==");

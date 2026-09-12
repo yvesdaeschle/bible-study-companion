@@ -10,15 +10,15 @@ import { plain, COLOR_EMOJI } from "../../src/core/highlightCodec";
 import { HIGHLIGHT_COLORS } from "../../src/core/types";
 
 /**
- * Schreibt tatsächlich auf die Platte und liest zurück.
+ * Actually writes to disk and reads back.
  *
- * Die übrigen Tests bleiben im Arbeitsspeicher. Hier geht es um das, was erst
- * beim Weg durch das Dateisystem schiefgehen kann: die Kodierung. Ein Emoji
- * ist dafür der wahrscheinlichste Kandidat, die Sonderzeichen der
- * Neuen-Welt-Übersetzung (Ịssachar, Sẹbulon) der zweite.
+ * The other tests stay in memory. This one is about what can only go wrong on
+ * the way through the file system: the encoding. An emoji is the most likely
+ * candidate for that, the New World Translation's special characters
+ * (Ịssachar, Sẹbulon) the second.
  *
- * Gearbeitet wird auf einer Kopie in einem temporären Ordner — der Vault des
- * Nutzers wird nie beschrieben.
+ * Work happens on a copy in a temporary folder — the user's vault is never
+ * written to.
  */
 
 const VAULT = process.env.VAULT_PATH ?? "/Users/yves/Documents/Notes";
@@ -68,13 +68,13 @@ describe.skipIf(!SOURCE)("Schreiben und Zurücklesen über die Platte", () => {
     expect(wieder.text).toContain(COLOR_EMOJI.rot);
     expect(plain(wieder.text)).toBe(wortlaut);
 
-    // entfernen und wieder write
+    // remove and write again
     const entfernt = removeHighlight(wieder.text, 0);
     expect(entfernt.ok).toBe(true);
     if (!entfernt.ok) return;
     writeFileSync(copy, replaceVerseText(readBack, wieder.textStart, wieder.textEnd, entfernt.markdown), "utf8");
 
-    // Die Datei ist Byte für Byte wieder das Original.
+    // The file is the original again, byte for byte.
     expect(readFileSync(copy, "utf8")).toBe(original);
   });
 
@@ -90,7 +90,7 @@ describe.skipIf(!SOURCE)("Schreiben und Zurücklesen über die Platte", () => {
 
       const back = readFileSync(path, "utf8");
       expect(back, color).toBe(applied.markdown);
-      // Ein zerbrochenes Surrogatpaar wäre hier zwei Zeichen statt einem.
+      // A broken surrogate pair would be two characters here instead of one.
       const emojis = [...back].filter((z) => z.codePointAt(0)! > 0x1f000);
       expect(emojis, color).toHaveLength(1);
       expect(emojis[0], color).toBe(COLOR_EMOJI[color]);

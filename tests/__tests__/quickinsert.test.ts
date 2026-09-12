@@ -5,14 +5,14 @@ import { mergeSettings } from "../../src/core/settings";
 import { El } from "./support/fakedom";
 
 /**
- * Quick-Insert und der noch nicht gelesene Vers.
+ * Quick insert and the verse not yet read.
  *
- * `read2()` setzt `this.reference` synchron, `this.verse` erst nach dem
- * Dateizugriff. `execute("quote")` prüfte nur `this.reference`. Wer die
- * *vorbelegte* Stelle mit ⇧↵ bestätigte, bevor die Kapiteldatei readBack war,
- * bekam einen Zitatblock without Verstext — without Meldung, without Hinweis. Der
- * schnellste Weg (Stelle im Text markieren, Kürzel, bestätigen) ist genau der
- * gefährdete, und für den ist die Vorbelegung ja da.
+ * `read2()` sets `this.reference` synchronously but `this.verse` only after the
+ * file access. `execute("quote")` checked only `this.reference`. Confirming the
+ * *prefilled* reference with ⇧↵ before the chapter file had been read produced
+ * a quote block with no verse text — no notice, no hint. The fastest route
+ * (select the reference in the text, shortcut, confirm) is exactly the one at
+ * risk, and that is what the prefill is for.
  */
 
 // fakedom kennt kein <input>.select().
@@ -68,8 +68,7 @@ describe("QuickInsertModal — sofort bestätigt, bevor die Datei gelesen ist", 
   beforeEach(() => { (globalThis as any).__notices = []; });
 
   it("wartet auf den Verstext, statt ein leeres Zitat einzufügen", async () => {
-    // 40 ms: eine kalte Datei auf einer langsamen Platte, oder ein Vault in
-    // der Cloud.
+    // 40 ms: a cold file on a slow disk, or a vault in the cloud.
     const { app, inserted } = buildApp(40);
     const modal = openModal(app, "1Mo 49:14-15");
 

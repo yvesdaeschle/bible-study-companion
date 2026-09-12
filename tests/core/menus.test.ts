@@ -10,16 +10,16 @@ import { BIBLE_BOOKS } from "../../src/data/bibleBooks";
 import type { HighlightColor, ScriptureRef } from "../../src/core/types";
 
 /**
- * Über diese drei Menüs läuft der gesamte Schreibpfad des Plugins — und sie
- * waren, solange sie mitten in `BibleReaderView` standen, from keinem Test
- * angesehen worden. Was ein Menü anbietet, in welcher Reihenfolge und was
- * beim Kopieren herauskommt, ist eine Entscheidung; hier steht sie.
+ * The plugin's entire write path runs through these three menus — and while
+ * they sat in the middle of `BibleReaderView` no test had ever looked at them.
+ * What a menu offers, in what order, and what comes out when copying is a
+ * decision; here it stands.
  */
 
 const MOSE = BIBLE_BOOKS[0];
 const REF: ScriptureRef = { book: MOSE, chapter: 49, startVerse: 14, endVerse: 14 };
 
-/** Beschriftungen und Trenner in Reihenfolge — so sieht der Nutzer das Menü. */
+/** Labels and dividers in order — this is how the user sees the menu. */
 function labelsOf(entries: PopoverEntry[]): string[] {
   return entries.map((e) =>
     e.kind === "divider" ? "—" : e.kind === "colors" ? "[Farben]" : e.label,
@@ -184,7 +184,7 @@ describe("markierungsMenue — Klick auf eine bestehende Markierung", () => {
   });
 
   it("schreibt nicht, wenn dieselbe Farbe noch einmal gewählt wird", () => {
-    // Ein Schreibvorgang without Änderung wäre einer zu viel in einer Bibeldatei.
+    // A write with no change would be one write too many into a Bible file.
     const { log, entries } = build("blau");
     colorEntry(entries).run("blau");
     expect(log).toEqual([]);

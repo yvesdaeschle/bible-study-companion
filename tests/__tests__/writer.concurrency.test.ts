@@ -5,11 +5,11 @@ import { BIBLE_BOOKS } from "../../src/data/bibleBooks";
 import { TFile } from "obsidian";
 
 /**
- * Nebenläufigkeit der Adapter.
+ * Concurrency in the adapters.
  *
- * Diese Fälle liessen sich mit dem obsidianfreien Kern allein nicht prüfen —
- * sie entstehen erst daraus, *wann* die Adapter etwas tun. Jeder from ihnen
- * has einmal echten Schaden angerichtet.
+ * These cases could not be checked against the Obsidian-free core alone — they
+ * arise only from *when* the adapters do something. Every one of them has done
+ * real damage at some point.
  */
 
 const PFAD = "Resources/Bibel/01 1. Mose/1. Mose 49.md";
@@ -23,14 +23,14 @@ function vault(startContent: string, readDelay = 5) {
     app: {
       vault: {
         getAbstractFileByPath: (p: string) => (p.normalize("NFC") === PFAD ? file : null),
-        // Ein echter Lesevorgang liefert den Stand from dem Moment, in dem er beginnt.
+        // A real read returns the state from the moment it begins.
         read: () => { const stand = content; return new Promise<string>((r) => setTimeout(() => r(stand), readDelay)); },
         modify: (_f: unknown, updated: string) => {
           content = updated;
           return Promise.resolve();
         },
-        // So verhält sich Obsidians vault.process: der Rückruf sieht den
-        // aktuellen Stand, und zwischen Lesen und Schreiben kommt nichts dazwischen.
+        // This is how Obsidian's vault.process behaves: the callback sees the
+        // current state, and nothing comes between reading and writing.
         process: async (_f: unknown, fn: (d: string) => string) => {
           await new Promise((r) => setTimeout(r, readDelay));
           const updated = fn(content);
@@ -44,13 +44,13 @@ function vault(startContent: string, readDelay = 5) {
 
 const start = `# 1. Mose 49\n\n***\n\n###### 14\nVers vierzehn.\n\n###### 15\nVers fuenfzehn.\n`;
 
-/** Der Vers, wie ihn eine Ansicht drawn hätte. */
+/** The verse as a view would have drawn it. */
 const V14 = "Vers vierzehn.";
 
 describe("changeVerseHighlight — verlorene Änderung", () => {
   it("zwei Klicks kurz hintereinander: die erste Markierung verschwindet", async () => {
     const v = vault(start);
-    // Der Nutzer highlighted Vers 14 gelb und sofort danach Vers 15 grün.
+    // The user highlights verse 14 yellow and immediately after verse 15 green.
     await Promise.all([
       changeVerseHighlight(v.app, BIBLE_BOOKS[0], 49, 14, "Resources/Bibel", "Vers vierzehn.", (t) =>
         highlightWholeVerse(t, "gelb"),
@@ -66,7 +66,7 @@ describe("changeVerseHighlight — verlorene Änderung", () => {
 
   it("fremde Änderung zwischen Lesen und Schreiben wird überschrieben", async () => {
     const v = vault(start, 20);
-    // Geändert wird Vers 15; Vers 14, um den es hier geht, bleibt wie er war.
+    // Verse 15 is changed; verse 14, the one at stake, stays as it was.
     const run = changeVerseHighlight(
       v.app,
       BIBLE_BOOKS[0],
@@ -76,7 +76,7 @@ describe("changeVerseHighlight — verlorene Änderung", () => {
       "Vers vierzehn.",
       (t) => highlightWholeVerse(t, "gelb"),
     );
-    // Während der Lesevorgang läuft: Syncthing / ein offener Editor schreibt.
+    // While the read is running: Syncthing / an open editor writes.
     await new Promise((r) => setTimeout(r, 5));
     await v.app.vault.modify(null, start.replace("Vers fuenfzehn.", "VON AUSSEN GEAENDERT"));
     await run;
@@ -86,17 +86,17 @@ describe("changeVerseHighlight — verlorene Änderung", () => {
 });
 
 /**
- * Ein atomares Lesen-Ändern-Schreiben sorgt dafür, dass nichts *verloren*
- * geht. Dass das *Richtige* geschieht, ist eine zweite Frage: die Änderung
- * trägt Positionen und Markierungsnummern aus der gezeichneten Ansicht mit
- * sich, und die gelten nur für genau den Wortlaut, der dort stand.
+ * An atomic read-modify-write ensures nothing is *lost*. Whether the *right*
+ * thing happens is a second question: the change carries positions and
+ * highlight indices from the drawn view, and those hold only for exactly the
+ * wording that stood there.
  */
 describe("changeVerseHighlight — veraltete Positionen", () => {
   it("schreibt nicht, wenn der Vers sich seit dem Zeichnen geändert hat", async () => {
     const v = vault(start);
 
-    // Der Nutzer wählt in der gezeichneten Ansicht „vierzehn“ aus: 5–13.
-    // Während das Menü openFence steht, schreibt die Synchronisation die Datei um.
+    // In the drawn view the user selects „vierzehn“: 5–13. While the menu is
+    // open, sync rewrites the file.
     v.app.vault.process(null, () => start.replace("Vers vierzehn.", "Und dann: Vers vierzehn."));
     await new Promise((r) => setTimeout(r, 10));
 
@@ -121,18 +121,18 @@ describe("changeVerseHighlight — veraltete Positionen", () => {
   });
 
   it("entfernt die angeklickte Markierung — oder gar keine", async () => {
-    // Gezeichnet: eine blaue Markierung, highlightIndex 0.
+    // Drawn: one blue highlight, highlightIndex 0.
     const drawn = "Ịssachar ist ein ==\u{1F535} Esel== mit starken Knochen.";
     const file = `# 1. Mose 49\n\n***\n\n###### 14\n${drawn}\n`;
     const v = vault(file);
 
-    // Klick 1 highlighted den Versanfang rot — jetzt ist „Esel“ Nummer 1, nicht 0.
+    // Click 1 highlights the start of the verse red — „Esel“ is now number 1, not 0.
     await changeVerseHighlight(
       v.app, BIBLE_BOOKS[0], 49, 14, "Resources/Bibel", drawn,
       (t) => applyHighlight(t, 0, 8, "rot"),
     );
 
-    // Klick 2 kommt aus dem noch nicht updated gezeichneten DOM: hlIndex 0 = blau.
+    // Click 2 comes from the not-yet-redrawn DOM: hlIndex 0 = blue.
     const success = await changeVerseHighlight(
       v.app, BIBLE_BOOKS[0], 49, 14, "Resources/Bibel", drawn,
       (t) => removeHighlight(t, 0),

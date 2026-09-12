@@ -5,15 +5,15 @@ import { mergeSettings } from "../../src/core/settings";
 import { BIBLE_BOOKS } from "../../src/data/bibleBooks";
 
 /**
- * Nebenläufigkeit des Medien-Index.
+ * Concurrency in the media index.
  *
- * Dieselbe Falle wie bei `VaultVerseIndexer.buildAll`, nur eine Datei später:
- * zwischen `clear()` und dem Wiederbefüllen liegt ein Lesevorgang. Zwei Läufe,
- * die sich darin überschnitten, leerten beide und hängten dann beide an.
+ * The same trap as in `VaultVerseIndexer.buildAll`, one file later: between
+ * `clear()` and the refill sits a read. Two runs overlapping there both
+ * emptied and then both appended.
  *
- * Ausgelöst has das das Plugin selbst — `linkMedium` lädt nach dem Schreiben
- * updated, und derselbe Schreibvorgang feuert `vault.on("modify")`, worauf `main`
- * ein zweites Mal updated lädt.
+ * The plugin triggered it itself — `linkMedium` reloads after writing, and the
+ * same write fires `vault.on("modify")`, on which `main` reloads a second
+ * time.
  */
 
 const INDEXPFAD = "Resources/Bibel/Medien/medien-index.md";
@@ -33,7 +33,7 @@ function fakeApp(content = CONTENT, delay = 5) {
   return {
     vault: {
       getAbstractFileByPath: (p: string) => (p === INDEXPFAD ? file : null),
-      // Ein echter Lesevorgang braucht Zeit — genau dort überlappen sie sich.
+      // A real read takes time — that is exactly where they overlap.
       cachedRead: () => new Promise<string>((r) => setTimeout(() => r(content), delay)),
     },
     metadataCache: { getFirstLinkpathDest: () => null },
@@ -84,13 +84,13 @@ describe("MediaIndexManager — Nebenläufigkeit", () => {
 });
 
 /*
- * Abschalten.
+ * Disposal.
  *
- * `VaultVerseIndexer.dispose()` gibt es seit dem ersten Review: ein
- * Ladevorgang, der beim Abschalten mitten in einer Datei steht, liest sie zu
- * Ende und trägt danach noch ein — beim Neuladen des Plugins läuft er neben
- * dem des frischen Exemplars weiter. Hier fehlte die Entsprechung, und
- * `main.onunload` räumte nur den einen from beiden ab.
+ * `VaultVerseIndexer.dispose()` has existed since the first review: a load
+ * that is in the middle of a file at shutdown reads it to the end and then
+ * still enters its results — on a plugin reload it carries on alongside the
+ * fresh instance's. The counterpart was missing here, and `main.onunload` tore
+ * down only one of the two.
  */
 describe("MediaIndexManager — Abschalten", () => {
   it("übernimmt nach dem Abmelden nichts mehr", async () => {

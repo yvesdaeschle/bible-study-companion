@@ -8,25 +8,25 @@ import { findMentions } from "../../src/core/mentionScanner";
 import { parseEmbedTarget } from "../../src/core/embedParser";
 
 /**
- * Obadja, Philemon, 2./3. Johannes, Judas — an einer Stelle gesammelt.
+ * Obadja, Philemon, 2./3. Johannes, Judas — collected in one place.
  *
- * `PLAN.md` führt die Einkapitel-Bücher als eine der vier Fallen aus dem
- * Prototyp, und behoben war sie in `chapterFileName`: die Datei heisst
- * `Obadja.md`, nicht `Obadja 1.md`. Vier weitere Stellen wussten ofThose nichts
- * und bauten `${book.name} ${chapter}` weiterhin from Hand together:
+ * `PLAN.md` lists the single-chapter books as one of the four traps from the
+ * prototype, and it was fixed in `chapterFileName`: the file is called
+ * `Obadja.md`, not `Obadja 1.md`. Four further places knew nothing of it and
+ * went on assembling `${book.name} ${chapter}` by hand:
  *
- *   buildLink        →  [[Obadja 1#5|…]]   toter Link, die Datei heisst anders
- *   noteTemplate     →  verse: "[[Obadja 1#5|…]]"          derselbe tote Link
- *   findMentions     →  [[Obadja#5]] ergab 0 Treffer      die richtige Form!
- *   parseEmbedTarget →  Obadja#5 ergab null                     keine Karte
+ *   buildLink        →  [[Obadja 1#5|…]]  dead link, the file is named else
+ *   noteTemplate     →  verse: "[[Obadja 1#5|…]]"        the same dead link
+ *   findMentions     →  [[Obadja#5]] gave 0 hits       the correct form!
+ *   parseEmbedTarget →  Obadja#5 gave null                     no card
  *
- * Perfide daran war, dass `buildEmbed` mit `![[Obadja 1#5]]` eine Karte
- * *rendert*: der eigene Parser verstand die eigene falsche Form. Nur Obsidian
- * fand die Datei nicht.
+ * The insidious part was that `buildEmbed` *renders* a card for
+ * `![[Obadja 1#5]]`: our own parser understood our own wrong form. Only
+ * Obsidian could not find the file.
  *
- * Deshalb steht das hier together und nicht verteilt: es ist eine Eigenschaft
- * der fünf Bücher, keine from fünf Funktionen. Wer eine sechste Stelle baut,
- * die einen Anker braucht, soll hier landen.
+ * So it stands together here rather than scattered: it is a property of the
+ * five books, not of five functions. Anyone building a sixth place that needs
+ * an anchor should land here.
  */
 
 const SINGLE_CHAPTER = BIBLE_BOOKS.filter((b) => b.chapters === 1);
@@ -52,7 +52,7 @@ describe("Einkapitel-Bücher", () => {
     for (const b of SINGLE_CHAPTER) {
       expect(chapterAnchor(b, 1), b.name).toBe(chapterFileName(b, 1).replace(/\.md$/, ""));
     }
-    // Bei allen anderen bleibt die Kapitelzahl selbstverständlich stehen.
+    // For all the others the chapter number stays, of course.
     expect(chapterAnchor(BIBLE_BOOKS[0], 49)).toBe("1. Mose 49");
   });
 
@@ -92,7 +92,7 @@ describe("Einkapitel-Bücher", () => {
   it("werden ohne Kapitelzahl zitiert — so wie in den Publikationen", () => {
     expect(parseReference("Judas 5")).toMatchObject({ chapter: 1, startVerse: 5, endVerse: 5 });
     expect(parseReference("Ob 3-5")).toMatchObject({ chapter: 1, startVerse: 3, endVerse: 5 });
-    // Genau die Form, die Obsidian selbst in einen Link schreibt.
+    // Exactly the form Obsidian itself writes into a link.
     expect(parseReference("Judas#3-5")).toMatchObject({ chapter: 1, startVerse: 3, endVerse: 5 });
     expect(parseEmbedTarget("Judas#3-5")).toMatchObject({ startVerse: 3, endVerse: 5 });
     expect(formatRef(ref(SINGLE_CHAPTER[0], 5))).toBe("Obadja 5");
@@ -100,20 +100,20 @@ describe("Einkapitel-Bücher", () => {
   });
 
   it("bleiben in der ausgeschriebenen Form lesbar", () => {
-    // Alte Notizen, alte Medien-Schlüssel, from Hand Getipptes.
+    // Old notes, old media keys, things typed by hand.
     expect(parseReference("Judas 1:5")).toMatchObject({ chapter: 1, startVerse: 5 });
     expect(parseReference("Obadja 1:1")).toMatchObject({ chapter: 1, startVerse: 1 });
-    // Ein zweites Chapter gibt es trotzdem nicht.
+    // There is still no second chapter.
     expect(parseReference("Obadja 2:1")).toBeNull();
-    // Und der Bereichs-Sonderfall gilt nur für sie: bei einem Buch mit vielen
-    // Kapiteln bleibt "1. Mose 49-14" ein Tippfehler und keine Stelle.
+    // And the range special case applies only to them: in a book with many
+    // chapters "1. Mose 49-14" stays a typo and not a reference.
     expect(parseReference("1. Mose 49-14")).toBeNull();
     expect(parseReference("Matthäus 24-14")).toBeNull();
   });
 
   it("behalten einen Dateinamen, der sich zurücklesen lässt", () => {
-    // Der Dateiname folgt nicht der Zitierweise: `parseNoteFileName` expected
-    // "Buch Chapter-Vers", und ein "Ob 5" wäre danach nicht mehr zuzuordnen.
+    // The filename does not follow the citation style: `parseNoteFileName`
+    // expects "book chapter-verse", and an "Ob 5" could no longer be mapped.
     for (const b of SINGLE_CHAPTER) {
       const name = noteFileName(ref(b, 5), "ein Gedanke");
       expect(name, b.name).toBe(`${b.shortName} 1-5 ein Gedanke.md`);

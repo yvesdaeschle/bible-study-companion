@@ -6,11 +6,11 @@ import {
 } from "../../src/views/noteEditorKeymap";
 
 /**
- * Die Kürzel des Notiz-Editors.
+ * The note editor's shortcuts.
  *
- * Sie lagen an vier Stellen und waren dort nie geprüft — obwohl über
- * `Mod+Enter` der Schreibpfad in die Notizdatei läuft und `Esc` einen Entwurf
- * verwirft. Jetzt gibt es eine Liste, und hier steht, was sie bars muss.
+ * They sat in four places and were never checked there — even though the write
+ * path into the note file runs through `Mod+Enter` and `Esc` discards a draft.
+ * Now there is one list, and here stands what it has to deliver.
  */
 
 function host() {
@@ -90,8 +90,8 @@ describe("behandleEditorTaste — Tastaturen und Betriebssysteme", () => {
   });
 
   it("greift auch, wenn das Layout einen anderen Buchstaben meldet", () => {
-    // Auf einem nicht-lateinischen oder umgestellten Layout liefert `key`
-    // etwas anderes; die Taste selbst steht in `code`.
+    // On a non-Latin or remapped layout `key` reports something else; the key
+    // itself is in `code`.
     const h = host();
     handleEditorKey(taste({ key: "ß", code: "KeyK", metaKey: true }), h, AKTIV);
     expect(h.formatLink).toHaveBeenCalledOnce();
@@ -104,7 +104,7 @@ describe("behandleEditorTaste — wann nichts geschieht", () => {
     const event = taste({ key: "b", metaKey: true });
     expect(handleEditorKey(event, h, () => false)).toBe(false);
     expect(h.formatBold).not.toHaveBeenCalled();
-    // Nicht abgefangen: Obsidians eigenes Mod+B soll greifen können.
+    // Not intercepted: Obsidian's own Mod+B should be able to apply.
     expect(event.preventDefault).not.toHaveBeenCalled();
   });
 
@@ -171,7 +171,7 @@ describe("registriereEditorKuerzel", () => {
 
     const [, , callback] = register.mock.calls[0];
     const event = taste({ key: "Enter", metaKey: true });
-    // `undefined` heisst für Obsidian: nicht behandelt, weiterreichen.
+    // To Obsidian `undefined` means: not handled, pass it on.
     expect(callback(event)).toBeUndefined();
     expect(h.saveDraft).not.toHaveBeenCalled();
   });

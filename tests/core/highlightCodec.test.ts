@@ -15,8 +15,8 @@ const VERSE_14 =
 
 describe("Farbemoji", () => {
   it("benutzt genau die erwarteten Codepunkte", () => {
-    // Ein falsch kopiertes Emoji fällt sonst erst auf, wenn eine Bibeldatei
-    // bereits damit beschrieben wurde.
+    // A wrongly copied emoji would otherwise only show up once a Bible file
+    // had already been written with it.
     expect(COLOR_EMOJI.gelb.codePointAt(0)).toBe(0x1f7e1);
     expect(COLOR_EMOJI.gruen.codePointAt(0)).toBe(0x1f7e2);
     expect(COLOR_EMOJI.blau.codePointAt(0)).toBe(0x1f535);
@@ -71,8 +71,8 @@ describe("parse", () => {
   });
 
   it("behandelt eine Markierung ohne Emoji als vorgefunden, nicht als gelb gesetzt", () => {
-    // Im Vault stehen from Hand gesetzte ==…== without Farbe. Sie bekommen eine
-    // Anzeigefarbe, behalten aber die Kennzeichnung, dass keine im Text steht.
+    // The vault holds hand-made ==…== with no colour. They get a display
+    // colour but keep the marker that none stands in the text.
     const segments = parse("a ==ohne Emoji== b");
     expect(segments[1].color).toBe(FALLBACK_COLOR);
     expect(segments[1].implicitColor).toBe(true);

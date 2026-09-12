@@ -23,8 +23,8 @@ describe("chapterFileName", () => {
   });
 
   it("lässt sie bei Einkapitel-Büchern weg", () => {
-    // Im Vault liegt "Obadja.md", nicht "Obadja 1.md" — without diesen Sonderfall
-    // sind fünf Bücher schlicht nicht auffindbar.
+    // The vault holds "Obadja.md", not "Obadja 1.md" — without this special
+    // case five books are simply unreachable.
     expect(chapterFileName(book(31), 1)).toBe("Obadja.md");
     expect(chapterFileName(book(57), 1)).toBe("Philemon.md");
     expect(chapterFileName(book(63), 1)).toBe("2. Johannes.md");
@@ -95,7 +95,7 @@ describe("bookOverviewPath", () => {
   });
 
   it("gleicht bei Einkapitel-Büchern der Kapiteldatei", () => {
-    // Dort sind Übersicht und einziges Chapter dieselbe Datei.
+    // There the overview and the only chapter are the same file.
     expect(bookOverviewPath(book(31))).toBe(chapterPath(book(31), 1));
   });
 });
@@ -105,7 +105,7 @@ describe("Unicode-Normalisierung", () => {
   const nfd = nfc.normalize("NFD");
 
   it("unterscheidet die beiden Schreibweisen tatsächlich", () => {
-    // Belegt, dass der Test etwas prüft: die Rohstrings sind ungleich.
+    // Proves the test checks something: the raw strings are unequal.
     expect(nfc).not.toBe(nfd);
     expect(nfc.length).toBeLessThan(nfd.length);
   });
@@ -170,7 +170,7 @@ describe("isInsideExcludedFolder", () => {
   });
 
   it("vergleicht ordnerweise, nicht als Zeichenkettenanfang", () => {
-    // "_Archiv" darf "_Archivierung" nicht mitnehmen.
+    // "_Archiv" must not take "_Archivierung" along with it.
     expect(isInsideExcludedFolder("_Archivierung/x.md", ["_Archiv"])).toBe(false);
   });
 
@@ -211,12 +211,11 @@ describe("obersterOrdner", () => {
 });
 
 /*
- * Die Einstellung „Ordner from der Erwähnungssuche ausnehmen" ist die, die man
- * in einem gewachsenen Vault zuerst braucht — und ab Werk ist sie leer.
- * Nachgerechnet am echten Vault: from 9458 gefundenen Bibelstellen stammten
- * 9356 aus einem OneNote-Import, 102 aus dem laufenden Studium. Der
- * Studienbereich zeigte 99 % Rauschen, und nichts sagte, dass es dafür einen
- * Schalter gibt.
+ * The „Ordner von der Erwähnungssuche ausnehmen" setting is the one you need
+ * first in a vault that has grown — and it ships empty. Measured against the
+ * real vault: of 9458 scripture references found, 9356 came from a OneNote
+ * import and 102 from actual study. The study pane was showing 99 % noise, and
+ * nothing said there was a switch for it.
  */
 describe("ueberdeckenderOrdner", () => {
   const fromArchive = (n: number) =>

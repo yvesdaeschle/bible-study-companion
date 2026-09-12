@@ -38,7 +38,7 @@ describe("mergeSettings", () => {
   });
 
   it("ergänzt fehlende Felder einer älteren Konfiguration", () => {
-    // Nach einem Update darf eine alte Konfiguration keine Lücke hinterlassen.
+    // After an update an old configuration must leave no gap.
     const previous = { bibleFolder: "Bibel" };
     const ergebnis = mergeSettings(previous);
     expect(ergebnis.bibleFolder).toBe("Bibel");
@@ -127,13 +127,13 @@ describe("excludedFolders", () => {
 });
 
 /*
- * Dieselbe Regel für das Eingabefeld.
+ * The same rule for the input field.
  *
- * `SettingsTab.pfadFeld` schrieb `value` raw in die Einstellungen und liess erst
- * den nächsten Start bereinigen. Bis dahin arbeitete die Ansicht mit dem, was
- * dastand: ein hineinkopiertes „/Resources/Bibel" oder ein Leerzeichen am Ende
- * machte jeden Kapitelpfad unbrauchbar, `isInsideBibleFolder` fiel gleich mit
- * um — und ein Neustart from Obsidian reparierte es lautlos.
+ * The settings tab's path field wrote `value` raw into the settings and left
+ * the cleanup to the next start. Until then the view worked with whatever
+ * stood there: a pasted „/Resources/Bibel" or a trailing space made every
+ * chapter path unusable, `isInsideBibleFolder` fell over with it — and
+ * restarting Obsidian repaired it silently.
  */
 describe("bereinigeOrdner und bereinigePfad — die Regel, die auch das Feld benutzt", () => {
   it("nimmt einen führenden Schrägstrich weg", () => {

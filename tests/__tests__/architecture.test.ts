@@ -3,18 +3,17 @@ import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * Wächter über das Leitprinzip aus PLAN.md:
+ * Guard over the governing principle from PLAN.md:
  *
- *   src/core/ enthält reine Logik und importiert Obsidian nicht.
+ *   src/core/ holds pure logic and does not import Obsidian.
  *
- * Grund: Obsidians API lässt sich in Vitest nicht laden, without den halben
- * Editor zu mocken. Sobald Fachlogik direkt gegen `obsidian` schreibt, ist
- * sie nicht mehr automatisiert prüfbar — und genau das soll hier auffallen,
- * bevor es sich ausbreitet.
+ * The reason: Obsidian's API cannot be loaded in Vitest without mocking half
+ * the editor. As soon as business logic writes directly against `obsidian` it
+ * is no longer automatically checkable — and that is exactly what should be
+ * noticed here, before it spreads.
  *
- * Erlaubt bleibt `import type`: TypeScript entfernt solche Importe beim
- * Übersetzen restlos, sie erzeugen also keine Laufzeitabhängigkeit und
- * brechen keinen Test.
+ * `import type` stays allowed: TypeScript removes such imports entirely when
+ * compiling, so they create no runtime dependency and break no test.
  */
 
 const CORE_DIRS = ["src/core", "src/data"];
@@ -33,7 +32,7 @@ export function findRuntimeImports(source: string): string[] {
       /^\s*import\s+["']obsidian["']/.test(withoutComment);
 
     if (!nenntObsidian) return;
-    // Reine Typimporte sind unschädlich, sie verschwinden beim Übersetzen.
+    // Pure type imports are harmless, they disappear on compilation.
     if (/^\s*import\s+type\b/.test(withoutComment)) return;
 
     match.push(`Zeile ${i + 1}: ${line.trim()}`);

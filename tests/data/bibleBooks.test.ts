@@ -3,9 +3,9 @@ import { BIBLE_BOOKS, bookByNumber } from "../../src/data/bibleBooks";
 import { findBook, normalizeBookKey } from "../../src/core/referenceParser";
 
 /**
- * Diese Datei darf jederzeit from Hand angepasst werden — genau deshalb steht
- * hier ein Netz darunter. Ein Tippfehler in einem Alias oder eine doppelt
- * vergebene Abkürzung fällt sonst erst beim Suchen auf.
+ * That file may be adjusted by hand at any time — which is exactly why there
+ * is a net under it here. A typo in an alias or an abbreviation handed out
+ * twice would otherwise only show up while searching.
  */
 
 describe("Vollständigkeit", () => {
@@ -142,7 +142,7 @@ describe("Kapitelzahlen", () => {
   });
 
   it("summiert sich auf 1189 Kapitel", () => {
-    // Bekannter Gesamtwert der Bibel — fängt einen Zahlendreher irgendwo.
+    // The Bible's known total — catches a transposed digit anywhere.
     expect(BIBLE_BOOKS.reduce((s, b) => s + b.chapters, 0)).toBe(1189);
   });
 });

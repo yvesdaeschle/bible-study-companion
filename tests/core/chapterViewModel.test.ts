@@ -89,7 +89,7 @@ describe("Positionen zum Zurückschreiben", () => {
     const vm = buildChapterViewModel(book(1), 49, CHAPTER);
     for (const v of vm.verses) {
       const excerpt = CHAPTER.slice(v.textStart, v.textEnd);
-      // Der Ausschnitt trägt noch die Auszeichnung, der reine Text nicht.
+      // The excerpt still carries the markup, the plain text does not.
       expect(excerpt.length).toBeGreaterThanOrEqual(v.plainText.length);
       expect(excerpt).toContain(v.segments[0].text);
     }

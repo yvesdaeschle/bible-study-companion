@@ -40,8 +40,8 @@ describe("parseChapter", () => {
   });
 
   it("liefert Positionen, die genau den Verstext abdecken", () => {
-    // Grundlage für das Schreiben from Highlights in Phase 3: Es wird nur
-    // dieser Ausschnitt ersetzt, die Datei nicht updated built.
+    // The basis for writing highlights: only this stretch is replaced, the
+    // file is not rebuilt.
     const chapter = parseChapter(CHAPTER);
     for (const verse of chapter.verses) {
       expect(CHAPTER.slice(verse.textStart, verse.textEnd)).toBe(verse.text);

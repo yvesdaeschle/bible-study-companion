@@ -6,12 +6,12 @@ import {
 } from "../../src/views/hoverPreview";
 
 /**
- * Die Anbindung an Obsidians Seitenvorschau.
+ * The hook into Obsidian's page preview.
  *
- * Geprüft wird nicht die Vorschau selbst — die gehört Obsidian —, sondern
- * dass sie überhaupt angefordert wird und mit welchem Ziel. Genau das fehlte
- * before vollständig: über einem Link in einer Studienkarte zu schweben zeigte
- * nichts, weil niemand `hover-link` auslöste.
+ * What is checked is not the preview itself — that belongs to Obsidian — but
+ * that it is requested at all, and with what target. That was entirely missing
+ * before: hovering a link in a study card showed nothing, because nobody fired
+ * `hover-link`.
  */
 
 function app() {
@@ -19,7 +19,7 @@ function app() {
   return { app: { workspace: { trigger } } as any, trigger };
 }
 
-/** Ein Element, eingedampft auf das, was das Modul ofThose benutzt. */
+/** An element boiled down to what the module actually uses. */
 function element(match: Record<string, string> | null = null) {
   const listeners: ((e: any) => void)[] = [];
   const link = match
@@ -53,8 +53,8 @@ describe("hoverVorschauImBereich", () => {
   });
 
   it("nimmt data-href, nicht den angezeigten Text", () => {
-    // Bei `[[Matthäus 24#14|Mt 24:14]]` trägt href den Alias; damit fände
-    // Obsidian die Datei nicht.
+    // For `[[Matthäus 24#14|Mt 24:14]]` the href carries the alias; Obsidian
+    // would not find the file with that.
     const { app: a, trigger } = app();
     const area = element({ "data-href": "Matthäus 24#14", href: "Mt 24:14" });
 
@@ -100,7 +100,7 @@ describe("hoverVorschauFuer", () => {
 
 describe("ohne Obsidian daneben", () => {
   it("scheitert nicht, wenn workspace.trigger fehlt", () => {
-    // Der Studienbereich darf an einer fehlenden Vorschau nicht hängenbleiben.
+    // The study pane must not get stuck on a missing preview.
     const area = element({ "data-href": "Matthäus 24#14" });
     hoverPreviewInArea({ workspace: {} } as any, area, "x.md", {} as never);
     expect(() => area.schwebe()).not.toThrow();

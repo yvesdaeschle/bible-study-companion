@@ -22,8 +22,8 @@ describe("buildLink", () => {
   });
 
   it("ankert bei einem Bereich auf dem Anfangsvers, zeigt aber den Bereich", () => {
-    // Eine Ueberschrift "14-15" gibt es in der Kapiteldatei nicht; Obsidians
-    // Navigation muss auf 14 zeigen.
+    // There is no heading "14-15" in the chapter file; Obsidian's navigation
+    // has to point at 14.
     expect(buildLink(ref("1. Mose 49:14-15"))).toBe("[[1. Mose 49#14|1Mo 49:14, 15]]");
     expect(buildLink(ref("1. Mose 1:1-3"))).toBe("[[1. Mose 1#1|1Mo 1:1-3]]");
   });
@@ -64,7 +64,7 @@ describe("buildEmbed", () => {
   it("bleibt bei einem ganzen Kapitel bei Obsidians eigener Einbettung", () => {
     const einbettung = buildEmbed(ref("Psalm 23"));
     expect(einbettung).toBe("![[Psalm 23]]");
-    // Und der Nachbearbeiter lässt sie in Ruhe.
+    // And the post-processor leaves it alone.
     expect(parseEmbedTarget("Psalm 23")).toBeNull();
   });
 });
@@ -80,7 +80,7 @@ describe("buildQuote", () => {
   });
 
   it("lässt bei einem Einzelvers die Versnummer weg", () => {
-    // Die Quellenangabe darüber nennt sie bereits.
+    // The source line above already names it.
     const zitat = buildQuote(ref("1. Mose 49:14"), [{ number: 14, text: V14 }], "NWÜ");
     expect(zitat).not.toContain("**14**");
   });

@@ -6,12 +6,12 @@ import {
 } from "../../src/obsidian/pipeMigrationRunner";
 
 /**
- * Der Vault-weite Durchlauf für die Pipe-Aliase.
+ * The vault-wide pass for the pipe aliases.
  *
- * Vorher wurde der neue Inhalt beim Prüfen berechnet und nach der Rückfrage
- * mit `vault.modify` hinausgeschrieben. Zwischen beidem liegt beliebig viel
- * Zeit — und was in dieser Lücke in eine Notiz written wurde, war danach
- * weg. Genau das prüfen die Fälle hier.
+ * Before, the new content was computed while checking and written out with
+ * `vault.modify` after the prompt. Any amount of time sits between the two —
+ * and whatever was written into a note in that gap was gone afterwards. That
+ * is exactly what the cases here check.
  */
 
 const BIBLE_FOLDER = "Resources/Bibel";
@@ -39,12 +39,12 @@ function vault(files: Record<string, string>) {
         getAbstractFileByPath: (path: string) =>
           contents.has(path) ? alsTFile(path) : null,
         cachedRead: (file: TFile) => Promise.resolve(contents.get(file.path) ?? ""),
-        // Darf für diesen Durchlauf gar nicht gebraucht werden.
+        // Must not be needed for this pass at all.
         read: (file: TFile) => {
           readWithRead.push(file.path);
           return Promise.resolve(contents.get(file.path) ?? "");
         },
-        // Wie Obsidians vault.process: der Rückruf sieht den aktuellen Stand.
+        // Like Obsidian's vault.process: the callback sees the current state.
         process: async (file: TFile, fn: (d: string) => string) => {
           const updated = fn(contents.get(file.path) ?? "");
           contents.set(file.path, updated);
@@ -75,8 +75,8 @@ describe("scanVaultForPipes", () => {
 
     await scanVaultForPipes(v.app, BIBLE_FOLDER);
 
-    // `vault.read` griffe für jede Notiz des Vaults auf die Platte zu —
-    // bei einigen tausend Notizen steht Obsidian dabei.
+    // `vault.read` would hit the disk for every note in the vault — with a few
+    // thousand notes Obsidian stalls on it.
     expect(v.readWithRead).toEqual([]);
   });
 });
@@ -88,8 +88,8 @@ describe("applyPipeMigration — fremde Änderung zwischen Prüfung und Schreibe
     const hit = await scanVaultForPipes(v.app, BIBLE_FOLDER);
     expect(hit.total).toBe(1);
 
-    // Die Rückfrage steht openFence. Syncthing, ein zweites Fenster oder der
-    // Nutzer selbst schreibt in dieselbe Notiz.
+    // The prompt is open. Syncthing, a second window or the user themselves
+    // writes into the same note.
     v.writeFromOutside(
       "Notes/Studium.md",
       "Siehe [[1. Mose 49#14]].\n\nNeuer Absatz vom Nutzer.",
@@ -99,7 +99,7 @@ describe("applyPipeMigration — fremde Änderung zwischen Prüfung und Schreibe
 
     const danach = v.content("Notes/Studium.md");
     expect(danach).toContain("[[1. Mose 49#14|1Mo 49:14]]");
-    // Das ist der Punkt: der fremde Absatz steht noch da.
+    // That is the point: the other paragraph is still there.
     expect(danach).toContain("Neuer Absatz vom Nutzer.");
     expect(ergebnis.written).toBe(1);
     expect(ergebnis.skipped).toEqual([]);
@@ -140,7 +140,7 @@ describe("applyPipeMigration — fremde Änderung zwischen Prüfung und Schreibe
     const hit = await scanVaultForPipes(v.app, BIBLE_FOLDER);
     expect(hit.total).toBe(2);
 
-    // Einer der beiden Links verschwindet, bevor bestätigt wird.
+    // One of the two links disappears before confirmation.
     v.writeFromOutside("Notes/Studium.md", "[[Epheser 4]]");
 
     const ergebnis = await applyPipeMigration(v.app, hit);

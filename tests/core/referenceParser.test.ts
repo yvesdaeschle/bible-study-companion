@@ -182,7 +182,7 @@ describe("parseReference — Versbereiche", () => {
   });
 
   it("liest die Wachtturm-Schreibweise mit Komma", () => {
-    // "Offenbarung 21:3, 4" steht so in den Publikationen.
+    // "Offenbarung 21:3, 4" is how the publications write it.
     expect(short("Offenbarung 21:3, 4")).toBe("66|21|3|4");
     expect(short("1Mo 49:14, 15")).toBe("1|49|14|15");
   });
@@ -192,7 +192,7 @@ describe("parseReference — Versbereiche", () => {
   });
 
   it("dreht verdrehte Bereiche nicht um, sondern kürzt sie", () => {
-    // Tippfehler soll nicht scheitern, aber auch nichts erfinden.
+    // A typo should not fail, but neither should it invent anything.
     expect(short("1Mo 49:15-14")).toBe("1|49|15|15");
   });
 
@@ -274,11 +274,10 @@ describe("formatRef", () => {
 });
 
 /*
- * Das Chapter wurde from jeher gegen `book.chapters` geprüft — für den Vers
- * fehlte die Entsprechung. Ein `[[1. Mose 1#1-500000]]` (ein Tippfehler, eine
- * Jahreszahl, eine aus einem Import übernommene Bereichsangabe) liess
- * `mentionKeys` eine halbe Million Schlüssel build und ebenso viele Einträge in
- * den Index legen.
+ * The chapter had always been checked against `book.chapters` — the verse had
+ * no equivalent. A `[[1. Mose 1#1-500000]]` (a typo, a year, a range carried
+ * over from an import) made `mentionKeys` build half a million keys and put
+ * just as many entries into the index.
  */
 describe("Versnummern haben eine Obergrenze", () => {
   it("lehnt unmögliche Versnummern ab", () => {
@@ -288,7 +287,7 @@ describe("Versnummern haben eine Obergrenze", () => {
   });
 
   it("lässt durch, was es wirklich gibt", () => {
-    // Psalm 119 ist mit 176 Versen das längste Chapter der Bibel.
+    // With 176 verses, Psalm 119 is the longest chapter in the Bible.
     expect(parseReference("Psalm 119:176")).toMatchObject({ startVerse: 176 });
     expect(parseReference("Psalm 119:1-176")).toMatchObject({ startVerse: 1, endVerse: 176 });
   });

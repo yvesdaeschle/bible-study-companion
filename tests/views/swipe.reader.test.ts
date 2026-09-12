@@ -6,10 +6,10 @@ import { fakeFenster } from "../__tests__/support/fakedom";
 import { TFile } from "obsidian";
 
 /**
- * Blättern mit dem Daumen.
+ * Turning pages with your thumb.
  *
- * Die reine Deutung der Geste steht in `tests/core/swipe.test.ts`. Hier geht
- * es um das, was nur die Ansicht wissen kann: wann eine Geste *nicht* gilt.
+ * The pure reading of the gesture lives in `tests/core/swipe.test.ts`. This is
+ * about what only the view can know: when a gesture does *not* count.
  */
 
 const MOSE = BIBLE_BOOKS[0];        // 1. Mose, 50 Chapter
@@ -79,8 +79,8 @@ describe("BibleReaderView — Wischgesten", () => {
     const typen = ((view as any).domEreignisse as { typ: string }[]).map((e) => e.typ);
     expect(typen).toContain("touchstart");
     expect(typen).toContain("touchend");
-    // Ohne touchcancel bliebe nach einem Anruf mitten in der Geste ein
-    // angefangener Wisch stehen und die nächste Berührung blätterte.
+    // Without touchcancel, a phone call in the middle of the gesture would
+    // leave a half-finished swipe standing and the next touch would page.
     expect(typen).toContain("touchcancel");
   });
 

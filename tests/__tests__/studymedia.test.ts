@@ -6,11 +6,10 @@ import { BIBLE_BOOKS } from "../../src/data/bibleBooks";
 import type { MediaHit } from "../../src/indexers/MediaIndexManager";
 
 /**
- * Zwei Quellen laufen im Medienbereich together — der Medien-Index und
- * Einbettungen, die schon in einer Versnotiz stehen. Das Zusammenführen und
- * Entdoppeln stand bisher mitten im Studienbereich und war from keinem Test
- * einzeln erreichbar; erst als eigene Klasse lässt es sich prüfen, without den
- * ganzen Range zu zeichnen.
+ * Two sources come together in the media area — the media index and embeds
+ * already sitting in a verse note. Merging and deduplicating them used to sit
+ * in the middle of the study pane and was reachable by no test on its own;
+ * only as a class of its own can it be checked without drawing the whole pane.
  */
 
 const ZIEL = { book: BIBLE_BOOKS[0], chapter: 49, verse: 14 };
@@ -35,7 +34,7 @@ function area(noteContents: Record<string, string>, imIndex: MediaHit[] = []) {
 
   const media = {
     forVerse: () => imIndex,
-    // So löst Obsidian einen Verweis auf: der Dateiname genügt.
+    // This is how Obsidian resolves a reference: the filename is enough.
     resolve: (verweis: string) =>
       verweis.includes("fehlt") ? null : file(`Resources/Files/${verweis.split("/").pop()}`),
   } as never;
@@ -65,13 +64,13 @@ describe("StudyMedia.sammle", () => {
 });
 
 /*
- * Eine Datei from aussen auf den Medienbereich ziehen.
+ * Dragging a file from outside onto the media area.
  *
- * `fetchIntoVault` schrieb mit `vault.createBinary` neben den Medien-Index —
- * without before `ensureFolder` zu rufen. Auf einem frischen Vault, in dem
- * `Resources/Bibel/Medien/` noch nicht existiert, war das *erste*
- * Ziehen-und-Ablegen ein Fehlschlag, und beim zweiten Versuch derselbe:
- * `fetchIntoVault` läuft vor `linkMedium`, das den Ordner created hätte.
+ * `fetchIntoVault` wrote beside the media index with `vault.createBinary` —
+ * without calling `ensureFolder` first. On a fresh vault where
+ * `Resources/Bibel/Medien/` does not yet exist, the *first* drag and drop
+ * failed, and so did the second attempt: `fetchIntoVault` runs before
+ * `linkMedium`, which would have created the folder.
  */
 describe("StudyMedia — eine Datei von aussen ablegen", () => {
   function buildApp(existingFolders: string[]) {
@@ -124,8 +123,8 @@ describe("StudyMedia — eine Datei von aussen ablegen", () => {
     const v = buildApp(["Resources/Bibel/Medien"]);
     const b = area(v.app);
     await (b as any).fetchIntoVault(file());
-    // Ab jetzt sieht der Vault die eben angelegte Datei — und die Ordner
-    // weiterhin als Ordner.
+    // From now on the vault sees the file just created — and the folders still
+    // as folders.
     v.app.vault.getAbstractFileByPath = (p: string) => {
       if (v.folder.has(p)) return Object.assign(new TFolder(), { path: p });
       return v.created.has(p) ? Object.assign(new TFile(), { path: p }) : null;

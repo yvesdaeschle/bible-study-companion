@@ -40,10 +40,10 @@ describe("deuteSwipe — was nicht blättert", () => {
   });
 
   it("eine diagonale Geste innerhalb der Abweichung blättert auch nicht", () => {
-    // 70 zur Seite, 39 nach unten: beide Grenzwerte für sich eingehalten,
-    // together ist es trotzdem kein waagerechter Wisch.
+    // 70 sideways, 39 down: both limits individually respected, and together
+    // it is still not a horizontal swipe.
     expect(readSwipe({ dx: 70, dy: 39, durationMs: schnell })).toBe("zurueck");
-    // Sobald der senkrechte Anteil überwiegt, fällt es durch.
+    // As soon as the vertical component dominates, it falls through.
     expect(readSwipe({ dx: 38, dy: 39, durationMs: schnell })).toBeNull();
   });
 

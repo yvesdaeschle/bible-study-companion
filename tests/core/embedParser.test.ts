@@ -37,7 +37,7 @@ describe("parseEmbedTarget", () => {
   });
 
   it("lässt eine Einbettung ohne Vers in Ruhe", () => {
-    // Das ganze Chapter soll Obsidian weiterhin selbst einbetten.
+    // Obsidian should go on embedding the whole chapter itself.
     expect(parseEmbedTarget("1. Mose 49")).toBeNull();
     expect(parseEmbedTarget("1. Mose")).toBeNull();
   });

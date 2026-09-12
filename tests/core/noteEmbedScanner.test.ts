@@ -30,7 +30,7 @@ describe("findNoteEmbeds", () => {
   });
 
   it("deutet eine Zahl hinter dem Strich als Breite, nicht als Alias", () => {
-    // "![[Gebiet Issachar.png|400]]" steht so im Vault.
+    // "![[Gebiet Issachar.png|400]]" appears exactly like this in the vault.
     expect(findNoteEmbeds("![[Gebiet Issachar.png|400]]")).toEqual([
       { target: "Gebiet Issachar.png" },
     ]);

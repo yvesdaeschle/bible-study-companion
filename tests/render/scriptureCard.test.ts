@@ -2,15 +2,15 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { openExternal } from "../../src/render/scriptureCard";
 
 /**
- * Der Sprung nach draussen — JW Library und wol.jw.org.
+ * The jump to the outside — JW Library and wol.jw.org.
  *
- * Geöffnet wird über das Fenster, in dem die Karte steht, nicht über das
- * globale `window` (`BibleReaderView.win`, `contentEl.ownerDocument.defaultView`).
+ * Opening goes through the window the card sits in, not through the global
+ * `window` (`BibleReaderView.win`, `contentEl.ownerDocument.defaultView`).
  *
- * `window.open` liefert in Electron und bei Schemata wie `jwlibrary://`
- * standardmäßig `null` zurück, weil kein DOM-Fenster geöffnet, sondern die
- * Anfrage an das Betriebssystem weitergereicht wird. Ein Rückgabewert from `null`
- * darf daher keine Fehlermeldung auslösen; nur Ausnahmen (Exceptions) werden gemeldet.
+ * In Electron, and for schemes like `jwlibrary://`, `window.open` returns
+ * `null` by default, because no DOM window is opened — the request is passed
+ * on to the operating system. A return value of `null` must therefore not
+ * raise an error; only exceptions are reported.
  */
 
 const notices = () => ((globalThis as any).__notices ?? []) as string[];

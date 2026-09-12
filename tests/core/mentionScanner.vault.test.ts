@@ -7,21 +7,21 @@ import { isInsideBibleFolder } from "../../src/core/pathResolver";
 import { BIBLE_BOOKS } from "../../src/data/bibleBooks";
 
 /**
- * Der Erwähnungssucher gegen die echten Notizen des Vaults.
+ * The mention scanner against the vault's real notes.
  *
- * Erfundene Beispiele sagen nur, ob der Ausdruck tut, was ich gemeint habe.
- * Erst hier zeigt sich, ob er die Schreibweisen trifft, die tatsächlich
- * benutzt werden — und ob er ruhig bleibt, wo nichts steht.
+ * Invented examples only say whether the expression does what was intended.
+ * Only here does it show whether it matches the spellings actually in use —
+ * and whether it stays quiet where there is nothing.
  */
 
 const VAULT = process.env.VAULT_PATH ?? "/Users/yves/Documents/Notes";
 const existing = existsSync(join(VAULT, "Notes"));
 
 /**
- * Alle Notizen des Vaults — nicht nur Notes/.
+ * Every note in the vault — not just Notes/.
  *
- * Vorher lief dieser Test über 48 Dateien, der Indexer im Betrieb über 2634.
- * Was den Studienbereich tatsächlich füllt, hatte damit nie ein Test gesehen.
+ * This test used to run over 48 files, while the indexer in use ran over 2634.
+ * What actually fills the study pane had therefore never been seen by a test.
  */
 function allNotes(): { path: string; content: string }[] {
   if (!existing) return [];
@@ -117,15 +117,15 @@ describe.skipIf(!existing)("Erwähnungen im echten Vault", () => {
   });
 
   it("liefert für jede Fundstelle einen brauchbaren Auszug", () => {
-    // Genau die Einstellung, mit der der Indexer arbeitet: eine Fundstelle im
-    // Frontmatter liesse sich im Auszug gar nicht zeigen.
+    // Exactly the setting the indexer works with: a hit in the frontmatter
+    // could not be shown in the snippet at all.
     const error: string[] = [];
     for (const note of notes) {
       for (const match of findMentions(note.content, { skipFrontmatter: true })) {
         const snippet = extractSnippet(note.content, match.offset, match.matchText.length);
         if (snippet.text.length === 0) error.push(`${note.path}: leerer Auszug`);
         if (snippet.text.startsWith("---")) error.push(`${note.path}: Frontmatter im Auszug`);
-        // Die Bibelstelle muss im Auszug sichtbar bleiben.
+        // The scripture reference has to stay visible in the snippet.
         if (!snippet.text.includes(match.matchText.slice(0, 12))) {
           error.push(`${note.path}: Stelle fehlt im Auszug`);
         }
