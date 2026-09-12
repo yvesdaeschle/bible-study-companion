@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { BIBLE_BOOKS } from "../../src/data/bibleBooks";
+import { BIBLE_BOOKS, bookByNumber } from "../../src/data/bibleBooks";
 import { findBook, normalizeBookKey } from "../../src/core/referenceParser";
 
 /**
@@ -144,5 +144,28 @@ describe("Kapitelzahlen", () => {
   it("summiert sich auf 1189 Kapitel", () => {
     // Bekannter Gesamtwert der Bibel — fängt einen Zahlendreher irgendwo.
     expect(BIBLE_BOOKS.reduce((s, b) => s + b.chapters, 0)).toBe(1189);
+  });
+});
+
+describe("bookByNumber", () => {
+  it("liefert für jede Nummer 1-66 das Buch mit genau dieser Nummer", () => {
+    for (let n = 1; n <= 66; n++) {
+      expect(bookByNumber(n)?.number).toBe(n);
+    }
+  });
+
+  it("deckt sich mit der Reihenfolge im Feld", () => {
+    // Die Annahme, die vorher an drei Stellen im Programm stand.
+    for (const buch of BIBLE_BOOKS) {
+      expect(bookByNumber(buch.number)).toBe(buch);
+    }
+  });
+
+  it("liefert null ausserhalb des Kanons und bei Unsinn", () => {
+    expect(bookByNumber(0)).toBeNull();
+    expect(bookByNumber(67)).toBeNull();
+    expect(bookByNumber(-1)).toBeNull();
+    expect(bookByNumber(1.5)).toBeNull();
+    expect(bookByNumber(Number.NaN)).toBeNull();
   });
 });

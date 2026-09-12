@@ -217,3 +217,22 @@ export const BIBLE_BOOKS: BibleBook[] = [
     chapters: 22, testament: "NT", category: "revelation",
     abbreviations: ["off", "rev", "offenbarung", "revelation"] },
 ];
+
+/**
+ * Nachschlagen nach kanonischer Nummer (1–66).
+ *
+ * Vorher stand an drei Stellen ein Griff in das Feld — `BIBLE_BOOKS[nummer]`
+ * beim Blättern nach vorn, `BIBLE_BOOKS[nummer - 2]` beim Blättern zurück,
+ * `BIBLE_BOOKS[nummer - 1]` beim Wiederherstellen der Ansicht. Alle drei
+ * setzen voraus, dass die Reihenfolge im Feld genau der Nummerierung
+ * entspricht. Das stimmt heute, und der Kopf dieser Datei lädt ausdrücklich
+ * dazu ein, sie anzupassen. Wer dabei eine Zeile verschiebt, bekommt keinen
+ * Fehler, sondern das falsche Buch.
+ *
+ * Die Suche über `.number` kostet bei 66 Einträgen nichts und nimmt die
+ * Annahme aus dem Verkehr.
+ */
+export function bookByNumber(nummer: number): BibleBook | null {
+  if (!Number.isInteger(nummer) || nummer < 1 || nummer > 66) return null;
+  return BIBLE_BOOKS.find((buch) => buch.number === nummer) ?? null;
+}

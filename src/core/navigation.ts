@@ -1,5 +1,5 @@
 import type { BibleBook } from "./types";
-import { BIBLE_BOOKS } from "../data/bibleBooks";
+import { BIBLE_BOOKS, bookByNumber } from "../data/bibleBooks";
 
 /**
  * Blättern über Kapitel- und Buchgrenzen hinweg.
@@ -16,13 +16,13 @@ export interface ChapterPosition {
 
 export function nextChapter(book: BibleBook, chapter: number): ChapterPosition | null {
   if (chapter < book.chapters) return { book, chapter: chapter + 1 };
-  const naechstes = BIBLE_BOOKS[book.number]; // number ist 1-basiert
+  const naechstes = bookByNumber(book.number + 1);
   return naechstes ? { book: naechstes, chapter: 1 } : null;
 }
 
 export function previousChapter(book: BibleBook, chapter: number): ChapterPosition | null {
   if (chapter > 1) return { book, chapter: chapter - 1 };
-  const vorheriges = BIBLE_BOOKS[book.number - 2];
+  const vorheriges = bookByNumber(book.number - 1);
   return vorheriges ? { book: vorheriges, chapter: vorheriges.chapters } : null;
 }
 
