@@ -42,10 +42,10 @@ import { registerEditorShortcuts } from "./noteEditorKeymap";
 
 export const BIBLE_VIEW_TYPE = "bible-reader-view";
 
-/** Unterhalb dieser Breite wird aus zwei Spalten ein Reiterpaar. */
+/** Below this width the two columns become a pair of tabs. */
 const SCHMAL_AB = 650;
 
-/** Der zweite Reiter, solange kein Vers gewählt ist. */
+/** The second tab's label while no verse is selected. */
 const STUDY_WITHOUT_VERSE = "Studium";
 
 interface ReaderState {
@@ -55,11 +55,11 @@ interface ReaderState {
 }
 
 /**
- * Die Bibel-Ansicht.
+ * The Bible view.
  *
- * Links der Text, rechts „Persönliches Studium“. Wird die Spalte zu narrow,
- * werden daraus zwei Reiter — Bibeltext in einer 300-Pixel-Spalte zu read3
- * wäre schlimmer als ein Umschalter.
+ * Text on the left, „Persönliches Studium“ on the right. When the column gets
+ * too narrow they become two tabs — reading Bible text in a 300-pixel column
+ * would be worse than a switch.
  */
 export class BibleReaderView extends ItemView {
   private book: BibleBook = BIBLE_BOOKS[0];
@@ -73,36 +73,35 @@ export class BibleReaderView extends ItemView {
   private studyTabEl!: HTMLElement;
   private study!: StudyPane;
 
-  /** Rohtext des angezeigten Kapitels — Grundlage für Notizen und Farben. */
+  /** The displayed chapter's model — the basis for notes and colours. */
   private model: ChapterViewModel | null = null;
-  /** Unveränderter Inhalt der Kapiteldatei. */
+  /** Unmodified content of the chapter file. */
   private rawChapter: string | null = null;
   private narrow = false;
   /**
-   * Laufende Nummer des Zeichenvorgangs.
+   * Running number of the draw.
    *
-   * `drawChapter` liest die Kapiteldatei mit `await`. Zwei Sprünge short
-   * hintereinander — zweimal auf ›, oder die Omnibox während das vorige
-   * Chapter noch lädt — können in umgekehrter Reihenfolge zurückkommen. Ohne
-   * diesen Zähler zeichnete dann das ältere Ergebnis über das neuere: auf dem
-   * Schirm stand die Kopfzeile des einen und der Text des anderen Kapitels,
-   * und ein Klick auf eine Farbe schrieb in die Datei, die gar nicht zu sehen
-   * war.
+   * `drawChapter` reads the chapter file with `await`. Two jumps in quick
+   * succession — twice on ›, or the omnibox while the previous chapter is
+   * still loading — can come back in reverse order. Without this counter the
+   * older result then drew over the newer one: the screen showed one chapter's
+   * header and another one's text, and a click on a colour wrote into the file
+   * that was not even visible.
    */
   private drawRun = 0;
-  /** Meldet den Index-Zuhörer beim Schliessen wieder ab. */
+  /** Unregisters the index listener on close. */
   private unsubscribe: (() => void) | null = null;
-  /** Der entprellte Blick auf die Textauswahl. */
+  /** The debounced look at the text selection. */
   private selectionPending: number | null = null;
   /**
-   * Die Auswahl, für die das Menü zuletzt aufgegangen ist.
+   * The selection the menu last opened for.
    *
-   * Auf dem Rechner melden sich zwei Wege — `mouseup` und der entprellte
-   * `selectionchange` —, und without diese Kennung baute der zweite das Menü
-   * gleich noch einmal auf. Es sähe aus wie ein Flackern.
+   * On the desktop two routes report — `mouseup` and the debounced
+   * `selectionchange` — and without this identifier the second one rebuilt the
+   * menu straight away. It would look like a flicker.
    */
   private lastSelection: string | null = null;
-  /** Beginn der laufenden Wischgeste, solange eine läuft. */
+  /** Start of the swipe gesture in progress, while one is running. */
   private swipeStart: { x: number; y: number; zeit: number } | null = null;
 
   constructor(
@@ -110,7 +109,7 @@ export class BibleReaderView extends ItemView {
     private settings: () => BibleStudySettings,
     private indexer: VaultVerseIndexer,
     private media: MediaIndexManager,
-    /** Nimmt einen Ordner from der Erwähnungssuche aus — gereicht an StudyPane. */
+    /** Excludes a folder from the mention search — passed on to StudyPane. */
     private excludeFolder: (folder: string) => Promise<void>,
   ) {
     super(leaf);
@@ -172,14 +171,14 @@ export class BibleReaderView extends ItemView {
       this.media,
       this.excludeFolder,
     );
-    // Als Kind registered: dann räumt Obsidian die Komponenten ab, die beim
-    // Rendern der Notizvorschauen entstehen.
+    // Registered as a child: Obsidian then tears down the components created
+    // while rendering the note previews.
     this.addChild(this.study);
 
-    // Tastenkürzel für den Notiz-Editor in der Scope der Ansicht registrieren,
-    // damit Obsidian sie nicht global abfängt. Welche Taste was tut, steht in
-    // views/noteEditorKeymap.ts — dieselbe Liste, die auch der Studienbereich
-    // und der Zuhörer am Fenster benutzen.
+    // Register the note editor's shortcuts in the view's scope so Obsidian
+    // does not intercept them globally. Which key does what lives in
+    // views/noteEditorKeymap.ts — the same list the study pane and the window
+    // listener use.
     if (this.scope && typeof this.scope.register === "function") {
       registerEditorShortcuts(
         this.scope,
@@ -188,24 +187,24 @@ export class BibleReaderView extends ItemView {
       );
     }
 
-    // Menü 2 hängt am Loslassen der Maus: erst dann steht die Auswahl fest.
+    // Menu 2 hangs off mouse release: only then is the selection settled.
     this.registerDomEvent(this.bodyEl, "mouseup", () => {
       this.win.setTimeout(() => this.checkSelection(), 0);
     });
 
     /*
-     * Auf dem Telefon gibt es kein `mouseup`, das eine Auswahl beendet.
+     * On the phone there is no `mouseup` that ends a selection.
      *
-     * Markiert wird dort mit langem Druck und dann an zwei Griffen gezogen;
-     * die Griffe sind Sache des Betriebssystems, und das Loslassen erreicht
-     * die Seite nicht als Mausereignis. Gemeldet wird ausschliesslich
-     * `selectionchange` am Dokument. Ohne diesen Zuhörer erschien das
-     * Auswahlmenü auf Mobilgeräten nie — Markieren aus der Auswahl heraus,
-     * „Notiz aus Auswahl“ und „Mit Quellenangabe kopieren“ waren dort
-     * unerreichbar.
+     * There you select with a long press and then drag two handles; the
+     * handles belong to the operating system, and the release does not reach
+     * the page as a mouse event. Only `selectionchange` on the document is
+     * reported. Without this listener the selection menu never appeared on
+     * mobile — highlighting from a selection, „Notiz aus Auswahl“ and „Mit
+     * Quellenangabe kopieren“ were all unreachable there.
      *
-     * Entprellt, weil `selectionchange` beim Ziehen im Dauerfeuer kommt: das
-     * Menü soll aufgehen, wenn die Auswahl steht, nicht bei jedem Pixel.
+     * Debounced, because `selectionchange` arrives continuously while
+     * dragging: the menu should open once the selection settles, not on every
+     * pixel.
      */
     this.registerDomEvent(this.contentEl.ownerDocument, "selectionchange", () => {
       if (this.selectionPending !== null) this.win.clearTimeout(this.selectionPending);
@@ -216,28 +215,27 @@ export class BibleReaderView extends ItemView {
     });
 
     /*
-     * Blättern mit dem Daumen.
+     * Turning pages with your thumb.
      *
-     * Nach left wischen heisst vorwärts, nach rechts zurück. Die Pfeile in
-     * der Kopfzeile sind auf dem Telefon der einzige Weg zum nächsten Chapter
-     * und liegen whole top — einhändig kommt man dort nicht hin, without das
-     * Gerät umzugreifen.
+     * Swiping left means forward, right means back. On the phone the arrows in
+     * the header are the only way to the next chapter and sit right at the top
+     * — one-handed you cannot reach them without shifting your grip.
      *
-     * `passive: true` bei allen dreien: die Geste wird nur readBack, nie
-     * abgebrochen. Ein nicht-passiver Zuhörer auf `touchstart` lässt das
-     * Scrollen auf jedem Telefon spürbar haken.
+     * `passive: true` on all three: the gesture is only read, never cancelled.
+     * A non-passive listener on `touchstart` makes scrolling noticeably janky
+     * on every phone.
      */
     this.registerDomEvent(
       this.bodyEl,
       "touchstart",
       (event: TouchEvent) => {
-        // Mehrere Finger heissen Zoomen.
+        // More than one finger means zooming.
         if (event.touches.length !== 1) {
           this.swipeStart = null;
           return;
         }
         const finger = event.touches[0];
-        // Am Rand zieht Obsidian seine Seitenleisten auf; die Geste gehört ihm.
+        // At the edge Obsidian pulls out its sidebars; the gesture is its own.
         if (amRand(finger.clientX, this.win.innerWidth)) {
           this.swipeStart = null;
           return;
@@ -255,8 +253,8 @@ export class BibleReaderView extends ItemView {
         this.swipeStart = null;
         if (!start || event.changedTouches.length !== 1) return;
 
-        // Wer Text highlighted has, wollte markieren und nicht blättern — und
-        // das Auswahlmenü steht womöglich schon openFence.
+        // Anyone who selected text meant to highlight, not to turn the page —
+        // and the selection menu may already be open.
         const selection = this.win.getSelection();
         if (selection && !selection.isCollapsed && selection.toString().trim()) return;
         if (isPopoverOpen()) return;
@@ -273,13 +271,13 @@ export class BibleReaderView extends ItemView {
           richtung === "vor"
             ? nextChapter(this.book, this.chapter)
             : previousChapter(this.book, this.chapter);
-        // Am Anfang from 1. Mose und am Ende der Offenbarung ist Schluss.
+        // At the start of 1. Mose and the end of Offenbarung it stops.
         if (target) void this.gotoPosition(target.book, target.chapter, null);
       },
       { passive: true },
     );
 
-    // Ein Anruf, ein Wechsel der App: die Geste gilt nicht als beendet.
+    // A phone call, an app switch: the gesture does not count as finished.
     this.registerDomEvent(
       this.bodyEl,
       "touchcancel",
@@ -289,37 +287,36 @@ export class BibleReaderView extends ItemView {
       { passive: true },
     );
 
-    // Ändert sich der Index im Hintergrund, ziehen Abzeichen und Karten nach.
+    // When the index changes in the background, badges and cards follow.
     this.unsubscribe = this.indexer.onUpdate(() => {
       this.refreshBadges();
       void this.study.refresh();
     });
 
     /*
-     * Ändert sich die angezeigte Kapiteldatei, wird sie updated drawn.
+     * When the displayed chapter file changes, it is redrawn.
      *
-     * Der Indexer taugt dafür nicht: er überspringt den Bibelordner
-     * ausdrücklich. Ohne diesen Zuhörer stand in einer zweiten Bibel-Ansicht
-     * — oder neben einem offenen Editorfenster, oder hinter einer laufenden
-     * Synchronisation — beliebig lange ein veralteter Text, und die
-     * Positionen und Markierungsnummern darin zeigten auf etwas, das es
-     * nicht mehr gab. `applyToVerse` fängt das inzwischen ab; hier wird
-     * dafür gesorgt, dass es gar nicht erst dazu kommt.
+     * The indexer is no use for this: it explicitly skips the Bible folder.
+     * Without this listener a second Bible view — or one beside an open editor
+     * window, or behind a running sync — showed stale text indefinitely, and
+     * the positions and highlight indices in it pointed at something that no
+     * longer existed. `applyToVerse` catches that now; this makes sure it does
+     * not arise in the first place.
      */
     this.registerEvent(
       this.app.vault.on("modify", (file) => {
         if (!(file instanceof TFile)) return;
         if (!this.isDisplayedChapterFile(file.path)) return;
-        // Das offene Menü gehört zu Text, den es so nicht mehr gibt.
+        // The open menu belongs to text that no longer exists in that form.
         hidePopover();
         void this.drawChapter({ keepPosition: true });
       }),
     );
 
-    // Obsidian ruft onResize erst bei einer echten Grössenänderung. Der
-    // Standard-Öffnungsort ist die rechte Seitenleiste — dort ist die Ansicht
-    // from Anfang an narrow, und without diesen Anstoss bliebe sie to zum ersten
-    // Ziehen am Rand im Zweispaltenlayout.
+    // Obsidian only calls onResize on a real size change. The default opening
+    // location is the right sidebar — the view is narrow there from the start,
+    // and without this nudge it would stay in the two-column layout until the
+    // first drag on the edge.
     this.onResize();
 
     await this.drawChapter();
@@ -336,18 +333,18 @@ export class BibleReaderView extends ItemView {
   }
 
   /**
-   * Das Fenster, in dem diese Ansicht steht.
+   * The window this view sits in.
    *
-   * Nicht zwangsläufig das Hauptfenster: Obsidian lässt sich in ein eigenes
-   * ausklappen. Auswahl, Zeitgeber und Bildwiederholung gehören dann dorthin
-   * — `window.getSelection()` des Hauptfensters liefert sonst nichts, und die
-   * Textauswahl im ausgeklappten Fenster öffnete kein Menü.
+   * Not necessarily the main window: Obsidian can be popped out into its own.
+   * Selection, timers and animation frames then belong there — otherwise the
+   * main window's `window.getSelection()` returns nothing, and selecting text
+   * in the popped-out window opened no menu.
    */
   private get win(): Window {
     return this.contentEl.ownerDocument.defaultView ?? window;
   }
 
-  /** Obsidians eigener Haken — verlässlicher als ein ResizeObserver. */
+  /** Obsidian's own hook — more reliable than a ResizeObserver. */
   override onResize(): void {
     const narrow = this.contentEl.clientWidth < SCHMAL_AB;
     if (narrow === this.narrow) return;
@@ -451,7 +448,7 @@ export class BibleReaderView extends ItemView {
     await this.drawChapter();
   }
 
-  /** Zeichnet nur den Studienbereich updated. */
+  /** Redraws only the study pane. */
   async refreshStudy(): Promise<void> {
     await this.study?.refresh();
   }
@@ -462,8 +459,8 @@ export class BibleReaderView extends ItemView {
     if (!this.bodyEl) return;
 
     const run = ++this.drawRun;
-    // Buch und Chapter werden festgehalten: `this.book` kann sich während des
-    // Lesens ändern, das gelesene Markdown gehört aber zu diesen beiden.
+    // Book and chapter are captured: `this.book` can change while reading,
+    // but the Markdown that was read belongs to these two.
     const book = this.book;
     const chapter = this.chapter;
 
@@ -472,7 +469,7 @@ export class BibleReaderView extends ItemView {
 
     const markdown = await readChapter(this.app, book, chapter, settings.bibleFolder);
 
-    // Inzwischen wurde ein neuerer Vorgang gestartet — dieses Ergebnis ist previous.
+    // A newer pass has started meanwhile — this result is stale.
     if (run !== this.drawRun) return;
 
     const warGescrollt = this.bodyEl.scrollTop > 0;
@@ -500,9 +497,9 @@ export class BibleReaderView extends ItemView {
 
     this.refreshStudyTab();
 
-    // Wird nur updated drawn, weil sich die Datei geändert has, soll die
-    // Ansicht dort stehen bleiben, wo readBack wurde — nicht an den Anfang
-    // springen und nicht den aktiven Vers in die Mitte ziehen.
+    // When redrawing only because the file changed, the view should stay
+    // where the reader was — not jump to the top and not pull the active verse
+    // into the middle.
     if (optionen.keepPosition) this.bodyEl.scrollTop = previousScrollTop;
     else if (this.activeVerse !== null) this.scrollToVerse(this.activeVerse, warGescrollt);
     else this.bodyEl.scrollTop = 0;
@@ -604,12 +601,12 @@ export class BibleReaderView extends ItemView {
   }
 
   /**
-   * Beschriftung des zweiten Reiters.
+   * Label of the second tab.
    *
-   * Kurz gehalten: der Reiter teilt sich die Breite mit „Bibel“, und
-   * „V. 2 (Persönliches Studium)“ passte dort nie hinein — es wurde
-   * abgeschnitten und war damit weder short noch vollständig. Welcher Vers
-   * gemeint ist, ist die Auskunft, auf die es ankommt.
+   * Kept short: the tab shares its width with „Bibel“, and
+   * „V. 2 (Persönliches Studium)“ never fitted — it was clipped and so neither
+   * short nor complete. Which verse is meant is the piece of information that
+   * matters.
    */
   private refreshStudyTab(): void {
     if (!this.studyTabEl) return;
@@ -621,16 +618,15 @@ export class BibleReaderView extends ItemView {
   }
 
   /**
-   * Das Abzeichen mit der Zahl verknüpfter Notizen — oder nichts.
+   * The badge with the number of linked notes — or nothing.
    *
-   * Eine Stelle, nicht zwei: Derselbe Knopf entstand einmal beim Zeichnen des
-   * Verses und ein zweites Mal beim Nachziehen nach einer Index-Änderung. Die
-   * beiden Fassungen waren schon auseinandergelaufen (die eine setzte ein
-   * `data-badge`, die andere nicht), und die nächste Änderung hätte dieselbe
-   * Wahl noch einmal getroffen.
+   * One place, not two: the same button used to be created once while drawing
+   * the verse and a second time while refreshing after an index change. The
+   * two versions had already drifted apart (one set a `data-badge`, the other
+   * did not), and the next change would have made the same choice twice over.
    *
-   * Das Abzeichen sitzt unter der Nummer, nicht daneben: die Spalte has feste
-   * Breite, damit die Lesekante from Vers zu Vers nicht flattert.
+   * The badge sits below the number, not beside it: the column has a fixed
+   * width so the reading edge does not flutter from verse to verse.
    */
   private buildBadge(column: HTMLElement, verseNumber: number): void {
     const count = this.indexer.countFor(this.book, this.chapter, verseNumber);
@@ -649,7 +645,7 @@ export class BibleReaderView extends ItemView {
     };
   }
 
-  /** Zeichnet nur die Abzeichen updated, without das ganze Chapter anzufassen. */
+  /** Redraws only the badges, without touching the whole chapter. */
   private refreshBadges(): void {
     if (!this.model) return;
     for (const verse of this.model.verses) {
@@ -683,11 +679,11 @@ export class BibleReaderView extends ItemView {
   }
 
   /**
-   * Verstext samt Auszeichnung, so wie er in der Datei steht.
+   * Verse text including markup, exactly as it sits in the file.
    *
-   * Aus den Segmenten liesse er sich nicht verlustfrei zusammensetzen — das
-   * Farbemoji ist dort schon abgetrennt, jede Markierung käme als gelb
-   * zurück. Deshalb wird der Ausschnitt aus dem Kapiteltext genommen.
+   * It could not be reassembled losslessly from the segments — the colour
+   * emoji is already split off there, so every highlight would come back
+   * yellow. Hence the excerpt is taken from the chapter text.
    */
   private rawTextOf(verse: number): string | null {
     const vm = this.model?.verses.find((v) => v.number === verse);
@@ -696,12 +692,12 @@ export class BibleReaderView extends ItemView {
   }
 
   /**
-   * Gehört dieser Pfad zu dem Chapter, das gerade auf dem Schirm steht?
+   * Does this path belong to the chapter currently on screen?
    *
-   * Verglichen wird gegen `this.model` und nicht gegen `this.book`: das
-   * Modell gehört zum gezeichneten Text, die beiden Felder nur zur zuletzt
-   * angeforderten Stelle. Beide Seiten werden nach NFC vereinheitlicht —
-   * unter macOS steht der Umlaut auf der Platte zerlegt.
+   * Compared against `this.model` and not against `this.book`: the model
+   * belongs to the drawn text, the two fields only to the most recently
+   * requested reference. Both sides are normalised to NFC — on macOS the
+   * umlaut sits decomposed on disk.
    */
   private isDisplayedChapterFile(path: string): boolean {
     const model = this.model;
@@ -711,12 +707,12 @@ export class BibleReaderView extends ItemView {
   }
 
   /**
-   * Legt Text in die Zwischenablage und meldet erst danach Vollzug.
+   * Puts text on the clipboard and only then reports success.
    *
-   * Vorher stand die Meldung „Kopiert“ unabhängig ofThose, ob es geklappt has:
-   * das Versprechen from `clipboard.writeText` wurde weggeworfen. Schlägt es
-   * fehl — verweigerte Berechtigung, kein sicherer Kontext —, hatte der
-   * Nutzer die Bestätigung und nichts in der Zwischenablage.
+   * Before, the „Kopiert“ notice appeared regardless of whether it worked: the
+   * promise from `clipboard.writeText` was thrown away. When it fails — denied
+   * permission, no secure context — the user had the confirmation and nothing
+   * on the clipboard.
    */
   private async copyToClipboard(text: string, message: string): Promise<void> {
     try {
@@ -752,15 +748,15 @@ export class BibleReaderView extends ItemView {
   }
 
   /**
-   * Markiert den ganzen Vers — und fragt before, wenn dabei etwas wegfiele.
+   * Highlights the whole verse — and asks first if anything would be lost.
    *
-   * `highlightWholeVerse` baut den Vers aus reinem Text updated auf; sämtliche
-   * Teilmarkierungen sind danach fort. Im Menü steht dieselbe Farbreihe wie
-   * bei der Auswahl, wo sie nichts wegnimmt — der Unterschied ist from aussen
-   * nicht zu sehen, und rückgängig macht ihn nichts.
+   * `highlightWholeVerse` rebuilds the verse from plain text; every partial
+   * highlight is gone afterwards. The menu shows the same row of colours as
+   * for a selection, where it takes nothing away — the difference is invisible
+   * from outside, and nothing undoes it.
    *
-   * Gefragt wird nur, wenn tatsächlich etwas verloren ginge. Eine Rückfrage,
-   * die immer kommt, wird weggeklickt und schützt dann nichts mehr.
+   * The question is only asked when something really would be lost. A prompt
+   * that always fires gets clicked away and then protects nothing.
    */
   private async highlightWholeVerseCmd(verseNumber: number, color: HighlightColor): Promise<void> {
     const countOf = () => {
@@ -769,16 +765,15 @@ export class BibleReaderView extends ItemView {
     };
 
     /*
-     * Nach dem Bestätigen noch einmal nachzählen.
+     * Count again after confirming.
      *
-     * Zwischen der Frage und dem Schreiben liegt beliebig viel Zeit: die
-     * Synchronisation kann den Vers ändern, während die Rückfrage offensteht.
-     * Wer „eine Markierung wird ersetzt" bestätigt hatte, verlor dann drei.
-     * Der Wortlaut reist über `applyToVerse` mit — die Zahl in der Frage tat
-     * es nicht.
+     * Any amount of time can pass between the question and the write: sync can
+     * change the verse while the prompt is open. Someone who confirmed „eine
+     * Markierung wird ersetzt" then lost three. The wording travels along via
+     * `applyToVerse` — the number in the question did not.
      *
-     * Sind es danach mehr, wird noch einmal gefragt; sind es weniger oder
-     * gleich viele, ist die Zustimmung gedeckt.
+     * If there are more afterwards, the question is asked again; if there are
+     * fewer or the same, the consent still covers it.
      */
     const write = (confirmedFor: number) => {
       const jetzt = countOf();
@@ -817,7 +812,7 @@ export class BibleReaderView extends ItemView {
   private checkSelection(): void {
     const selection = this.win.getSelection();
     if (!selection || selection.isCollapsed || !selection.toString().trim()) {
-      // Aufgehobene Auswahl: die nächste darf dasselbe Menü wieder öffnen.
+      // Selection cleared: the next one may open the same menu again.
       this.lastSelection = null;
       return;
     }
@@ -831,15 +826,15 @@ export class BibleReaderView extends ItemView {
     const verseNumber = anfang.verseNumber;
     const text = selection.toString().trim();
 
-    // Steht das Menü schon für genau diese Auswahl, bleibt es stehen.
+    // If the menu is already up for exactly this selection, it stays.
     const kennung = `${verseNumber}:${from}-${to}`;
     if (kennung === this.lastSelection && isPopoverOpen()) return;
     this.lastSelection = kennung;
 
     void this.setActiveVerse(verseNumber);
 
-    // Die Auswahl aufheben, sobald etwas gewählt ist: sonst bliebe der Text
-    // hervorgehoben, während sich darüber schon die Karte oder das Modal öffnet.
+    // Clear the selection as soon as something is chosen: otherwise the text
+    // stays highlighted while the card or modal is already opening over it.
     const clearSelection = () => this.win.getSelection()?.removeAllRanges();
 
     this.showMenu(
@@ -890,7 +885,7 @@ export class BibleReaderView extends ItemView {
     );
   }
 
-  /** Zeigt ein Menü im Fenster dieser Ansicht. */
+  /** Shows a menu in this view's window. */
   private showMenu(entries: PopoverEntry[], anchor: DOMRect): void {
     showPopover(entries, anchor, this.contentEl.ownerDocument);
   }
@@ -902,13 +897,13 @@ export class BibleReaderView extends ItemView {
     if (!knoten) return null;
 
     /*
-     * Nur ein Textknoten liefert eine Zeichenposition.
+     * Only a text node yields a character position.
      *
-     * Steht der Auswahlrand auf einem Elementknoten — was Browser bei einer
-     * Auswahl genau an einer Segmentgrenze melden —, ist `offset` der Index
-     * unter den Kindern, nicht die Stelle im Text. Als Zeichenposition
-     * readBack ergäbe das eine Markierung an einer Stelle, die niemand
-     * ausgewählt has, und die geht in die Bibeldatei. Lieber kein Menü.
+     * When the selection boundary sits on an element node — which browsers
+     * report for a selection exactly on a segment boundary — `offset` is the
+     * index among the children, not the place in the text. Read as a character
+     * position that would produce a highlight somewhere nobody selected, and
+     * that goes into a Bible file. Better no menu.
      */
     if (knoten.nodeType !== Node.TEXT_NODE) return null;
 
@@ -922,7 +917,7 @@ export class BibleReaderView extends ItemView {
     };
   }
 
-  /** Öffnet die Medienauswahl für einen Vers. */
+  /** Opens the media picker for a verse. */
   private attachMedium(verseNumber: number): void {
     new MediaPickerModal(this.app, (file) => {
       void (async () => {
@@ -948,16 +943,16 @@ export class BibleReaderView extends ItemView {
   }
 
   /**
-   * Schreibt eine Markierung — in das Chapter, das gerade *displayed* wird.
+   * Writes a highlight — into the chapter that is currently *displayed*.
    *
-   * Bewusst `this.model` und nicht `this.book`/`this.chapter`: Der Nutzer
-   * highlighted, was er sieht. Das Modell gehört zum gezeichneten Text, die
-   * beiden Felder nur zur zuletzt angeforderten Stelle.
+   * Deliberately `this.model` and not `this.book`/`this.chapter`: the user
+   * highlights what they see. The model belongs to the drawn text, the two
+   * fields only to the most recently requested reference.
    *
-   * Aus demselben Grund geht der gezeichnete Verstext mit auf die Reise. Die
-   * Änderung trägt Zahlen mit sich — Klartextpositionen einer Auswahl, die
-   * laufende Nummer einer Markierung —, und die gelten nur für genau diesen
-   * Wortlaut. Steht in der Datei etwas anderes, wird nicht written.
+   * For the same reason the drawn verse text travels along. The change carries
+   * numbers with it — plain-text positions of a selection, a highlight's
+   * running index — and those hold only for exactly that wording. If the file
+   * holds something else, nothing is written.
    */
   private async writeChange(
     verseNumber: number,
@@ -981,8 +976,8 @@ export class BibleReaderView extends ItemView {
       drawnVerseText,
       change,
     );
-    // Auch nach einer abgelehnten Änderung updated zeichnen: dann steht wieder
-    // das auf dem Schirm, was in der Datei steht.
+    // Redraw even after a refused change: then what is on screen matches what
+    // is in the file again.
     await this.drawChapter({ keepPosition: true });
     void success;
   }

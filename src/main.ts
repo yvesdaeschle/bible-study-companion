@@ -33,8 +33,8 @@ import { HOVER_SOURCE } from "./views/hoverPreview";
 /**
  * Bible Study Companion
  *
- * Die Fachlogik liegt in src/core/ und kennt Obsidian nicht. Diese Datei
- * verdrahtet sie mit dem Arbeitsbereich: Ansicht, Ribbon, Befehle, Menüs.
+ * The business logic lives in src/core/ and knows nothing of Obsidian. This
+ * file wires it to the workspace: view, ribbon, commands, menus.
  */
 export default class BibleStudyCompanionPlugin extends Plugin {
   override settings: BibleStudySettings = mergeSettings(undefined);
@@ -49,24 +49,24 @@ export default class BibleStudyCompanionPlugin extends Plugin {
 
     this.media = new MediaIndexManager(this.app, () => this.settings);
     /*
-     * Der Medien-Index ist eine einzelne Datei; sie updated zu read3 ist billig.
+     * The media index is a single file; re-reading it is cheap.
      *
-     * Alle vier Ereignisse, nicht nur `modify`. Wer die Indexdatei from Hand
-     * anlegt, oder wer das Plugin auf einem zweiten Gerät installiert und die
-     * Synchronisation die Datei erst *nach* `onLayoutReady` hereinbringt, sah
-     * sonst gar keine Medien, to Obsidian updated startete. Beim Löschen und
-     * Umbenennen blieb der alte Bestand stehen. Aufgefallen ist es nie, weil
-     * `linkMedium` nach dem eigenen Anlegen selbst updated lädt.
+     * All four events, not just `modify`. Anyone creating the index file by
+     * hand, or installing the plugin on a second device where sync brings the
+     * file in only *after* `onLayoutReady`, otherwise saw no media at all
+     * until Obsidian restarted. On delete and rename the old contents stayed
+     * put. It never showed up because `linkMedium` reloads by itself after
+     * creating the file.
      *
-     * Beim Umbenennen zählt auch der alte Pfad: heisst die Datei jetzt anders,
-     * ist der Index unter der eingestellten Adresse weg.
+     * On rename the old path counts too: if the file is now called something
+     * else, the index is gone from the configured address.
      */
     const betrifftIndex = (file: TAbstractFile, alterPfad?: string): boolean =>
       this.media.isIndexFile(file.path) ||
       (alterPfad !== undefined && this.media.isIndexFile(alterPfad));
 
-    // Einzeln registriert und nicht in einer Schleife: `vault.on` ist je
-    // Ereignisnamen überladen und nimmt keinen Vereinigungstyp entgegen.
+    // Registered individually rather than in a loop: `vault.on` is overloaded
+    // per event name and does not accept a union type.
     this.registerEvent(
       this.app.vault.on("modify", (file) => {
         if (betrifftIndex(file)) void this.refreshMedia();
@@ -96,8 +96,8 @@ export default class BibleStudyCompanionPlugin extends Plugin {
         ),
     );
 
-    // Der erste Durchlauf wartet, to Obsidian den Vault eingelesen has —
-    // before liefert getMarkdownFiles() nur einen Teil.
+    // The first pass waits until Obsidian has read the vault — before that
+    // getMarkdownFiles() returns only a part of it.
     this.app.workspace.onLayoutReady(() => {
       this.lastIndexed = this.indexRelevanteEinstellungen();
       this.lastDrawn = this.viewRelevantSettings();
@@ -109,13 +109,13 @@ export default class BibleStudyCompanionPlugin extends Plugin {
       void this.openBible();
     });
     /*
-     * Rechtsklick bietet die Öffnungsorte an, without den Umweg über die
-     * Einstellungen — und die Stellensuche.
+     * Right-click offers the opening locations without the detour through the
+     * settings — and the reference search.
      *
-     * Bewusst ein einziges Ribbon-Symbol: die Richtlinien des Community-Stores
-     * bitten darum, und eine zweite Schaltfläche für etwas, das ohnehin als
-     * Befehl und über ein selbstvergebenes Kürzel erreichbar ist, kostet mehr
-     * Platz in der Leiste, als sie einbringt.
+     * Deliberately a single ribbon icon: the community store guidelines ask
+     * for it, and a second button for something already reachable as a command
+     * and through a self-assigned shortcut costs more room in the bar than it
+     * returns.
      */
     ribbon.addEventListener("contextmenu", (event) => {
       event.preventDefault();
@@ -165,9 +165,9 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     this.addCommand({
       id: "quick-insert",
       name: "Bibelstelle suchen / einfügen",
-      // Bewusst without Vorgabe: ein mitgeliefertes Kürzel kollidiert leicht mit
-      // dem, was der Nutzer oder ein anderes Plugin schon belegt has. Unter
-      // Einstellungen → Tastenkürzel lässt es sich in einem Griff setzen.
+      // Deliberately without a default: a shipped shortcut easily collides
+      // with what the user or another plugin already occupies. Under
+      // Settings → Hotkeys it can be set in one move.
       callback: () => this.openQuickInsert(),
     });
 
@@ -202,7 +202,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
 
     this.registriereLinkKlickInterception();
 
-    // Rechtsklick auf eine Bibeldatei im Dateibaum.
+    // Right-click on a Bible file in the file tree.
     this.registerEvent(
       this.app.workspace.on("file-menu", (menu, file) => {
         if (!(file instanceof TFile)) return;
@@ -219,10 +219,10 @@ export default class BibleStudyCompanionPlugin extends Plugin {
       }),
     );
 
-    // Versbereiche in Einbettungen rendert Obsidian nicht selbst. Es braucht
-    // beide Wege: der Nachbearbeiter greift in der Leseansicht, das
-    // CodeMirror-Plugin in der Live-Vorschau. Obsidians Einbettungs-Widget im
-    // Editor läuft nicht durch die Nachbearbeiter.
+    // Obsidian does not render verse ranges in embeds itself. Both routes are
+    // needed: the post-processor applies in reading view, the CodeMirror
+    // plugin in live preview. Obsidian's embed widget in the editor does not
+    // run through the post-processors.
     const openInReader = (ref: ScriptureRef) =>
       void this.showRef(ref.book, ref.chapter, ref.startVerse);
 
@@ -234,12 +234,12 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     );
 
     /*
-     * Die Seitenvorschau anmelden.
+     * Register the page preview.
      *
-     * Damit taucht „Bible Study Companion" unter Einstellungen → Seitenvorschau
-     * als eigene Quelle auf und lässt sich dort getrennt ein- und ausschalten.
-     * `defaultMod: true` heisst: Vorschau beim Schweben mit gedrückter
-     * Strg-/Befehlstaste — dieselbe Vorgabe wie im Editor.
+     * This makes „Bible Study Companion" appear under Settings → Page preview
+     * as its own source, where it can be switched on and off separately.
+     * `defaultMod: true` means: preview on hover with Ctrl/Cmd held — the same
+     * default as in the editor.
      */
     if (typeof this.registerHoverLinkSource === "function") {
       this.registerHoverLinkSource(HOVER_SOURCE, {
@@ -255,11 +255,11 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     if (this.rebuildTimer !== null) window.clearTimeout(this.rebuildTimer);
     this.indexer?.dispose();
     this.media?.dispose();
-    // Das Menü hängt an document.body, nicht an der Ansicht. Wird das Plugin
-    // bei offenem Menü abgeschaltet, bliebe es samt seiner globalen Zuhörer
-    // stehen.
+    // The menu hangs off document.body, not off the view. If the plugin is
+    // disabled while a menu is open, it would stay behind along with its
+    // global listeners.
     hidePopover();
-    // Die Ansicht selbst räumt in onClose auf; Obsidian entfernt die Leaves.
+    // The view cleans up in onClose; Obsidian removes the leaves.
   }
 
   async loadSettings(): Promise<void> {
@@ -267,14 +267,13 @@ export default class BibleStudyCompanionPlugin extends Plugin {
   }
 
   /**
-   * Merkt sich, worauf Index und Ansichten zuletzt eingestellt waren.
+   * Remembers what the index and the views were last set to.
    *
-   * Das Einstellungsfeld speichert bei jedem Tastenanschlag. Ohne diesen
-   * Vergleich liefe beim Tippen eines Ordnerpfades für jedes einzelne Zeichen
-   * ein vollständiger Durchlauf über den Vault — und, was lange übersehen
-   * wurde, für jedes Zeichen auch ein vollständiges Neuzeichnen jeder offenen
-   * Bibel-Ansicht: Datei read3, Chapter aufbauen, gegen einen Pfad, den es
-   * nach drei Buchstaben noch gar nicht gibt.
+   * The settings field saves on every keystroke. Without this comparison,
+   * typing a folder path would run a full pass over the vault for every single
+   * character — and, long overlooked, a full redraw of every open Bible view
+   * for every character too: read the file, build the chapter, against a path
+   * that does not yet exist after three letters.
    */
   private lastIndexed = "";
   private lastDrawn = "";
@@ -282,7 +281,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
   async saveSettings(): Promise<void> {
     await this.saveData(this.settings);
 
-    // Erst short abwarten: beim Tippen folgt gleich der nächste Anschlag.
+    // Wait a moment first: while typing the next keystroke follows at once.
     if (this.rebuildTimer !== null) window.clearTimeout(this.rebuildTimer);
     this.rebuildTimer = window.setTimeout(() => {
       this.rebuildTimer = null;
@@ -291,18 +290,18 @@ export default class BibleStudyCompanionPlugin extends Plugin {
   }
 
   /**
-   * Zieht nach, was sich seit dem letzten Mal wirklich geändert has.
+   * Catches up on whatever really changed since last time.
    *
-   * Zwei getrennte Vergleiche: die Ansicht hängt an anderen Feldern als der
-   * Index, und ein Durchlauf über den ganzen Vault ist um Grössenordnungen
-   * teurer als ein Neuzeichnen.
+   * Two separate comparisons: the view depends on different fields than the
+   * index, and a pass over the whole vault is orders of magnitude more
+   * expensive than a redraw.
    */
   private ziehenNach(): void {
     const forView = this.viewRelevantSettings();
     if (forView !== this.lastDrawn) {
       this.lastDrawn = forView;
-      // Die Leseposition darf dabei nicht verloren gehen — dafür sorgt die
-      // Ansicht selbst.
+      // The reading position must not be lost in the process — the view takes
+      // care of that itself.
       for (const leaf of this.app.workspace.getLeavesOfType(BIBLE_VIEW_TYPE)) {
         if (leaf.view instanceof BibleReaderView) void leaf.view.refresh();
       }
@@ -318,7 +317,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
 
   private rebuildTimer: number | null = null;
 
-  /** Alles, dessen Änderung einen Neuaufbau des Index nötig macht. */
+  /** Everything whose change requires the index to be rebuilt. */
   private indexRelevanteEinstellungen(): string {
     return [
       this.settings.bibleFolder,
@@ -328,12 +327,12 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     ].join("\u0000");
   }
 
-  /** Alles, dessen Änderung die Bibel-Ansicht updated zeichnen muss. */
+  /** Everything whose change requires the Bible view to redraw. */
   private viewRelevantSettings(): string {
     return [this.settings.bibleFolder, this.settings.language].join("\u0000");
   }
 
-  /** Öffnet die Bibel-Ansicht und rückt sie in den Vordergrund. */
+  /** Opens the Bible view and brings it to the front. */
   async openBible(ort: OpenLocation = this.settings.defaultOpenLocation): Promise<BibleReaderView | null> {
     const existing = this.app.workspace.getLeavesOfType(BIBLE_VIEW_TYPE)[0];
     if (existing) {
@@ -353,10 +352,10 @@ export default class BibleStudyCompanionPlugin extends Plugin {
   }
 
   /**
-   * Öffnet das Quick-Insert-Modal.
+   * Opens the quick-insert modal.
    *
-   * Eine Auswahl im Editor wird als Vorbelegung übernommen: wer „1Mo 49:14“
-   * im Text highlighted und Alt+B drückt, muss es nicht abtippen.
+   * A selection in the editor is taken as the prefill: select „1Mo 49:14“ in
+   * the text, press Alt+B, and there is nothing to retype.
    */
   private openQuickInsert(): void {
     const view = this.app.workspace.getActiveViewOfType(MarkdownView);
@@ -371,18 +370,18 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     ).open();
   }
 
-  /** Öffnet die Bibel-Ansicht und springt an eine bestimmte Stelle. */
+  /** Opens the Bible view and jumps to a particular reference. */
   async showRef(book: BibleBook, chapter: number, verse: number | null): Promise<void> {
     const view = await this.openBible();
     await view?.gotoPosition(book, chapter, verse);
   }
 
   /**
-   * Zählt all Highlights im Bibelordner.
+   * Counts every highlight in the Bible folder.
    *
-   * Derselbe Weg, den eine spätere Formatmigration nehmen wird: all
-   * Kapiteldateien durchgehen, jeden Vers durch den Codec schicken. Heute
-   * wird nur gezählt, später wird zurückgeschrieben.
+   * The same route a later format migration will take: walk every chapter
+   * file, send each verse through the codec. Today it only counts; later it
+   * will write back.
    */
   private async countHighlights2(): Promise<void> {
     const files = this.app.vault
@@ -404,13 +403,13 @@ export default class BibleStudyCompanionPlugin extends Plugin {
   }
 
   /**
-   * Nimmt einen Ordner from der Erwähnungssuche aus.
+   * Excludes a folder from the mention search.
    *
-   * Die Einstellung dafür gibt es längst, sie ist nur ab Werk leer, und nichts
-   * im Programm sagte, dass es sie gibt. Nachgerechnet an einem echten Vault:
-   * from 9458 gefundenen Bibelstellen stammten 9356 aus einem OneNote-Import.
-   * Der Studienbereich bietet den Ausschluss jetzt dort an, wo das auffällt —
-   * hier wird er nur eingetragen.
+   * The setting has existed for a long time; it just ships empty, and nothing
+   * in the program said it was there. Measured against a real vault: of 9458
+   * scripture references found, 9356 came from a OneNote import. The study
+   * pane now offers the exclusion where that becomes apparent — here it is
+   * only recorded.
    */
   private async excludeFolder2(folder: string): Promise<void> {
     if (this.settings.excludedFolders.includes(folder)) return;
@@ -423,7 +422,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     );
   }
 
-  /** Liest den Medien-Index updated und zeichnet offene Ansichten nach. */
+  /** Re-reads the media index and refreshes open views. */
   private async refreshMedia(): Promise<void> {
     await this.media.reload();
     for (const leaf of this.app.workspace.getLeavesOfType(BIBLE_VIEW_TYPE)) {
@@ -438,24 +437,25 @@ export default class BibleStudyCompanionPlugin extends Plugin {
   }
 
   /**
-   * Leitet aus einem Vault-Pfad die Bibelstelle ab.
+   * Derives the scripture reference from a vault path.
    *
-   * Der Dateiname trägt sie bereits ("1. Mose 49.md"), bei Einkapitel-Büchern
-   * steht dort nur der Buchname.
+   * The filename already carries it ("1. Mose 49.md"); for single-chapter
+   * books only the book name stands there.
    */
   private refFromPath(path: string): { book: BibleBook; chapter: number } | null {
     const name = normalizePath(path).split("/").pop()?.replace(/\.md$/i, "") ?? "";
     const reference = parseReference(name);
     if (reference) return { book: reference.book, chapter: reference.chapter };
 
-    // Ohne Kapitelnummer im Namen: Einkapitel-Buch oder Buchübersicht.
+    // No chapter number in the name: a single-chapter book or a book overview.
     const match = BIBLE_BOOKS.find((b) => normalizePath(b.name) === name);
     return match ? { book: match, chapter: 1 } : null;
   }
 
   /**
-   * Sucht ein geöffnetes Leaf mit der Bibel-Ansicht.
-   * Bevorzugt Seitenleisten (left oder rechts), greift sonst auf das erste offene Leaf zurück.
+   * Looks for an open leaf holding the Bible view.
+   * Prefers the sidebars (left or right), otherwise falls back to the first
+   * open leaf.
    */
   findOpenBibleLeaf(): WorkspaceLeaf | null {
     const leaves = this.app.workspace.getLeavesOfType(BIBLE_VIEW_TYPE);
@@ -470,38 +470,37 @@ export default class BibleStudyCompanionPlugin extends Plugin {
   }
 
   /**
-   * Prüft, ob ein Linktext zu einer Bibelstelle auflöst.
+   * Checks whether a link text resolves to a scripture reference.
    */
   resolveBibleLink(linktext: string): ScriptureRef | null {
     return parseBibleLink(linktext);
   }
 
   /**
-   * Fängt Klicks auf Bibelstellen-Links ab und navigiert die offene
-   * Bibel-Ansicht dorthin, statt ein neues Notiz-Tab zu öffnen.
+   * Intercepts clicks on scripture links and navigates the open Bible view
+   * there instead of opening a new note tab.
    *
-   * Nur über die Ereignisse, nicht über `app.workspace.openLinkText`.
+   * Through the events only, not through `app.workspace.openLinkText`.
    *
-   * Dort stand einmal ein Austausch der Methode: die ursprüngliche merken,
-   * eine eigene hinsetzen, beim Abschalten zurücksetzen. Das ist nicht
-   * zusammensetzbar. Tauscht ein zweites Plugin dieselbe Methode *nach* uns
-   * aus, setzt unser Zurücksetzen dessen Fassung wieder ab — und wer nach uns
-   * kommt, konserviert unsere und gibt sie beim Abschalten zurück, obwohl es
-   * das Plugin dann längst nicht mehr gibt. Ein Klick auf einen gewöhnlichen
-   * Link liefe danach durch Code, der nicht mehr geladen ist.
+   * That used to be a method swap: remember the original, put our own in
+   * place, restore on unload. That does not compose. If a second plugin swaps
+   * the same method *after* us, our restore removes their version — and
+   * whoever comes after us preserves ours and hands it back on unload, long
+   * after the plugin is gone. A click on an ordinary link would then run
+   * through code that is no longer loaded.
    *
-   * Der Klick selbst genügt: jede Oberfläche, die interne Links zeigt —
-   * Editor, Leseansicht, Rückverweise, Suche, Vorschau-Fenster — erzeugt
-   * dafür ein `a.internal-link`. Was `openLinkText` darüber beyond abdeckte,
-   * waren ausgeklappte Fenster; die bekommen jetzt ihren eigenen Zuhörer.
+   * The click itself is enough: every surface that shows internal links —
+   * editor, reading view, backlinks, search, hover popovers — produces an
+   * `a.internal-link` for it. What `openLinkText` covered beyond that was
+   * popped-out windows; those now get a listener of their own.
    */
   private registriereLinkKlickInterception(): void {
     if (typeof this.registerDomEvent !== "function") return;
 
     if (typeof document !== "undefined") this.listenForLinkClicks(document);
 
-    // Obsidian lässt Blätter in ein eigenes Fenster ausklappen. Das has sein
-    // eigenes `document`; ein Zuhörer am Hauptfenster erreicht es nicht.
+    // Obsidian lets leaves pop out into their own window. That has its own
+    // `document`; a listener on the main window does not reach it.
     this.registerEvent(
       this.app.workspace.on("window-open", (_blatt, win) => {
         if (win?.document) this.listenForLinkClicks(win.document);
@@ -509,7 +508,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     );
   }
 
-  /** Hängt den Klick-Zuhörer an ein Dokument. */
+  /** Attaches the click listener to a document. */
   private listenForLinkClicks(doc: Document): void {
     this.registerDomEvent(
       doc,
@@ -518,26 +517,25 @@ export default class BibleStudyCompanionPlugin extends Plugin {
         if (!this.settings.openLinksInBibleView) return;
 
         /*
-         * Zusatztasten und Nebentasten gehören Obsidian.
+         * Modifier keys and secondary buttons belong to Obsidian.
          *
-         * Strg/Cmd öffnet in einem neuen Tab, Alt in einem neuen Fenster,
-         * Umschalt in einer Teilung. Die Umschalttaste fehlte hier — wer
-         * eine Bibelstelle bewusst neben die Notiz legen wollte, sah sie
-         * stattdessen in der Seitenleiste umspringen.
+         * Ctrl/Cmd opens in a new tab, Alt in a new window, Shift in a split.
+         * Shift was missing here — anyone deliberately putting a scripture
+         * reference beside their note instead saw it jump in the sidebar.
          */
         if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) {
           return;
         }
         if (event.button !== 0) return;
 
-        // Zuerst die billigste Frage: war das überhaupt ein interner Link?
-        // Das fällt für nahezu jeden Klick im Programm sofort durch.
+        // The cheapest question first: was this an internal link at all?
+        // That falls through immediately for almost every click in the app.
         const target = event.target as HTMLElement | null;
         const linkEl = target?.closest("a.internal-link, a.cm-underline[data-href]");
         if (!linkEl) return;
 
-        // Dann: gibt es überhaupt eine Ansicht, die das aufnehmen könnte?
-        // Auch das ist billiger als die Stelle zu zerlegen.
+        // Then: is there a view that could take it at all? That too is
+        // cheaper than parsing the reference.
         const bibleLeaf = this.findOpenBibleLeaf();
         if (!bibleLeaf || !(bibleLeaf.view instanceof BibleReaderView)) return;
 
@@ -547,7 +545,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
         const reference = this.resolveBibleLink(zielText);
         if (!reference) return;
 
-        // Verhindert, dass Obsidian daneben noch ein Tab öffnet.
+        // Stops Obsidian from also opening a tab beside it.
         event.preventDefault();
         event.stopPropagation();
 
@@ -562,11 +560,11 @@ export default class BibleStudyCompanionPlugin extends Plugin {
   }
 
   /**
-   * Durchsucht den Vault nach Bibelstellen without Pipe-Alias und bietet deren
-   * Formatierung an.
+   * Scans the vault for scripture references without a pipe alias and offers
+   * to format them.
    *
-   * Gefunden wird aus dem Zwischenspeicher, written gegen den aktuellen
-   * Stand der Datei — warum das nicht dasselbe ist, steht in
+   * Finding happens against the cache, writing against the file's current
+   * state — why those are not the same is explained in
    * `obsidian/pipeMigrationRunner.ts`.
    */
   private async formatiereBibelLinksImVault(): Promise<void> {
@@ -593,7 +591,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     ).open();
   }
 
-  /** Schreibt die bestätigte Formatierung und meldet, was dabei herauskam. */
+  /** Writes the confirmed formatting and reports what came of it. */
   private async runFormatting(hit: MigrationScan): Promise<void> {
     const ergebnis = await applyPipeMigration(this.app, hit);
 
@@ -610,8 +608,8 @@ export default class BibleStudyCompanionPlugin extends Plugin {
       `Fertig: ${ergebnis.written} Bibelstellen-Link` +
         `${ergebnis.written > 1 ? "e" : ""} in ${ergebnis.files} Notizen formatiert.`,
     ];
-    // Weniger zu tun als angekündigt gehört gesagt, sonst sucht der Nutzer
-    // später nach Links, die er formatiert glaubte.
+    // Doing less than announced has to be said, or the user later goes
+    // looking for links they believed were formatted.
     if (ergebnis.skipped.length > 0) {
       parts.push(
         `${ergebnis.skipped.length} Notiz` +
