@@ -2,11 +2,11 @@ import type { BibleBook } from "./types";
 import { BIBLE_BOOKS, bookByNumber } from "../data/bibleBooks";
 
 /**
- * Blättern über Chapter- und Buchgrenzen hinweg.
+ * Paging across chapter and book boundaries.
  *
- * Am Ende from 1. Mose 50 geht es in 2. Mose 1 weiter, am Anfang from
- * 2. Mose 1 zurück nach 1. Mose 50. Nur an den beiden Enden der Bibel
- * ist Schluss.
+ * At the end of 1. Mose 50 it continues into 2. Mose 1, and at the start of
+ * 2. Mose 1 back to 1. Mose 50. Only at the two ends of the Bible does it
+ * stop.
  */
 
 export interface ChapterPosition {
@@ -26,7 +26,7 @@ export function previousChapter(book: BibleBook, chapter: number): ChapterPositi
   return vorheriges ? { book: vorheriges, chapter: vorheriges.chapters } : null;
 }
 
-/** Fortlaufende Nummer eines Kapitels über die ganze Bibel, 1 to 1189. */
+/** A chapter's running number across the whole Bible, 1 to 1189. */
 export function absoluteChapterIndex(book: BibleBook, chapter: number): number {
   let summe = 0;
   for (const b of BIBLE_BOOKS) {

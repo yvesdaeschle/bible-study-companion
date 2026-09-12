@@ -4,41 +4,41 @@ import { chapterAnchor } from "./pathResolver";
 import { zitiere } from "./yaml";
 
 /**
- * Benennung der Versnotizen in Notes/Bibelstudium/.
+ * Naming of the verse notes in Notes/Bibelstudium/.
  *
- * Der Dateiname beginnt immer mit der Bibelstelle und trägt dahinter den
- * Titel — entweder den markierten Ausschnitt oder den ganzen Vers:
+ * The filename always starts with the scripture reference and carries the
+ * title behind it — either the highlighted excerpt or the whole verse:
  *
  *     1Mo 49-14 ein Esel mit starken Knochen.md
  *     1Mo 49-14 Ịssachar ist ein Esel mit starken Knochen, der sich….md
  *
- * Das Präfix bleibt immer vollständig, gekürzt wird nur der Titelteil — sonst
- * verlöre der Name gerade das, was ihn eindeutig macht.
+ * The prefix always stays complete; only the title part is truncated —
+ * otherwise the name would lose precisely what makes it unambiguous.
  */
 
-/** In Obsidian-Dateinamen unzulässige Zeichen. */
+/** Characters not allowed in Obsidian filenames. */
 const INVALID = /[[\]#^|/\\:*?"<>]/g;
 
 export const DEFAULT_TITLE_MAX_LENGTH = 60;
 
 /**
- * Bibelstellen-Präfix, z. B. "1Mo 49-14".
+ * Scripture prefix, e.g. "1Mo 49-14".
  *
- * Bewusst from Hand built und nicht aus `formatRef` abgeleitet: `formatRef`
- * folgt der Schreibweise der Publikationen und schreibt ein Einkapitel-Buch
- * als „Ob 5“ without Kapitelzahl. Für einen Dateinamen ist das die falsche
- * Regel — `parseNoteFileName` expected „Buch Chapter-Vers“ und fände die
- * Stelle sonst nicht mehr. Anzeige und Dateiname sind zwei Dinge.
+ * Deliberately built by hand rather than derived from `formatRef`: `formatRef`
+ * follows the publications' style and writes a single-chapter book as „Ob 5“
+ * without a chapter number. For a filename that is the wrong rule —
+ * `parseNoteFileName` expects „book chapter-verse“ and would no longer find
+ * the reference. Display and filename are two different things.
  */
 export function notePrefix(ref: ScriptureRef): string {
   return `${ref.book.shortName} ${ref.chapter}-${ref.startVerse ?? 1}`;
 }
 
 /**
- * Kürzt einen Titel an der Wortgrenze.
+ * Truncates a title at a word boundary.
  *
- * Ein einzelnes überlanges Wort wird hart geschnitten — sonst bliebe der
- * Titel leer, und der Dateiname bestünde nur noch aus dem Präfix.
+ * A single over-long word is cut hard — otherwise the title would end up empty
+ * and the filename would consist of nothing but the prefix.
  */
 export function shortenTitle(title: string, maxLength = DEFAULT_TITLE_MAX_LENGTH): string {
   const clean = title.replace(INVALID, " ").replace(/\s+/g, " ").trim();
@@ -46,16 +46,16 @@ export function shortenTitle(title: string, maxLength = DEFAULT_TITLE_MAX_LENGTH
 
   const section = clean.slice(0, maxLength);
   const anWortgrenze = section.replace(/\s+\S*$/, "").trim();
-  // Nur an der Wortgrenze kürzen, wenn dabei noch etwas Sinnvolles übrig bleibt.
+  // Only truncate at a word boundary if something meaningful survives it.
   const selected = anWortgrenze.length > maxLength * 0.5 ? anWortgrenze : section.trim();
   return `${selected}…`;
 }
 
 /**
- * Baut den Dateinamen einer Versnotiz.
+ * Builds a verse note's filename.
  *
- * `title` ist der markierte Ausschnitt oder, wenn without Markierung created,
- * der Verstext.
+ * `title` is the highlighted excerpt, or the verse text when the note was
+ * created without a highlight.
  */
 export function noteFileName(
   ref: ScriptureRef,
@@ -68,10 +68,10 @@ export function noteFileName(
 }
 
 /**
- * Findet einen noch freien Dateinamen.
+ * Finds a filename that is still free.
  *
- * Gibt es den Namen schon, wird " (2)", " (3)" … angehängt — dieselbe
- * Schreibweise, die Obsidian selbst beim Duplizieren benutzt.
+ * If the name already exists, " (2)", " (3)" … is appended — the same style
+ * Obsidian itself uses when duplicating.
  */
 export function uniqueNoteFileName(
   ref: ScriptureRef,
@@ -87,15 +87,15 @@ export function uniqueNoteFileName(
     const kandidat = `${withoutExtension} (${n}).md`;
     if (!existiert(kandidat)) return kandidat;
   }
-  // Praktisch unerreichbar; lieber ein Zeitstempel als eine Endlosschleife.
+  // Practically unreachable; better a timestamp than an endless loop.
   return `${withoutExtension} (${Date.now()}).md`;
 }
 
 /**
- * Anfangsinhalt einer neuen Versnotiz.
+ * Initial content of a new verse note.
  *
- * Das Frontmatter bleibt bewusst narrow: die Verszuordnung, und nur wenn die
- * Notiz aus einer Markierung entstand, deren Wortlaut.
+ * The frontmatter stays deliberately narrow: the verse assignment, plus the
+ * highlight's wording only when the note came from a highlight.
  */
 export function noteTemplate(
   ref: ScriptureRef,
@@ -103,13 +103,13 @@ export function noteTemplate(
   _translation: string,
   highlight?: string,
 ): string {
-  // Über `chapterAnchor`, damit der Verweis auch bei einem Einkapitel-Buch
-  // die Datei trifft, die es wirklich gibt: `[[Obadja#5]]`, nicht `[[Obadja 1#5]]`.
+  // Via `chapterAnchor`, so that for a single-chapter book the reference hits
+  // the file that actually exists: `[[Obadja#5]]`, not `[[Obadja 1#5]]`.
   const anchor = `[[${chapterAnchor(ref.book, ref.chapter)}#${ref.startVerse ?? 1}|${formatRef(ref, true)}]]`;
 
-  // Beide Werte durch dieselbe Regel wie der Medien-Index. Vorher wurde hier
-  // nur das Anführungszeichen maskiert — ein Rückstrich oder ein Zeilenumbruch
-  // im markierten Ausschnitt hätte die Frontmatter der neuen Notiz zerlegt.
+  // Both values through the same rule as the media index. Before, only the
+  // quote was escaped here — a backslash or a line break in the highlighted
+  // excerpt would have taken the new note's frontmatter apart.
   const lines = ["---", `verse: ${zitiere(anchor)}`];
   if (highlight) lines.push(`highlight: ${zitiere(highlight)}`);
   lines.push("---", "");
@@ -118,19 +118,19 @@ export function noteTemplate(
 }
 
 /**
- * Liest die Bibelstelle aus einem Dateinamen zurück.
+ * Reads the scripture reference back out of a filename.
  *
- * Die Umkehrung from `noteFileName`. Gebraucht wird sie für Notizen without
- * Frontmatter — etwa solche, die from Hand oder from einem Vorgänger-Plugin
- * created wurden. Der Name trägt die Stelle ja sichtbar, also soll sie auch
- * readBack werden, statt die Notiz als blosse Erwähnung zu behandeln.
+ * The inverse of `noteFileName`. Needed for notes without frontmatter — ones
+ * made by hand, say, or by a predecessor plugin. The name carries the
+ * reference visibly, so it should be read rather than the note being treated
+ * as a mere mention.
  *
  *     "1Mo 49-14 ein Esel mit starken Knochen"  →  1. Mose 49:14
  *     "1Ch 7-4 Notiz"                           →  1. Chronika 7:4
  */
 export function parseNoteFileName(fileName: string): ScriptureRef | null {
   const withoutExtension = fileName.replace(/\.md$/i, "");
-  // Buchteil, Chapter, Bindestrich, Vers — everything Weitere ist der Titel.
+  // Book part, chapter, hyphen, verse — everything after that is the title.
   const match = /^\s*((?:\d\s*\.?\s*)?[^\d]+?)\s*(\d+)\s*-\s*(\d+)(?:\s|$)/.exec(withoutExtension);
   if (!match) return null;
 

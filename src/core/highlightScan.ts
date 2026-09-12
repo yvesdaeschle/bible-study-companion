@@ -4,23 +4,23 @@ import { parseChapter } from "./chapterParser";
 import { parse } from "./highlightCodec";
 
 /**
- * Zählt Highlights über Kapiteldateien hinweg.
+ * Counts highlights across chapter files.
  *
- * Nutzen heute: nachsehen, was tatsächlich im Vault steht — besonders die
- * from Hand gesetzten `==Text==` without Farbemoji.
+ * Use today: seeing what is actually in the vault — especially the hand-made
+ * `==Text==` without a colour emoji.
  *
- * Nutzen später: Wenn Obsidian native Farbmarkierungen liefert, braucht die
- * Migration genau diesen Weg — all Bibeldateien durchgehen, jeden Vers durch
- * den Codec schicken, zurückschreiben. Dann wird aus dem Zählen ein Umformen.
+ * Use later: when Obsidian ships native colour highlights, the migration needs
+ * exactly this path — walk every Bible file, send each verse through the
+ * codec, write it back. Counting then becomes converting.
  */
 
 export interface HighlightStats {
-  /** Highlights insgesamt. */
+  /** Highlights in total. */
   total: number;
   byColor: Record<HighlightColor, number>;
-  /** Highlights without Farbemoji im Text. */
+  /** Highlights with no colour emoji in the text. */
   legacy: number;
-  /** Verse, die mindestens eine Markierung tragen. */
+  /** Verses carrying at least one highlight. */
   markedVerses: number;
 }
 
@@ -32,7 +32,7 @@ export function emptyStats(): HighlightStats {
   return { total: 0, byColor, legacy: 0, markedVerses: 0 };
 }
 
-/** Zählt die Highlights einer Kapiteldatei. */
+/** Counts the highlights in one chapter file. */
 export function scanChapter(markdown: string): HighlightStats {
   const stats = emptyStats();
 
@@ -51,7 +51,7 @@ export function scanChapter(markdown: string): HighlightStats {
   return stats;
 }
 
-/** Fasst mehrere Ergebnisse together. */
+/** Combines several results. */
 export function mergeStats(parts: HighlightStats[]): HighlightStats {
   const total = emptyStats();
   for (const teil of parts) {
@@ -63,7 +63,7 @@ export function mergeStats(parts: HighlightStats[]): HighlightStats {
   return total;
 }
 
-/** Kurzbericht in einer Zeile je Farbe, für eine Notiz oder die Konsole. */
+/** Short report, one line per colour, for a note or the console. */
 export function formatStats(stats: HighlightStats): string {
   if (stats.total === 0) return "Keine Markierungen gefunden.";
 

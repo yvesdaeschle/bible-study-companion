@@ -1,7 +1,7 @@
 /**
- * Der Medien-Index: welche Datei gehört zu welchem Vers.
+ * The media index: which file belongs to which verse.
  *
- * Aufbau from Resources/Bibel/Medien/media-index.md:
+ * Layout of Resources/Bibel/Medien/media-index.md:
  *
  *     ---
  *     media_attachments:
@@ -12,32 +12,30 @@
  *         - file: "Resources/Files/predigtwerk.mp3"
  *     ---
  *
- * Zwei Entscheidungen prägen diese Datei, und sie sind nicht symmetrisch:
+ * Two decisions shape this file, and they are not symmetric:
  *
- * 1. **Geschrieben wird ausschliesslich durch Einfügen.** Die Datei wird nie
- *    aus einer geparsten Struktur updated built — sonst gingen Kommentare, eigene
- *    Felder und Reihenfolge verloren, und ein Missverständnis beim Lesen
- *    würde stillschweigend Einträge löschen. Das bleibt.
+ * 1. **Writing happens exclusively by insertion.** The file is never rebuilt
+ *    from a parsed structure — that would lose comments, custom fields and
+ *    order, and a misreading would silently delete entries. That stays.
  *
- * 2. **Gelesen wird mit einem echten YAML-Leser.** Hier stand einmal ein
- *    eigener, zeilenweiser Parser. Er war nachsichtig, aber er sah nur, was
- *    er selbst written hätte: ein from Hand gesetzter Eintrag mit `title`
- *    vor `file` war für ihn unsichtbar — und weil er ihn nicht fand, trug das
- *    Plugin dieselbe Datei ein zweites Mal ein. Das Lesen muss nicht
- *    selbstgebaut sein; Obsidian bringt einen Parser mit. Deshalb nimmt
- *    `readMediaAttachments` eine bereits geparste Frontmatter entgegen, und
- *    das Parsen selbst geschieht im Adapter.
+ * 2. **Reading uses a real YAML parser.** A hand-written line-by-line parser
+ *    used to sit here. It was forgiving, but it only saw what it would have
+ *    written itself: a hand-made entry with `title` before `file` was
+ *    invisible to it — and because it did not find it, the plugin entered the
+ *    same file a second time. Reading does not have to be home-made; Obsidian
+ *    ships a parser. So `readMediaAttachments` takes an already-parsed
+ *    frontmatter, and the parsing itself happens in the adapter.
  *
- * Der Kern bleibt dadurch frei from Obsidian — und frei from einem YAML-Parser,
- * der nur so tut als ob.
+ * That keeps the core free of Obsidian — and free of a YAML parser that only
+ * pretends to be one.
  */
 
 import { strip, zitiere } from "./yaml";
 
 export interface MediaEntry {
-  /** Vault-Pfad der Datei. */
+  /** The file's vault path. */
   file: string;
-  /** Anzeigename; missing2 er, wird der Dateiname genommen. */
+  /** Display name; if absent, the filename is used. */
   title?: string;
 }
 
@@ -47,7 +45,7 @@ const BILD = ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif"];
 const AUDIO = ["mp3", "m4a", "wav", "ogg", "flac", "aac", "opus"];
 const VIDEO = ["mp4", "mkv", "mov", "webm", "avi"];
 
-/** Ordnet eine Datei nach ihrer Endung ein. */
+/** Classifies a file by its extension. */
 export function mediaKind(path: string): MediaKind {
   const endung = path.split(".").pop()?.toLowerCase() ?? "";
   if (BILD.includes(endung)) return "image";
@@ -57,7 +55,7 @@ export function mediaKind(path: string): MediaKind {
   return "other";
 }
 
-/** Anzeigename einer Datei, wenn kein Titel hinterlegt ist. */
+/** A file's display name when no title is stored. */
 export function fallbackTitle(path: string): string {
   const name = path.split("/").pop() ?? path;
   return name.replace(/\.[^.]+$/, "");
@@ -65,22 +63,22 @@ export function fallbackTitle(path: string): string {
 
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(\r?\n|$)/;
 
-// Zitieren und Entkleiden sind nicht Sache des Medien-Index, sondern der
-// Regel, nach der hier überhaupt YAML written wird — siehe core/yaml.ts.
+// Quoting and unquoting are not the media index's business but that of the
+// rule by which YAML is written here at all — see core/yaml.ts.
 export { zitiere } from "./yaml";
 
 /**
- * Der YAML-Teil einer Datei, oder `null`, wenn sie keine Frontmatter has.
+ * A file's YAML part, or `null` when it has no frontmatter.
  *
- * Nach aussen gegeben, damit der Adapter das Ergebnis eines Einfügens from
- * einem echten YAML-Leser prüfen lassen kann statt from diesem Modul selbst.
+ * Exposed so the adapter can have the result of an insertion checked by a real
+ * YAML parser rather than by this module itself.
  */
 export function frontmatterOf(markdown: string): string | null {
   const teil = parts(markdown);
   return teil.hasFrontmatter ? teil.yaml : null;
 }
 
-/** Trennt Frontmatter und Rumpf. */
+/** Splits frontmatter from body. */
 function parts(markdown: string): { yaml: string; rumpf: string; hasFrontmatter: boolean } {
   const match = FRONTMATTER.exec(markdown);
   if (!match) return { yaml: "", rumpf: markdown, hasFrontmatter: false };
@@ -92,16 +90,16 @@ function parts(markdown: string): { yaml: string; rumpf: string; hasFrontmatter:
 }
 
 /**
- * Liest den Block `media_attachments` aus einer bereits geparsten Frontmatter.
+ * Reads the `media_attachments` block out of an already-parsed frontmatter.
  *
- * Was hier ankommt, has ein echter YAML-Leser erzeugt — die Struktur stimmt
- * also, aber sie kommt aus einer Datei, die from Hand editingPath werden darf.
- * Deshalb wird jeder Wert geprüft statt geglaubt, und was nicht fits, fällt
- * weg, statt den ganzen Index zu sprengen.
+ * What arrives here was produced by a real YAML parser — so the structure is
+ * sound, but it comes from a file the user may edit by hand. Every value is
+ * therefore checked rather than believed, and whatever does not fit is dropped
+ * instead of blowing up the whole index.
  *
- * Schlüssel bleiben so, wie sie in der Datei stehen — die Zuordnung zu einem
- * Vers übernimmt der Aufrufer über den Referenz-Parser, damit "1Mo 49:14" und
- * "1. Mose 49:14" gleichermassen treffen.
+ * Keys stay exactly as they sit in the file — mapping them to a verse is the
+ * caller's job via the reference parser, so that "1Mo 49:14" and
+ * "1. Mose 49:14" both hit.
  */
 export function readMediaAttachments(frontmatter: unknown): Map<string, MediaEntry[]> {
   const ergebnis = new Map<string, MediaEntry[]>();
@@ -115,20 +113,19 @@ export function readMediaAttachments(frontmatter: unknown): Map<string, MediaEnt
   for (const [key, value] of Object.entries(block as Record<string, unknown>)) {
     const entries = readEntries(value);
     if (entries.length === 0) continue;
-    // Zwei Schlüssel können nach YAML verschieden sein und trotzdem hierher
-    // zusammenfallen (etwa nach einer Normalisierung durch den Aufrufer).
+    // Two keys can differ as YAML and still coincide here (after the caller
+    // normalises them, say).
     ergebnis.set(key, [...(ergebnis.get(key) ?? []), ...entries]);
   }
   return ergebnis;
 }
 
 /**
- * Die Einträge eines Versschlüssels.
+ * The entries under one verse key.
  *
- * Erlaubt sind die Liste from Abbildungen, die das Plugin selbst schreibt, ein
- * einzelner Eintrag without Liste, und der blosse Dateiname als Zeichenkette —
- * everything drei sind Formen, die from Hand naheliegen. Auf die Reihenfolge from
- * `file` und `title` kommt es nicht an.
+ * Permitted are the list of mappings the plugin writes itself, a single entry
+ * without a list, and the bare filename as a string — all three are forms that
+ * come naturally by hand. The order of `file` and `title` does not matter.
  */
 function readEntries(value: unknown): MediaEntry[] {
   const list = Array.isArray(value) ? value : [value];
@@ -156,18 +153,18 @@ function readEntries(value: unknown): MediaEntry[] {
 }
 
 /**
- * Meinen zwei geschriebene Schlüssel denselben Vers?
+ * Do two written keys mean the same verse?
  *
- * Ohne Auskunft from aussen bleibt es bei Zeichengleichheit. Der Adapter
- * reicht die Kanonisierung über den Referenz-Parser herein — nur so trifft
- * `1Mo 49:14` auch einen from Hand als `1. Mose 49,14` geschriebenen Block,
- * statt einen zweiten daneben anzulegen.
+ * With no help from outside it stays character equality. The adapter passes
+ * canonicalisation in via the reference parser — only then does `1Mo 49:14`
+ * also hit a block hand-written as `1. Mose 49,14`, instead of creating a
+ * second one beside it.
  */
 export type KeyComparison = (a: string, b: string) => boolean;
 
 const CHAR_IDENTICAL: KeyComparison = (a, b) => a === b;
 
-/** Steht die Datei bereits unter einem Schlüssel, der diesen Vers meint? */
+/** Is the file already listed under a key that means this verse? */
 export function hasMediaEntry(
   index: Map<string, MediaEntry[]>,
   key: string,
@@ -182,23 +179,23 @@ export function hasMediaEntry(
 }
 
 /**
- * Fügt einen Eintrag ein und gibt die vollständige Datei zurück.
+ * Inserts an entry and returns the complete file.
  *
- * Bestehende Zeilen werden nicht angefasst. Gibt es den Versschlüssel schon,
- * wird der neue Eintrag hinter dessen letzten gehängt; sonst kommt ein neuer
- * Block ans Ende from `media_attachments`.
+ * Existing lines are not touched. If the verse key already exists, the new
+ * entry is appended after its last one; otherwise a new block goes to the end
+ * of `media_attachments`.
  *
- * Ist die Datei bereits eingetragen, bleibt everything unverändert.
+ * If the file is already listed, everything stays unchanged.
  */
 export function addMediaEntry(
   markdown: string,
   /**
-   * Was schon im Index steht, readBack mit einem echten YAML-Leser.
+   * What the index already holds, read with a real YAML parser.
    *
-   * Bewusst from aussen und nicht hier drin ermittelt: ein Schreiber, der sein
-   * eigenes Lesen bestätigt, bestätigt nur, dass beide dieselbe
-   * Fehlvorstellung haben. Genau daran ist ein from Hand gesetzter Eintrag
-   * vorbeigerutscht und ein zweites Mal written worden.
+   * Deliberately determined outside and not in here: a writer that confirms
+   * its own reading only confirms that both share the same misconception. That
+   * is exactly how a hand-made entry slipped past and got written a second
+   * time.
    */
   existing: Map<string, MediaEntry[]>,
   key: string,
@@ -219,17 +216,17 @@ export function addMediaEntry(
   const { yaml, rumpf, hasFrontmatter } = parts(markdown);
 
   /*
-   * Fall 1: noch gar kein Frontmatter — davor ein Riegel.
+   * Case 1: no frontmatter at all — bolted shut.
    *
-   * `parts` sagt „keine Frontmatter“ auch dann, wenn die Datei mit `---`
-   * beginnt, der Abschluss aber missing2. Ohne diese Prüfung setzte der Einfüger
-   * eine ganze neue Frontmatter davor, und die angefangene rutschte samt
-   * ihrer Einträge in den Rumpf: nichts ging verloren, aber der Index sah die
-   * Einträge nicht mehr und legte sie beim nächsten Mal ein zweites Mal an.
-   * `staysReadable` konnte das nicht auffangen — es has before nichts zu read3
-   * found und deshalb nichts zu bewahren.
+   * `parts` also says "no frontmatter" when the file starts with `---` but the
+   * closing marker is missing. Without this check the inserter put a whole new
+   * frontmatter in front, and the unfinished one slid into the body along with
+   * its entries: nothing was lost, but the index no longer saw the entries and
+   * created them a second time on the next run. `staysReadable` could not
+   * catch it — it had found nothing to read beforehand and therefore had
+   * nothing to preserve.
    *
-   * Eine Datei, die so aussieht, ist beschädigt. Sie gehört dem Nutzer.
+   * A file that looks like this is damaged. It belongs to the user.
    */
   if (!hasFrontmatter) {
     if (hasStartedFrontmatter(markdown)) return markdown;
@@ -245,31 +242,31 @@ export function addMediaEntry(
   }
 
   const lines = yaml.split(/\r?\n/);
-  // Zeilenenden der Datei beibehalten. Eine mit CRLF geschriebene Datei soll
-  // nicht dadurch gemischte Enden bekommen, dass hier eine Zeile dazukommt.
+  // Keep the file's line endings. A file written with CRLF should not end up
+  // with mixed endings just because a line is added here.
   const eol = yaml.includes("\r\n") ? "\r\n" : "\n";
   const together = (z: string[]) => `---${eol}${z.join(eol)}${eol}---${eol}${rumpf}`;
   const blockStart = lines.findIndex((z) => /^media_attachments\s*:/.test(z));
 
-  // Fall 2: Frontmatter without media_attachments.
+  // Case 2: frontmatter without media_attachments.
   if (blockStart < 0) {
     lines.push("media_attachments:", vorgabe.keyLine, ...vorgabe.entry);
     return together(lines);
   }
 
-  // Steht rechts vom Doppelpunkt schon ein Wert, ist der Block keine
-  // Blockabbildung, sondern eine Fluss-Abbildung ("media_attachments: {}").
-  // Eine eingerückte Zeile darunter wäre dann ungültiges YAML — und zerstörte
-  // die gesamte Frontmatter der Datei, samt aller anderen Felder.
+  // If there is already a value right of the colon, the block is not a block
+  // mapping but a flow mapping ("media_attachments: {}"). An indented line
+  // beneath it would then be invalid YAML — and would destroy the file's
+  // entire frontmatter, every other field with it.
   const valueRight = /^media_attachments\s*:(.*)$/.exec(lines[blockStart])?.[1].trim() ?? "";
   if (valueRight !== "") {
-    // Die clear Fluss-Abbildung bedeutet dasselbe wie ein leerer Block und
-    // darf deshalb umgeschrieben werden. Alles andere bleibt unangetastet.
+    // The empty flow mapping means the same as an empty block and may
+    // therefore be rewritten. Everything else stays untouched.
     if (valueRight !== "{}") return markdown;
     lines[blockStart] = "media_attachments:";
   }
 
-  // Ende des Blocks suchen: die erste Zeile without Einrückung danach.
+  // Find the end of the block: the first unindented line after it.
   let blockEnde = lines.length;
   for (let i = blockStart + 1; i < lines.length; i++) {
     if (lines[i].trim() !== "" && !/^\s/.test(lines[i])) {
@@ -278,11 +275,10 @@ export function addMediaEntry(
     }
   }
 
-  // Fall 3: Ein Schlüssel, der denselben Vers meint, steht schon da —
-  // dahinter einfügen. Verglichen wird über den Vers und nicht über die
-  // Zeichenkette: sonst bekäme ein from Hand als "1. Mose 49:14" notierter
-  // Block einen zweiten namens "1Mo 49:14" daneben, und dieselbe Datei
-  // stünde danach zweimal im Studienbereich.
+  // Case 3: a key meaning the same verse is already there — insert after it.
+  // Comparison goes through the verse and not the string: otherwise a block
+  // hand-written as "1. Mose 49:14" would get a second one named "1Mo 49:14"
+  // beside it, and the same file would then appear twice in the study pane.
   let keyLine = -1;
   for (let i = blockStart + 1; i < blockEnde; i++) {
     const match = /^\s{1,4}(".*?"|'.*?'|\S.*?)\s*:\s*$/.exec(lines[i]);
@@ -294,12 +290,12 @@ export function addMediaEntry(
 
   if (keyLine >= 0) {
     let insertRef = keyLine + 1;
-    // Die Einrückung der vorhandenen Einträge übernehmen. Wer from Hand mit
-    // sechs Leerzeichen written has, bekäme sonst eine Liste mit zwei
-    // verschiedenen Einrückungen — und damit ungültiges YAML.
+    // Adopt the indentation of the existing entries. Someone who wrote six
+    // spaces by hand would otherwise get a list with two different
+    // indentations — and hence invalid YAML.
     let entryIndent: string | null = null;
     for (let i = keyLine + 1; i < blockEnde; i++) {
-      // Ein weiterer Versschlüssel beendet den eigenen Abschnitt.
+      // Another verse key ends this section.
       if (/^\s{1,4}(".*?"|'.*?'|\S.*?)\s*:\s*$/.test(lines[i])) break;
       if (lines[i].trim() === "") break;
       const dash = /^(\s+)-\s/.exec(lines[i]);
@@ -310,8 +306,8 @@ export function addMediaEntry(
     const selected = linesFor(keyIndent, entryIndent ?? `${keyIndent}  `);
     lines.splice(insertRef, 0, ...selected.entry);
   } else {
-    // Fall 4: neuer Versschlüssel ans Blockende, in der Einrückung der
-    // vorhandenen Schlüssel.
+    // Case 4: new verse key at the end of the block, in the indentation of
+    // the existing keys.
     let keyIndent: string | null = null;
     let entryIndent: string | null = null;
     for (let i = blockStart + 1; i < blockEnde; i++) {
@@ -333,11 +329,11 @@ export function addMediaEntry(
 }
 
 /**
- * Beginnt die Datei mit `---`, without dass die Frontmatter abgeschlossen wird?
+ * Does the file start with `---` without the frontmatter ever being closed?
  *
- * Für `parts` ist das dasselbe wie „gar keine Frontmatter“, und der Unterschied
- * ist folgenschwer: im einen Fall darf eine Frontmatter created werden, im
- * anderen stünde danach eine angefangene mitten im Rumpf.
+ * To `parts` that is the same as "no frontmatter at all", and the difference
+ * matters: in one case a frontmatter may be created, in the other an
+ * unfinished one would end up in the middle of the body.
  */
 export function hasStartedFrontmatter(markdown: string): boolean {
   if (!/^---\r?\n/.test(markdown)) return false;
@@ -345,15 +341,15 @@ export function hasStartedFrontmatter(markdown: string): boolean {
 }
 
 /**
- * Steht rechts from `media_attachments:` ein Wert in derselben Zeile?
+ * Is there a value right of `media_attachments:` on the same line?
  *
- * `media_attachments: { "Mt 24:14": [] }` und `media_attachments: *anchor` sind
- * gültiges YAML, aber der zeilenweise Einfüger kann darunter nichts einrücken,
- * without die Frontmatter zu zerlegen. Er lässt die Datei deshalb unangetastet —
- * und der Aufrufer kann mit dieser Auskunft sagen, *warum* nichts written
- * wurde, statt es bei „has eine Form, die das Einfügen nicht beherrscht" zu
- * belassen. Die clear Abbildung `{}` zählt nicht mit: die darf umgeschrieben
- * werden, sie bedeutet dasselbe wie ein leerer Block.
+ * `media_attachments: { "Mt 24:14": [] }` and `media_attachments: *anchor` are
+ * valid YAML, but the line-by-line inserter cannot indent anything beneath
+ * them without taking the frontmatter apart. So it leaves the file untouched —
+ * and with this answer the caller can say *why* nothing was written, instead
+ * of settling for "has a form the inserter cannot handle". The empty mapping
+ * `{}` does not count: it may be rewritten, since it means the same as an
+ * empty block.
  */
 export function istFlussAbbildung(markdown: string): boolean {
   const { yaml, hasFrontmatter } = parts(markdown);
@@ -367,7 +363,7 @@ export function istFlussAbbildung(markdown: string): boolean {
   return false;
 }
 
-/** Grundgerüst für eine updated angelegte Indexdatei. */
+/** Skeleton for a newly created index file. */
 export function emptyMediaIndex(): string {
   return [
     "---",
@@ -383,11 +379,11 @@ export function emptyMediaIndex(): string {
 }
 
 /**
- * Entfernt einen Eintrag aus dem Medien-Index und gibt die modifizierte Datei zurück.
+ * Removes an entry from the media index and returns the modified file.
  *
- * Sucht die Zeile(n) des Eintrags unter dem angegebenen Vers.
- * Bleibt der Versschlüssel danach without Einträge, wird auch der Schlüssel entfernt.
- * Ist die Datei nicht eingetragen, bleibt everything unverändert.
+ * Looks for the entry's line(s) under the given verse. If the verse key is
+ * left with no entries, the key is removed too. If the file is not listed,
+ * everything stays unchanged.
  */
 export function removeMediaEntry(
   markdown: string,
@@ -408,7 +404,7 @@ export function removeMediaEntry(
   const blockStart = lines.findIndex((z) => /^media_attachments\s*:/.test(z));
   if (blockStart < 0) return markdown;
 
-  // Ende des Blocks suchen
+  // Find the end of the block
   let blockEnde = lines.length;
   for (let i = blockStart + 1; i < lines.length; i++) {
     if (lines[i].trim() !== "" && !/^\s/.test(lines[i])) {
@@ -417,7 +413,7 @@ export function removeMediaEntry(
     }
   }
 
-  // Passenden Versschlüssel suchen
+  // Find the matching verse key
   let keyLine = -1;
   for (let i = blockStart + 1; i < blockEnde; i++) {
     const match = /^\s{1,4}(".*?"|'.*?'|\S.*?)\s*:\s*$/.exec(lines[i]);
@@ -428,7 +424,7 @@ export function removeMediaEntry(
   }
   if (keyLine < 0) return markdown;
 
-  // Range dieses Verses finden
+  // Find this verse's range
   let verseEnd = blockEnde;
   for (let i = keyLine + 1; i < blockEnde; i++) {
     if (/^\s{1,4}(".*?"|'.*?'|\S.*?)\s*:\s*$/.test(lines[i])) {
@@ -437,7 +433,7 @@ export function removeMediaEntry(
     }
   }
 
-  // Die einzelnen Einträge parsen
+  // Parse the individual entries
   interface EntryRange {
     start: number;
     end: number;
@@ -448,7 +444,7 @@ export function removeMediaEntry(
 
   for (let i = keyLine + 1; i < verseEnd; i++) {
     const line = lines[i];
-    // Eintrag beginnt mit Strich
+    // An entry starts with a dash
     const dashMatch = /^\s*-\s+(.*)$/.exec(line);
     if (dashMatch) {
       if (currentEntry) {
@@ -474,11 +470,11 @@ export function removeMediaEntry(
 
   const toDelete = entries[indexToDelete];
 
-  // Wenn dies der einzige Eintrag für diesen Vers war: die gesamte Vers-Sektion entfernen
+  // If this was the only entry for the verse: remove the whole verse section
   if (entries.length <= 1) {
     lines.splice(keyLine, verseEnd - keyLine);
   } else {
-    // Nur die Zeilen dieses Eintrags entfernen
+    // Remove only this entry's lines
     lines.splice(toDelete.start, toDelete.end - toDelete.start);
   }
 

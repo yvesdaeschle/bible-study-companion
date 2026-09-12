@@ -1,7 +1,7 @@
 /**
- * Gemeinsame Typen des Kerns.
+ * Shared types of the core.
  *
- * Diese Datei importiert bewusst nichts — sie beschreibt nur Formen.
+ * This file deliberately imports nothing — it only describes shapes.
  */
 
 export type Testament = "OT" | "NT";
@@ -17,26 +17,26 @@ export type BookCategory =
   | "revelation";
 
 export interface BibleBook {
-  /** Kanonische Nummer 1–66. */
+  /** Canonical number 1–66. */
   number: number;
-  /** Voller deutscher Name, z. B. "1. Mose". */
+  /** Full German name, e.g. "1. Mose". */
   name: string;
-  /** Kurzname für die Anzeige, z. B. "1Mo". */
+  /** Short name for display, e.g. "1Mo". */
   shortName: string;
-  /** Ordnername im Vault, z. B. "01 1. Mose". */
+  /** Folder name in the vault, e.g. "01 1. Mose". */
   folder: string;
   chapters: number;
   testament: Testament;
   category: BookCategory;
-  /** Kleingeschriebene Aliase für die unscharfe Suche. */
+  /** Lower-case aliases for the fuzzy lookup. */
   abbreviations: string[];
 }
 
 /**
- * Eine gelesene Bibelstelle.
+ * A parsed scripture reference.
  *
- * `startVerse === null` bedeutet: ganzes Chapter. Ist ein Vers angegeben,
- * ist `endVerse` niemals null — bei einem Einzelvers gleicht er `startVerse`.
+ * `startVerse === null` means the whole chapter. When a verse is given,
+ * `endVerse` is never null — for a single verse it equals `startVerse`.
  */
 export interface ScriptureRef {
   book: BibleBook;
@@ -48,15 +48,15 @@ export interface ScriptureRef {
 export const HIGHLIGHT_COLORS = ["gelb", "gruen", "blau", "lila", "orange", "rot"] as const;
 export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number];
 
-/** Ein Stück Verstext, entweder highlighted oder nicht. */
+/** A piece of verse text, either highlighted or not. */
 export interface HighlightSegment {
   text: string;
-  /** Fehlt bei unmarkiertem Text. */
+  /** Absent for unhighlighted text. */
   color?: HighlightColor;
   /**
-   * Wahr, wenn die Markierung in der Datei without Farbemoji steht (`==Text==`).
-   * Solche Highlights gibt es im Vault bereits from Hand; sie behalten beim
-   * Zurückschreiben ihre Form, damit Lesen nichts verändert.
+   * True when the highlight sits in the file without a colour emoji
+   * (`==Text==`). Such highlights already exist in the vault by hand; they
+   * keep their form on write-back so that reading changes nothing.
    */
   implicitColor?: boolean;
 }

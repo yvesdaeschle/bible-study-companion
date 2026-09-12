@@ -6,28 +6,28 @@ import { plain } from "./highlightCodec";
 import { jwLibraryUrl, wolUrl, translationLabel } from "./languageService";
 
 /**
- * Inhalt einer Scripture-Karte.
+ * Contents of a scripture card.
  *
- * Wie bei der Kapitelansicht entsteht hier nur das Modell; das Bauen der
- * Elemente übernimmt der Renderer. Dadurch lässt sich prüfen, *was* auf der
- * Karte steht, without Obsidian zu starten.
+ * As with the chapter view, only the model is produced here; building the
+ * elements is the renderer's job. That makes it possible to check *what* is on
+ * the card without starting Obsidian.
  */
 
 export interface EmbedVerseVM {
   number: number;
-  /** Verstext without jede Auszeichnung — Highlights gehören in den Reader. */
+  /** Verse text with no markup — highlights belong in the reader. */
   text: string;
 }
 
 export interface ScriptureEmbedVM {
   ref: ScriptureRef;
-  /** Überschrift der Karte, z. B. "1. Mose 49:14, 15". */
+  /** The card's heading, e.g. "1. Mose 49:14, 15". */
   title: string;
   translation: string;
   jwLibrary: string;
   wol: string;
   verses: EmbedVerseVM[];
-  /** Angeforderte Verse, die es im Chapter nicht gibt. */
+  /** Requested verses that do not exist in the chapter. */
   missing: number[];
 }
 
@@ -46,8 +46,8 @@ export function buildEmbedViewModel(
   const missing: number[] = [];
   for (let n = start; n <= end; n++) if (!existing.has(n)) missing.push(n);
 
-  // Die tatsächlich gefundene Spanne bestimmt die Überschrift: wurde am
-  // Kapitelende gekappt, soll die Karte nicht mehr versprechen, als sie zeigt.
+  // The span actually found decides the heading: if it was clipped at the end
+  // of the chapter, the card should not promise more than it shows.
   const displayedRef: ScriptureRef =
     found.length > 0
       ? {
