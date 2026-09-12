@@ -3,17 +3,17 @@ import { formatRef } from "./referenceParser";
 import { chapterAnchor } from "./pathResolver";
 
 /**
- * Baut die Textbausteine, die das Quick-Insert-Modal in eine Notiz schreibt.
+ * Builds the text snippets the quick-insert modal writes into a note.
  *
- * Drei Formen, drei Zwecke:
+ * Three forms, three purposes:
  *
- *   Link        [[1. Mose 49#14|1Mo 49:14, 15]]
- *   Einbettung  ![[1. Mose 49#14-15]]
- *   Zitat       > [!quote] 1. Mose 49:14, 15 (NWÜ)
+ *   link    [[1. Mose 49#14|1Mo 49:14, 15]]
+ *   embed   ![[1. Mose 49#14-15]]
+ *   quote   > [!quote] 1. Mose 49:14, 15 (NWÜ)
  *
- * Der Link ankert immer auf dem *Anfangsvers*, auch wenn er einen Range
- * anzeigt. Nur so springt Obsidians eigene Navigation an die richtige Stelle —
- * eine Überschrift „14-15“ gibt es in der Kapiteldatei nicht.
+ * The link always anchors on the *first verse*, even when it displays a range.
+ * Only then does Obsidian's own navigation land in the right place — there is
+ * no heading „14-15“ in the chapter file.
  */
 
 export interface QuoteVerse {
@@ -22,20 +22,20 @@ export interface QuoteVerse {
 }
 
 /**
- * Anker für Wiki-Links: Kapiteldatei und Anfangsvers.
+ * Anchor for wiki links: chapter file plus first verse.
  *
- * Der Dateiteil kommt aus `chapterAnchor` und nicht aus `${name} ${chapter}`:
- * bei einem Einkapitel-Buch heisst die Datei `Obadja.md`, ein `[[Obadja 1#5]]`
- * fände sie nicht.
+ * The file part comes from `chapterAnchor` and not from `${name} ${chapter}`:
+ * for a single-chapter book the file is called `Obadja.md`, and an
+ * `[[Obadja 1#5]]` would not find it.
  */
 export function anchorFor(ref: ScriptureRef): string {
   return `${chapterAnchor(ref.book, ref.chapter)}#${ref.startVerse ?? 1}`;
 }
 
 /**
- * Wiki-Link mit Kurzform als Anzeigetext.
+ * Wiki link with the short form as display text.
  *
- * Bei einem ganzen Chapter entfällt der Anker.
+ * For a whole chapter the anchor is omitted.
  */
 export function buildLink(ref: ScriptureRef): string {
   if (ref.startVerse === null) {
@@ -45,10 +45,10 @@ export function buildLink(ref: ScriptureRef): string {
 }
 
 /**
- * Einbettung, die der Nachbearbeiter zur Scripture-Karte macht.
+ * The embed the post-processor turns into a scripture card.
  *
- * Der Range steht hier ausgeschrieben — anders als beim Link, denn diese
- * Form liest das Plugin selbst.
+ * The range is written out here — unlike in the link, because the plugin reads
+ * this form itself.
  */
 export function buildEmbed(ref: ScriptureRef): string {
   if (ref.startVerse === null) return `![[${chapterAnchor(ref.book, ref.chapter)}]]`;
@@ -59,10 +59,10 @@ export function buildEmbed(ref: ScriptureRef): string {
 }
 
 /**
- * Zitatblock mit Quellenangabe.
+ * Quote block with a source line.
  *
- * Bei mehreren Versen bekommt jeder seine Nummer vorangestellt; bei einem
- * einzelnen wäre sie nur Rauschen, die Quellenangabe steht ja darüber.
+ * With several verses each one is prefixed with its number; for a single verse
+ * that would be noise, since the source line sits above it anyway.
  */
 export function buildQuote(
   ref: ScriptureRef,
@@ -78,7 +78,7 @@ export function buildQuote(
 
   for (const verse of verses) {
     const content = verses.length > 1 ? `**${verse.number}** ${verse.text}` : verse.text;
-    // Mehrzeilige Verse bleiben mehrzeilig, jede Zeile im Zitatblock.
+    // Multi-line verses stay multi-line, every line inside the quote block.
     for (const line of content.split("\n")) lines.push(`> ${line}`);
   }
 

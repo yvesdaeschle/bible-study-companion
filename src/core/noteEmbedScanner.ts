@@ -1,26 +1,26 @@
 import { mediaKind } from "./mediaIndex";
 
 /**
- * Findet Medien, die in einer Notiz eingebettet sind.
+ * Finds media embedded in a note.
  *
- * Ein `![[bild.png]]` in einer Versnotiz soll im Studienbereich sichtbar
- * werden, without dass es zusätzlich in den Medien-Index eingetragen werden
- * muss — der Nutzer has es ja bereits verknüpft.
+ * A `![[bild.png]]` in a verse note should show up in the study pane without
+ * also having to be entered into the media index — the user has already linked
+ * it, after all.
  *
- * `[[bild.png]]` without Ausrufezeichen zählt nicht: das ist ein Verweis,
- * keine Einbettung.
+ * `[[bild.png]]` without the exclamation mark does not count: that is a
+ * reference, not an embed.
  */
 
 export interface NoteEmbed {
-  /** Ziel des Links, so wie es dasteht. */
+  /** The link's target, exactly as written. */
   target: string;
-  /** Anzeigetext hinter dem senkrechten Strich, falls existing. */
+  /** Display text after the pipe, if present. */
   alias?: string;
 }
 
 const EINBETTUNG = /!\[\[([^\]|\n]+?)(?:\|([^\]\n]*))?\]\]/g;
 
-/** Alle eingebetteten Medien einer Notiz, in Lesereihenfolge. */
+/** Every medium embedded in a note, in reading order. */
 export function findNoteEmbeds(markdown: string): NoteEmbed[] {
   if (!markdown) return [];
   const ergebnis: NoteEmbed[] = [];
@@ -29,13 +29,13 @@ export function findNoteEmbeds(markdown: string): NoteEmbed[] {
   let match: RegExpExecArray | null;
   while ((match = EINBETTUNG.exec(markdown)) !== null) {
     const target = match[1].trim();
-    // Nur Dateien mit erkennbarer Medienendung; eine eingebettete Notiz
-    // ist kein Medium.
+    // Only files with a recognisable media extension; an embedded note is not
+    // a medium.
     if (mediaKind(target) === "other") continue;
 
     const entry: NoteEmbed = { target: target };
     const alias = match[2]?.trim();
-    // Obsidian benutzt den Teil hinter | bei Bildern als Breitenangabe.
+    // For images Obsidian uses the part after | as a width.
     if (alias && !/^\d+$/.test(alias)) entry.alias = alias;
     ergebnis.push(entry);
   }

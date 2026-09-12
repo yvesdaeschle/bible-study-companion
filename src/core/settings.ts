@@ -3,39 +3,39 @@ import { LANGUAGES, DEFAULT_LANGUAGE } from "./languageService";
 import { DEFAULT_BIBLE_FOLDER } from "./pathResolver";
 
 /**
- * Einstellungen des Plugins.
+ * The plugin's settings.
  *
- * Das Zusammenführen mit gespeicherten Werten liegt hier und nicht im
- * Einstellungs-Tab, damit es prüfbar bleibt: Eine ältere Konfiguration darf
- * nach einem Update weder Felder verlieren noch Unsinn durchreichen.
+ * Merging with stored values lives here and not in the settings tab so that it
+ * stays testable: after an update an older configuration must neither lose
+ * fields nor pass nonsense through.
  */
 
 export type OpenLocation = "right" | "tab" | "left";
 
 export interface BibleStudySettings {
-  /** Bibelsprache; steuert externe Links und Übersetzungskürzel. */
+  /** Bible language; drives external links and the translation abbreviation. */
   language: LanguageCode;
-  /** Ordner mit den Kapiteldateien. */
+  /** Folder holding the chapter files. */
   bibleFolder: string;
-  /** Ablage für Versnotizen. */
+  /** Where verse notes are kept. */
   studyNotesFolder: string;
-  /** Datei mit der Medienzuordnung. */
+  /** File holding the media assignments. */
   mediaIndexPath: string;
-  /** Wo die Bibel-Ansicht standardmässig aufgeht. */
+  /** Where the Bible view opens by default. */
   defaultOpenLocation: OpenLocation;
-  /** Höchstlänge des Titelteils einer Versnotiz, without Bibelstellen-Präfix. */
+  /** Maximum length of a verse note's title part, excluding the reference prefix. */
   noteTitleMaxLength: number;
   /**
-   * Ordner, die from der Erwähnungssuche excluded bleiben.
+   * Folders kept out of the mention search.
    *
-   * Ein importiertes Archiv kann den Studienbereich sonst überdecken — dort
-   * stehen tausende Bibelstellen, die mit dem laufenden Studium nichts zu tun
-   * haben.
+   * An imported archive can otherwise swamp the study pane — it holds
+   * thousands of scripture references that have nothing to do with current
+   * study.
    */
   excludedFolders: string[];
   /**
-   * Öffnet angeklickte Bibelstellen in der geöffneten Bibel-Ansicht (z. B.
-   * in der Seitenleiste), statt ein neues Notiz-Tab zu öffnen.
+   * Opens clicked scripture references in the Bible view that is already open
+   * (e.g. in the sidebar) instead of opening a new note tab.
    */
   openLinksInBibleView: boolean;
 }
@@ -54,15 +54,14 @@ export const DEFAULT_SETTINGS: BibleStudySettings = {
 const OPEN_LOCATIONS: OpenLocation[] = ["right", "tab", "left"];
 
 /**
- * Entfernt führende und abschliessende Schrägstriche und Leerraum.
+ * Strips leading and trailing slashes and whitespace.
  *
- * Exportiert, weil der Einstellungs-Tab dieselbe Regel braucht. Er schrieb den
- * Wert before raw in die Einstellungen und liess erst den nächsten Start
- * bereinigen: ein hineinkopiertes „/Resources/Bibel" machte to dahin jeden
- * Kapitelpfad unbrauchbar, und `isInsideBibleFolder` fiel gleich mit um, sodass
- * die 1251 Kapiteldateien durch die Erwähnungssuche liefen. Ein Neustart from
- * Obsidian reparierte es lautlos — und machte den Fehler dadurch noch schwerer
- * zu greifen.
+ * Exported because the settings tab needs the same rule. It used to write the
+ * value into the settings raw and leave the cleanup to the next start: a
+ * pasted „/Resources/Bibel" made every chapter path unusable until then, and
+ * `isInsideBibleFolder` fell over with it, so all 1251 chapter files ran
+ * through the mention search. Restarting Obsidian repaired it silently — which
+ * made the bug even harder to pin down.
  */
 export function normalizeFolder(value: unknown, ersatz: string): string {
   if (typeof value !== "string") return ersatz;
@@ -70,7 +69,7 @@ export function normalizeFolder(value: unknown, ersatz: string): string {
   return clean === "" ? ersatz : clean;
 }
 
-/** Wie `normalizeFolder`, aber die Endung bleibt — gedacht für eine Datei. */
+/** Like `normalizeFolder`, but the extension stays — meant for a file. */
 export function bereinigePfad(value: unknown, ersatz: string): string {
   if (typeof value !== "string") return ersatz;
   const clean = value.trim().replace(/^\/+/, "");
@@ -78,10 +77,10 @@ export function bereinigePfad(value: unknown, ersatz: string): string {
 }
 
 /**
- * Führt gespeicherte Werte mit den Vorgaben together.
+ * Merges stored values with the defaults.
  *
- * Unbekannte oder unbrauchbare Werte fallen auf die Vorgabe zurück, statt
- * die Ansicht später mit einem undefinierten Pfad scheitern zu lassen.
+ * Unknown or unusable values fall back to the default rather than letting the
+ * view fail later on an undefined path.
  */
 export function mergeSettings(gespeichert: unknown): BibleStudySettings {
   const raw = (gespeichert ?? {}) as Partial<Record<keyof BibleStudySettings, unknown>>;

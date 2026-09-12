@@ -1,21 +1,20 @@
 /**
- * Werte in YAML write.
+ * Writing values as YAML.
  *
- * An zwei Stellen schreibt das Plugin YAML from Hand: in den Medien-Index und
- * in die Frontmatter einer neuen Versnotiz. Beide brauchen dieselbe Regel,
- * und beide haben sie einmal unvollständig gehabt — der Medien-Index liess
- * den Rückstrich stehen, die Versnotiz maskierte nur das Anführungszeichen.
- * Darum steht sie hier, einmal, mit Tests.
+ * The plugin writes YAML by hand in two places: into the media index and into
+ * the frontmatter of a new verse note. Both need the same rule, and both had
+ * an incomplete version of it once — the media index left the backslash
+ * standing, the verse note escaped only the quote. So it lives here, once,
+ * with tests.
  */
 
 /**
- * Setzt Anführungszeichen um einen Wert und maskiert, was darin nicht
- * unmaskiert stehen darf.
+ * Puts quotes around a value and escapes whatever may not stand unescaped
+ * inside it.
  *
- * Doppelt zitiert, weil das die einzige YAML-Form ist, in der sich everything
- * ausdrücken lässt: Doppelpunkte, Anführungszeichen, Rückstriche und
- * Zeilenumbrüche. Ein Zeilenumbruch im Wert würde die Zeile sonst beenden und
- * die Frontmatter zerlegen.
+ * Double-quoted, because that is the only YAML form in which everything can be
+ * expressed: colons, quotes, backslashes and line breaks. A line break in the
+ * value would otherwise end the line and take the frontmatter apart.
  */
 export function zitiere(value: string): string {
   const maskiert = value
@@ -28,12 +27,12 @@ export function zitiere(value: string): string {
 }
 
 /**
- * Entfernt umschliessende Anführungszeichen.
+ * Removes surrounding quotes.
  *
- * Die Maskierung muss genau die Umkehrung from `zitiere` sein — auch für den
- * Rückstrich. Wurde er stehen gelassen, kam ein Pfad anders zurück, als er
- * hineingeschrieben wurde; die Dublettenprüfung traf ihn dann nicht mehr und
- * dieselbe Datei landete ein zweites Mal im Index.
+ * The unescaping has to be exactly the inverse of `zitiere` — including for
+ * the backslash. Leaving it standing made a path come back different from the
+ * way it went in; the duplicate check then no longer matched it and the same
+ * file landed in the index a second time.
  */
 export function strip(value: string): string {
   const trimmed = value.trim();
@@ -42,8 +41,8 @@ export function strip(value: string): string {
   if (!double && !single) return trimmed;
 
   const inner = trimmed.slice(1, -1);
-  // Einfach zitiert kennt YAML keine Rückstrich-Maskierung; dort steht `''`
-  // für ein Anführungszeichen.
+  // Single-quoted YAML has no backslash escaping; there `''` stands for one
+  // quote character.
   if (single) return inner.replace(/''/g, "'");
 
   return inner.replace(/\\(["\\rnt])/g, (_whole, char: string) => {

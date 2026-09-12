@@ -1,33 +1,33 @@
 import type { BibleBook } from "./types";
 
 /**
- * Übersetzt Bibelstellen in Vault-Pfade.
+ * Translates scripture references into vault paths.
  *
- * Zwei Eigenheiten machen das kniffliger, als es aussieht:
+ * Two quirks make this trickier than it looks:
  *
- * 1. Einkapitel-Bücher liegen im Vault als "<Buch>.md", nicht als
- *    "<Buch> 1.md". Betroffen sind Obadja, Philemon, 2. und 3. Johannes
- *    sowie Judas. Ohne Sonderfall sind diese fünf Bücher schlicht nicht
- *    auffindbar.
+ * 1. Single-chapter books live in the vault as "<Book>.md", not as
+ *    "<Book> 1.md". Obadja, Philemon, 2. and 3. Johannes and Judas are
+ *    affected. Without the special case those five books are simply
+ *    unreachable.
  *
- * 2. macOS legt Dateinamen in NFD ab — "Könige" steht dort als "Ko" plus
- *    kombinierendes Trema. Obsidian vergleicht Pfade als Zeichenketten,
- *    ein NFC-Pfad trifft also keinen NFD-Eintrag. Deshalb gibt es hier
- *    keine Stringgleichheit, sondern `normalizePath` und `pathVariants`.
+ * 2. macOS stores filenames in NFD — "Könige" sits there as "Ko" plus a
+ *    combining diaeresis. Obsidian compares paths as strings, so an NFC path
+ *    never matches an NFD entry. Hence no string equality here, but
+ *    `normalizePath` and `pathVariants`.
  */
 
 export const DEFAULT_BIBLE_FOLDER = "Resources/Bibel";
 
-/** Vereinheitlicht einen Pfad für den Vergleich (NFC). */
+/** Normalises a path for comparison (NFC). */
 export function normalizePath(path: string): string {
   return path.normalize("NFC");
 }
 
 /**
- * Beide Unicode-Schreibweisen eines Pfades, without Dubletten.
+ * Both Unicode spellings of a path, without duplicates.
  *
- * Gedacht für Adapter: erst NFC versuchen, dann NFD — je nachdem, wie
- * Obsidian den Eintrag indiziert has.
+ * Meant for adapters: try NFC first, then NFD — depending on how Obsidian
+ * indexed the entry.
  */
 export function pathVariants(path: string): string[] {
   const nfc = path.normalize("NFC");
@@ -35,15 +35,15 @@ export function pathVariants(path: string): string[] {
   return nfc === nfd ? [nfc] : [nfc, nfd];
 }
 
-/** Ordner eines Buches, z. B. "01 1. Mose". */
+/** A book's folder, e.g. "01 1. Mose". */
 export function bookFolder(book: BibleBook): string {
   return book.folder;
 }
 
 /**
- * Dateiname eines Kapitels.
+ * A chapter's filename.
  *
- * Bücher mit nur einem Chapter heissen im Vault wie das Buch selbst.
+ * Books with only one chapter are named in the vault after the book itself.
  */
 export function chapterFileName(book: BibleBook, chapter: number): string {
   assertChapterInRange(book, chapter);
@@ -51,27 +51,27 @@ export function chapterFileName(book: BibleBook, chapter: number): string {
 }
 
 /**
- * Der Name, unter dem ein Wiki-Link die Kapiteldatei erreicht.
+ * The name under which a wiki link reaches the chapter file.
  *
- * Dasselbe wie `chapterFileName` without Endung — und aus demselben Grund nötig:
- * Ein Einkapitel-Buch liegt als `Obadja.md` im Vault, also muss ein Link
- * `[[Obadja#5]]` heissen und nicht `[[Obadja 1#5]]`.
+ * The same as `chapterFileName` without the extension — and needed for the
+ * same reason: a single-chapter book sits in the vault as `Obadja.md`, so a
+ * link has to read `[[Obadja#5]]` and not `[[Obadja 1#5]]`.
  *
- * Diese Funktion ist der Grund, dass es überhaupt eine gibt: Der Sonderfall
- * war in `chapterFileName` behoben, aber `insertBuilders` und `noteNaming`
- * bauten `${book.name} ${chapter}` weiterhin from Hand together. Fünf Bücher
- * bekamen dadurch Links, Einbettungsanker und Frontmatter-Verweise auf
- * Dateien, die es nicht gibt. Wer einen Anker braucht, holt ihn hier.
+ * The reason this function exists at all: the special case was fixed in
+ * `chapterFileName`, but `insertBuilders` and `noteNaming` went on assembling
+ * `${book.name} ${chapter}` by hand. Five books therefore got links, embed
+ * anchors and frontmatter references pointing at files that do not exist.
+ * Anyone who needs an anchor gets it here.
  *
- * Bewusst without Bereichsprüfung: ein Anker ist eine Zeichenkette, und eine
- * Ausnahme mitten im Zeichnen einer Karte wäre schlimmer als ein Link, der
- * ins Leere zeigt.
+ * Deliberately without range checking: an anchor is a string, and an exception
+ * in the middle of drawing a card would be worse than a link that goes
+ * nowhere.
  */
 export function chapterAnchor(book: BibleBook, chapter: number): string {
   return book.chapters === 1 ? book.name : `${book.name} ${chapter}`;
 }
 
-/** Vollständiger Vault-Pfad einer Kapiteldatei. */
+/** Full vault path of a chapter file. */
 export function chapterPath(
   book: BibleBook,
   chapter: number,
@@ -81,7 +81,7 @@ export function chapterPath(
   return normalizePath(`${basis}/${bookFolder(book)}/${chapterFileName(book, chapter)}`);
 }
 
-/** Pfad der Buchübersicht, z. B. "Resources/Bibel/01 1. Mose/1. Mose.md". */
+/** Path of the book overview, e.g. "Resources/Bibel/01 1. Mose/1. Mose.md". */
 export function bookOverviewPath(
   book: BibleBook,
   bibleFolder: string = DEFAULT_BIBLE_FOLDER,
@@ -91,10 +91,10 @@ export function bookOverviewPath(
 }
 
 /**
- * Prüft, ob ein Pfad innerhalb des Bibelordners liegt.
+ * Checks whether a path lies inside the Bible folder.
  *
- * Wird gebraucht, um Bibeldateien from der Erwähnungssuche auszunehmen —
- * sonst zitiert sich jeder Vers selbst.
+ * Needed to keep Bible files out of the mention search — otherwise every verse
+ * quotes itself.
  */
 export function isInsideBibleFolder(
   path: string,
@@ -113,16 +113,15 @@ function assertChapterInRange(book: BibleBook, chapter: number): void {
 }
 
 /**
- * Liegt der Pfad in einem der ausgeschlossenen Ordner?
+ * Does the path lie in one of the excluded folders?
  *
- * Gedacht für die Erwähnungssuche. Ein importiertes Archiv kann den
- * Studienbereich sonst vollständig überdecken: aus 9477 gefundenen
- * Bibelstellen eines Vaults stammten 9192 aus einem einzigen OneNote-Import.
+ * Meant for the mention search. An imported archive can otherwise swamp the
+ * study pane completely: of 9477 scripture references found in one vault, 9192
+ * came from a single OneNote import.
  *
- * Verglichen wird ordnerweise, nicht als blosser Zeichenkettenanfang —
- * "_Archiv" schliesst "_Archivierung" nicht mit ein. Ein leerer oder nur aus
- * Leerraum bestehender Eintrag wird übergangen, sonst fiele der ganze Vault
- * weg.
+ * Comparison is folder by folder, not a bare string prefix — "_Archiv" does
+ * not also cover "_Archivierung". An empty or whitespace-only entry is
+ * skipped, otherwise the entire vault would drop out.
  */
 export function isInsideExcludedFolder(path: string, excluded2: string[]): boolean {
   const target = normalizePath(path);
@@ -135,7 +134,7 @@ export function isInsideExcludedFolder(path: string, excluded2: string[]): boole
 }
 
 /**
- * Der oberste Ordner eines Pfades, oder `null` für eine Datei an der Wurzel.
+ * The topmost folder of a path, or `null` for a file at the root.
  */
 export function topFolder(path: string): string | null {
   const parts = normalizePath(path).split("/");
@@ -143,27 +142,26 @@ export function topFolder(path: string): string | null {
 }
 
 export interface Overflow {
-  /** Der oberste Ordner, aus dem die Mehrheit stammt. */
+  /** The top folder the majority comes from. */
   folder: string;
-  /** Wie viele Fundstellen aus ihm kommen. */
+  /** How many hits come from it. */
   ofThose: number;
-  /** Wie viele es insgesamt sind. */
+  /** How many there are in total. */
   total: number;
 }
 
 /**
- * Überdeckt ein einzelner Ordner die Erwähnungen zu einem Vers?
+ * Does a single folder swamp the mentions for one verse?
  *
- * Die Einstellung „Ordner from der Erwähnungssuche ausnehmen" ist die, die man
- * in einem gewachsenen Vault zuerst braucht — und ab Werk ist sie leer.
- * Nachgerechnet an einem echten Vault: from 9458 gefundenen Bibelstellen
- * stammten 9356 aus einem einzigen OneNote-Import, 102 aus dem laufenden
- * Studium. Der Studienbereich zeigte also 99 % Rauschen, und nichts im
- * Programm sagte, dass es dafür einen Schalter gibt.
+ * The "exclude folder from the mention search" setting is the one you need
+ * first in a vault that has grown — and it ships empty. Measured against a
+ * real vault: of 9458 scripture references found, 9356 came from a single
+ * OneNote import and 102 from actual study. The study pane was showing 99 %
+ * noise, and nothing in the program said there was a switch for it.
  *
- * Gemeldet wird erst ab `mindestens` Fundstellen und nur, wenn ein Ordner
- * mehr als `anteil` ofThose stellt: bei drei Erwähnungen aus zwei Ordnern ist
- * nichts überdeckt, und ein Hinweis, der immer kommt, wird weggeklickt.
+ * Reported only from `minimum` hits upwards, and only when one folder supplies
+ * more than `share` of them: with three mentions from two folders nothing is
+ * swamped, and a hint that always fires gets clicked away.
  */
 export function coveringFolder(
   pfade: string[],

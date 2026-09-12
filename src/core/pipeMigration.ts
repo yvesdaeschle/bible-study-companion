@@ -2,52 +2,52 @@ import type { ScriptureRef } from "./types";
 import { formatRef, parseReference } from "./referenceParser";
 
 /**
- * Löst ein Wikilink-Ziel auf eine Bibelstelle auf.
- * Unterstützt reine Referenzen ("1. Mose 49#14"), Kurznamen ("1Mo 49:14"),
- * sowie relative und absolute Pfade ("01 1. Mose/1. Mose 49.md#14").
+ * Resolves a wiki-link target to a scripture reference.
+ * Supports bare references ("1. Mose 49#14"), short names ("1Mo 49:14") and
+ * both relative and absolute paths ("01 1. Mose/1. Mose 49.md#14").
  */
 export function parseBibleLink(linktext: string): ScriptureRef | null {
   if (!linktext || !linktext.trim()) return null;
   const bereinigt = linktext.trim();
 
-  // Reine Anker (#anchor) without Zieldatei überspringen
+  // Skip bare anchors (#anchor) with no target file
   if (bereinigt.startsWith("#")) return null;
 
-  // Zerlege in Pfad- und Anker-Teil
+  // Split into path part and anchor part
   const [pfadTeil, anchor] = bereinigt.split("#");
   const fileName = pfadTeil.split("/").pop()?.replace(/\.md$/i, "")?.trim() ?? pfadTeil.trim();
 
-  // 1. Versuch: Mit Dateiname und Anker (z. B. "1. Mose 49#14" oder "01 1. Mose/1. Mose 49.md#14")
+  // Attempt 1: filename plus anchor (e.g. "1. Mose 49#14" or "01 1. Mose/1. Mose 49.md#14")
   if (anchor) {
     const withAnchor = parseReference(`${fileName}#${anchor}`);
     if (withAnchor) return withAnchor;
   }
 
-  // 2. Versuch: Dateiname als Chapter (z. B. "1. Mose 49" oder "Epheser 4")
+  // Attempt 2: filename as a chapter (e.g. "1. Mose 49" or "Epheser 4")
   const withoutAnchor = parseReference(fileName);
   if (withoutAnchor) return withoutAnchor;
 
-  // 3. Versuch: Direkte Referenz (z. B. "1Mo 49:14")
+  // Attempt 3: a direct reference (e.g. "1Mo 49:14")
   return parseReference(bereinigt);
 }
 
 /**
- * Durchsucht einen Markdown-Text nach Bibelstellen-Wikilinks without Pipe-Alias
- * und ergänzt den Kurznamen (z. B. `[[1. Mose 49#14]]` -> `[[1. Mose 49#14|1Mo 49:14]]`).
+ * Scans Markdown text for scripture wiki links without a pipe alias and adds
+ * the short name (e.g. `[[1. Mose 49#14]]` -> `[[1. Mose 49#14|1Mo 49:14]]`).
  *
- * Schützt Codeblöcke und Inline-Code vor Änderungen.
- * Lässt Einbettungen (`![[...]]`) und Links mit bestehender Pipe unangetastet.
+ * Protects code blocks and inline code from changes. Leaves embeds
+ * (`![[...]]`) and links that already have a pipe untouched.
  */
 export function addPipesToMarkdown(markdown: string): { updated: string; replacements: number } {
   if (!markdown) return { updated: "", replacements: 0 };
 
   let replacements = 0;
 
-  // 1. Codeblöcke und Inline-Code temporär schützen
+  // 1. Temporarily protect code blocks and inline code
   const codeBlocks: string[] = [];
   const placeholder = (idx: number) => `\u0000BSC_CODE_${idx}\u0000`;
 
-  // Fenced Code Blocks: ```...``` oder ~~~...~~~
+  // Fenced code blocks: ```...``` or ~~~...~~~
   let text = markdown.replace(/(```[\s\S]*?```|~~~[\s\S]*?~~~)/g, (match) => {
     const idx = codeBlocks.length;
     codeBlocks.push(match);

@@ -5,17 +5,17 @@ import { jwLibraryUrl, wolUrl, translationLabel } from "./languageService";
 import { buildLink } from "./insertBuilders";
 
 /**
- * Was die drei Kontextmenüs anbieten.
+ * What the three context menus offer.
  *
- * *Welche* Einträge ein Menü has, in welcher Reihenfolge, welcher ofThose
- * gefährlich ist und welcher Text beim Kopieren herauskommt — das sind
- * Entscheidungen. Sie lagen bisher mitten in `BibleReaderView` zwischen dem
- * Zeichnen des Kapitels und dem Schreiben in die Datei, und kein Test has sie
- * je angesehen, obwohl über sie der gesamte Schreibpfad läuft.
+ * *Which* entries a menu has, in what order, which of them is dangerous and
+ * what text comes out when copying — those are decisions. They used to sit in
+ * the middle of `BibleReaderView` between drawing the chapter and writing to
+ * the file, and no test had ever looked at them, even though the entire write
+ * path runs through them.
  *
- * Möglich ist das, weil ein Menüeintrag nichts *tut*: er trägt einen Rückruf,
- * den der Aufrufer mitbringt. Das Bauen der Leiste bleibt in `ui/Popover.ts`,
- * das Ausführen in der Ansicht.
+ * This is possible because a menu entry does not *do* anything: it carries a
+ * callback the caller supplies. Building the bar stays in `ui/Popover.ts`,
+ * running it stays in the view.
  */
 
 export interface PopoverAction {
@@ -28,7 +28,7 @@ export interface PopoverAction {
 
 export interface PopoverColors {
   kind: "colors";
-  /** Die Farbe, die als active highlighted wird. */
+  /** The colour marked as active. */
   active?: HighlightColor;
   run: (color: HighlightColor) => void;
 }
@@ -41,22 +41,22 @@ export type PopoverEntry = PopoverAction | PopoverColors | PopoverDivider;
 
 // --------------------------------------------------------------- Menü 1
 
-/** Klick auf die Versnummer. */
+/** Click on the verse number. */
 export interface VerseMenu {
   reference: ScriptureRef;
   language: LanguageCode;
   createNoteCmd(): void;
   attachMedium(): void;
   openExternal(url: string): void;
-  /** Bekommt den fertigen Text und die Meldung, die danach erscheinen soll. */
+  /** Receives the finished text and the notice to show afterwards. */
   copyToClipboard(text: string, message: string): void;
-  /** Markiert den ganzen Vers — der Aufrufer fragt nach, wenn dabei etwas wegfiele. */
+  /** Highlights the whole verse — the caller asks first if anything would be lost. */
   colorVerse(color: HighlightColor): void;
 }
 
 export function verseMenu(m: VerseMenu): PopoverEntry[] {
-  // Derselbe Link, den auch das Quick-Insert-Modal einfügt. Der Anker zeigt
-  // auf den Anfangsvers, der Anzeigetext auf die Kurzform.
+  // The same link the quick-insert modal inserts. The anchor points at the
+  // first verse, the display text at the short form.
   const link = buildLink(m.reference);
 
   return [
@@ -97,18 +97,18 @@ export function verseMenu(m: VerseMenu): PopoverEntry[] {
 
 // --------------------------------------------------------------- Menü 2
 
-/** Text im Vers ausgewählt. */
+/** Text selected inside the verse. */
 export interface SelectionMenu {
   reference: ScriptureRef;
   language: LanguageCode;
-  /** Der ausgewählte Klartext, bereits from Leerraum befreit. */
+  /** The selected plain text, already stripped of whitespace. */
   selection: string;
   colorSelection(color: HighlightColor): void;
   noteFromSelection(): void;
   copyToClipboard(text: string, message: string): void;
 }
 
-/** Zitat mit Quellenangabe, so wie es in eine fremde Notiz gehört. */
+/** A quote with its source, as it belongs in someone else's note. */
 export function quoteWithSource(
   selection: string,
   reference: ScriptureRef,
@@ -119,8 +119,8 @@ export function quoteWithSource(
 
 export function selectionMenu(m: SelectionMenu): PopoverEntry[] {
   return [
-    // Die Farben zuerst: markieren ist das, was man mit einer Auswahl fast
-    // immer will. Der Rest steht hinter dem Trenner.
+    // Colours first: highlighting is almost always what you want with a
+    // selection. The rest sits behind the divider.
     { kind: "colors", run: (color) => m.colorSelection(color) },
     { kind: "divider" },
     {
@@ -144,9 +144,9 @@ export function selectionMenu(m: SelectionMenu): PopoverEntry[] {
 
 // --------------------------------------------------------------- Menü 3
 
-/** Klick auf eine bestehende Markierung. */
+/** Click on an existing highlight. */
 export interface HighlightMenu {
-  /** Die Farbe, die die Markierung gerade has — sie bekommt den Ring. */
+  /** The colour the highlight currently has — it gets the ring. */
   currentColor: HighlightColor;
   setHighlightColor(color: HighlightColor): void;
   noteForHighlight(): void;
@@ -158,8 +158,8 @@ export function highlightMenu(m: HighlightMenu): PopoverEntry[] {
     {
       kind: "colors",
       active: m.currentColor,
-      // Dieselbe Farbe noch einmal ist keine Änderung — und ein Schreibvorgang
-      // without Änderung wäre einer zu viel in einer Bibeldatei.
+      // The same colour again is not a change — and a write with no change
+      // would be one write too many into a Bible file.
       run: (color) => {
         if (color !== m.currentColor) m.setHighlightColor(color);
       },

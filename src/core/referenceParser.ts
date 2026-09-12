@@ -2,25 +2,25 @@ import type { BibleBook, ScriptureRef } from "./types";
 import { BIBLE_BOOKS } from "../data/bibleBooks";
 
 /**
- * Liest Bibelstellen aus freiem Text.
+ * Reads scripture references out of free text.
  *
- * Erkannt werden unter anderem:
+ * Recognised forms include:
  *   1. Mose 1:1      1mo 49:14-15     gen 1:1        Psalm 23
  *   1. Mose 49,14    Off 21:3, 4      Mt 24#14       matthaeus 24:14
  *
- * Der Doppelpunkt, das deutsche Komma, der Punkt und Obsidians Raute gelten
- * gleichermassen als Trennung zwischen Chapter und Vers. Ein zweites Komma
- * bzw. ein Bindestrich trennt Anfangs- und Endvers.
+ * The colon, the German comma, the full stop and Obsidian's hash all count
+ * equally as the separator between chapter and verse. A second comma or a
+ * hyphen separates the first from the last verse.
  */
 
 /**
- * Vereinheitlicht einen Suchbegriff: Kleinschreibung, NFC, Umlaute
- * ausgeschrieben, everything Übrige entfernt.
+ * Normalises a search term: lower case, NFC, umlauts spelled out, everything
+ * else stripped.
  *
- * Dadurch treffen "1. Könige", "1koenige", "1 Koenige" und "1KÖNIGE"
- * denselben Schlüssel. Die NFC-Normalisierung ist nicht kosmetisch: unter
- * macOS kommen Umlaute je nach Quelle als ein Zeichen oder als Buchstabe
- * plus kombinierendes Trema an.
+ * That way "1. Könige", "1koenige", "1 Koenige" and "1KÖNIGE" all hit the same
+ * key. The NFC step is not cosmetic: on macOS an umlaut arrives either as one
+ * character or as a letter plus a combining diaeresis, depending on where it
+ * came from.
  */
 export function normalizeBookKey(rohtext: string): string {
   return rohtext
@@ -33,7 +33,7 @@ export function normalizeBookKey(rohtext: string): string {
     .replace(/[^a-z0-9]/g, "");
 }
 
-/** Schlüssel → Buch. Beim ersten Zugriff aufgebaut. */
+/** Key → book. Built on first access. */
 let lookup: Map<string, BibleBook> | null = null;
 
 function getLookup(): Map<string, BibleBook> {
@@ -42,7 +42,7 @@ function getLookup(): Map<string, BibleBook> {
   for (const book of BIBLE_BOOKS) {
     for (const label of [book.name, book.shortName, ...book.abbreviations]) {
       const key = normalizeBookKey(label);
-      // Das erste Buch gewinnt, damit die Reihenfolge in bibleBooks.ts zählt.
+      // The first book wins, so the order in bibleBooks.ts is what counts.
       if (key && !map.has(key)) map.set(key, book);
     }
   }
@@ -51,11 +51,11 @@ function getLookup(): Map<string, BibleBook> {
 }
 
 /**
- * Sucht ein Buch über Name, Kurzname oder Alias.
+ * Looks a book up by name, short name or alias.
  *
- * Schlägt die exakte Suche fehl, greift eine Präfixsuche für Teileingaben
- * wie "matth" oder "offenb". Mehrdeutige Präfixe werden deterministisch
- * aufgelöst: kürzester Schlüssel, bei Gleichstand niedrigste Buchnummer.
+ * If the exact lookup fails, a prefix search takes over for partial input like
+ * "matth" or "offenb". Ambiguous prefixes resolve deterministically: shortest
+ * key, and on a tie the lowest book number.
  */
 export function findBook(rohtext: string): BibleBook | null {
   const key = normalizeBookKey(rohtext);
@@ -81,36 +81,36 @@ export function findBook(rohtext: string): BibleBook | null {
 }
 
 /**
- * Buchteil, Chapter, optional Vers und optional Endvers.
+ * Book part, chapter, optional verse and optional end verse.
  *
- * Der Buchteil ist absichtlich genügsam (`[^\d]+?`): er darf führende Ziffern
- * mitnehmen ("1. Mose"), muss aber vor dem Chapter enden.
+ * The book part is deliberately lazy (`[^\d]+?`): it may take leading digits
+ * along ("1. Mose") but has to end before the chapter.
  */
 const REFERENZ =
   /^\s*((?:\d\s*\.?\s*)?[^\d]+?)\s*(\d+)(?:\s*[:,.#]\s*(\d+)(?:\s*(?:[-–—]|,)\s*(\d+))?)?\s*$/;
 
 /**
- * Höchste Versnummer, die es in der Bibel gibt — Psalm 119 has 176.
+ * The highest verse number in the Bible — Psalm 119 has 176.
  *
- * Ohne Obergrenze wurde jede Zahl als Vers genommen. Ein `[[1. Mose 1#1-500000]]`
- * — ein Tippfehler, eine Jahreszahl, eine aus einem Import übernommene
- * Bereichsangabe — liess `mentionKeys` eine halbe Million Schlüssel build und
- * ebenso viele Einträge in den Index legen. Das Chapter wurde from jeher gegen
- * `book.chapters` geprüft; für den Vers fehlte die Entsprechung.
+ * Without an upper bound every number counted as a verse. A
+ * `[[1. Mose 1#1-500000]]` — a typo, a year, a range carried over from an
+ * import — made `mentionKeys` build half a million keys and put just as many
+ * entries into the index. The chapter had always been checked against
+ * `book.chapters`; the verse had no equivalent.
  */
 const MAX_VERSE = 200;
 
 /**
- * Versbereich eines Einkapitel-Buches without Kapitelzahl: „Judas 3-5“.
+ * Verse range of a single-chapter book without a chapter number: „Judas 3-5“.
  *
- * `REFERENZ` verlangt vor einem Versbereich ein Trennzeichen (`49:14-15`);
- * without Kapitelzahl gibt es keines, und der Ausdruck greift gar nicht.
- * Betroffen ist auch `[[Judas#3-5]]` — genau die Form, die Obsidian selbst
- * schreibt, wenn man in `Judas.md` einen Range verlinkt.
+ * `REFERENZ` requires a separator before a verse range (`49:14-15`); without a
+ * chapter number there is none, so the expression does not match at all.
+ * `[[Judas#3-5]]` is affected too — exactly the form Obsidian itself writes
+ * when you link a range inside `Judas.md`.
  *
- * Bewusst ein eigener Ausdruck und keine Lockerung from `REFERENZ`: dort wäre
- * „1. Mose 49-14“ plötzlich ein Kapitelbereich statt eines Tippfehlers. Hier
- * wird das Ergebnis verworfen, sobald das Buch mehr als ein Chapter has.
+ * Deliberately its own expression rather than a loosening of `REFERENZ`: there
+ * „1. Mose 49-14“ would suddenly be a chapter range instead of a typo. Here
+ * the result is discarded as soon as the book has more than one chapter.
  */
 const SINGLE_CHAPTER_RANGE =
   /^\s*((?:\d\s*\.?\s*)?[^\d]+?)\s*(\d+)\s*(?:[-–—]|,)\s*(\d+)\s*$/;
@@ -135,9 +135,9 @@ function singleChapterRange(input: string): ScriptureRef | null {
 }
 
 /**
- * Liest eine Bibelstelle. Gibt `null` zurück, wenn nichts Sinnvolles
- * herauskommt — unbekanntes Buch, Chapter ausserhalb des Buches, Versnummer
- * jenseits des Möglichen, leerer Text.
+ * Reads one scripture reference. Returns `null` when nothing sensible comes
+ * out — unknown book, chapter outside the book, verse number beyond what is
+ * possible, empty text.
  */
 export function parseReference(input: string): ScriptureRef | null {
   if (!input || !input.trim()) return null;
@@ -148,10 +148,10 @@ export function parseReference(input: string): ScriptureRef | null {
   if (!match) return singleChapterRange(eingedampft);
 
   const bookText = match[1].trim();
-  // Ein Vorzeichen unmittelbar vor der Kapitelzahl gehört nicht zum Buchnamen.
-  // Ohne diese Prüfung würde "1. Mose -1:1" zu "1. Mose 1:1", weil die
-  // Normalisierung das Minus einfach entfernt — Eingabefehler dürfen nicht
-  // stillschweigend zu einer anderen Stelle werden.
+  // A sign immediately before the chapter number is not part of the book name.
+  // Without this check "1. Mose -1:1" would become "1. Mose 1:1", because
+  // normalisation simply strips the minus — a typo must not silently turn into
+  // a different reference.
   if (/[-–—+]$/.test(bookText)) return null;
 
   const book = findBook(bookText);
@@ -161,15 +161,15 @@ export function parseReference(input: string): ScriptureRef | null {
   if (!Number.isInteger(erste) || erste < 1) return null;
 
   /*
-   * Ein Buch mit nur einem Chapter wird without Kapitelzahl zitiert.
+   * A book with only one chapter is cited without a chapter number.
    *
-   * „Judas 5“ meint Vers 5, nicht Chapter 5 — so steht es in den
-   * Publikationen, und so schreibt es auch Obsidian in `[[Judas#5]]`.
-   * Vorher lief die Zahl in die Kapitelprüfung und die Stelle war schlicht
-   * nicht lesbar: weder als Erwähnung noch als Einbettung.
+   * „Judas 5“ means verse 5, not chapter 5 — that is how the publications
+   * write it, and how Obsidian writes `[[Judas#5]]`. Before, the number ran
+   * into the chapter check and the reference was simply unreadable: neither as
+   * a mention nor as an embed.
    *
-   * Eine ausgeschriebene Form („Judas 1:5“) bleibt daneben gültig — dafür
-   * greift der gewöhnliche Weg darunter.
+   * The written-out form („Judas 1:5“) stays valid alongside it — the ordinary
+   * path below handles that.
    */
   if (book.chapters === 1 && match[3] === undefined) {
     if (erste > MAX_VERSE) return null;
@@ -188,25 +188,24 @@ export function parseReference(input: string): ScriptureRef | null {
 
   let endVerse = match[4] === undefined ? startVerse : Number(match[4]);
   if (endVerse > MAX_VERSE) return null;
-  // Verdrehte Bereiche ("49:15-14") sind Tippfehler, kein Grund zu scheitern.
+  // Reversed ranges ("49:15-14") are typos, not a reason to fail.
   if (endVerse < startVerse) endVerse = startVerse;
 
   return { book, chapter, startVerse, endVerse };
 }
 
 /**
- * Schreibt eine Bibelstelle aus.
+ * Writes a scripture reference out in full.
  *
- * Folgt der Schreibweise der Wachtturm-Publikationen: zwei aufeinander
- * folgende Verse werden mit Komma aufgezählt ("49:14, 15"), grössere Spannen
- * mit Bindestrich ("1:1-3").
+ * Follows the style of the Watchtower publications: two consecutive verses are
+ * listed with a comma ("49:14, 15"), longer spans with a hyphen ("1:1-3").
  */
 export function formatRef(ref: ScriptureRef, short = false): string {
   const name = short ? ref.book.shortName : ref.book.name;
 
-  // Ein Buch mit einem Chapter wird without Kapitelzahl zitiert: „Ob 5“, nicht
-  // „Ob 1:5“. Vorher stand überall die 1 mit — im Kartentitel, im Anzeigetext
-  // eines Links, in der Quellenangabe eines Zitats.
+  // A one-chapter book is cited without a chapter number: „Ob 5“, not
+  // „Ob 1:5“. Before, the 1 appeared everywhere — in card titles, in a link's
+  // display text, in the source line of a quote.
   const reference = ref.book.chapters === 1 ? "" : `${ref.chapter}:`;
   if (ref.startVerse === null) {
     return ref.book.chapters === 1 ? name : `${name} ${ref.chapter}`;

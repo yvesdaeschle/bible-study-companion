@@ -1,35 +1,35 @@
 import type { ScriptureRef } from "./types";
 
 /**
- * Sprachabhängige Parameter und die daraus gebauten externen Links.
+ * Language-dependent parameters and the external links built from them.
  *
- * Aktiv ist Deutsch. Die übrigen Einträge stehen bereits hier, damit eine
- * weitere Sprache später nur noch ausgewählt und nicht mehr eingebaut werden
- * muss — die Linkerzeugung selbst kennt keine Sprache.
+ * German is the active one. The other entries are already here so that a
+ * further language later only has to be selected, not built in — link
+ * generation itself knows no language.
  */
 
 export type LanguageCode = "de" | "en" | "es" | "fr";
 
 export interface LanguageConfig {
-  /** Symbol der Wachtturm-Gesellschaft, Parameter `wtlocale`. */
+  /** The Watch Tower Society's symbol, the `wtlocale` parameter. */
   wtSymbol: string;
-  /** Basispfad der Online-Bibliothek. */
+  /** Base path of the online library. */
   wolBase: string;
-  /** Kürzel der Bibelausgabe im WOL-Pfad. */
+  /** Abbreviation of the Bible edition in the WOL path. */
   bibleIcon: string;
-  /** Anzeigename der Sprache. */
+  /** Display name of the language. */
   label: string;
-  /** Kürzel der Übersetzung für Karten und Zitate. */
+  /** Abbreviation of the translation, for cards and quotes. */
   translation: string;
   /**
-   * Steht im Vault Bibeltext in dieser Sprache?
+   * Is there Bible text in this language in the vault?
    *
-   * Die Matrix hält weitere Sprachen openFence — die Linkerzeugung kennt keine
-   * Sprache, und mehr braucht es dafür nicht. Der Bibeltext kommt aber aus
-   * den Kapiteldateien des Vaults, und die sind deutsch. Der Einstellungs-Tab
-   * zählte trotzdem all vier auf: wer Englisch wählte, bekam deutschen
-   * Verstext mit dem Kürzel „NWT" darüber und englische Links daneben.
-   * Angeboten wird jetzt nur, was auch geliefert werden kann.
+   * The matrix keeps further languages open — link generation knows no
+   * language, and nothing more is needed for that. But the Bible text comes
+   * from the vault's chapter files, and those are German. The settings tab
+   * listed all four anyway: choosing English gave you German verse text with
+   * „NWT" above it and English links beside it. Only what can actually be
+   * delivered is offered now.
    */
   active: boolean;
 }
@@ -41,7 +41,7 @@ export const LANGUAGES: Record<LanguageCode, LanguageConfig> = {
   fr: { wtSymbol: "F", wolBase: "/fr/wol/b/r30/lp-f/", bibleIcon: "nwtsty", label: "Français", translation: "TMN", active: false },
 };
 
-/** Die Sprachen, für die es im Vault auch Bibeltext gibt. */
+/** The languages that actually have Bible text in the vault. */
 export function aktiveSprachen(): LanguageCode[] {
   return (Object.keys(LANGUAGES) as LanguageCode[]).filter((code) => LANGUAGES[code].active);
 }
@@ -53,18 +53,18 @@ function pad(value: number, refs: number): string {
 }
 
 /**
- * Achtstelliger Verscode der JW Library: BBKKKVVV.
- * Beispiel: 1. Mose 1:10 → "01001010".
+ * JW Library's eight-digit verse code: BBCCCVVV.
+ * Example: 1. Mose 1:10 → "01001010".
  */
 export function bibleCode(bookNumber: number, chapter: number, verse: number): string {
   return pad(bookNumber, 2) + pad(chapter, 3) + pad(verse, 3);
 }
 
 /**
- * Deep Link in die JW-Library-App.
+ * Deep link into the JW Library app.
  *
- * Ein Versbereich wird als "vonCode-bisCode" übergeben; ein Einzelvers
- * bleibt ein einzelner Code.
+ * A verse range is passed as "fromCode-toCode"; a single verse stays a single
+ * code.
  */
 export function jwLibraryUrl(ref: ScriptureRef, language: LanguageCode = DEFAULT_LANGUAGE): string {
   const config = LANGUAGES[language];
@@ -78,7 +78,7 @@ export function jwLibraryUrl(ref: ScriptureRef, language: LanguageCode = DEFAULT
 }
 
 /**
- * Link in die Watchtower Online Library, mit geöffnetem Studienbereich.
+ * Link into the Watchtower Online Library, with the study pane open.
  */
 export function wolUrl(ref: ScriptureRef, language: LanguageCode = DEFAULT_LANGUAGE): string {
   const config = LANGUAGES[language];
@@ -89,7 +89,7 @@ export function wolUrl(ref: ScriptureRef, language: LanguageCode = DEFAULT_LANGU
   );
 }
 
-/** Kürzel der Übersetzung, z. B. "NWÜ". */
+/** Abbreviation of the translation, e.g. "NWÜ". */
 export function translationLabel(language: LanguageCode = DEFAULT_LANGUAGE): string {
   return LANGUAGES[language].translation;
 }

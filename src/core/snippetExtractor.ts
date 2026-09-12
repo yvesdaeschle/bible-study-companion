@@ -1,18 +1,18 @@
 /**
- * Schneidet den Absatz um eine Fundstelle heraus.
+ * Cuts out the paragraph around a hit.
  *
- * Die Karte im Studienbereich soll zeigen, *worum es an der Stelle geht* —
- * nicht den Dateianfang und nicht die YAML-Eigenschaften. Deshalb wird vom
- * Fundort aus nach vorne und hinten to zur nächsten Leerzeile gesucht.
+ * The card in the study pane should show *what the passage is about* — not the
+ * top of the file and not the YAML properties. So the search runs forwards and
+ * backwards from the hit to the next blank line.
  */
 
 export interface Snippet {
-  /** Der Absatz, ggf. gekürzt. */
+  /** The paragraph, truncated if needed. */
   text: string;
-  /** Position der Bibelstelle innerhalb from `text`. */
+  /** Position of the scripture reference within `text`. */
   matchStart: number;
   matchEnd: number;
-  /** Wurde vorne oder hinten etwas abgeschnitten? */
+  /** Was anything cut off at the start or the end? */
   truncatedBefore: boolean;
   truncatedAfter: boolean;
 }
@@ -20,38 +20,38 @@ export interface Snippet {
 export const DEFAULT_SNIPPET_LENGTH = 260;
 
 /*
- * Absatzgrenzen, in beiden Zeilenende-Schreibweisen — und in einem Durchgang.
+ * Paragraph boundaries, in both line-ending conventions — in a single pass.
  *
- * Eine Suche nach `\n\n` allein greift in einer Datei mit CRLF nie: dort steht
- * zwischen zwei Absätzen `\r\n\r\n`. Also müssen beide Formen erkannt werden.
+ * Searching for `\n\n` alone never matches in a CRLF file: there two
+ * paragraphs are separated by `\r\n\r\n`. So both forms have to be found.
  *
- * Was hier stand, suchte deshalb *beide* Zeichenketten und nahm die nähere.
- * Der Haken: in einer Datei mit LF-Zeilenenden — also in jeder gewöhnlichen —
- * kommt `\r\n\r\n` nirgends vor, und `lastIndexOf`/`indexOf` durchsuchen dann
- * die ganze Datei, einmal rückwärts und einmal vorwärts. Je Fundstelle. Der
- * Aufwand war damit quadratisch in der Dateigrösse, und zwar an genau der
- * Stelle, an der `findMentions` ihn eine Schicht tiefer schon losgeworden war:
+ * What stood here searched for *both* strings and took the nearer one. The
+ * catch: in a file with LF line endings — i.e. every ordinary one —
+ * `\r\n\r\n` occurs nowhere, so `lastIndexOf`/`indexOf` scan the entire
+ * file, once backwards and once forwards. Per hit. The cost was quadratic in
+ * the file size, at exactly the spot where `findMentions` had already shed it
+ * one layer down:
  *
- *     4 MB, 27 027 Fundstellen — mit den beiden Suchen  31 833 ms
- *                                without sie                    2 ms
+ *     4 MB, 27 027 hits — with the two searches  31 833 ms
+ *                         without them                  2 ms
  *
- * Beim Start und nach jedem Speichern derselben Datei erneut, und `indexFileInto`
- * gibt innerhalb einer Datei nicht nach.
+ * Once at startup and again after every save of the same file, and
+ * `indexFileInto` does not yield within a file.
  *
- * Stattdessen wird from der Fundstelle aus Zeichen für Zeichen gelaufen und beim
- * ersten Absatzumbruch angehalten. Das kostet einen Absatz, nicht eine Datei —
- * und erkennt beide Schreibweisen unterwegs, without before wissen zu müssen,
- * welche vorliegt.
+ * Instead the walk goes character by character from the hit and stops at the
+ * first paragraph break. That costs a paragraph, not a file — and recognises
+ * both conventions on the way, without having to know in advance which one is
+ * present.
  */
 
 const LF = 10;
 const CR = 13;
 
 /**
- * Anfang des Absatzes, in dem `offset` liegt.
+ * Start of the paragraph `offset` falls in.
  *
- * Gesucht wird das letzte Zeilenende bei oder vor `offset`, dem eine clear
- * Zeile vorausgeht: `\n\n` (LF) oder `\r\n\r\n` (CRLF).
+ * Looks for the last line ending at or before `offset` that is preceded by an
+ * empty line: `\n\n` (LF) or `\r\n\r\n` (CRLF).
  */
 function absatzAnfang(text: string, offset: number): number {
   for (let i = Math.min(offset, text.length - 1); i > 0; i--) {
@@ -63,7 +63,7 @@ function absatzAnfang(text: string, offset: number): number {
   return 0;
 }
 
-/** Ende des Absatzes, in dem `offset` liegt — sonst das Dateiende. */
+/** End of the paragraph `offset` falls in — otherwise the end of the file. */
 function absatzEnde(text: string, offset: number): number {
   for (let i = Math.max(0, offset); i < text.length; i++) {
     const char = text.charCodeAt(i);
@@ -80,7 +80,7 @@ function absatzEnde(text: string, offset: number): number {
   return text.length;
 }
 
-/** Länge des YAML-Frontmatters am Dateianfang, sonst 0. */
+/** Length of the YAML frontmatter at the top of the file, otherwise 0. */
 export function frontmatterLength(text: string): number {
   if (!text.startsWith("---")) return 0;
   const end = text.indexOf("\n---", 3);
@@ -90,10 +90,10 @@ export function frontmatterLength(text: string): number {
 }
 
 /**
- * Holt den Absatz um `offset` herum.
+ * Fetches the paragraph around `offset`.
  *
- * Ist der Absatz länger als `maxLength`, wird um die Fundstelle herum
- * beschnitten — die Bibelstelle bleibt also immer sichtbar.
+ * If the paragraph is longer than `maxLength` it is trimmed around the hit —
+ * so the scripture reference always stays visible.
  */
 export function extractSnippet(
   text: string,
@@ -105,15 +105,15 @@ export function extractSnippet(
   const sicherOffset = Math.max(contentStart, Math.min(offset, text.length));
 
   /*
-   * Liegt die Fundstelle in der Frontmatter, wird der Offset nach vorn
-   * geschoben — der Auszug zeigt dann den ersten Absatz des Rumpfes, in dem
-   * die Bibelstelle gar nicht vorkommt. Die Positionen wären damit gelogen
-   * und der Studienbereich hübe die ersten Zeichen from irgendetwas anderem
-   * hervor. Lieber den Absatz zeigen und nichts hervorheben.
+   * If the hit sits inside the frontmatter, the offset is pushed forward — the
+   * snippet then shows the first paragraph of the body, which does not contain
+   * the reference at all. The positions would be a lie and the study pane
+   * would highlight the first few characters of something else entirely.
+   * Better to show the paragraph and highlight nothing.
    */
   const inDerFrontmatter = offset < contentStart;
 
-  // Absatzgrenzen: Leerzeile davor und danach.
+  // Paragraph boundaries: a blank line before and after.
   let paragraphOf = absatzAnfang(text, sicherOffset);
   if (paragraphOf < contentStart) paragraphOf = contentStart;
 
@@ -125,13 +125,13 @@ export function extractSnippet(
   let truncatedAtEnd = false;
 
   if (to - from > maxLength) {
-    // Um die Fundstelle herum beschneiden, statt stumpf vorne zu kappen.
+    // Trim around the hit rather than bluntly chopping off the front.
     const spielraum = Math.max(0, Math.floor((maxLength - matchLength) / 2));
     const newStart = Math.max(from, sicherOffset - spielraum);
     const newEnd = Math.min(to, newStart + maxLength);
 
     if (newStart > from) {
-      // An der Wortgrenze ansetzen, nicht mitten im Wort.
+      // Cut at a word boundary, not in the middle of a word.
       const gap = text.indexOf(" ", newStart);
       from = gap >= 0 && gap < sicherOffset ? gap + 1 : newStart;
       truncatedAtStart = true;
@@ -169,21 +169,20 @@ export function extractSnippet(
 }
 
 /**
- * Umschliesst die Fundstelle im Auszug mit einem Markierungselement.
+ * Wraps the hit inside the snippet in a highlight element.
  *
- * Der Auszug wird im Studienbereich als Markdown gerendert — before stand er
- * dort als Rohtext, und `![[1. Mose 1#1-3]]`, `**fett**` und Aufzählungsstriche
- * waren wörtlich zu read3. Die Hervorhebung der Fundstelle war der Grund
- * dafür: sie hing an Zeichenpositionen im Quelltext, und die überleben das
- * Rendern nicht.
+ * The snippet is rendered as Markdown in the study pane — before, it sat there
+ * as raw text, and `![[1. Mose 1#1-3]]`, `**fett**` and bullet dashes were
+ * readable literally. Highlighting the hit was the reason: it hung off
+ * character positions in the source, and those do not survive rendering.
  *
- * Deshalb wandert die Markierung *vor* dem Rendern in den Quelltext. Das geht
- * nur für Fundstellen im Fliesstext (`1Mo 49:14`) — dort steht nichts, was
- * Markdown deuten könnte. Ein Wiki-Link darf so nicht umschlossen werden, sonst
- * löst Obsidian ihn nicht mehr auf; der wird nach dem Rendern am fertigen
- * Element erkannt (siehe `linkZiel` im mentionScanner).
+ * So the marker goes into the source *before* rendering. That only works for
+ * hits in running text (`1Mo 49:14`) — nothing there can be read as Markdown.
+ * A wiki link must not be wrapped this way or Obsidian stops resolving it;
+ * that one is recognised after rendering on the finished element (see
+ * `linkTarget` in mentionScanner).
  *
- * Ohne verwertbaren Range kommt der Text unverändert zurück.
+ * With no usable range the text comes back unchanged.
  */
 export function markHit(
   snippet: string,
@@ -202,15 +201,15 @@ export function markHit(
 }
 
 /**
- * Entfernt Frontmatter und Verszitat aus einer Versnotiz.
+ * Strips frontmatter and the quoted verse out of a verse note.
  *
- * Im Studienbereich interessiert der eigene Gedanke, nicht die Kopfdaten und
- * nicht der Vers, der ohnehin direkt daneben steht.
+ * What matters in the study pane is your own thought, not the metadata and not
+ * the verse, which is sitting right next to it anyway.
  */
 export function noteBodyPreview(markdown: string, maxLength = 400): string {
   let text = markdown.slice(frontmatterLength(markdown));
 
-  // Führende Zitatblöcke abtrennen — das ist der eingefügte Verstext.
+  // Drop leading quote blocks — that is the inserted verse text.
   const lines = text.split("\n");
   let i = 0;
   while (i < lines.length && (lines[i].trim() === "" || lines[i].trimStart().startsWith(">"))) {

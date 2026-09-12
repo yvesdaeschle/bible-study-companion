@@ -3,32 +3,32 @@ import { parseChapter } from "./chapterParser";
 import { parse as parseHighlights, plain } from "./highlightCodec";
 
 /**
- * Bereitet eine Kapiteldatei zum Anzeigen auf.
+ * Prepares a chapter file for display.
  *
- * Bewusst without DOM: die Ansicht bekommt fertige Daten und baut daraus nur
- * noch Elemente. Dadurch lässt sich prüfen, *was* displayed wird, without einen
- * Browser oder Obsidian zu starten.
+ * Deliberately DOM-free: the view receives finished data and only turns it
+ * into elements. That makes it possible to check *what* is displayed without
+ * starting a browser or Obsidian.
  */
 
 export interface VerseSegmentVM {
   text: string;
-  /** Fehlt bei unmarkiertem Text. */
+  /** Absent for unhighlighted text. */
   color?: HighlightColor;
-  /** Anfang im Klartext des Verses — Grundlage für Auswahl und Markierung. */
+  /** Start in the verse's plain text — the basis for selection and highlighting. */
   plainStart: number;
-  /** Ende im Klartext des Verses (ausschliesslich). */
+  /** End in the verse's plain text (exclusive). */
   plainEnd: number;
-  /** Laufende Nummer unter den Highlights des Verses, sonst -1. */
+  /** Running index among the verse's highlights, otherwise -1. */
   highlightIndex: number;
 }
 
 export interface VerseVM {
   number: number;
-  /** Abwechselnd unmarkierte und markierte Stücke, in Lesereihenfolge. */
+  /** Alternating unhighlighted and highlighted pieces, in reading order. */
   segments: VerseSegmentVM[];
-  /** Verstext without jede Auszeichnung — für Kopieren, Suche und Zitate. */
+  /** Verse text with no markup — for copying, search and quotes. */
   plainText: string;
-  /** Position im Quelltext, damit Phase 3 gezielt zurückschreiben kann. */
+  /** Position in the source so the write path can target it exactly. */
   textStart: number;
   textEnd: number;
 }
@@ -36,7 +36,7 @@ export interface VerseVM {
 export interface ChapterViewModel {
   book: BibleBook;
   chapter: number;
-  /** Überschrift der Ansicht, z. B. "1. Mose 49". */
+  /** Heading of the view, e.g. "1. Mose 49". */
   title: string;
   testamentLabel: string;
   categoryLabel: string;

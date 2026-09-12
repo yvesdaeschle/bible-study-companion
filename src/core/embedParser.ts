@@ -2,27 +2,27 @@ import type { ScriptureRef } from "./types";
 import { parseReference } from "./referenceParser";
 
 /**
- * Erkennt Bibel-Einbettungen.
+ * Recognises Bible embeds.
  *
- * Obsidian kann in `![[…]]` keinen Versbereich auflösen: `![[1. Mose 49#14-15]]`
- * sucht eine Überschrift namens „14-15“ und findet nichts. Diese Datei
- * entscheidet, welche Einbettung das Plugin stattdessen selbst rendert.
+ * Obsidian cannot resolve a verse range in `![[…]]`: `![[1. Mose 49#14-15]]`
+ * looks for a heading named „14-15“ and finds nothing. This file decides which
+ * embeds the plugin renders itself instead.
  *
- * Erkannt werden all Schreibweisen, die auch sonst gelten:
+ * Every spelling that holds elsewhere is recognised:
  *
  *     ![[1. Mose 49#14-15]]   ![[1Mo 49:14-15]]
  *     ![[Matthäus 24#14]]     ![[Genesis 49#14-15]]
  *
- * Bewusst nicht erkannt wird eine Einbettung without Versangabe. `![[1. Mose 49]]`
- * meint das ganze Chapter — das soll Obsidian weiterhin selbst einbetten,
- * statt eine Karte mit fünfzig Versen zu build.
+ * An embed without a verse is deliberately not recognised. `![[1. Mose 49]]`
+ * means the whole chapter — Obsidian should go on embedding that itself rather
+ * than us building a card with fifty verses.
  */
 
 /**
- * Liest das Ziel einer Einbettung.
+ * Reads an embed's target.
  *
- * `target` ist der Text zwischen den Klammern, also without `![[` und `]]`.
- * Ein Anzeigetext hinter dem senkrechten Strich wird abgeschnitten.
+ * `target` is the text between the brackets, i.e. without `![[` and `]]`.
+ * Display text after the pipe is cut off.
  */
 export function parseEmbedTarget(target: string): ScriptureRef | null {
   if (!target) return null;
@@ -31,13 +31,13 @@ export function parseEmbedTarget(target: string): ScriptureRef | null {
   if (!withoutAlias) return null;
 
   const reference = parseReference(withoutAlias);
-  // Ohne Versangabe bleibt es bei Obsidians eigener Einbettung.
+  // Without a verse it stays Obsidian's own embed.
   if (!reference || reference.startVerse === null) return null;
 
   return reference;
 }
 
-/** Wie viele Verse deckt die Einbettung ab? */
+/** How many verses does the embed cover? */
 export function embedVerseCount(ref: ScriptureRef): number {
   if (ref.startVerse === null) return 0;
   return (ref.endVerse ?? ref.startVerse) - ref.startVerse + 1;

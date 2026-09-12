@@ -1,7 +1,7 @@
 /**
- * Zerlegt eine Kapiteldatei des Vaults in einzelne Verse.
+ * Splits a chapter file from the vault into individual verses.
  *
- * Aufbau der Dateien in Resources/Bibel/:
+ * Layout of the files in Resources/Bibel/:
  *
  *     # 1. Mose 49
  *
@@ -14,21 +14,21 @@
  *     ###### 15
  *     Er wird sehen, …
  *
- * Überschrift, Navigationszeile und Trenner stehen vor dem ersten
- * "###### N" und fallen dadurch from selbst weg.
+ * The heading, the navigation line and the separator all sit before the first
+ * "###### N" and therefore drop out by themselves.
  *
- * Neben dem Text liefert der Parser die Zeichenpositionen des Verstextes im
- * Original. Damit kann Phase 3 Highlights write, without die Datei updated zu
- * build — es wird nur der betroffene Ausschnitt ersetzt.
+ * Besides the text, the parser reports the character positions of the verse
+ * text in the original. That lets the write path place highlights without
+ * rebuilding the file — only the affected stretch is replaced.
  */
 
 export interface ParsedVerse {
   number: number;
-  /** Verstext without umgebende Leerzeilen, so wie er in der Datei steht. */
+  /** Verse text without surrounding blank lines, exactly as it sits in the file. */
   text: string;
-  /** Index des ersten Zeichens from `text` im Quelltext. */
+  /** Index of the first character of `text` in the source. */
   textStart: number;
-  /** Index hinter dem letzten Zeichen from `text`. */
+  /** Index just past the last character of `text`. */
   textEnd: number;
 }
 
@@ -37,7 +37,7 @@ export interface ParsedChapter {
   byNumber: Map<number, ParsedVerse>;
 }
 
-/** Versüberschrift: sechs Rauten, Leerzeichen, Zahl, sonst nichts. */
+/** Verse heading: six hashes, a space, a number, nothing else. */
 const VERSE_HEADING = /^######[ \t]+(\d+)[ \t]*$/gm;
 
 export function parseChapter(markdown: string): ParsedChapter {
@@ -45,7 +45,7 @@ export function parseChapter(markdown: string): ParsedChapter {
   const byNumber = new Map<number, ParsedVerse>();
   if (!markdown) return { verses, byNumber };
 
-  // Erst all Überschriften einsammeln, dann die Zwischenräume zuordnen.
+  // Collect every heading first, then assign the gaps between them.
   const kopfzeilen: { number: number; blockStart: number }[] = [];
   VERSE_HEADING.lastIndex = 0;
   let match: RegExpExecArray | null;
@@ -59,9 +59,9 @@ export function parseChapter(markdown: string): ParsedChapter {
   for (let i = 0; i < kopfzeilen.length; i++) {
     const header = kopfzeilen[i];
     const nextOne = kopfzeilen[i + 1];
-    // Der Block reicht to zur nächsten Überschrift, sonst to zum Dateiende.
-    // `blockStart` der nächsten Überschrift zeigt hinter deren Text, deshalb
-    // wird from dort aus zurückgesucht.
+    // The block runs to the next heading, or to the end of the file. The next
+    // heading's `blockStart` points past its own text, so the search goes
+    // backwards from there.
     const blockEnde =
       nextOne === undefined
         ? markdown.length
@@ -69,7 +69,7 @@ export function parseChapter(markdown: string): ParsedChapter {
 
     const raw = markdown.slice(header.blockStart, blockEnde < 0 ? markdown.length : blockEnde);
 
-    // Führende und abschliessende Leerzeilen gehören nicht zum Vers.
+    // Leading and trailing blank lines are not part of the verse.
     const vorne = raw.length - raw.replace(/^\s+/, "").length;
     const text = raw.trim();
     const textStart = header.blockStart + vorne;
@@ -81,7 +81,7 @@ export function parseChapter(markdown: string): ParsedChapter {
       textEnd: textStart + text.length,
     };
 
-    // Kommt eine Versnummer doppelt vor, gewinnt die erste.
+    // If a verse number appears twice, the first one wins.
     if (!byNumber.has(verse.number)) {
       verses.push(verse);
       byNumber.set(verse.number, verse);
@@ -92,10 +92,10 @@ export function parseChapter(markdown: string): ParsedChapter {
 }
 
 /**
- * Holt einen Versbereich als zusammenhängende Liste.
+ * Fetches a verse range as one contiguous list.
  *
- * Fehlende Verse werden übersprungen statt zu scheitern — eine Kapiteldatei
- * mit Lücke soll nicht die ganze Einbettung sprengen.
+ * Missing verses are skipped rather than treated as failure — a chapter file
+ * with a gap should not blow up the whole embed.
  */
 export function extractVerseRange(
   chapter: ParsedChapter,
@@ -112,7 +112,7 @@ export function extractVerseRange(
   return ergebnis;
 }
 
-/** Höchste vorkommende Versnummer, 0 bei leerem Chapter. */
+/** Highest verse number present, 0 for an empty chapter. */
 export function lastVerseNumber(chapter: ParsedChapter): number {
   return chapter.verses.reduce((max, v) => (v.number > max ? v.number : max), 0);
 }
