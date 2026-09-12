@@ -54,6 +54,17 @@ export class NoteEditor implements NoteEditorHost {
   private editorScope: Scope | null = null;
   /** Zuhörer am Fenster während der aktiven Bearbeitung. */
   private fensterKeydown: ((ereignis: KeyboardEvent) => void) | null = null;
+  /**
+   * The window `fensterKeydown` is attached to.
+   *
+   * Held on to rather than re-derived in `scopeAb` from `aktivesTextfeld`:
+   * `sichere()` clears the field via `leere()` and only then unregisters. The
+   * derivation therefore fell back to the global `window` — in a popped-out
+   * window the listener was removed from the *main* window, where it never
+   * hung, and stayed on the one where it did. Every verse change and every
+   * click on another card added one more.
+   */
+  private scopeWindow: Window | null = null;
 
   constructor(
     private readonly app: App,
@@ -229,6 +240,7 @@ export class NoteEditor implements NoteEditorHost {
       this.fensterKeydown = (ereignis: KeyboardEvent) => {
         behandleEditorTaste(ereignis, this, istImEditor);
       };
+      this.scopeWindow = win;
       win.addEventListener("keydown", this.fensterKeydown, true);
     }
   }
@@ -242,13 +254,13 @@ export class NoteEditor implements NoteEditorHost {
       this.editorScope = null;
     }
     if (this.fensterKeydown) {
-      const win =
-        this.aktivesTextfeld?.ownerDocument?.defaultView ??
-        (typeof window !== "undefined" ? window : null);
+      // Exactly the window it hangs on — not whichever one is reachable now.
+      const win = this.scopeWindow;
       if (win && typeof win.removeEventListener === "function") {
         win.removeEventListener("keydown", this.fensterKeydown, true);
       }
       this.fensterKeydown = null;
+      this.scopeWindow = null;
     }
   }
 

@@ -491,6 +491,13 @@ export class BibleReaderView extends ItemView {
     this.modell = buildChapterViewModel(buch, kapitel, markdown);
     this.zeichneModell(this.modell);
     await this.studium.setVerse(buch, kapitel, this.activeVerse);
+
+    // Once more here: `setVerse` reads notes and media, and in that gap a newer
+    // pass may already have drawn a different chapter. Text and model then
+    // belong to it — only the reading position below would still come from
+    // this run, and would scroll inside someone else's chapter.
+    if (lauf !== this.zeichenLauf) return;
+
     this.aktualisiereStudienReiter();
 
     // Wird nur neu gezeichnet, weil sich die Datei geändert hat, soll die

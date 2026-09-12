@@ -157,6 +157,22 @@ function positioniere(leiste: HTMLElement, anker: DOMRect, dokument: Document): 
   let oben = anker.top - masse.height - 9;
   if (oben < rand) oben = anker.bottom + 9;
 
+  /*
+   * Downwards was never checked.
+   *
+   * While the bar was 40 pixels tall this never showed: if it did not fit
+   * above, there was room below the anchor either way. On the phone it now
+   * carries two rows and 117 pixels, so in a short window the bottom row —
+   * the colours — sat outside the viewport. Clipped is not merely ugly, it is
+   * unusable.
+   *
+   * Horizontally it has always been pushed back in; the same happens here. If
+   * the bar is taller than the window, the top edge wins: from there it is at
+   * least reachable.
+   */
+  const hoehe = dokument.defaultView?.innerHeight ?? window.innerHeight;
+  if (hoehe > 0) oben = Math.max(rand, Math.min(oben, hoehe - masse.height - rand));
+
   leiste.style.left = `${Math.round(links)}px`;
   leiste.style.top = `${Math.round(oben)}px`;
 }

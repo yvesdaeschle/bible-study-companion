@@ -1,21 +1,31 @@
 import type { BibleBook } from "../core/types";
 
 /**
- * Die 66 Bücher der Bibel in der Schreibweise der Neuen-Welt-Übersetzung.
+ * The 66 books of the Bible, spelled as the New World Translation spells them.
  *
- * Diese Datei ist bewusst die einzige Stelle mit Buchdaten und darf gefahrlos
- * angepasst werden — die Logik liest nur, sie kennt keine Buchnamen.
+ * This file is deliberately the only place holding book data and can be
+ * adjusted safely — the logic only reads it, it knows no book names.
  *
- * `abbreviations` sind kleingeschrieben. Die Suche normalisiert ohnehin
- * (Umlaute, Punkte, Leerzeichen), doppelte Schreibweisen wie "1kö"/"1koe"
- * sind also nur Bequemlichkeit, keine Notwendigkeit.
+ * `abbreviations` are lower case. The lookup normalises anyway (umlauts, dots,
+ * spaces), so duplicate spellings like "1kö"/"1koe" are convenience, not
+ * necessity.
  *
- * `folder` steht in NFC. Auf macOS legt das Dateisystem Ordner in NFD ab
- * (Ko + kombinierendes Trema); der Abgleich passiert deshalb ausschliesslich
- * über die Helfer in core/pathResolver.ts — nie über Stringgleichheit.
+ * The short form the NWT itself uses in its cross-references must be listed
+ * here explicitly, for two reasons. Without an exact match `findBook` searches
+ * by prefix and takes the *shortest* key; a foreign-language alias then beats
+ * the German word. "Pr" landed on Proverbs instead of Ecclesiastes via "prv",
+ * "Ho" on Song of Songs instead of Hosea via "hoh" — both silently, in a book
+ * the user never asked for. And `mentionScanner` builds its pattern from this
+ * list alone: what is missing here it will not find in notes at all. "Klg" and
+ * "Offb" were invisible that way — in precisely the spelling the NWT itself
+ * quotes in.
+ *
+ * `folder` is in NFC. On macOS the file system stores folders in NFD (Ko plus
+ * combining diaeresis), so matching happens exclusively through the helpers in
+ * core/pathResolver.ts — never through string equality.
  */
 export const BIBLE_BOOKS: BibleBook[] = [
-  // ---- Hebräisch-Aramäische Schriften ----
+  // ---- Hebrew-Aramaic Scriptures ----
   { number: 1, name: "1. Mose", shortName: "1Mo", folder: "01 1. Mose",
     chapters: 50, testament: "OT", category: "pentateuch",
     abbreviations: ["1mo", "1.mo", "1mose", "gen", "genesis"] },
@@ -78,7 +88,7 @@ export const BIBLE_BOOKS: BibleBook[] = [
     abbreviations: ["spr", "sprüche", "spruche", "sprueche", "prv", "proverbs"] },
   { number: 21, name: "Prediger", shortName: "Pred", folder: "21 Prediger",
     chapters: 12, testament: "OT", category: "poetic",
-    abbreviations: ["pred", "prediger", "koh", "kohelet", "ecc", "ecclesiastes"] },
+    abbreviations: ["pr", "pred", "prediger", "koh", "kohelet", "ecc", "ecclesiastes"] },
   { number: 22, name: "Hohes Lied", shortName: "Hoh", folder: "22 Hohes Lied",
     chapters: 8, testament: "OT", category: "poetic",
     abbreviations: ["hoh", "hoheslied", "hohes lied", "hld", "sng"] },
@@ -90,7 +100,7 @@ export const BIBLE_BOOKS: BibleBook[] = [
     abbreviations: ["jer", "jeremia"] },
   { number: 25, name: "Klagelieder", shortName: "Kla", folder: "25 Klagelieder",
     chapters: 5, testament: "OT", category: "prophetic",
-    abbreviations: ["kla", "klagelieder", "lam", "lamentations"] },
+    abbreviations: ["klg", "kla", "klagelieder", "lam", "lamentations"] },
   { number: 26, name: "Hesekiel", shortName: "Hes", folder: "26 Hesekiel",
     chapters: 48, testament: "OT", category: "prophetic",
     abbreviations: ["hes", "hesekiel", "ezk", "ezekiel"] },
@@ -99,7 +109,7 @@ export const BIBLE_BOOKS: BibleBook[] = [
     abbreviations: ["da", "dan", "daniel"] },
   { number: 28, name: "Hosea", shortName: "Hos", folder: "28 Hosea",
     chapters: 14, testament: "OT", category: "prophetic",
-    abbreviations: ["hos", "hosea"] },
+    abbreviations: ["ho", "hos", "hosea"] },
   { number: 29, name: "Joel", shortName: "Joe", folder: "29 Joel",
     chapters: 3, testament: "OT", category: "prophetic",
     abbreviations: ["joe", "joel"] },
@@ -134,7 +144,7 @@ export const BIBLE_BOOKS: BibleBook[] = [
     chapters: 4, testament: "OT", category: "prophetic",
     abbreviations: ["mal", "maleachi"] },
 
-  // ---- Christliche Griechische Schriften ----
+  // ---- Christian Greek Scriptures ----
   { number: 40, name: "Matthäus", shortName: "Mt", folder: "40 Matthäus",
     chapters: 28, testament: "NT", category: "gospels",
     abbreviations: ["mat", "mt", "matthäus", "matthaeus", "matt", "matthew"] },
@@ -215,22 +225,21 @@ export const BIBLE_BOOKS: BibleBook[] = [
     abbreviations: ["jud", "jude", "judas"] },
   { number: 66, name: "Offenbarung", shortName: "Off", folder: "66 Offenbarung",
     chapters: 22, testament: "NT", category: "revelation",
-    abbreviations: ["off", "rev", "offenbarung", "revelation"] },
+    abbreviations: ["offb", "off", "rev", "offenbarung", "revelation"] },
 ];
 
 /**
- * Nachschlagen nach kanonischer Nummer (1–66).
+ * Look up by canonical number (1–66).
  *
- * Vorher stand an drei Stellen ein Griff in das Feld — `BIBLE_BOOKS[nummer]`
- * beim Blättern nach vorn, `BIBLE_BOOKS[nummer - 2]` beim Blättern zurück,
- * `BIBLE_BOOKS[nummer - 1]` beim Wiederherstellen der Ansicht. Alle drei
- * setzen voraus, dass die Reihenfolge im Feld genau der Nummerierung
- * entspricht. Das stimmt heute, und der Kopf dieser Datei lädt ausdrücklich
- * dazu ein, sie anzupassen. Wer dabei eine Zeile verschiebt, bekommt keinen
- * Fehler, sondern das falsche Buch.
+ * Three places used to index the array directly — `BIBLE_BOOKS[nummer]` when
+ * paging forward, `BIBLE_BOOKS[nummer - 2]` when paging back,
+ * `BIBLE_BOOKS[nummer - 1]` when restoring the view. All three assume the
+ * array order matches the numbering exactly. That holds today, and the header
+ * of this file explicitly invites adjusting it. Move a line while doing so and
+ * you get no error, just the wrong book.
  *
- * Die Suche über `.number` kostet bei 66 Einträgen nichts und nimmt die
- * Annahme aus dem Verkehr.
+ * Searching by `.number` costs nothing across 66 entries and retires the
+ * assumption.
  */
 export function bookByNumber(nummer: number): BibleBook | null {
   if (!Number.isInteger(nummer) || nummer < 1 || nummer > 66) return null;

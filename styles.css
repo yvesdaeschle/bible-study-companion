@@ -1736,12 +1736,32 @@ a.bsc-mention:hover {
  * Eine Fingerkuppe deckt rund 44 Punkte ab. Sechs Farbpunkte mit 19 Pixeln und
  * 3 Pixeln Abstand liegen in einem Raster von 22 Pixeln — man trifft die
  * Nachbarfarbe, und die geht in eine Bibeldatei.
+ *
+ * This first said 34 pixels: bigger than before, but still well under the
+ * figure the comment itself names. Apple asks for 44 points, Material for 48 —
+ * now 44, and with the 4-pixel gap the colour dots end up on a 48-pixel pitch.
+ * That puts the neighbour a full fingertip away.
  */
+/*
+ * The column grows with it. It sits at 40 pixels, and a 44-pixel button inside
+ * it hung exactly 4 pixels out to the left under `align-items: flex-end` — on
+ * every row, all the way down the chapter. The reading edge moves from 70 to
+ * 74; what matters is not where it sits but that it stays the same from verse
+ * to verse.
+ */
+.is-mobile .bsc-verse-num-col,
+.is-phone .bsc-verse-num-col {
+  flex: 0 0 44px;
+  width: 44px;
+  min-width: 44px;
+  max-width: 44px;
+}
+
 .is-mobile .bsc-verse-num,
 .is-phone .bsc-verse-num {
-  min-width: 34px;
-  width: 34px;
-  height: 34px;
+  min-width: 44px;
+  width: 44px;
+  height: 44px;
   touch-action: manipulation;
 }
 
@@ -1755,8 +1775,8 @@ a.bsc-mention:hover {
 
 .is-mobile .bsc-nav-arrow,
 .is-phone .bsc-nav-arrow {
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   touch-action: manipulation;
 }
 
@@ -1768,30 +1788,40 @@ a.bsc-mention:hover {
  * breiten Telefon stünde die Hälfte ausserhalb des Bildes, und `positioniere`
  * kann nur schieben, nicht schrumpfen. Also zwei Reihen: Farben oben, Aktionen
  * unten, getrennt durch einen Strich über die ganze Breite.
+ *
+ * The width is calculated, not guessed: six 44-pixel colour dots with five
+ * 4-pixel gaps make 284, plus 12 pixels of padding and 2 of border. 308 fits a
+ * 375-pixel phone (which leaves 351), and the colours stay on *one* row — if
+ * that row wraps, the sixth dot sits alone beneath the other five.
  */
 .is-mobile .bsc-popover,
 .is-phone .bsc-popover {
   flex-wrap: wrap;
   justify-content: center;
-  max-width: min(264px, calc(100vw - 24px));
+  max-width: min(308px, calc(100vw - 24px));
   gap: 4px;
   padding: 6px;
   border-radius: 20px;
 }
 
+/*
+ * No margin of its own on the dot any more: the spacing comes from `gap`
+ * alone. Before, both applied (2 + 2 + 4) and produced a 48-pixel pitch around
+ * a 34-pixel dot — the dot was smaller than the gap around it.
+ */
 .is-mobile .bsc-popover-dot,
 .is-phone .bsc-popover-dot {
-  flex: 0 0 34px;
-  width: 34px;
-  height: 34px;
-  margin: 0 2px;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  margin: 0;
   touch-action: manipulation;
 }
 
 .is-mobile .bsc-popover-btn,
 .is-phone .bsc-popover-btn {
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   touch-action: manipulation;
 }
 
