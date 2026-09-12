@@ -1,23 +1,23 @@
 import type { HighlightColor, HighlightSegment } from "./types";
 
 /**
- * Liest und schreibt Textmarkierungen im Format `==🔴 Text==`.
+ * Reads and writes text highlights in the format `==🔴 Text==`.
  *
- * Dies ist die einzige Stelle im Plugin, die das Markierungsformat kennt.
- * Liefert Obsidian eines Tages native Farbmarkierungen, wird hier getauscht
- * und der Migrationsbefehl über Resources/Bibel/ laufen gelassen — Reader,
- * Menüs und Studienbereich bleiben unberührt.
+ * This is the only place in the plugin that knows the highlight format. Should
+ * Obsidian one day ship native colour highlights, it gets swapped here and the
+ * migration command is run over Resources/Bibel/ — reader, menus and study
+ * pane stay untouched.
  *
- * Zwei Dinge sind hier nicht verhandelbar:
+ * Two things here are not negotiable:
  *
- * 1. Alle Ausdrücke tragen das `u`-Flag und die Emoji stehen als Codepunkte.
- *    Ohne `u` behandelt JavaScript ein Emoji als zwei einzelne Surrogate;
- *    eine Zeichenklasse trifft dann eine halbe Hälfte und zerstört das
- *    Zeichen beim Zurückschreiben. Genau das ist im Prototyp passiert.
+ * 1. Every expression carries the `u` flag and the emoji are written as code
+ *    points. Without `u`, JavaScript treats an emoji as two separate
+ *    surrogates; a character class then matches one half and destroys the
+ *    character on write-back. That is exactly what happened in the prototype.
  *
- * 2. Ein `==Text==` without Emoji bleibt beim Serialisieren without Emoji. Im Vault
- *    gibt es bereits from Hand gesetzte Highlights; die dürfen durch einen
- *    Lesevorgang nicht stillschweigend umgeschrieben werden.
+ * 2. A `==Text==` without an emoji stays without one when serialised. The
+ *    vault already contains hand-made highlights, and a read must not silently
+ *    rewrite them.
  */
 
 export const COLOR_EMOJI: Record<HighlightColor, string> = {
@@ -36,23 +36,23 @@ const EMOJI_TO_COLOR = new Map<string, HighlightColor>(
   ]),
 );
 
-/** Farbe without eigenes Emoji — so werden Alt-Highlights readBack. */
+/** Colour for a highlight with no emoji of its own — how legacy ones read. */
 export const FALLBACK_COLOR: HighlightColor = "gelb";
 
-/** Ein Markierungspaar. Der Inhalt wird genügsam readBack, damit `a==b==c==d` clean zerfällt. */
+/** One highlight pair. Read lazily so that `a==b==c==d` splits cleanly. */
 const HIGHLIGHT = /==([\s\S]*?)==/gu;
 
-/** Führendes Farbemoji samt folgenden Leerzeichen. */
+/** Leading colour emoji plus any spaces after it. */
 const LEADING_EMOJI = new RegExp(
   `^(${Object.values(COLOR_EMOJI).join("|")})[ \\t]*`,
   "u",
 );
 
 /**
- * Zerlegt Verstext in markierte und unmarkierte Abschnitte.
+ * Splits verse text into highlighted and unhighlighted segments.
  *
- * Unmarkierter Text bekommt kein `color`. Eine Markierung without Emoji
- * bekommt `color: "gelb"` und `implicitColor: true`.
+ * Unhighlighted text gets no `color`. A highlight without an emoji gets
+ * `color: "gelb"` and `implicitColor: true`.
  */
 export function parse(markdown: string): HighlightSegment[] {
   const segments: HighlightSegment[] = [];
@@ -88,7 +88,7 @@ export function parse(markdown: string): HighlightSegment[] {
   return segments;
 }
 
-/** Baut aus Abschnitten wieder Markdown — das, was in der Datei landet. */
+/** Rebuilds Markdown from segments — what actually lands in the file. */
 export function serialize(segments: HighlightSegment[]): string {
   return segments
     .map((segment) => {
@@ -100,10 +100,10 @@ export function serialize(segments: HighlightSegment[]): string {
 }
 
 /**
- * Reiner Text without jede Auszeichnung.
+ * Plain text with no markup at all.
  *
- * Grundlage für Kopieren, Zitate, Einbettungen und die Vorschau — überall
- * dort darf weder `==` noch ein Farbemoji auftauchen.
+ * The basis for copying, quotes, embeds and the preview — none of those may
+ * ever show a `==` or a colour emoji.
  */
 export function plain(markdown: string): string {
   return parse(markdown)
@@ -111,12 +111,12 @@ export function plain(markdown: string): string {
     .join("");
 }
 
-/** Wickelt Text in eine Markierung der gewünschten Farbe. */
+/** Wraps text in a highlight of the requested colour. */
 export function wrap(text: string, color: HighlightColor): string {
   return `==${COLOR_EMOJI[color]} ${text}==`;
 }
 
-/** Enthält der Text überhaupt eine Markierung? */
+/** Does the text contain a highlight at all? */
 export function hasHighlight(markdown: string): boolean {
   return parse(markdown).some((segment) => segment.color !== undefined);
 }

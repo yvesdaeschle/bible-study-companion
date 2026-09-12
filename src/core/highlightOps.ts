@@ -2,26 +2,26 @@ import type { HighlightColor, HighlightSegment } from "./types";
 import { parse, serialize, plain } from "./highlightCodec";
 
 /**
- * Setzen, Umfärben und Entfernen from Highlights.
+ * Applying, recolouring and removing highlights.
  *
- * Alles hier arbeitet auf Zeichenketten: der Verstext geht hinein, der neue
- * Verstext kommt heraus. Kein DOM, keine Datei, kein Obsidian. Das ist
- * Absicht — dies ist die einzige Operation des Plugins, die in die
- * Bibeldateien schreibt, und sie muss vollständig prüfbar sein.
+ * Everything here works on strings: the verse text goes in, the new verse text
+ * comes out. No DOM, no file, no Obsidian. That is deliberate — this is the
+ * one operation in the plugin that writes into Bible files, and it has to be
+ * verifiable end to end.
  *
- * Positionen werden im *Klartext* gezählt, also in dem, was der Leser sieht.
- * Die Auszeichnung im Markdown bleibt für den Aufrufer unsichtbar.
+ * Positions are counted in the *plain text*, i.e. in what the reader sees. The
+ * markup in the Markdown stays invisible to the caller.
  */
 
 export type OpResult =
   | { ok: true; markdown: string }
   | { ok: false; reason: string };
 
-/** Klartextbereich, den ein Segment abdeckt. */
+/** The plain-text range a segment covers. */
 interface SegmentSpan {
   segment: HighlightSegment;
   index: number;
-  /** Laufende Nummer unter den markierten Segmenten, sonst -1. */
+  /** Running index among the highlighted segments, otherwise -1. */
   highlightIndex: number;
   start: number;
   end: number;
@@ -49,15 +49,15 @@ function spans(verseMarkdown: string): SegmentSpan[] {
 }
 
 /**
- * Markiert einen Ausschnitt des Verses.
+ * Highlights a stretch of the verse.
  *
- * Führender und abschliessender Leerraum der Auswahl wird abgeschnitten —
- * wer mit der Maus auswählt, greift regelmässig ein Leerzeichen mit, und das
- * gehört nicht in die Markierung.
+ * Leading and trailing whitespace of the selection is trimmed — selecting with
+ * the mouse regularly picks up a space, and that does not belong inside the
+ * highlight.
  *
- * Überschneidet die Auswahl eine bestehende Markierung, wird abgelehnt statt
- * geraten. Zwei ineinander verschachtelte `==` wären im Markdown nicht mehr
- * eindeutig lesbar.
+ * If the selection overlaps an existing highlight it is refused rather than
+ * guessed at. Two nested `==` would no longer be unambiguously readable in the
+ * Markdown.
  */
 export function applyHighlight(
   verseMarkdown: string,
@@ -107,7 +107,7 @@ export function applyHighlight(
   return { ok: true, markdown: serialize(updated) };
 }
 
-/** Markiert den ganzen Vers. Bestehende Highlights werden dabei ersetzt. */
+/** Highlights the whole verse, replacing any existing highlights. */
 export function highlightWholeVerse(verseMarkdown: string, color: HighlightColor): OpResult {
   const text = plain(verseMarkdown).trim();
   if (!text) return { ok: false, reason: "Der Vers ist leer." };
@@ -115,10 +115,10 @@ export function highlightWholeVerse(verseMarkdown: string, color: HighlightColor
 }
 
 /**
- * Ändert die Farbe der n-ten Markierung des Verses.
+ * Changes the colour of the verse's nth highlight.
  *
- * War die Markierung bisher without Farbemoji notiert, bekommt sie jetzt eines —
- * der Nutzer has schliesslich ausdrücklich eine Farbe gewählt.
+ * If the highlight was written without a colour emoji so far, it gets one now —
+ * the user did after all pick a colour explicitly.
  */
 export function recolorHighlight(
   verseMarkdown: string,
@@ -136,11 +136,11 @@ export function recolorHighlight(
 }
 
 /**
- * Entfernt die n-te Markierung und stellt reinen Text wieder her.
+ * Removes the nth highlight and restores plain text.
  *
- * Der Wortlaut bleibt dabei zeichengenau erhalten; nur die Auszeichnung fällt
- * weg. Verknüpfte Notizen bleiben unberührt — sie hängen an der Bibelstelle,
- * nicht an der Markierung.
+ * The wording is preserved character for character; only the markup goes.
+ * Linked notes are untouched — they hang off the scripture reference, not off
+ * the highlight.
  */
 export function removeHighlight(verseMarkdown: string, highlightIndex: number): OpResult {
   const segmentSpans = spans(verseMarkdown);
@@ -151,33 +151,31 @@ export function removeHighlight(verseMarkdown: string, highlightIndex: number): 
   return { ok: true, markdown: serialize(updated) };
 }
 
-/** Entfernt all Highlights eines Verses. */
+/** Removes every highlight from a verse. */
 export function removeAllHighlights(verseMarkdown: string): OpResult {
   return { ok: true, markdown: plain(verseMarkdown) };
 }
 
 /**
- * Wendet eine Änderung nur an, wenn der Vers noch der ist, auf den sie sich bezieht.
+ * Applies a change only if the verse is still the one it refers to.
  *
- * Jede Operation hier top hängt an etwas, das *ausserhalb* des Verstextes
- * festgelegt wurde: `applyHighlight` an zwei Klartextpositionen aus der
- * gezeichneten Ansicht, `recolorHighlight` und `removeHighlight` an der
- * laufenden Nummer einer Markierung. Beides gilt nur für genau den Wortlaut,
- * der auf dem Schirm stand.
+ * Every operation above hangs off something settled *outside* the verse text:
+ * `applyHighlight` off two plain-text positions from the drawn view,
+ * `recolorHighlight` and `removeHighlight` off a highlight's running index.
+ * Both only hold for exactly the wording that was on screen.
  *
- * Ein atomares Lesen-Ändern-Schreiben schützt davor nicht. Es sorgt dafür,
- * dass keine Änderung *verloren* geht — nicht dafür, dass die richtige
- * geschieht. Steht in der Datei inzwischen etwas anderes (Synchronisation,
- * ein zweites Editorfenster, eine zweite Bibel-Ansicht, zwei Klicks vor dem
- * Neuzeichnen), zeigen die Positionen auf fremden Text:
+ * An atomic read-modify-write does not protect against this. It ensures no
+ * change is *lost* — not that the right one happens. If the file meanwhile
+ * holds something else (sync, a second editor window, a second Bible view, two
+ * clicks before the redraw), the positions point at someone else's text:
  *
- *     ausgewählt:  „Esel“ (Klartext 17–21)
- *     inzwischen:  „Dann sagte Jakob: Ịssachar ist ein Esel …“
- *     without Prüfung: Dann sagte Jakob: ==🔴 Iss==achar ist ein Esel …
+ *     selected:   „Esel“ (plain text 17–21)
+ *     meanwhile:  „Dann sagte Jakob: Ịssachar ist ein Esel …“
+ *     unchecked:  Dann sagte Jakob: ==🔴 Iss==achar ist ein Esel …
  *
- * Deshalb reist der erwartete Wortlaut mit und wird unmittelbar vor dem
- * Schreiben verglichen. Lieber nichts write und updated zeichnen als an der
- * falschen Stelle in eine Bibeldatei greifen.
+ * So the expected wording travels along and is compared immediately before
+ * writing. Better to write nothing and redraw than to reach into a Bible file
+ * at the wrong place.
  */
 export function applyToVerse(
   expectedVerseText: string,
@@ -195,23 +193,23 @@ export function applyToVerse(
   return change(currentVerseText);
 }
 
-/** Klartext einer bestimmten Markierung — Grundlage für Notiztitel. */
+/** Plain text of one particular highlight — the basis for note titles. */
 export function highlightText(verseMarkdown: string, highlightIndex: number): string | null {
   const target = spans(verseMarkdown).find((a) => a.highlightIndex === highlightIndex);
   return target ? target.segment.text : null;
 }
 
-/** Anzahl der Highlights im Vers. */
+/** Number of highlights in the verse. */
 export function countHighlights(verseMarkdown: string): number {
   return spans(verseMarkdown).filter((a) => a.highlightIndex >= 0).length;
 }
 
 /**
- * Ersetzt einen Vers in der Kapiteldatei.
+ * Replaces one verse inside the chapter file.
  *
- * Es wird ausschliesslich der Range zwischen den beiden Positionen getauscht.
- * Überschrift, Navigationszeile und all anderen Verse bleiben Zeichen für
- * Zeichen unangetastet — die Datei wird nicht updated built.
+ * Only the range between the two positions is swapped. The heading, the
+ * navigation line and every other verse stay untouched character for
+ * character — the file is not rebuilt.
  */
 export function replaceVerseText(
   chapterMarkdown: string,
