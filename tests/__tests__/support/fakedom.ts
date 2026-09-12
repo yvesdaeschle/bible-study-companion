@@ -1,10 +1,10 @@
 /**
- * Ein Element, das genau die DOM-Helfer nachbildet, die die Ansichten benutzen.
+ * An element modelling exactly the DOM helpers the views use.
  *
- * Reicht, um zu prüfen, *was* aufgebaut wird und in welcher Reihenfolge —
- * nicht, wie es aussieht. Genau das war die Lücke: die Reihenfolge.
+ * Enough to check *what* is built and in what order — not how it looks. The
+ * order was precisely the gap.
  */
-/** Minimales Element, das genau die Obsidian-DOM-Helfer nachbildet, die StudyPane benutzt. */
+/** Minimal element modelling exactly the Obsidian DOM helpers StudyPane uses. */
 export class El {
   children: El[] = [];
   parent: El | null = null;
@@ -12,8 +12,8 @@ export class El {
   text = "";
   tag: string;
   dataset: Record<string, string> = {};
-  // Genug `style`, um CSS-Variablen zu setzen — das Raster tut das für die
-  // Spaltenbreite.
+  // Enough `style` to set CSS variables — the grid does that for the column
+  // width.
   style: Record<string, string> & {
     setProperty(name: string, value: string): void;
     getPropertyValue(name: string): string;
@@ -26,7 +26,7 @@ export class El {
     },
   });
   onclick: unknown = null;
-  // Was ein <textarea> mitbringt — die Inline-Bearbeitung fasst es an.
+  // What a <textarea> brings along — inline editing touches it.
   value = "";
   selectionStart = 0;
   selectionEnd = 0;
@@ -49,7 +49,7 @@ export class El {
     this.text = val;
   }
   get childNodes(): El[] { return [...this.children]; }
-  /** Liegt `k` in diesem Teilbaum? Das Menü fragt danach, bevor es schliesst. */
+  /** Is `k` inside this subtree? The menu asks before it closes. */
   contains(k: El | null): boolean {
     if (!k) return false;
     if (k === this) return true;
@@ -87,13 +87,12 @@ export class El {
   setAttribute() {}
 
   /**
-   * Angemeldete Zuhörer, nach Ereignisnamen.
+   * Registered listeners, by event name.
    *
-   * Vorher war `addEventListener` eine clear Attrappe, und everything, was an einem
-   * Ereignis hängt — die Eingabetaste im Buchraster, die Tastenkürzel des
-   * Quick-Insert-Modals, das Ablegen auf dem Medienbereich — liess sich nur
-   * nachstellen statt auslösen. Ein Test, der den Rückruf selbst nachbaut,
-   * prüft seine eigene Nachbildung.
+   * `addEventListener` used to be an empty dummy, so everything hanging off an
+   * event — Enter in the book grid, the quick-insert modal's shortcuts,
+   * dropping onto the media area — could only be simulated, not fired. A test
+   * that rebuilds the callback itself checks its own reconstruction.
    */
   private listeners = new Map<string, ((event: any) => void)[]>();
   addEventListener(name: string, fn: (event: any) => void) {
@@ -107,7 +106,7 @@ export class El {
     const i = list.indexOf(fn);
     if (i >= 0) list.splice(i, 1);
   }
-  /** Löst ein Ereignis aus. `preventDefault` und `stopPropagation` sind dabei. */
+  /** Fires an event. `preventDefault` and `stopPropagation` are included. */
   fire(name: string, event: Record<string, unknown> = {}): void {
     const voll = {
       preventDefault() {},
@@ -147,16 +146,16 @@ export class El {
     return { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 } as DOMRect;
   }
   /**
-   * Das Dokument, zu dem dieses Element gehört.
+   * The document this element belongs to.
    *
-   * Die Ansichten fragen danach, statt `document` und `window` fest zu
-   * verdrahten: Obsidian lässt sich in ein eigenes Fenster ausklappen, und
-   * Auswahl, Zeitgeber und das Kontextmenü gehören dann dorthin.
+   * The views ask for it rather than hard-wiring `document` and `window`:
+   * Obsidian can be popped out into its own window, and selection, timers and
+   * the context menu then belong there.
    */
   get ownerDocument(): any {
     return doc;
   }
-  /** Alle Abschnittsüberschriften im Baum. */
+  /** Every section heading in the tree. */
   spans(): string[] {
     const out: string[] = [];
     const walk = (e: El) => {
@@ -170,7 +169,7 @@ export class El {
   }
 }
 
-/** Ein Fenster, eingedampft auf das, was die Ansichten ofThose benutzen. */
+/** A window boiled down to what the views actually use. */
 const win: any = {
   setTimeout: (fn: () => void, ms?: number) => setTimeout(fn, ms) as unknown as number,
   clearTimeout: (id: number) => clearTimeout(id as unknown as NodeJS.Timeout),
@@ -183,7 +182,7 @@ const win: any = {
   open() {},
 };
 
-/** Das zugehörige Dokument. `body` nimmt das Kontextmenü auf. */
+/** The matching document. `body` takes the context menu. */
 const doc: any = {
   body: new El("body"),
   defaultView: win,
@@ -194,16 +193,15 @@ const doc: any = {
 export { win as fakeFenster, doc as fakeDokument };
 
 /*
- * Obsidian läuft im Renderer from Electron; die Adapter benutzen darum
- * durchgehend `window.setTimeout` und `window.clearTimeout`. Im Node-Lauf
- * gibt es kein `window` — und solange das hier fehlte, war jeder entprellte
- * Pfad from keinem Test erreichbar. Genau dort sass der Fehler beim
- * Umbenennen.
+ * Obsidian runs in Electron's renderer, so the adapters use `window.setTimeout`
+ * and `window.clearTimeout` throughout. In the Node run there is no `window` —
+ * and while this was missing, every debounced path was unreachable by any
+ * test. The rename bug sat in exactly that place.
  */
 (globalThis as any).window ??= globalThis;
 
-// Obsidian ergänzt `createDiv`/`createEl`/`createFragment` global am document.
-// Für die Belegtests reicht ein freistehendes Element.
+// Obsidian adds `createDiv`/`createEl`/`createFragment` globally on document.
+// For these tests a standalone element is enough.
 (globalThis as any).createDiv = (o?: any) => {
   const e = new El("div", o?.cls ?? "");
   if (o?.text) e.text = o.text;

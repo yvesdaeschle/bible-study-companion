@@ -1,13 +1,13 @@
 /**
- * Obsidian, eingedampft auf das, was die Adapter tatsächlich anfassen.
+ * Obsidian boiled down to what the adapters actually touch.
  *
- * Der obsidianfreie Kern war richtig — aber er has den Blick darauf verstellt,
- * dass die Adapter sehr wohl prüfbar sind, wenn man Obsidian auf ein paar
- * Dutzend Zeilen eindampft. Jeder Fehler, der Daten kosten konnte, sass in
- * views/ und indexers/ und war deshalb from keinem Test gesehen worden.
+ * The Obsidian-free core was right — but it obscured the fact that the
+ * adapters are perfectly checkable once Obsidian is boiled down to a few dozen
+ * lines. Every bug that could cost data sat in views/ and indexers/ and had
+ * therefore been seen by no test.
  *
- * Ausdrücklich keine Nachbildung der echten API: hier steht nur, was
- * BibleReaderView, StudyPane, VaultVerseIndexer und highlightWriter brauchen.
+ * Explicitly not a reconstruction of the real API: only what BibleReaderView,
+ * StudyPane, VaultVerseIndexer and highlightWriter need stands here.
  */
 import { El } from "./fakedom";
 import { load as yamlLoad } from "js-yaml";
@@ -16,11 +16,11 @@ export class TFile { path = ""; basename = ""; extension = "md"; stat = { mtime:
 export class TFolder {}
 export class Notice { constructor(public msg?: unknown) { (globalThis as any).__notices ??= []; (globalThis as any).__notices.push(msg); } }
 /**
- * Ein Modal, so weit eingedampft, dass sich der Ablauf prüfen lässt:
- * öffnen, den Inhalt aufbauen, einen Knopf drücken, schliessen.
+ * A modal boiled down far enough that the flow can be checked: open, build the
+ * content, press a button, close.
  *
- * `__openModals` hält die geöffneten fest — damit kann ein Test sehen, ob
- * überhaupt gefragt wurde, und die Antwort geben.
+ * `__openModals` holds the open ones — so a test can see whether anything was
+ * asked at all, and give the answer.
  */
 export class Modal {
   contentEl = new El();
@@ -38,7 +38,7 @@ export class Modal {
   }
 }
 
-/** Ein Knopf, wie ihn `Setting.addButton` durchreicht. */
+/** A button as `Setting.addButton` passes it through. */
 class ButtonComponent {
   buttonEl = new El("button");
   text = "";
@@ -63,17 +63,17 @@ export class Component {
     return k;
   }
   /**
-   * Was diese Komponente an DOM-Ereignissen registered has.
+   * What DOM events this component registered.
    *
-   * Vorher eine clear Attrappe. Damit war nicht prüfbar, *woran* eine Ansicht
-   * hängt — und genau das war der Fehler auf Mobilgeräten: das Auswahlmenü
-   * hing allein an `mouseup`, das dort beim Markieren nie kommt.
+   * Previously an empty dummy. That made it impossible to check *what* a view
+   * hangs on — and that was exactly the bug on mobile: the selection menu hung
+   * on `mouseup` alone, which never arrives there while selecting.
    */
   domEreignisse: { target: unknown; typ: string; callback?: (e: any) => void }[] = [];
   registerDomEvent(target: unknown, typ: string, callback?: (e: any) => void) {
     this.domEreignisse.push({ target, typ, callback });
   }
-  /** Löst einen angemeldeten Zuhörer aus — für Gesten und Tastendrücke. */
+  /** Fires a registered listener — for gestures and keystrokes. */
   fireDomEvent(typ: string, event: unknown) {
     for (const e of this.domEreignisse) if (e.typ === typ) e.callback?.(event);
   }
@@ -81,7 +81,7 @@ export class Component {
   registerInterval() {}
 }
 export const MarkdownRenderer = {
-  // Für die Belegtests genügt: der Text landet im Element.
+  // For these tests it is enough that the text lands in the element.
   async render(_app: unknown, md: string, el: any, _src: string, _c: unknown) {
     el.createDiv({ text: md });
   },
@@ -99,7 +99,7 @@ export class MarkdownRenderChild { constructor(public containerEl?: unknown) {} 
 export class Plugin {}
 export class Menu {}
 export class Setting {
-  /** Alle Knöpfe dieser Zeile, in der Reihenfolge des Aufbaus. */
+  /** Every button in this row, in build order. */
   buttons: ButtonComponent[] = [];
   constructor(public container?: unknown) {}
   setName(_n: string) { return this; }
@@ -119,12 +119,12 @@ export function setIcon(_el: unknown, _n: string) {}
 export function normalizePath(p: string) { return p.normalize("NFC"); }
 export function parseYaml(s: string): unknown { return yamlLoad(s); }
 /**
- * Obsidians Kennzeichen für die Live-Vorschau.
+ * Obsidian's marker for live preview.
  *
- * Ein echtes StateField, kein Platzhalter: nur so lässt sich
- * editor/livePreviewEmbeds.ts überhaupt in einen EditorState hängen. Solange
- * hier nichts stand, war ausgerechnet die einzige Datei mit einem harten
- * Laufzeitfehler die einzige, die kein Test laden konnte.
+ * A real StateField, not a placeholder: only that way can
+ * editor/livePreviewEmbeds.ts be installed into an EditorState at all. While
+ * nothing stood here, the one file with a hard runtime error was the one file
+ * no test could load.
  */
 export const editorLivePreviewField = StateField.define<boolean>({
   create: () => true,

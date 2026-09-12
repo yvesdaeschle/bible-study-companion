@@ -6,22 +6,20 @@ import { El } from "./support/fakedom";
 import { TFile } from "obsidian";
 
 /**
- * Der offene Entwurf und die Wege, auf denen er verschwinden konnte.
+ * The open draft and the routes by which it could vanish.
  *
- * `sichereEntwurf` steigt in zwei Fällen bewusst aus, without zu write: bei
- * einem Schreibkonflikt und bei einem leergeräumten Feld. Das ist richtig —
- * nur wurde es aus `setVerse` gerufen, und das zeichnete danach den *neuen*
- * Vers. Dort gab es die Karte nicht mehr, in der die Textarea sass:
+ * The save path deliberately bails out in two cases without writing: on a
+ * write conflict and on an emptied field. That is right — only it was called
+ * from `setVerse`, which then drew the *new* verse. The card the textarea sat
+ * in no longer existed there:
  *
- *   1. Das Feld verschwand vom Schirm. Der Entwurf stand nur noch im
- *      Speicher, sichtbar erst wieder, wenn man zufällig auf denselben Vers
- *      zurückkam.
- *   2. `refresh()` stieg from da an *immer* aus, weil `editingPath` applied
- *      blieb — der Studienbereich zog nie mehr nach.
- *   3. `dispose()` verlor ihn endgültig: die Ansicht schliesst, das Objekt
- *      fällt weg.
+ *   1. The field vanished from the screen. The draft lived only in memory,
+ *      visible again only if you happened to return to the same verse.
+ *   2. `refresh()` bailed out *always* from then on, because `editingPath`
+ *      stayed set — the study pane never caught up again.
+ *   3. `dispose()` lost it for good: the view closes, the object goes.
  *
- * Und die Meldung dazu lautete „Der Entwurf bleibt stehen“.
+ * And the notice for all this read „Der Entwurf bleibt stehen“.
  */
 
 const PFAD = "Notes/Bibelstudium/1Mo 49-14 Esel.md";
@@ -51,7 +49,7 @@ function build3(startContent: string) {
     app,
     container as any,
     () => mergeSettings(undefined),
-    // Die Notiz hängt an Vers 14 — an Vers 15 gibt es sie nicht.
+    // The note hangs off verse 14 — at verse 15 it does not exist.
     {
       notesFor: (_b: unknown, _k: number, v: number) => (v === 14 ? [{ file: file }] : []),
       mentionsFor: () => [],
@@ -65,7 +63,7 @@ function build3(startContent: string) {
   return { pane, file, container, app, created, content: () => content };
 }
 
-/** Steht im gezeichneten Baum irgendwo ein <textarea>? */
+/** Is there a <textarea> anywhere in the drawn tree? */
 function hasField(el: El): boolean {
   return el.tag === "textarea" || el.children.some(hasField);
 }
@@ -74,7 +72,7 @@ async function withConflict(v: ReturnType<typeof build3>, draft: string) {
   await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
   await (v.pane as any).editor.begin(v.file, "---\nverse: x\n---\n\nAlt.");
   (v.pane as any).editor.draft = draft;
-  // Ein zweiter Tab oder die Synchronisation schreibt dazwischen.
+  // A second tab or sync writes in between.
   await v.app.vault.process(v.file, () => "---\nverse: x\n---\n\nVON AUSSEN.");
 }
 
@@ -109,11 +107,11 @@ describe("StudyPane — Verswechsel mit einem Entwurf, der nicht gespeichert wer
   });
 
   /*
-   * Dass `refresh()` bei offenem Feld aufschiebt, ist gewollt — unter den
-   * Händen des Nutzers wird nicht umgebaut. Der Fehler war, dass es *nie*
-   * nachzog: das Feld war nach dem Verswechsel unsichtbar und liess sich
-   * darum auch nicht mehr schliessen. Jetzt steht es da, wo es hingehört,
-   * und der aufgeschobene Neuaufbau kommt beim Schliessen nach.
+   * That `refresh()` defers while a field is open is intended — nothing is
+   * rebuilt under the user's hands. The bug was that it *never* caught up: the
+   * field was invisible after the verse change and therefore could not be
+   * closed either. Now it stands where it belongs, and the deferred rebuild
+   * follows on closing.
    */
   it("schiebt den Neuaufbau auf, holt ihn aber nach, sobald das Feld zugeht", async () => {
     const v = build3("---\nverse: x\n---\n\nAlt.");
@@ -183,15 +181,15 @@ describe("StudyPane — Frontmatter-Schutz beim Bearbeiten", () => {
 
     await (v.pane as any).editor.begin(v.file, start);
 
-    // Im Editor/Entwurf steht nur der Body, kein Frontmatter
+    // The editor/draft holds only the body, no frontmatter
     expect((v.pane as any).editor.draft).toBe("\nNotizentwurf.");
     expect((v.pane as any).editor.frontmatter).toBe("---\nverse: \"[[1Mo 49#14|1Mo 49:14]]\"\nhighlight: Ein Esel\n---\n");
 
-    // Nutzer ändert den Text im Editor
+    // The user changes the text in the editor
     (v.pane as any).editor.draft = "Aktualisierter Notizentwurf mit **fett**.";
     await (v.pane as any).saveDraft();
 
-    // In der Datei steht wieder das vollständige Frontmatter + der neue Inhalt
+    // The file holds the complete frontmatter again plus the new content
     expect(v.content()).toBe("---\nverse: \"[[1Mo 49#14|1Mo 49:14]]\"\nhighlight: Ein Esel\n---\nAktualisierter Notizentwurf mit **fett**.");
   });
 
@@ -232,21 +230,21 @@ describe("StudyPane — Editor-Tastenkürzel & Formatierung", () => {
     const field = (v.pane as any).editor.activeTextarea as El;
     expect(field).toBeDefined();
 
-    // Markiere "Welt" (Index 6 to 10)
+    // Select "Welt" (index 6 to 10)
     field.selectionStart = 6;
     field.selectionEnd = 10;
 
-    // Fett
+    // Bold
     v.pane.formatBold();
     expect(field.value).toBe("Hallo **Welt**");
 
-    // Kursiv auf "Hallo" (Index 0 to 5)
+    // Italic on "Hallo" (index 0 to 5)
     field.selectionStart = 0;
     field.selectionEnd = 5;
     v.pane.formatItalic();
     expect(field.value).toBe("*Hallo* **Welt**");
 
-    // Wikilink
+    // Wiki link
     field.selectionStart = 8;
     field.selectionEnd = 16; // "**Welt**"
     v.pane.formatLink();

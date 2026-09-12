@@ -6,22 +6,22 @@ import { createLivePreviewEmbeds } from "../../src/editor/livePreviewEmbeds";
 import { mergeSettings } from "../../src/core/settings";
 
 /**
- * Die Live-Vorschau, geprüft without Browser.
+ * Live preview, checked without a browser.
  *
- * `EditorState` ist reine Rechnung — Dokument, Auswahl, Dekorationen. Erst
- * `EditorView` braucht ein DOM. Damit lässt sich everything prüfen, was hier
- * entschieden wird: welche Einbettung ersetzt wird, über welchen Range, und
- * ob die Dekoration als Block gilt.
+ * `EditorState` is pure computation — document, selection, decorations. Only
+ * `EditorView` needs a DOM. That makes everything decided here checkable:
+ * which embed is replaced, over what range, and whether the decoration counts
+ * as a block.
  *
- * Warum das nötig war: die Karte wurde before aus einem ViewPlugin geliefert,
- * und CodeMirror nimmt Block-Dekorationen from dort nicht entgegen —
+ * Why this was needed: the card used to be supplied from a ViewPlugin, and
+ * CodeMirror does not accept block decorations from there —
  *
  *     RangeError: Block decorations may not be specified via plugins
  *
- * Der Bundle-Test lädt das Plugin zwar und ruft `onload()`, aber
- * `registerEditorExtension` war dort eine clear Attrappe: die Erweiterung,
- * die abstürzt, wurde nie registered. Deshalb steht die Prüfung jetzt hier,
- * an der Erweiterung selbst.
+ * The bundle test does load the plugin and call `onload()`, but
+ * `registerEditorExtension` was an empty dummy there: the extension that
+ * crashes was never registered. So the check now lives here, on the extension
+ * itself.
  */
 
 const app = {
@@ -40,10 +40,10 @@ interface Range {
 }
 
 /**
- * Alle Ersetzungen, die die Erweiterung für dieses Dokument vorsieht.
+ * Every replacement the extension plans for this document.
  *
- * `EditorView.decorations` ist nur der Name des Facets, in das das StateField
- * schreibt — abgefragt wird es am reinen State, whole without Ansicht.
+ * `EditorView.decorations` is only the name of the facet the StateField writes
+ * into — it is queried on the bare state, with no view at all.
  */
 function decorations(doc: string, cursor?: number): Range[] {
   const state = EditorState.create({
@@ -70,7 +70,7 @@ describe("Live-Vorschau — Scripture-Karten", () => {
 
     expect(weitere).toHaveLength(0);
     expect(match.block, "Block-Dekoration — sonst bricht die Zeilenhöhe").toBe(true);
-    // Die ganze Zeile, without den Zeilenumbruch.
+    // The whole line, without the line break.
     expect(doc.slice(match.from, match.to)).toBe("![[1. Mose 49#14-15]]");
   });
 
@@ -96,8 +96,8 @@ describe("Live-Vorschau — Scripture-Karten", () => {
   });
 
   it("findet auch die letzte Einbettung eines langen Dokuments", () => {
-    // Vorher lief der Aufbau nur über die sichtbaren Bereiche; was
-    // ausserhalb lag oder genau auf einer Grenze, blieb ungerendert.
+    // The build used to run over the visible ranges only; anything outside
+    // them, or exactly on a boundary, stayed unrendered.
     const doc = `${"Fülltext\n".repeat(5000)}![[1. Mose 49#14-15]]\n`;
     const match = decorations(doc);
     expect(match).toHaveLength(1);
@@ -106,8 +106,8 @@ describe("Live-Vorschau — Scripture-Karten", () => {
 
   it("zählt die Zeilenanfänge über mehrere Einbettungen hinweg richtig", () => {
     const doc = "![[1. Mose 49#14]]\nText\n\nSiehe ![[Matthäus 24#14]] dort.\n![[Psalm 23#1-3]]";
-    // Cursor auf die Textzeile — without Angabe stünde er auf 0 und berührte
-    // damit die erste Einbettung, die dann zu Recht als Quelltext bliebe.
+    // Cursor on the text line — with nothing given it would sit at 0 and
+    // touch the first embed, which would then rightly stay source.
     const match = decorations(doc, doc.indexOf("Text") + 2);
 
     expect(match.map((t) => doc.slice(t.from, t.to))).toEqual([
@@ -121,15 +121,15 @@ describe("Live-Vorschau — Scripture-Karten", () => {
 
 
 /*
- * Was in Code steht, ist ein Beispiel und keine Einbettung.
+ * What sits in code is an example, not an embed.
  *
- * `buildDecorations` ging zeilenweise über das Dokument und kannte keinen
- * Kontext: ein `![[…#v]]` in einem umzäunten Block oder in Backticks wurde
- * durch die Karte ersetzt, im Blockfall als Block-Dekoration mitten im Zaun.
- * Die Leseansicht zeigte an derselben Stelle den Quelltext — der
- * Nachbearbeiter findet im gerenderten `<code>` keinen `.internal-embed`.
- * Dieselbe Notiz sah in beiden Ansichten anders aus, und getroffen has es
- * ausgerechnet den, der im Vault aufschreibt, wie die Syntax lautet.
+ * `buildDecorations` walked the document line by line and knew no context: a
+ * `![[…#v]]` inside a fenced block or in backticks was replaced by the card,
+ * in the fenced case as a block decoration in the middle of the fence. Reading
+ * view showed the source at the same spot — the post-processor finds no
+ * `.internal-embed` inside a rendered `<code>`. The same note looked different
+ * in the two views, and it hit precisely the person who writes down in their
+ * vault what the syntax is.
  */
 describe("Live-Vorschau — Einbettungssyntax als Beispiel", () => {
   it("lässt einen umzäunten Codeblock in Ruhe", () => {
