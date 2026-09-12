@@ -14,26 +14,26 @@ const editorLivePreviewField = StateField.define<boolean>({
 });
 
 /**
- * Prüft das gebaute Artefakt, nicht den Quellcode.
+ * Checks the built artefact, not the source.
  *
- * Obsidian lädt `main.js` als CommonJS und expected einen Default-Export, der
- * from `Plugin` erbt. Diese Bedingungen sieht man dem TypeScript nicht an — sie
- * entstehen erst beim Bündeln und können durch eine Änderung an
- * esbuild.config.mjs oder package.json still brechen. Genau das ist in Phase 0
- * passiert: mit `"type": "module"` hielt Node die CJS-Ausgabe für ein
- * ES-Modul, und `require` gab es dort nicht.
+ * Obsidian loads `main.js` as CommonJS and expects a default export inheriting
+ * from `Plugin`. You cannot see these conditions in the TypeScript — they only
+ * arise at bundling time and can break silently through a change to
+ * esbuild.config.mjs or package.json. That is exactly what happened in phase 0:
+ * with `"type": "module"` Node took the CJS output for an ES module, and there
+ * was no `require` there.
  *
- * Der Ersatz für `obsidian` liefert echte Basisklassen für everything, wovon geerbt
- * wird, und für jeden weiteren Namen eine Attrappe. Dadurch muss der Test beim
- * Hinzufügen einer API nicht nachgezogen werden — er hält aber fest, welche
- * Namen das Bundle tatsächlich braucht.
+ * The stand-in for `obsidian` supplies real base classes for everything that
+ * is inherited from, and a dummy for every other name. That way the test does
+ * not have to be updated when an API is added — but it does record which names
+ * the bundle actually needs.
  *
- * Überspringt sich, wenn noch nichts built wurde (dist/main.js existiert nicht).
+ * Skips itself when nothing has been built yet (dist/main.js does not exist).
  */
 
 const built = existsSync("dist/main.js");
 
-/** Jüngstes Änderungsdatum unterhalb eines Verzeichnisses, Tests excluded. */
+/** Newest modification time below a directory, tests excluded. */
 function newestMtime(dir: string): number {
   let newest = 0;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -63,12 +63,12 @@ class Plugin {
   registerEvent() {}
   registerMarkdownPostProcessor() {}
   /**
-   * Die Editor-Erweiterung wird aufgehoben, nicht weggeworfen.
+   * The editor extension is kept, not thrown away.
    *
-   * Sie war hier einmal eine clear Attrappe — und genau die Erweiterung, die
-   * beim Einhängen eine Ausnahme warf, wurde dadurch nie eingehängt. Der Test
-   * lud das Bundle, rief `onload()`, meldete grün, und in Obsidian brach die
-   * Live-Vorschau bei jeder Notiz mit einer Scripture-Karte.
+   * This used to be an empty dummy — and precisely the extension that threw on
+   * being installed was therefore never installed. The test loaded the bundle,
+   * called `onload()`, reported green, and in Obsidian live preview broke on
+   * every note with a scripture card.
    */
   editorErweiterungen: unknown[] = [];
   registerEditorExtension(erweiterung: unknown) {
@@ -113,8 +113,8 @@ function ladeBundle() {
     Modal,
     PluginSettingTab,
     FuzzySuggestModal,
-    // Ein echtes StateField, damit sich die Editor-Erweiterung des Bundles
-    // tatsächlich in einen EditorState hängen lässt.
+    // A real StateField so the bundle's editor extension can actually be
+    // installed into an EditorState.
     editorLivePreviewField,
   };
 
@@ -125,11 +125,11 @@ function ladeBundle() {
         if (typeof name !== "string") return undefined;
         angefragt.add(name);
         if (name in bekannt) return bekannt[name];
-        // Alles Übrige muss beides können: als Funktion gerufen werden
-        // (setIcon, normalizePath) und als Konstruktor dienen (Notice, Menu).
-        // Eine Klasse kann das nicht — sie wirft without `new`. Eine gewöhnliche
-        // Funktion kann beides und gibt hier ihr erstes Argument zurück, was
-        // für pfadverarbeitende Helfer die brauchbarste Antwort ist.
+        // Everything else has to do both: be called as a function (setIcon,
+        // normalizePath) and serve as a constructor (Notice, Menu). A class
+        // cannot — it throws without `new`. An ordinary function can do both
+        // and here returns its first argument, which is the most useful answer
+        // for path-handling helpers.
         return function Attrappe(this: unknown, ...args: unknown[]) {
           return args[0];
         };
@@ -141,13 +141,12 @@ function ladeBundle() {
   );
 
   /*
-   * CodeMirror wird durchgereicht, nicht updated geladen.
+   * CodeMirror is passed through, not loaded afresh.
    *
-   * Das Bundle holt es über `require` (CommonJS), der Test über `import`
-   * (ES-Modul) — das sind zwei verschiedene Kopien des Pakets, und damit auch
-   * zwei verschiedene Facet-Objekte. Die Dekorationen des Bundles landeten
-   * dann in einem Facet, das der Test nie ansieht, und die Prüfung wäre
-   * stillschweigend wirkungslos.
+   * The bundle fetches it via `require` (CommonJS), the test via `import` (ES
+   * module) — those are two different copies of the package, and therefore two
+   * different Facet objects. The bundle's decorations would land in a facet
+   * the test never looks at, and the check would be silently ineffective.
    */
   const durchgereicht: Record<string, unknown> = {
     obsidian: obsidianErsatz,
@@ -172,18 +171,18 @@ function ladeBundle() {
 }
 
 /**
- * Liest aus dem Bundle, welche Obsidian-Namen im Code vorkommen.
+ * Reads from the bundle which Obsidian names occur in the code.
  *
- * esbuild bindet das Modul an einen kurzen Alias (`var k = require("obsidian")`)
- * und greift danach als `k.Notice` darauf zu. Es können mehrere Aliase
- * auftreten, deshalb werden erst all gesammelt.
+ * esbuild binds the module to a short alias (`var k = require("obsidian")`) and
+ * then reaches it as `k.Notice`. Several aliases can occur, so all are
+ * collected first.
  *
- * Der zweite Teil des Musters ist bewusst `\w+` und keine Aufzählung. Vorher
- * stand dort `[A-Z]\w*|setIcon|normalizePath` — damit war *jede* andere
- * kleingeschriebene Obsidian-API unsichtbar: requestUrl, debounce, parseYaml,
- * editorLivePreviewField, moment. Der Wächter hätte die Hälfte dessen
- * durchgelassen, was er bewachen soll. Gefiltert wird über die Erlaubnisliste,
- * nicht über das Muster.
+ * The second part of the pattern is deliberately `\w+` and not an enumeration.
+ * It used to read `[A-Z]\w*|setIcon|normalizePath` — which made *every* other
+ * lower-case Obsidian API invisible: requestUrl, debounce, parseYaml,
+ * editorLivePreviewField, moment. The guard would have let through half of
+ * what it is meant to guard. Filtering goes through the allow list, not
+ * through the pattern.
  */
 function statischeNamen(): Set<string> {
   const content = readFileSync("dist/main.js", "utf8");
@@ -201,8 +200,8 @@ function statischeNamen(): Set<string> {
 
 describe.skipIf(!built)("Gebautes Bundle", () => {
   it("findet die Obsidian-Aliase im Bundle", () => {
-    // Belegt, dass die statische Suche überhaupt etwas sieht — sonst wäre die
-    // Prüfung darunter stillschweigend wirkungslos.
+    // Proves the static search sees anything at all — otherwise the check
+    // below would be silently ineffective.
     expect(statischeNamen().size).toBeGreaterThan(3);
   });
 
@@ -218,7 +217,7 @@ describe.skipIf(!built)("Gebautes Bundle", () => {
 
   it("lädt und entlädt ohne Fehler", async () => {
     const { exported } = ladeBundle();
-    // So wenig App wie nötig: was onload tatsächlich anfasst.
+    // As little App as necessary: what onload actually touches.
     const app = {
       vault: {
         on: () => ({}),
@@ -242,15 +241,14 @@ describe.skipIf(!built)("Gebautes Bundle", () => {
 
   it("hängt seine Editor-Erweiterung ein, ohne dass CodeMirror sie ablehnt", async () => {
     /*
-     * Der Fall, den dieser Test hätte fangen müssen und lange nicht fing:
-     * die Karte für eine Einbettung, die allein in ihrer Zeile steht, ist
-     * eine Block-Dekoration — und die nimmt CodeMirror nur aus einem
-     * StateField entgegen, nicht aus einem ViewPlugin:
+     * The case this test should have caught and long did not: the card for an
+     * embed alone on its line is a block decoration — and CodeMirror only
+     * accepts those from a StateField, not from a ViewPlugin:
      *
      *     RangeError: Block decorations may not be specified via plugins
      *
-     * Geprüft wird am gebauten Artefakt und without DOM: `EditorState` ist reine
-     * Rechnung, erst `EditorView` braucht einen Browser.
+     * Checked against the built artefact and without a DOM: `EditorState` is
+     * pure computation, only `EditorView` needs a browser.
      */
     const { exported } = ladeBundle();
     const app = {
@@ -293,7 +291,7 @@ describe.skipIf(!built)("Gebautes Bundle", () => {
   });
 
   it("baut den Erwähnungsindex beim Start auf, nicht vorher", async () => {
-    // getMarkdownFiles() liefert erst nach onLayoutReady den ganzen Vault.
+    // getMarkdownFiles() only returns the whole vault after onLayoutReady.
     const { exported } = ladeBundle();
     let indexRunsBeforeLayout = false;
     let layoutFertig = false;
@@ -324,18 +322,17 @@ describe.skipIf(!built)("Gebautes Bundle", () => {
   });
 
   /*
-   * Welche Vault-Ereignisse den Medien-Index updated einlesen.
+   * Which vault events re-read the media index.
    *
-   * Registriert war nur `modify`. Wer die Indexdatei from Hand anlegte, oder
-   * wer das Plugin auf einem zweiten Gerät installierte und die
-   * Synchronisation die Datei erst *nach* `onLayoutReady` hereinbrachte, sah
-   * gar keine Medien, to Obsidian updated startete; beim Löschen und Umbenennen
-   * blieb der alte Bestand stehen. Aufgefallen ist es nie, weil `linkMedium`
-   * nach dem eigenen Anlegen selbst updated lädt — der Weg über das Ereignis wurde
-   * beim Entwickeln nie betreten.
+   * Only `modify` was registered. Anyone creating the index file by hand, or
+   * installing the plugin on a second device where sync brought the file in
+   * only *after* `onLayoutReady`, saw no media at all until Obsidian
+   * restarted; on delete and rename the old contents stayed put. It never came
+   * up because `linkMedium` reloads by itself after creating the file — the
+   * route through the event was never taken during development.
    *
-   * Geprüft am Bundle, weil die Verdrahtung in `main.onload` sitzt und genau
-   * die hier der Gegenstand ist.
+   * Checked against the bundle, because the wiring sits in `main.onload` and
+   * that is precisely the subject here.
    */
   it("hängt sich für den Medien-Index an alle vier Vault-Ereignisse", async () => {
     const { exported } = ladeBundle();
@@ -363,8 +360,8 @@ describe.skipIf(!built)("Gebautes Bundle", () => {
     };
     await instanz.onload();
 
-    // Der Erwähnungsindex meldet dieselben vier an. Entscheidend ist, dass
-    // jedes zweimal vorkommt — einmal für ihn, einmal für die Medien.
+    // The mention index registers the same four. What matters is that each
+    // occurs twice — once for it, once for the media.
     for (const event of ["modify", "create", "delete", "rename"]) {
       const wieOft = registered.filter((e) => e === event).length;
       expect(wieOft, `${event} — angemeldet: ${registered.join(", ")}`).toBeGreaterThanOrEqual(2);
@@ -373,10 +370,10 @@ describe.skipIf(!built)("Gebautes Bundle", () => {
   });
 
   it("ist nicht älter als die Quellen", () => {
-    // Alle anderen Prüfungen hier gelten dem gebauten Artefakt. Ist es
-    // veraltet, prüfen sie den Stand from gestern und melden trotzdem grün.
-    // `npm test` baut deshalb before; wer `vitest run` direkt aufruft, sieht
-    // hier, dass er ein altes main.js prüft.
+    // Every other check here applies to the built artefact. If that is stale,
+    // they check yesterday's state and still report green. `npm test`
+    // therefore builds first; anyone calling `vitest run` directly sees here
+    // that they are checking an old main.js.
     const builtAt = statSync("dist/main.js").mtimeMs;
     const newestSource = newestMtime("src");
     expect(
@@ -390,21 +387,20 @@ describe.skipIf(!built)("Gebautes Bundle", () => {
   });
 
   it("bündelt die eigene Fachlogik mit ein", () => {
-    // Ohne die Bücherdaten wäre der Kern nicht verdrahtet.
+    // Without the book data the core would not be wired up.
     const content = readFileSync("dist/main.js", "utf8");
     expect(content).toContain("Offenbarung");
     expect(content).toContain("bible-reader-view");
   });
 
   it("kommt mit den erwarteten Obsidian-Namen aus", () => {
-    // Zwei Quellen together, weil keine allein genügt:
+    // Two sources together, because neither is enough alone:
     //
-    //   Zur Laufzeit sieht man nur, was beim Laden und in onload angefasst
-    //   wird — eine API, die erst beim Klick auf einen Knopf zum Zug kommt,
-    //   bliebe unbemerkt.
+    //   At runtime you only see what is touched on load and in onload — an API
+    //   that only comes into play on a button click would go unnoticed.
     //
-    //   Statisch sieht man everything, aber nur über die Aliase, die esbuild dem
-    //   require zuweist.
+    //   Statically you see everything, but only through the aliases esbuild
+    //   assigns to the require.
     const { angefragt } = ladeBundle();
     for (const name of statischeNamen()) angefragt.add(name);
 

@@ -5,16 +5,16 @@ import { BIBLE_BOOKS } from "../../src/data/bibleBooks";
 import { mergeSettings } from "../../src/core/settings";
 
 /**
- * Nebenläufigkeit der Adapter.
+ * Concurrency in the adapters.
  *
- * Diese Fälle liessen sich mit dem obsidianfreien Kern allein nicht prüfen —
- * sie entstehen erst daraus, *wann* die Adapter etwas tun. Jeder from ihnen
- * has einmal echten Schaden angerichtet.
+ * These cases could not be checked against the Obsidian-free core alone — they
+ * arise only from *when* the adapters do something. Every one of them has done
+ * real damage at some point.
  */
 
 function fakeApp(specs: { path: string; content: string }[], delay = 1) {
-  // Echte TFile-Instanzen: `processQueue` prüft mit `instanceof`, und der
-  // Umbenennen-Fall lebt genau ofThose, dass es dieselbe Instanz bleibt.
+  // Real TFile instances: `processQueue` checks with `instanceof`, and the
+  // rename case lives on it staying the same instance.
   const files = specs.map((d) =>
     Object.assign(new TFile(), {
       path: d.path,
@@ -58,12 +58,12 @@ describe("VaultVerseIndexer — Nebenläufigkeit", () => {
     ]);
     const idx = new VaultVerseIndexer(app, () => mergeSettings(undefined));
 
-    // Ein einzelner Durchlauf: der Sollwert.
+    // A single pass: the expected value.
     await idx.buildAll();
     const einfach = idx.countFor(BIBLE_BOOKS[0], 49, 14);
 
-    // Zwei Durchläufe, die sich überlappen — z. B. onLayoutReady und der
-    // entprellte Neuaufbau nach einer Einstellungsänderung.
+    // Two overlapping passes — onLayoutReady and the debounced rebuild after
+    // a settings change, say.
     await Promise.all([idx.buildAll(), idx.buildAll()]);
     const doppelt = idx.countFor(BIBLE_BOOKS[0], 49, 14);
 
@@ -73,14 +73,14 @@ describe("VaultVerseIndexer — Nebenläufigkeit", () => {
 });
 
 /**
- * Obsidian benennt die TFile-Instanz an Ort und Stelle um: der Rückruf
- * bekommt `(file, alterPfad)`, und `file.path` trägt bereits den neuen
- * Pfad. Wer beim Aufräumen gegen `file.path` vergleicht, findet nichts —
- * der alte Eintrag blieb liegen und der neue kam dazu.
+ * Obsidian renames the TFile instance in place: the callback receives
+ * `(file, oldPath)`, and `file.path` already carries the new path. Comparing
+ * against `file.path` while cleaning up finds nothing — the old entry stayed
+ * put and the new one was added beside it.
  *
- * Bemerkenswert daran: der Entprell-Pfad, an dem das hängt, war from keinem
- * Test je betreten worden — er braucht `window.setTimeout`, und das gab es im
- * Node-Lauf nicht. Seither stellt support/fakedom.ts es bereit.
+ * The notable part: the debounce path this hangs on had never been entered by
+ * any test — it needs `window.setTimeout`, which did not exist in the Node
+ * run. support/fakedom.ts has supplied it since.
  */
 describe("VaultVerseIndexer — Umbenennen", () => {
   it("zählt eine umbenannte Notiz nicht doppelt", async () => {
@@ -114,18 +114,17 @@ describe("VaultVerseIndexer — Umbenennen", () => {
 });
 
 /*
- * Zwei entprellte Durchgänge, die sich überschneiden.
+ * Two debounced passes that overlap.
  *
- * `buildAll` und `MediaIndexManager.reload` haben je eine Laufnummer, weil zwei
- * überlappende Läufe dort jede Erwähnung verdoppelten. `processQueue` hatte keine
- * und has dasselbe Problem: es entfernt eine Datei aus dem Index und trägt sie
- * nach einem `await` wieder ein. Setzt ein zweiter Durchgang dazwischen auf,
- * findet dessen `remove` nichts mehr zum Aufräumen — beide tragen ein, und
- * das Abzeichen neben der Versnummer zeigt 2 statt 1.
+ * `buildAll` and `MediaIndexManager.reload` each carry a run number, because
+ * two overlapping runs doubled every mention there. `processQueue` had none
+ * and has the same problem: it removes a file from the index and enters it
+ * again after an `await`. If a second pass starts in between, its `remove`
+ * finds nothing left to clean up — both enter, and the badge beside the verse
+ * number shows 2 instead of 1.
  *
- * Auslöser im Alltag: eine langsame Platte, eine laufende Synchronisation, oder
- * die Fünf-Sekunden-Obergrenze in `enqueue`, die einen zweiten Durchgang
- * startet, während der erste noch liest.
+ * Everyday triggers: a slow disk, a running sync, or the five-second ceiling
+ * in `enqueue` that starts a second pass while the first is still reading.
  */
 describe("VaultVerseIndexer — überlappende Durchgänge", () => {
   it("zählt eine Notiz nicht doppelt, wenn der zweite Lauf den ersten überholt", async () => {
@@ -139,8 +138,8 @@ describe("VaultVerseIndexer — überlappende Durchgänge", () => {
       vault: {
         getMarkdownFiles: () => [file],
         getAbstractFileByPath: (p: string) => (p === file.path ? file : null),
-        // Der erste Lesevorgang dauert länger als der Abstand der beiden
-        // Änderungen — genau die Lücke, in der sich die Durchgänge kreuzten.
+        // The first read takes longer than the gap between the two changes —
+        // exactly the window in which the passes crossed.
         cachedRead: () =>
           new Promise<string>((res) =>
             setTimeout(() => res("Siehe 1. Mose 49:14 dazu."), readCounter++ === 0 ? 1000 : 5),
@@ -164,9 +163,9 @@ describe("VaultVerseIndexer — überlappende Durchgänge", () => {
   }, 20000);
 
   it("wirft nach dem Abmelden nichts mehr in den Index", async () => {
-    // `dispose()` löschte nur den Zeitgeber. Ein laufender Durchgang las zu
-    // Ende und trug danach noch ein — beim Neuladen des Plugins lief er neben
-    // dem des frischen Exemplars weiter.
+    // `dispose()` used to clear only the timer. A running pass read to the end
+    // and then still entered its results — on a plugin reload it carried on
+    // alongside the fresh instance's.
     const { app } = fakeApp([{ path: "Notes/a.md", content: "Siehe 1. Mose 49:14 dazu." }], 20);
     const idx = new VaultVerseIndexer(app, () => mergeSettings(undefined));
 
@@ -180,18 +179,17 @@ describe("VaultVerseIndexer — überlappende Durchgänge", () => {
 
 
 /*
- * Und die Kreuzung der beiden.
+ * And the crossing of the two.
  *
- * `buildAll` war gegen sich selbst durch eine Laufnummer geschützt,
- * `processQueue` gegen sich selbst durch die Reihe. Gegeneinander war keins from
- * beidem geschützt: `buildAll` sammelt in eigene Maps und übernimmt sie am
- * Ende, und everything, was in der Zwischenzeit in die *laufenden* Maps written
- * oder daraus entfernt wurde, war danach weg.
+ * `buildAll` was protected against itself by a run number, `processQueue`
+ * against itself by the queue. Neither was protected against the other:
+ * `buildAll` collects into its own maps and adopts them at the end, and
+ * everything written into or removed from the *live* maps in the meantime was
+ * gone afterwards.
  *
- * Auslöser im Alltag: `onLayoutReady` und eine anlaufende Synchronisation, oder
- * eine geänderte Einstellung (`main.ziehenNach`) während im Vault getippt wird.
- * Gemessen am echten Vault steht das Fenster 211 ms openFence — 3885 Notizen,
- * 11,3 MB.
+ * Everyday triggers: `onLayoutReady` plus a sync starting up, or a changed
+ * setting while typing in the vault. Measured against the real vault the
+ * window stands open for 211 ms — 3885 notes, 11.3 MB.
  */
 describe("VaultVerseIndexer — Gesamtaufbau und entprellter Durchgang", () => {
   function manyNotes(count: number, content: string) {
@@ -256,7 +254,7 @@ describe("VaultVerseIndexer — Gesamtaufbau und entprellter Durchgang", () => {
   }, 20000);
 
   it("verliert die Änderung einer während des Neuaufbaus geänderten Notiz nicht", async () => {
-    // Genug Dateien, dass der Neuaufbau länger dauert als die Entprellung.
+    // Enough files that the rebuild takes longer than the debounce.
     const contents = manyNotes(1500, "Nichts hier.");
     const v = buildApp(contents, 1);
     const idx = new VaultVerseIndexer(v.app, () => mergeSettings(undefined));

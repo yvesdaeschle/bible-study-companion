@@ -6,11 +6,11 @@ import { El } from "./support/fakedom";
 import { TFile } from "obsidian";
 
 /**
- * Nebenläufigkeit der Adapter.
+ * Concurrency in the adapters.
  *
- * Diese Fälle liessen sich mit dem obsidianfreien Kern allein nicht prüfen —
- * sie entstehen erst daraus, *wann* die Adapter etwas tun. Jeder from ihnen
- * has einmal echten Schaden angerichtet.
+ * These cases could not be checked against the Obsidian-free core alone — they
+ * arise only from *when* the adapters do something. Every one of them has done
+ * real damage at some point.
  */
 
 const MOSE = BIBLE_BOOKS[0];           // 1. Mose
@@ -18,13 +18,13 @@ const MATTHEW = BIBLE_BOOKS[39];     // Matthäus
 
 function chapter(text: string) { return `# X\n\n***\n\n###### 1\n${text}\n`; }
 
-/** Die 1.-Mose-Datei liest langsam, die Matthäus-Datei schnell. */
+/** The 1. Mose file reads slowly, the Matthäus file quickly. */
 const files: Record<string, { content: string; ms: number }> = {
   "Resources/Bibel/01 1. Mose/1. Mose 1.md": { content: chapter("ALTER VERS AUS 1. MOSE"), ms: 40 },
   "Resources/Bibel/40 Matthäus/Matthäus 1.md": { content: chapter("NEUER VERS AUS MATTHAEUS"), ms: 1 },
 };
 
-/** Sammelt die Vault-Zuhörer, damit ein Test sie auslösen kann. */
+/** Collects the vault listeners so a test can fire them. */
 const listeners: Record<string, ((...a: any[]) => void)[]> = {};
 function on(name: string, fn: (...a: any[]) => void) {
   (listeners[name] ??= []).push(fn);
@@ -65,8 +65,8 @@ describe("BibleReaderView — Nebenläufigkeit", () => {
     (view as any).app = app;
     await view.onOpen();
 
-    // Zwei Sprünge dicht hintereinander — wie zwei Klicks auf ›, oder
-    // Omnibox-Eingabe während das vorige Chapter noch lädt.
+    // Two jumps in quick succession — like two clicks on ›, or omnibox input
+    // while the previous chapter is still loading.
     const langsam = view.gotoPosition(MOSE, 1, null);        // liest 40 ms
     const schnell = view.gotoPosition(MATTHEW, 1, null);   // liest 1 ms
     await Promise.all([langsam, schnell]);
@@ -120,13 +120,13 @@ describe("BibleReaderView — Folge der Verwechslung", () => {
     await Promise.all([view.gotoPosition(MOSE, 1, null), view.gotoPosition(MATTHEW, 1, null)]);
     console.log("Auf dem Bildschirm steht:", textInTree((view as any).bodyEl));
 
-    // Der Nutzer klickt auf Vers 1 und wählt Rot — der Vers, den er sieht.
+    // The user clicks verse 1 and picks red — the verse they can see.
     await (view as any).writeChange(1, (t: string) => highlightWholeVerse(t, "rot"));
 
     console.log("Geschrieben wurde in:", written.map((g) => g.path));
     console.log("Neuer Inhalt:", JSON.stringify(written[0]?.content));
-    // Die Bedingung, um die es geht: written wird in die Datei, deren Text
-    // auf dem Schirm steht — nicht in die, die zuletzt angefordert wurde.
+    // The condition at stake: the write goes into the file whose text is on
+    // screen — not into the one most recently requested.
     const displayed = textInTree((view as any).bodyEl);
     const bookOnScreen = displayed.includes("MATTHAEUS") ? "Matthäus" : "1. Mose";
     expect(
@@ -137,11 +137,10 @@ describe("BibleReaderView — Folge der Verwechslung", () => {
 });
 
 /**
- * Eine zweite Bibel-Ansicht — oder ein offenes Editorfenster daneben — zog
- * den Kapiteltext nie nach: die Ansicht hörte nur auf den Indexer, und der
- * überspringt den Bibelordner ausdrücklich. Auf dem Schirm stand beliebig
- * lange ein veralteter Wortlaut, und jede Markierung darin rechnete mit
- * Positionen, die es nicht mehr gab.
+ * A second Bible view — or an editor window open beside it — never caught the
+ * chapter text up: the view listened only to the indexer, and that explicitly
+ * skips the Bible folder. Stale wording stayed on screen indefinitely, and
+ * every highlight in it computed with positions that no longer existed.
  */
 describe("BibleReaderView — Änderung der angezeigten Datei", () => {
   const MT_PFAD = "Resources/Bibel/40 Matthäus/Matthäus 1.md";
@@ -184,9 +183,9 @@ describe("BibleReaderView — Änderung der angezeigten Datei", () => {
   it("lässt sich von einer fremden Datei nicht stören", async () => {
     const view = await openedView();
 
-    // Der Inhalt auf der Platte ändert sich, aber gemeldet wird eine whole
-    // andere Datei. Zeichnete die Ansicht trotzdem updated, stünde der neue Text
-    // auf dem Schirm — er darf es nicht.
+    // The content on disk changes, but a completely different file is
+    // reported. If the view redrew anyway, the new text would be on screen —
+    // it must not be.
     files[MT_PFAD].content = chapter("DARF NICHT ERSCHEINEN");
     fire("modify", file("Notes/irgendwas.md"));
     await new Promise((r) => setTimeout(r, 40));
@@ -197,10 +196,10 @@ describe("BibleReaderView — Änderung der angezeigten Datei", () => {
 });
 
 /**
- * Menü 1 zeigt dieselbe Farbreihe wie Menü 2 — nimmt aber etwas weg:
- * `highlightWholeVerse` baut den Vers aus reinem Text updated auf, sämtliche
- * Teilmarkierungen sind danach fort. Von aussen ist der Unterschied nicht zu
- * sehen, und rückgängig macht ihn nichts.
+ * Menu 1 shows the same row of colours as menu 2 — but takes something away:
+ * `highlightWholeVerse` rebuilds the verse from plain text, and every partial
+ * highlight is gone afterwards. From outside the difference is invisible, and
+ * nothing undoes it.
  */
 describe("BibleReaderView — ganzen Vers markieren", () => {
   const PFAD = "Resources/Bibel/40 Matthäus/Matthäus 1.md";
@@ -287,11 +286,10 @@ describe("BibleReaderView — ganzen Vers markieren", () => {
   });
 
   /*
-   * Zwischen der Frage und dem Schreiben liegt beliebig viel Zeit: die
-   * Synchronisation kann den Vers ändern, während die Rückfrage offensteht.
-   * Der Wortlaut reiste über `applyToVerse` mit — die *Zahl* in der Frage tat
-   * es nicht. Wer „der Vers trägt bereits eine Markierung" bestätigt hatte,
-   * verlor dann drei.
+   * Any amount of time passes between the question and the write: sync can
+   * change the verse while the prompt is open. The wording travelled along via
+   * `applyToVerse` — the *number* in the question did not. Someone who
+   * confirmed „der Vers trägt bereits eine Markierung" then lost three.
    */
   it("fragt noch einmal, wenn inzwischen mehr Markierungen dazugekommen sind", async () => {
     files[PFAD].content = chapter("Ein ==\u{1F535} blaues== Stück im Vers.");
@@ -301,8 +299,8 @@ describe("BibleReaderView — ganzen Vers markieren", () => {
     await (view as any).highlightWholeVerseCmd(1, "rot");
     expect(openModals(), "einmal gefragt").toHaveLength(1);
 
-    // Die Synchronisation legt zwei weitere Highlights dazu, und die Ansicht
-    // zieht nach — genau das tut der modify-Zuhörer.
+    // Sync adds two more highlights, and the view catches up — which is
+    // exactly what the modify listener does.
     files[PFAD].content = chapter(
       "Ein ==\u{1F535} blaues== und ==\u{1F7E2} grünes== und ==\u{1F7E1} gelbes== Stück.",
     );
@@ -352,18 +350,18 @@ describe("BibleReaderView — ganzen Vers markieren", () => {
 
 
 /*
- * Woran das Auswahlmenü hängt.
+ * What the selection menu hangs on.
  *
- * Es hing allein an `mouseup` am Verstext. Auf dem Telefon gibt es das beim
- * Markieren nicht: dort wird mit langem Druck ausgewählt und dann an zwei
- * Griffen gezogen, die Griffe gehören dem Betriebssystem, und das Loslassen
- * erreicht die Seite nicht als Mausereignis. Gemeldet wird ausschliesslich
- * `selectionchange` am Dokument.
+ * It hung on `mouseup` on the verse text alone. On the phone there is no such
+ * thing while selecting: there you select with a long press and then drag two
+ * handles, the handles belong to the operating system, and the release does
+ * not reach the page as a mouse event. Only `selectionchange` on the document
+ * is reported.
  *
- * Ergebnis: auf Mobilgeräten erschien Menü 2 nie — Markieren aus der Auswahl,
- * „Notiz aus Auswahl“ und „Mit Quellenangabe kopieren“ waren dort schlicht
- * nicht erreichbar. Aufgefallen ist es nicht, weil beim Entwickeln niemand
- * mit dem Finger highlighted.
+ * The result: menu 2 never appeared on mobile — highlighting from a selection,
+ * „Notiz aus Auswahl“ and „Mit Quellenangabe kopieren“ were simply
+ * unreachable. It went unnoticed because nobody selects with a finger while
+ * developing.
  */
 describe("BibleReaderView — woran die Textauswahl hängt", () => {
   async function openFence() {
@@ -388,8 +386,8 @@ describe("BibleReaderView — woran die Textauswahl hängt", () => {
     expect(typen, "der Weg mit der Maus").toContain("mouseup");
     expect(typen, "der Weg mit dem Finger").toContain("selectionchange");
 
-    // Und jeweils am richtigen Ziel: der Verstext für die Maus, das Dokument
-    // für die Auswahl — `selectionchange` feuert nur dort.
+    // And each on the right target: the verse text for the mouse, the document
+    // for the selection — `selectionchange` only fires there.
     const mouseup = registered.find((e) => e.typ === "mouseup");
     const selection = registered.find((e) => e.typ === "selectionchange");
     expect(mouseup?.target).toBe((view as any).bodyEl);
@@ -401,7 +399,7 @@ describe("BibleReaderView — woran die Textauswahl hängt", () => {
   it("legt den entprellten Blick beim Schliessen wieder ab", async () => {
     const view = await openFence();
 
-    // Wie ein Ziehen an den Auswahlgriffen: mehrfach gemeldet, einmal geprüft.
+    // Like dragging the selection handles: reported many times, checked once.
     const selection = ((view as any).domEreignisse as { typ: string; target: unknown }[]).find(
       (e) => e.typ === "selectionchange",
     );
