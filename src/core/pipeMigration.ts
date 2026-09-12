@@ -10,29 +10,29 @@ export function parseBibleLink(linktext: string): ScriptureRef | null {
   if (!linktext || !linktext.trim()) return null;
   const bereinigt = linktext.trim();
 
-  // Reine Anker (#anchor) ohne Zieldatei überspringen
+  // Reine Anker (#anchor) without Zieldatei überspringen
   if (bereinigt.startsWith("#")) return null;
 
   // Zerlege in Pfad- und Anker-Teil
   const [pfadTeil, anchor] = bereinigt.split("#");
-  const dateiname = pfadTeil.split("/").pop()?.replace(/\.md$/i, "")?.trim() ?? pfadTeil.trim();
+  const fileName = pfadTeil.split("/").pop()?.replace(/\.md$/i, "")?.trim() ?? pfadTeil.trim();
 
   // 1. Versuch: Mit Dateiname und Anker (z. B. "1. Mose 49#14" oder "01 1. Mose/1. Mose 49.md#14")
   if (anchor) {
-    const mitAnker = parseReference(`${dateiname}#${anchor}`);
-    if (mitAnker) return mitAnker;
+    const withAnchor = parseReference(`${fileName}#${anchor}`);
+    if (withAnchor) return withAnchor;
   }
 
-  // 2. Versuch: Dateiname als Kapitel (z. B. "1. Mose 49" oder "Epheser 4")
-  const ohneAnker = parseReference(dateiname);
-  if (ohneAnker) return ohneAnker;
+  // 2. Versuch: Dateiname als Chapter (z. B. "1. Mose 49" oder "Epheser 4")
+  const withoutAnchor = parseReference(fileName);
+  if (withoutAnchor) return withoutAnchor;
 
   // 3. Versuch: Direkte Referenz (z. B. "1Mo 49:14")
   return parseReference(bereinigt);
 }
 
 /**
- * Durchsucht einen Markdown-Text nach Bibelstellen-Wikilinks ohne Pipe-Alias
+ * Durchsucht einen Markdown-Text nach Bibelstellen-Wikilinks without Pipe-Alias
  * und ergänzt den Kurznamen (z. B. `[[1. Mose 49#14]]` -> `[[1. Mose 49#14|1Mo 49:14]]`).
  *
  * Schützt Codeblöcke und Inline-Code vor Änderungen.

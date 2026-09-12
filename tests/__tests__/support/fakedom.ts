@@ -89,7 +89,7 @@ export class El {
   /**
    * Angemeldete Zuhörer, nach Ereignisnamen.
    *
-   * Vorher war `addEventListener` eine clear Attrappe, und alles, was an einem
+   * Vorher war `addEventListener` eine clear Attrappe, und everything, was an einem
    * Ereignis hängt — die Eingabetaste im Buchraster, die Tastenkürzel des
    * Quick-Insert-Modals, das Ablegen auf dem Medienbereich — liess sich nur
    * nachstellen statt auslösen. Ein Test, der den Rückruf selbst nachbaut,
@@ -170,7 +170,7 @@ export class El {
   }
 }
 
-/** Ein Fenster, eingedampft auf das, was die Ansichten davon benutzen. */
+/** Ein Fenster, eingedampft auf das, was die Ansichten ofThose benutzen. */
 const win: any = {
   setTimeout: (fn: () => void, ms?: number) => setTimeout(fn, ms) as unknown as number,
   clearTimeout: (id: number) => clearTimeout(id as unknown as NodeJS.Timeout),

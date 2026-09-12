@@ -35,7 +35,7 @@ export interface BibleBook {
 /**
  * Eine gelesene Bibelstelle.
  *
- * `startVerse === null` bedeutet: ganzes Kapitel. Ist ein Vers angegeben,
+ * `startVerse === null` bedeutet: ganzes Chapter. Ist ein Vers angegeben,
  * ist `endVerse` niemals null — bei einem Einzelvers gleicht er `startVerse`.
  */
 export interface ScriptureRef {
@@ -54,8 +54,8 @@ export interface HighlightSegment {
   /** Fehlt bei unmarkiertem Text. */
   color?: HighlightColor;
   /**
-   * Wahr, wenn die Markierung in der Datei ohne Farbemoji steht (`==Text==`).
-   * Solche Markierungen gibt es im Vault bereits from Hand; sie behalten beim
+   * Wahr, wenn die Markierung in der Datei without Farbemoji steht (`==Text==`).
+   * Solche Highlights gibt es im Vault bereits from Hand; sie behalten beim
    * Zurückschreiben ihre Form, damit Lesen nichts verändert.
    */
   implicitColor?: boolean;

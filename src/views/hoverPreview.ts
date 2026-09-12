@@ -10,8 +10,8 @@ import type { App, Component } from "obsidian";
  * lauscht auf das Ereignis `hover-link`; wer es nicht auslöst, bekommt keine.
  *
  * Damit ist ein Griff weniger nötig: der Nachbarvers, auf den eine
- * Studiennotiz verweist, ist im Vorbeigehen zu sehen, ohne den Leser zu
- * verlassen und ohne ein Tab zu öffnen.
+ * Studiennotiz verweist, ist im Vorbeigehen zu sehen, without den Leser zu
+ * verlassen und without ein Tab zu öffnen.
  *
  * Eigene Vorschaufenster zu build wäre hier der falsche Weg: die from Obsidian
  * folgt den Einstellungen des Nutzers (nur mit Strg, oder immer), kennt
@@ -19,13 +19,13 @@ import type { App, Component } from "obsidian";
  */
 
 /** Unter diesem Namen taucht die Quelle in den Einstellungen auf. */
-export const HOVER_QUELLE = "bible-study-companion";
+export const HOVER_SOURCE = "bible-study-companion";
 
 /**
  * Meldet ein Schweben bei Obsidian an.
  *
  * `hoverParent` hält das offene Vorschaufenster fest, damit es verschwindet,
- * wenn die Karte updated gezeichnet wird. Defensiv geprüft, weil `trigger` in den
+ * wenn die Karte updated drawn wird. Defensiv geprüft, weil `trigger` in den
  * Tests nicht nachgebildet ist — und weil eine fehlende Vorschau nie den
  * Aufbau des Studienbereichs verhindern darf.
  */
@@ -34,31 +34,31 @@ function notifyListeners(
   event: MouseEvent,
   target: HTMLElement,
   linktext: string,
-  quellpfad: string,
+  sourcePath: string,
   hoverParent: Component,
 ): void {
   if (typeof app.workspace?.trigger !== "function") return;
   app.workspace.trigger("hover-link", {
     event: event,
-    source: HOVER_QUELLE,
+    source: HOVER_SOURCE,
     hoverParent,
     targetEl: target,
     linktext,
-    sourcePath: quellpfad,
+    sourcePath: sourcePath,
   });
 }
 
 /**
- * Hängt die Vorschau an einen ganzen Bereich — für gerenderten Notizinhalt.
+ * Hängt die Vorschau an einen ganzen Range — für gerenderten Notizinhalt.
  *
  * Ein einziger Zuhörer am Rahmen statt einer je Link: der Inhalt entsteht in
  * `MarkdownRenderer.render`, und wie viele Links darin stehen, weiss before
  * niemand.
  */
-export function hoverVorschauImBereich(
+export function hoverPreviewInArea(
   app: App,
   area: HTMLElement,
-  quellpfad: string,
+  sourcePath: string,
   hoverParent: Component,
 ): void {
   area.addEventListener("mouseover", (event: MouseEvent) => {
@@ -71,7 +71,7 @@ export function hoverVorschauImBereich(
     const linktext = link.getAttribute("data-href") ?? link.getAttribute("href");
     if (!linktext) return;
 
-    notifyListeners(app, event, link, linktext, quellpfad, hoverParent);
+    notifyListeners(app, event, link, linktext, sourcePath, hoverParent);
   });
 }
 
@@ -82,14 +82,14 @@ export function hoverVorschauImBereich(
  * Klickrückruf. Die Datei dahinter ist trotzdem bekannt, und über den Titel zu
  * schweben ist die naheliegende Art nachzusehen, was darin steht.
  */
-export function hoverVorschauFuer(
+export function hoverPreviewFor(
   app: App,
   element: HTMLElement,
   linktext: string,
-  quellpfad: string,
+  sourcePath: string,
   hoverParent: Component,
 ): void {
   element.addEventListener("mouseover", (event: MouseEvent) => {
-    notifyListeners(app, event, element, linktext, quellpfad, hoverParent);
+    notifyListeners(app, event, element, linktext, sourcePath, hoverParent);
   });
 }

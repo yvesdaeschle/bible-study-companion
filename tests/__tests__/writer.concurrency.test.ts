@@ -9,13 +9,13 @@ import { TFile } from "obsidian";
  *
  * Diese Fälle liessen sich mit dem obsidianfreien Kern allein nicht prüfen —
  * sie entstehen erst daraus, *wann* die Adapter etwas tun. Jeder from ihnen
- * hat einmal echten Schaden angerichtet.
+ * has einmal echten Schaden angerichtet.
  */
 
 const PFAD = "Resources/Bibel/01 1. Mose/1. Mose 49.md";
 
-function vault(startInhalt: string, leseVerzoegerung = 5) {
-  let content = startInhalt;
+function vault(startContent: string, readDelay = 5) {
+  let content = startContent;
   const file = new TFile();
   file.path = PFAD;
   return {
@@ -24,7 +24,7 @@ function vault(startInhalt: string, leseVerzoegerung = 5) {
       vault: {
         getAbstractFileByPath: (p: string) => (p.normalize("NFC") === PFAD ? file : null),
         // Ein echter Lesevorgang liefert den Stand from dem Moment, in dem er beginnt.
-        read: () => { const stand = content; return new Promise<string>((r) => setTimeout(() => r(stand), leseVerzoegerung)); },
+        read: () => { const stand = content; return new Promise<string>((r) => setTimeout(() => r(stand), readDelay)); },
         modify: (_f: unknown, updated: string) => {
           content = updated;
           return Promise.resolve();
@@ -32,7 +32,7 @@ function vault(startInhalt: string, leseVerzoegerung = 5) {
         // So verhält sich Obsidians vault.process: der Rückruf sieht den
         // aktuellen Stand, und zwischen Lesen und Schreiben kommt nichts dazwischen.
         process: async (_f: unknown, fn: (d: string) => string) => {
-          await new Promise((r) => setTimeout(r, leseVerzoegerung));
+          await new Promise((r) => setTimeout(r, readDelay));
           const updated = fn(content);
           content = updated;
           return updated;
@@ -44,7 +44,7 @@ function vault(startInhalt: string, leseVerzoegerung = 5) {
 
 const start = `# 1. Mose 49\n\n***\n\n###### 14\nVers vierzehn.\n\n###### 15\nVers fuenfzehn.\n`;
 
-/** Der Vers, wie ihn eine Ansicht gezeichnet hätte. */
+/** Der Vers, wie ihn eine Ansicht drawn hätte. */
 const V14 = "Vers vierzehn.";
 
 describe("changeVerseHighlight — verlorene Änderung", () => {
@@ -96,7 +96,7 @@ describe("changeVerseHighlight — veraltete Positionen", () => {
     const v = vault(start);
 
     // Der Nutzer wählt in der gezeichneten Ansicht „vierzehn“ aus: 5–13.
-    // Während das Menü offen steht, schreibt die Synchronisation die Datei um.
+    // Während das Menü openFence steht, schreibt die Synchronisation die Datei um.
     v.app.vault.process(null, () => start.replace("Vers vierzehn.", "Und dann: Vers vierzehn."));
     await new Promise((r) => setTimeout(r, 10));
 
@@ -122,19 +122,19 @@ describe("changeVerseHighlight — veraltete Positionen", () => {
 
   it("entfernt die angeklickte Markierung — oder gar keine", async () => {
     // Gezeichnet: eine blaue Markierung, highlightIndex 0.
-    const gezeichnet = "Ịssachar ist ein ==\u{1F535} Esel== mit starken Knochen.";
-    const file = `# 1. Mose 49\n\n***\n\n###### 14\n${gezeichnet}\n`;
+    const drawn = "Ịssachar ist ein ==\u{1F535} Esel== mit starken Knochen.";
+    const file = `# 1. Mose 49\n\n***\n\n###### 14\n${drawn}\n`;
     const v = vault(file);
 
     // Klick 1 highlighted den Versanfang rot — jetzt ist „Esel“ Nummer 1, nicht 0.
     await changeVerseHighlight(
-      v.app, BIBLE_BOOKS[0], 49, 14, "Resources/Bibel", gezeichnet,
+      v.app, BIBLE_BOOKS[0], 49, 14, "Resources/Bibel", drawn,
       (t) => applyHighlight(t, 0, 8, "rot"),
     );
 
     // Klick 2 kommt aus dem noch nicht updated gezeichneten DOM: hlIndex 0 = blau.
     const success = await changeVerseHighlight(
-      v.app, BIBLE_BOOKS[0], 49, 14, "Resources/Bibel", gezeichnet,
+      v.app, BIBLE_BOOKS[0], 49, 14, "Resources/Bibel", drawn,
       (t) => removeHighlight(t, 0),
     );
 

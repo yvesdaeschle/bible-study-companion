@@ -5,8 +5,8 @@ import { parse as parseHighlights, plain } from "./highlightCodec";
 /**
  * Bereitet eine Kapiteldatei zum Anzeigen auf.
  *
- * Bewusst ohne DOM: die Ansicht bekommt fertige Daten und baut daraus nur
- * noch Elemente. Dadurch lässt sich prüfen, *was* angezeigt wird, ohne einen
+ * Bewusst without DOM: die Ansicht bekommt fertige Daten und baut daraus nur
+ * noch Elemente. Dadurch lässt sich prüfen, *was* displayed wird, without einen
  * Browser oder Obsidian zu starten.
  */
 
@@ -18,7 +18,7 @@ export interface VerseSegmentVM {
   plainStart: number;
   /** Ende im Klartext des Verses (ausschliesslich). */
   plainEnd: number;
-  /** Laufende Nummer unter den Markierungen des Verses, sonst -1. */
+  /** Laufende Nummer unter den Highlights des Verses, sonst -1. */
   highlightIndex: number;
 }
 
@@ -26,7 +26,7 @@ export interface VerseVM {
   number: number;
   /** Abwechselnd unmarkierte und markierte Stücke, in Lesereihenfolge. */
   segments: VerseSegmentVM[];
-  /** Verstext ohne jede Auszeichnung — für Kopieren, Suche und Zitate. */
+  /** Verstext without jede Auszeichnung — für Kopieren, Suche und Zitate. */
   plainText: string;
   /** Position im Quelltext, damit Phase 3 gezielt zurückschreiben kann. */
   textStart: number;
@@ -68,7 +68,7 @@ export function buildChapterViewModel(
 
   const verses: VerseVM[] = geparst.verses.map((verse) => {
     let position = 0;
-    let markierungen = 0;
+    let highlights = 0;
     const segments: VerseSegmentVM[] = parseHighlights(verse.text).map((segment) => {
       const start = position;
       position += segment.text.length;
@@ -77,7 +77,7 @@ export function buildChapterViewModel(
         ...(segment.color === undefined ? {} : { color: segment.color }),
         plainStart: start,
         plainEnd: position,
-        highlightIndex: segment.color ? markierungen++ : -1,
+        highlightIndex: segment.color ? highlights++ : -1,
       };
     });
 

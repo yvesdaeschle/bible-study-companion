@@ -33,14 +33,14 @@ export const DEFAULT_SNIPPET_LENGTH = 260;
  * Stelle, an der `findMentions` ihn eine Schicht tiefer schon losgeworden war:
  *
  *     4 MB, 27 027 Fundstellen — mit den beiden Suchen  31 833 ms
- *                                ohne sie                    2 ms
+ *                                without sie                    2 ms
  *
  * Beim Start und nach jedem Speichern derselben Datei erneut, und `indexFileInto`
  * gibt innerhalb einer Datei nicht nach.
  *
  * Stattdessen wird from der Fundstelle aus Zeichen für Zeichen gelaufen und beim
  * ersten Absatzumbruch angehalten. Das kostet einen Absatz, nicht eine Datei —
- * und erkennt beide Schreibweisen unterwegs, ohne before wissen zu müssen,
+ * und erkennt beide Schreibweisen unterwegs, without before wissen zu müssen,
  * welche vorliegt.
  */
 
@@ -66,10 +66,10 @@ function absatzAnfang(text: string, offset: number): number {
 /** Ende des Absatzes, in dem `offset` liegt — sonst das Dateiende. */
 function absatzEnde(text: string, offset: number): number {
   for (let i = Math.max(0, offset); i < text.length; i++) {
-    const zeichen = text.charCodeAt(i);
-    if (zeichen === LF && text.charCodeAt(i + 1) === LF) return i;
+    const char = text.charCodeAt(i);
+    if (char === LF && text.charCodeAt(i + 1) === LF) return i;
     if (
-      zeichen === CR &&
+      char === CR &&
       text.charCodeAt(i + 1) === LF &&
       text.charCodeAt(i + 2) === CR &&
       text.charCodeAt(i + 3) === LF
@@ -101,8 +101,8 @@ export function extractSnippet(
   matchLength: number,
   maxLength = DEFAULT_SNIPPET_LENGTH,
 ): Snippet {
-  const beginnDesInhalts = frontmatterLength(text);
-  const sicherOffset = Math.max(beginnDesInhalts, Math.min(offset, text.length));
+  const contentStart = frontmatterLength(text);
+  const sicherOffset = Math.max(contentStart, Math.min(offset, text.length));
 
   /*
    * Liegt die Fundstelle in der Frontmatter, wird der Offset nach vorn
@@ -111,35 +111,35 @@ export function extractSnippet(
    * und der Studienbereich hübe die ersten Zeichen from irgendetwas anderem
    * hervor. Lieber den Absatz zeigen und nichts hervorheben.
    */
-  const inDerFrontmatter = offset < beginnDesInhalts;
+  const inDerFrontmatter = offset < contentStart;
 
   // Absatzgrenzen: Leerzeile davor und danach.
-  let absatzVon = absatzAnfang(text, sicherOffset);
-  if (absatzVon < beginnDesInhalts) absatzVon = beginnDesInhalts;
+  let paragraphOf = absatzAnfang(text, sicherOffset);
+  if (paragraphOf < contentStart) paragraphOf = contentStart;
 
   const absatzBis = absatzEnde(text, sicherOffset);
 
-  let from = absatzVon;
+  let from = paragraphOf;
   let to = absatzBis;
-  let vorneGekuerzt = false;
-  let hintenGekuerzt = false;
+  let truncatedAtStart = false;
+  let truncatedAtEnd = false;
 
   if (to - from > maxLength) {
     // Um die Fundstelle herum beschneiden, statt stumpf vorne zu kappen.
     const spielraum = Math.max(0, Math.floor((maxLength - matchLength) / 2));
-    const neuerAnfang = Math.max(from, sicherOffset - spielraum);
-    const neuesEnde = Math.min(to, neuerAnfang + maxLength);
+    const newStart = Math.max(from, sicherOffset - spielraum);
+    const newEnd = Math.min(to, newStart + maxLength);
 
-    if (neuerAnfang > from) {
+    if (newStart > from) {
       // An der Wortgrenze ansetzen, nicht mitten im Wort.
-      const luecke = text.indexOf(" ", neuerAnfang);
-      from = luecke >= 0 && luecke < sicherOffset ? luecke + 1 : neuerAnfang;
-      vorneGekuerzt = true;
+      const gap = text.indexOf(" ", newStart);
+      from = gap >= 0 && gap < sicherOffset ? gap + 1 : newStart;
+      truncatedAtStart = true;
     }
-    if (neuesEnde < to) {
-      const luecke = text.lastIndexOf(" ", neuesEnde);
-      to = luecke > sicherOffset + matchLength ? luecke : neuesEnde;
-      hintenGekuerzt = true;
+    if (newEnd < to) {
+      const gap = text.lastIndexOf(" ", newEnd);
+      to = gap > sicherOffset + matchLength ? gap : newEnd;
+      truncatedAtEnd = true;
     }
   }
 
@@ -154,8 +154,8 @@ export function extractSnippet(
       text: excerpt,
       matchStart: 0,
       matchEnd: 0,
-      truncatedBefore: vorneGekuerzt,
-      truncatedAfter: hintenGekuerzt,
+      truncatedBefore: truncatedAtStart,
+      truncatedAfter: truncatedAtEnd,
     };
   }
 
@@ -163,8 +163,8 @@ export function extractSnippet(
     text: excerpt,
     matchStart: Math.max(0, Math.min(matchStart, excerpt.length)),
     matchEnd: Math.max(0, Math.min(matchStart + matchLength, excerpt.length)),
-    truncatedBefore: vorneGekuerzt,
-    truncatedAfter: hintenGekuerzt,
+    truncatedBefore: truncatedAtStart,
+    truncatedAfter: truncatedAtEnd,
   };
 }
 
@@ -173,7 +173,7 @@ export function extractSnippet(
  *
  * Der Auszug wird im Studienbereich als Markdown gerendert — before stand er
  * dort als Rohtext, und `![[1. Mose 1#1-3]]`, `**fett**` und Aufzählungsstriche
- * waren wörtlich zu lesen. Die Hervorhebung der Fundstelle war der Grund
+ * waren wörtlich zu read3. Die Hervorhebung der Fundstelle war der Grund
  * dafür: sie hing an Zeichenpositionen im Quelltext, und die überleben das
  * Rendern nicht.
  *
@@ -183,18 +183,18 @@ export function extractSnippet(
  * löst Obsidian ihn nicht mehr auf; der wird nach dem Rendern am fertigen
  * Element erkannt (siehe `linkZiel` im mentionScanner).
  *
- * Ohne verwertbaren Bereich kommt der Text unverändert zurück.
+ * Ohne verwertbaren Range kommt der Text unverändert zurück.
  */
-export function markiereFundstelle(
+export function markHit(
   snippet: string,
   matchStart: number,
   matchEnd: number,
-  klasse = "bsc-mention",
+  klass = "bsc-mention",
 ): string {
   if (matchEnd <= matchStart || matchStart < 0 || matchEnd > snippet.length) return snippet;
   return (
     snippet.slice(0, matchStart) +
-    `<span class="${klasse}">` +
+    `<span class="${klass}">` +
     snippet.slice(matchStart, matchEnd) +
     "</span>" +
     snippet.slice(matchEnd)
@@ -219,7 +219,7 @@ export function noteBodyPreview(markdown: string, maxLength = 400): string {
   text = lines.slice(i).join("\n").trim();
 
   if (text.length <= maxLength) return text;
-  const abschnitt = text.slice(0, maxLength);
-  const anWortgrenze = abschnitt.replace(/\s+\S*$/, "");
-  return `${(anWortgrenze.length > maxLength * 0.5 ? anWortgrenze : abschnitt).trim()}…`;
+  const section = text.slice(0, maxLength);
+  const anWortgrenze = section.replace(/\s+\S*$/, "");
+  return `${(anWortgrenze.length > maxLength * 0.5 ? anWortgrenze : section).trim()}…`;
 }

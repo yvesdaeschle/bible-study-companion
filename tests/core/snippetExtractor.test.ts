@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   extractSnippet,
   frontmatterLength,
-  markiereFundstelle,
+  markHit,
   noteBodyPreview,
 } from "../../src/core/snippetExtractor";
 
@@ -68,9 +68,9 @@ Letzter Absatz.
   });
 
   it("kürzt einen langen Absatz um die Fundstelle herum", () => {
-    const fuellung = "Wort ".repeat(200);
-    const text = `${fuellung}[[1. Mose 49#14]]${fuellung}`;
-    const s = extractSnippet(text, fuellung.length, 17, 120);
+    const filling = "Wort ".repeat(200);
+    const text = `${filling}[[1. Mose 49#14]]${filling}`;
+    const s = extractSnippet(text, filling.length, 17, 120);
 
     expect(s.text.length).toBeLessThanOrEqual(140);
     expect(s.truncatedBefore).toBe(true);
@@ -93,7 +93,7 @@ Letzter Absatz.
 });
 
 describe("noteBodyPreview", () => {
-  const NOTIZ = `---
+  const NOTE = `---
 verse: "[[1. Mose 49#14]]"
 highlight: "ein Esel mit starken Knochen"
 ---
@@ -105,20 +105,20 @@ Kein Schimpfwort. Der Esel war das Lasttier schlechthin.
 `;
 
   it("zeigt den eigenen Gedanken", () => {
-    expect(noteBodyPreview(NOTIZ)).toBe(
+    expect(noteBodyPreview(NOTE)).toBe(
       "Kein Schimpfwort. Der Esel war das Lasttier schlechthin.",
     );
   });
 
   it("blendet Frontmatter aus", () => {
-    expect(noteBodyPreview(NOTIZ)).not.toContain("verse:");
-    expect(noteBodyPreview(NOTIZ)).not.toContain("highlight:");
+    expect(noteBodyPreview(NOTE)).not.toContain("verse:");
+    expect(noteBodyPreview(NOTE)).not.toContain("highlight:");
   });
 
   it("blendet das eingefügte Verszitat aus", () => {
     // Der Vers steht im Studienbereich ohnehin direkt daneben.
-    expect(noteBodyPreview(NOTIZ)).not.toContain("[!quote]");
-    expect(noteBodyPreview(NOTIZ)).not.toContain("Ịssachar");
+    expect(noteBodyPreview(NOTE)).not.toContain("[!quote]");
+    expect(noteBodyPreview(NOTE)).not.toContain("Ịssachar");
   });
 
   it("gibt bei einer noch leeren Notiz nichts zurück", () => {
@@ -170,8 +170,8 @@ describe("extractSnippet — Windows-Zeilenenden", () => {
   });
 
   it("überspringt auch hier das Frontmatter", () => {
-    const mitKopf = `---\r\ntags: [x]\r\n---\r\n\r\nSiehe 1Mo 49:14 dazu.`;
-    const snippet = extractSnippet(mitKopf, mitKopf.indexOf("1Mo 49:14"), "1Mo 49:14".length);
+    const withHeader = `---\r\ntags: [x]\r\n---\r\n\r\nSiehe 1Mo 49:14 dazu.`;
+    const snippet = extractSnippet(withHeader, withHeader.indexOf("1Mo 49:14"), "1Mo 49:14".length);
 
     expect(snippet.text).toBe("Siehe 1Mo 49:14 dazu.");
     expect(snippet.text.slice(snippet.matchStart, snippet.matchEnd)).toBe("1Mo 49:14");
@@ -195,26 +195,26 @@ describe("extractSnippet — Windows-Zeilenenden", () => {
  */
 describe("markiereFundstelle", () => {
   it("umschliesst genau den Bereich", () => {
-    expect(markiereFundstelle("Siehe 1Mo 49:14 dazu.", 6, 15)).toBe(
+    expect(markHit("Siehe 1Mo 49:14 dazu.", 6, 15)).toBe(
       'Siehe <span class="bsc-mention">1Mo 49:14</span> dazu.',
     );
   });
 
   it("lässt den übrigen Text zeichengenau stehen", () => {
     const text = "Ein **fetter** Absatz mit 1Mo 49:14 und einem Rest.";
-    const highlighted = markiereFundstelle(text, 26, 35);
+    const highlighted = markHit(text, 26, 35);
     expect(highlighted.replace(/<\/?span[^>]*>/g, "")).toBe(text);
   });
 
   it("rührt einen leeren Bereich nicht an", () => {
     // Eine Fundstelle in der Frontmatter liefert 0/0 — dort gibt es nichts
     // hervorzuheben, und ein leeres Span am Textanfang wäre nur Rauschen.
-    expect(markiereFundstelle("Irgendein Absatz.", 0, 0)).toBe("Irgendein Absatz.");
+    expect(markHit("Irgendein Absatz.", 0, 0)).toBe("Irgendein Absatz.");
   });
 
   it("rührt Bereiche ausserhalb des Textes nicht an", () => {
-    expect(markiereFundstelle("kurz", 2, 99)).toBe("kurz");
-    expect(markiereFundstelle("kurz", -1, 2)).toBe("kurz");
+    expect(markHit("kurz", 2, 99)).toBe("kurz");
+    expect(markHit("kurz", -1, 2)).toBe("kurz");
   });
 });
 
@@ -240,14 +240,14 @@ describe("extractSnippet — Aufwand", () => {
     "Der Bruder erklärte, dass Jehova die Seinen nicht verlässt, und verwies " +
     "dabei auf Jes 40:8 sowie auf weitere Stellen im Text.\n\n";
 
-  function miss(mb: number): { dauer: number; stellen: number } {
+  function miss(mb: number): { duration: number; refs: number } {
     const text = absatz.repeat(Math.round((mb * 1_000_000) / absatz.length));
-    const stellen: number[] = [];
-    for (let i = 0; i < text.length; i += absatz.length) stellen.push(i + 90);
+    const refs: number[] = [];
+    for (let i = 0; i < text.length; i += absatz.length) refs.push(i + 90);
 
     const begonnen = performance.now();
-    for (const s of stellen) extractSnippet(text, s, 9);
-    return { dauer: performance.now() - begonnen, stellen: stellen.length };
+    for (const s of refs) extractSnippet(text, s, 9);
+    return { duration: performance.now() - begonnen, refs: refs.length };
   }
 
   /*
@@ -259,14 +259,14 @@ describe("extractSnippet — Aufwand", () => {
    * grün, während der Fehler wieder drinstand.
    *
    * Die Zahlen liegen weit genug auseinander, dass eine feste Grenze trägt:
-   * mit dem Quadrat 1975 ms, ohne es 2 ms. Alles unter einer Viertelsekunde
-   * ist gesund, und die Grenze hat gegen die gesunde Fassung das Hundertfache
+   * mit dem Quadrat 1975 ms, without es 2 ms. Alles unter einer Viertelsekunde
+   * ist gesund, und die Grenze has gegen die gesunde Fassung das Hundertfache
    * an Luft — für eine langsame oder ausgelastete Maschine reicht das.
    */
   it("bleibt bei einer Datei von 1 MB weit unter einer Viertelsekunde", () => {
     miss(0.25); // warmlaufen
-    const { dauer, stellen } = miss(1);
-    expect(dauer, `${stellen} Auszüge aus 1 MB in ${dauer.toFixed(0)} ms`).toBeLessThan(250);
+    const { duration, refs } = miss(1);
+    expect(duration, `${refs} Auszüge aus 1 MB in ${duration.toFixed(0)} ms`).toBeLessThan(250);
   }, 120000);
 
   it("findet Absatzgrenzen auch in einer Datei mit CRLF", () => {

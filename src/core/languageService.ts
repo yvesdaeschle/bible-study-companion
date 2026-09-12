@@ -16,7 +16,7 @@ export interface LanguageConfig {
   /** Basispfad der Online-Bibliothek. */
   wolBase: string;
   /** Kürzel der Bibelausgabe im WOL-Pfad. */
-  bibleSymbol: string;
+  bibleIcon: string;
   /** Anzeigename der Sprache. */
   label: string;
   /** Kürzel der Übersetzung für Karten und Zitate. */
@@ -24,10 +24,10 @@ export interface LanguageConfig {
   /**
    * Steht im Vault Bibeltext in dieser Sprache?
    *
-   * Die Matrix hält weitere Sprachen offen — die Linkerzeugung kennt keine
+   * Die Matrix hält weitere Sprachen openFence — die Linkerzeugung kennt keine
    * Sprache, und mehr braucht es dafür nicht. Der Bibeltext kommt aber aus
    * den Kapiteldateien des Vaults, und die sind deutsch. Der Einstellungs-Tab
-   * zählte trotzdem alle vier auf: wer Englisch wählte, bekam deutschen
+   * zählte trotzdem all vier auf: wer Englisch wählte, bekam deutschen
    * Verstext mit dem Kürzel „NWT" darüber und englische Links daneben.
    * Angeboten wird jetzt nur, was auch geliefert werden kann.
    */
@@ -35,10 +35,10 @@ export interface LanguageConfig {
 }
 
 export const LANGUAGES: Record<LanguageCode, LanguageConfig> = {
-  de: { wtSymbol: "X", wolBase: "/de/wol/b/r10/lp-x/", bibleSymbol: "nwtsty", label: "Deutsch", translation: "NWÜ", active: true },
-  en: { wtSymbol: "E", wolBase: "/en/wol/b/r1/lp-e/", bibleSymbol: "nwtsty", label: "English", translation: "NWT", active: false },
-  es: { wtSymbol: "S", wolBase: "/es/wol/b/r4/lp-s/", bibleSymbol: "nwtsty", label: "Español", translation: "TNM", active: false },
-  fr: { wtSymbol: "F", wolBase: "/fr/wol/b/r30/lp-f/", bibleSymbol: "nwtsty", label: "Français", translation: "TMN", active: false },
+  de: { wtSymbol: "X", wolBase: "/de/wol/b/r10/lp-x/", bibleIcon: "nwtsty", label: "Deutsch", translation: "NWÜ", active: true },
+  en: { wtSymbol: "E", wolBase: "/en/wol/b/r1/lp-e/", bibleIcon: "nwtsty", label: "English", translation: "NWT", active: false },
+  es: { wtSymbol: "S", wolBase: "/es/wol/b/r4/lp-s/", bibleIcon: "nwtsty", label: "Español", translation: "TNM", active: false },
+  fr: { wtSymbol: "F", wolBase: "/fr/wol/b/r30/lp-f/", bibleIcon: "nwtsty", label: "Français", translation: "TMN", active: false },
 };
 
 /** Die Sprachen, für die es im Vault auch Bibeltext gibt. */
@@ -48,8 +48,8 @@ export function aktiveSprachen(): LanguageCode[] {
 
 export const DEFAULT_LANGUAGE: LanguageCode = "de";
 
-function pad(value: number, stellen: number): string {
-  return String(value).padStart(stellen, "0");
+function pad(value: number, refs: number): string {
+  return String(value).padStart(refs, "0");
 }
 
 /**
@@ -84,7 +84,7 @@ export function wolUrl(ref: ScriptureRef, language: LanguageCode = DEFAULT_LANGU
   const config = LANGUAGES[language];
   const verse = ref.startVerse ?? 1;
   return (
-    `https://wol.jw.org${config.wolBase}${config.bibleSymbol}/${ref.book.number}/${ref.chapter}` +
+    `https://wol.jw.org${config.wolBase}${config.bibleIcon}/${ref.book.number}/${ref.chapter}` +
     `#study=discover&v=${ref.book.number}:${ref.chapter}:${verse}`
   );
 }

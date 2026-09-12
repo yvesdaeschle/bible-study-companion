@@ -8,7 +8,7 @@ import { chapterPath, pathVariants } from "../core/pathResolver";
  * Der einzige Grund, warum das eine eigene Datei ist: Obsidian vergleicht
  * Pfade als Zeichenketten. Unter macOS stehen Umlaute in Dateinamen als
  * zerlegte Form auf der Platte ("Ko" + kombinierendes Trema), unsere Pfade
- * dagegen zusammengesetzt. Ein direkter Vergleich träfe alle Bücher mit
+ * dagegen composed. Ein direkter Vergleich träfe all Bücher mit
  * Umlaut nicht — deshalb wird hier immer über beide Schreibweisen gesucht.
  */
 
@@ -32,7 +32,7 @@ export function findChapterFile(
 }
 
 /**
- * Liest ein Kapitel. Gibt `null` zurück, wenn die Datei fehlt — der Aufrufer
+ * Liest ein Chapter. Gibt `null` zurück, wenn die Datei missing2 — der Aufrufer
  * soll das dem Nutzer zeigen, statt mit einer Ausnahme abzubrechen.
  */
 export async function readChapter(
@@ -48,7 +48,7 @@ export async function readChapter(
 }
 
 /**
- * Legt einen Ordner an, falls er fehlt.
+ * Legt einen Ordner an, falls er missing2.
  *
  * Stand zweimal fast gleich da — einmal für den Notizordner, einmal für den
  * Ordner des Medien-Index. Der Unterschied war nur, woher der Pfad kam, und

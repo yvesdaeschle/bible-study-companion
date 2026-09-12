@@ -28,7 +28,7 @@ import {
   type MigrationScan,
 } from "./obsidian/pipeMigrationRunner";
 import { ConfirmModal } from "./modals/ConfirmModal";
-import { HOVER_QUELLE } from "./views/hoverPreview";
+import { HOVER_SOURCE } from "./views/hoverPreview";
 
 /**
  * Bible Study Companion
@@ -49,7 +49,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
 
     this.media = new MediaIndexManager(this.app, () => this.settings);
     /*
-     * Der Medien-Index ist eine einzelne Datei; sie updated zu lesen ist billig.
+     * Der Medien-Index ist eine einzelne Datei; sie updated zu read3 ist billig.
      *
      * Alle vier Ereignisse, nicht nur `modify`. Wer die Indexdatei from Hand
      * anlegt, oder wer das Plugin auf einem zweiten Gerät installiert und die
@@ -62,29 +62,29 @@ export default class BibleStudyCompanionPlugin extends Plugin {
      * ist der Index unter der eingestellten Adresse weg.
      */
     const betrifftIndex = (file: TAbstractFile, alterPfad?: string): boolean =>
-      this.media.istIndexDatei(file.path) ||
-      (alterPfad !== undefined && this.media.istIndexDatei(alterPfad));
+      this.media.isIndexFile(file.path) ||
+      (alterPfad !== undefined && this.media.isIndexFile(alterPfad));
 
     // Einzeln registriert und nicht in einer Schleife: `vault.on` ist je
     // Ereignisnamen überladen und nimmt keinen Vereinigungstyp entgegen.
     this.registerEvent(
       this.app.vault.on("modify", (file) => {
-        if (betrifftIndex(file)) void this.aktualisiereMedien();
+        if (betrifftIndex(file)) void this.refreshMedia();
       }),
     );
     this.registerEvent(
       this.app.vault.on("create", (file) => {
-        if (betrifftIndex(file)) void this.aktualisiereMedien();
+        if (betrifftIndex(file)) void this.refreshMedia();
       }),
     );
     this.registerEvent(
       this.app.vault.on("delete", (file) => {
-        if (betrifftIndex(file)) void this.aktualisiereMedien();
+        if (betrifftIndex(file)) void this.refreshMedia();
       }),
     );
     this.registerEvent(
       this.app.vault.on("rename", (file, alterPfad) => {
-        if (betrifftIndex(file, alterPfad)) void this.aktualisiereMedien();
+        if (betrifftIndex(file, alterPfad)) void this.refreshMedia();
       }),
     );
 
@@ -92,15 +92,15 @@ export default class BibleStudyCompanionPlugin extends Plugin {
       BIBLE_VIEW_TYPE,
       (leaf: WorkspaceLeaf) =>
         new BibleReaderView(leaf, () => this.settings, this.indexer, this.media, (folder) =>
-          this.nimmOrdnerAus(folder),
+          this.excludeFolder2(folder),
         ),
     );
 
-    // Der erste Durchlauf wartet, to Obsidian den Vault eingelesen hat —
+    // Der erste Durchlauf wartet, to Obsidian den Vault eingelesen has —
     // before liefert getMarkdownFiles() nur einen Teil.
     this.app.workspace.onLayoutReady(() => {
       this.lastIndexed = this.indexRelevanteEinstellungen();
-      this.lastDrawn = this.ansichtsRelevanteEinstellungen();
+      this.lastDrawn = this.viewRelevantSettings();
       void this.indexer.buildAll();
       void this.media.reload();
     });
@@ -109,7 +109,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
       void this.openBible();
     });
     /*
-     * Rechtsklick bietet die Öffnungsorte an, ohne den Umweg über die
+     * Rechtsklick bietet die Öffnungsorte an, without den Umweg über die
      * Einstellungen — und die Stellensuche.
      *
      * Bewusst ein einziges Ribbon-Symbol: die Richtlinien des Community-Stores
@@ -119,28 +119,28 @@ export default class BibleStudyCompanionPlugin extends Plugin {
      */
     ribbon.addEventListener("contextmenu", (event) => {
       event.preventDefault();
-      const menue = new Menu();
+      const menu = new Menu();
       const entries: [OpenLocation, string, string][] = [
         ["right", "Rechte Seitenleiste", "panel-right"],
         ["tab", "Hauptfenster / Tab", "layout"],
         ["left", "Linke Seitenleiste", "panel-left"],
       ];
       for (const [ort, beschriftung, symbol] of entries) {
-        menue.addItem((entry) =>
+        menu.addItem((entry) =>
           entry
             .setTitle(`Bibel öffnen: ${beschriftung}`)
             .setIcon(symbol)
             .onClick(() => void this.openBible(ort)),
         );
       }
-      menue.addSeparator();
-      menue.addItem((entry) =>
+      menu.addSeparator();
+      menu.addItem((entry) =>
         entry
           .setTitle("Bibelstelle suchen / einfügen")
           .setIcon("search")
-          .onClick(() => this.oeffneQuickInsert()),
+          .onClick(() => this.openQuickInsert()),
       );
-      menue.showAtMouseEvent(event);
+      menu.showAtMouseEvent(event);
     });
 
     this.addCommand({
@@ -152,11 +152,11 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     this.addCommand({
       id: "open-bible-at-selection",
       name: "Markierte Bibelstelle in der Bibel öffnen",
-      editorCheckCallback: (pruefen, editor) => {
+      editorCheckCallback: (check, editor) => {
         const selection = editor.getSelection().trim();
         const reference = selection ? parseReference(selection) : null;
         if (!reference) return false;
-        if (pruefen) return true;
+        if (check) return true;
         void this.showRef(reference.book, reference.chapter, reference.startVerse);
         return true;
       },
@@ -165,16 +165,16 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     this.addCommand({
       id: "quick-insert",
       name: "Bibelstelle suchen / einfügen",
-      // Bewusst ohne Vorgabe: ein mitgeliefertes Kürzel kollidiert leicht mit
-      // dem, was der Nutzer oder ein anderes Plugin schon belegt hat. Unter
+      // Bewusst without Vorgabe: ein mitgeliefertes Kürzel kollidiert leicht mit
+      // dem, was der Nutzer oder ein anderes Plugin schon belegt has. Unter
       // Einstellungen → Tastenkürzel lässt es sich in einem Griff setzen.
-      callback: () => this.oeffneQuickInsert(),
+      callback: () => this.openQuickInsert(),
     });
 
     this.addCommand({
       id: "scan-highlights",
       name: "Markierungen im Bibelordner zählen",
-      callback: () => void this.zaehleMarkierungen(),
+      callback: () => void this.countHighlights2(),
     });
 
     this.addCommand({
@@ -204,13 +204,13 @@ export default class BibleStudyCompanionPlugin extends Plugin {
 
     // Rechtsklick auf eine Bibeldatei im Dateibaum.
     this.registerEvent(
-      this.app.workspace.on("file-menu", (menue, file) => {
+      this.app.workspace.on("file-menu", (menu, file) => {
         if (!(file instanceof TFile)) return;
         if (!isInsideBibleFolder(file.path, this.settings.bibleFolder)) return;
-        const position = this.stelleAusPfad(file.path);
+        const position = this.refFromPath(file.path);
         if (!position) return;
 
-        menue.addItem((entry) =>
+        menu.addItem((entry) =>
           entry
             .setTitle("In der Bibel öffnen")
             .setIcon("book-open")
@@ -242,7 +242,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
      * Strg-/Befehlstaste — dieselbe Vorgabe wie im Editor.
      */
     if (typeof this.registerHoverLinkSource === "function") {
-      this.registerHoverLinkSource(HOVER_QUELLE, {
+      this.registerHoverLinkSource(HOVER_SOURCE, {
         display: "Bible Study Companion",
         defaultMod: true,
       });
@@ -273,7 +273,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
    * Vergleich liefe beim Tippen eines Ordnerpfades für jedes einzelne Zeichen
    * ein vollständiger Durchlauf über den Vault — und, was lange übersehen
    * wurde, für jedes Zeichen auch ein vollständiges Neuzeichnen jeder offenen
-   * Bibel-Ansicht: Datei lesen, Kapitel aufbauen, gegen einen Pfad, den es
+   * Bibel-Ansicht: Datei read3, Chapter aufbauen, gegen einen Pfad, den es
    * nach drei Buchstaben noch gar nicht gibt.
    */
   private lastIndexed = "";
@@ -291,16 +291,16 @@ export default class BibleStudyCompanionPlugin extends Plugin {
   }
 
   /**
-   * Zieht nach, was sich seit dem letzten Mal wirklich geändert hat.
+   * Zieht nach, was sich seit dem letzten Mal wirklich geändert has.
    *
    * Zwei getrennte Vergleiche: die Ansicht hängt an anderen Feldern als der
    * Index, und ein Durchlauf über den ganzen Vault ist um Grössenordnungen
    * teurer als ein Neuzeichnen.
    */
   private ziehenNach(): void {
-    const fuerAnsicht = this.ansichtsRelevanteEinstellungen();
-    if (fuerAnsicht !== this.lastDrawn) {
-      this.lastDrawn = fuerAnsicht;
+    const forView = this.viewRelevantSettings();
+    if (forView !== this.lastDrawn) {
+      this.lastDrawn = forView;
       // Die Leseposition darf dabei nicht verloren gehen — dafür sorgt die
       // Ansicht selbst.
       for (const leaf of this.app.workspace.getLeavesOfType(BIBLE_VIEW_TYPE)) {
@@ -308,9 +308,9 @@ export default class BibleStudyCompanionPlugin extends Plugin {
       }
     }
 
-    const fuerIndex = this.indexRelevanteEinstellungen();
-    if (fuerIndex !== this.lastIndexed) {
-      this.lastIndexed = fuerIndex;
+    const forIndex = this.indexRelevanteEinstellungen();
+    if (forIndex !== this.lastIndexed) {
+      this.lastIndexed = forIndex;
       void this.indexer.buildAll();
       void this.media.reload();
     }
@@ -329,7 +329,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
   }
 
   /** Alles, dessen Änderung die Bibel-Ansicht updated zeichnen muss. */
-  private ansichtsRelevanteEinstellungen(): string {
+  private viewRelevantSettings(): string {
     return [this.settings.bibleFolder, this.settings.language].join("\u0000");
   }
 
@@ -341,7 +341,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
       return existing.view instanceof BibleReaderView ? existing.view : null;
     }
 
-    const leaf = this.holeLeaf(ort);
+    const leaf = this.getLeaf2(ort);
     if (!leaf) {
       new Notice("Die Bibel-Ansicht konnte nicht geöffnet werden.");
       return null;
@@ -358,7 +358,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
    * Eine Auswahl im Editor wird als Vorbelegung übernommen: wer „1Mo 49:14“
    * im Text highlighted und Alt+B drückt, muss es nicht abtippen.
    */
-  private oeffneQuickInsert(): void {
+  private openQuickInsert(): void {
     const view = this.app.workspace.getActiveViewOfType(MarkdownView);
     const selection = view?.editor.getSelection().trim() ?? "";
     const vorbelegung = selection && parseReference(selection) ? selection : "";
@@ -378,13 +378,13 @@ export default class BibleStudyCompanionPlugin extends Plugin {
   }
 
   /**
-   * Zählt alle Markierungen im Bibelordner.
+   * Zählt all Highlights im Bibelordner.
    *
-   * Derselbe Weg, den eine spätere Formatmigration nehmen wird: alle
+   * Derselbe Weg, den eine spätere Formatmigration nehmen wird: all
    * Kapiteldateien durchgehen, jeden Vers durch den Codec schicken. Heute
    * wird nur gezählt, später wird zurückgeschrieben.
    */
-  private async zaehleMarkierungen(): Promise<void> {
+  private async countHighlights2(): Promise<void> {
     const files = this.app.vault
       .getMarkdownFiles()
       .filter((file) => isInsideBibleFolder(file.path, this.settings.bibleFolder));
@@ -412,7 +412,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
    * Der Studienbereich bietet den Ausschluss jetzt dort an, wo das auffällt —
    * hier wird er nur eingetragen.
    */
-  private async nimmOrdnerAus(folder: string): Promise<void> {
+  private async excludeFolder2(folder: string): Promise<void> {
     if (this.settings.excludedFolders.includes(folder)) return;
     this.settings.excludedFolders = [...this.settings.excludedFolders, folder];
     await this.saveSettings();
@@ -424,14 +424,14 @@ export default class BibleStudyCompanionPlugin extends Plugin {
   }
 
   /** Liest den Medien-Index updated und zeichnet offene Ansichten nach. */
-  private async aktualisiereMedien(): Promise<void> {
+  private async refreshMedia(): Promise<void> {
     await this.media.reload();
     for (const leaf of this.app.workspace.getLeavesOfType(BIBLE_VIEW_TYPE)) {
       if (leaf.view instanceof BibleReaderView) void leaf.view.refreshStudy();
     }
   }
 
-  private holeLeaf(ort: OpenLocation): WorkspaceLeaf | null {
+  private getLeaf2(ort: OpenLocation): WorkspaceLeaf | null {
     if (ort === "right") return this.app.workspace.getRightLeaf(false);
     if (ort === "left") return this.app.workspace.getLeftLeaf(false);
     return this.app.workspace.getLeaf("tab");
@@ -443,7 +443,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
    * Der Dateiname trägt sie bereits ("1. Mose 49.md"), bei Einkapitel-Büchern
    * steht dort nur der Buchname.
    */
-  private stelleAusPfad(path: string): { book: BibleBook; chapter: number } | null {
+  private refFromPath(path: string): { book: BibleBook; chapter: number } | null {
     const name = normalizePath(path).split("/").pop()?.replace(/\.md$/i, "") ?? "";
     const reference = parseReference(name);
     if (reference) return { book: reference.book, chapter: reference.chapter };
@@ -457,22 +457,22 @@ export default class BibleStudyCompanionPlugin extends Plugin {
    * Sucht ein geöffnetes Leaf mit der Bibel-Ansicht.
    * Bevorzugt Seitenleisten (left oder rechts), greift sonst auf das erste offene Leaf zurück.
    */
-  holeOffenesBibelLeaf(): WorkspaceLeaf | null {
+  findOpenBibleLeaf(): WorkspaceLeaf | null {
     const leaves = this.app.workspace.getLeavesOfType(BIBLE_VIEW_TYPE);
     if (leaves.length === 0) return null;
 
-    const inSeitenleiste = leaves.find((leaf) => {
+    const inSidebar = leaves.find((leaf) => {
       const root = leaf.getRoot();
       return root === this.app.workspace.leftSplit || root === this.app.workspace.rightSplit;
     });
 
-    return inSeitenleiste ?? leaves[0] ?? null;
+    return inSidebar ?? leaves[0] ?? null;
   }
 
   /**
    * Prüft, ob ein Linktext zu einer Bibelstelle auflöst.
    */
-  loeseBibelLinkAuf(linktext: string): ScriptureRef | null {
+  resolveBibleLink(linktext: string): ScriptureRef | null {
     return parseBibleLink(linktext);
   }
 
@@ -492,25 +492,25 @@ export default class BibleStudyCompanionPlugin extends Plugin {
    *
    * Der Klick selbst genügt: jede Oberfläche, die interne Links zeigt —
    * Editor, Leseansicht, Rückverweise, Suche, Vorschau-Fenster — erzeugt
-   * dafür ein `a.internal-link`. Was `openLinkText` darüber hinaus abdeckte,
+   * dafür ein `a.internal-link`. Was `openLinkText` darüber beyond abdeckte,
    * waren ausgeklappte Fenster; die bekommen jetzt ihren eigenen Zuhörer.
    */
   private registriereLinkKlickInterception(): void {
     if (typeof this.registerDomEvent !== "function") return;
 
-    if (typeof document !== "undefined") this.lauscheAufLinkKlicks(document);
+    if (typeof document !== "undefined") this.listenForLinkClicks(document);
 
-    // Obsidian lässt Blätter in ein eigenes Fenster ausklappen. Das hat sein
+    // Obsidian lässt Blätter in ein eigenes Fenster ausklappen. Das has sein
     // eigenes `document`; ein Zuhörer am Hauptfenster erreicht es nicht.
     this.registerEvent(
       this.app.workspace.on("window-open", (_blatt, win) => {
-        if (win?.document) this.lauscheAufLinkKlicks(win.document);
+        if (win?.document) this.listenForLinkClicks(win.document);
       }),
     );
   }
 
   /** Hängt den Klick-Zuhörer an ein Dokument. */
-  private lauscheAufLinkKlicks(doc: Document): void {
+  private listenForLinkClicks(doc: Document): void {
     this.registerDomEvent(
       doc,
       "click",
@@ -538,13 +538,13 @@ export default class BibleStudyCompanionPlugin extends Plugin {
 
         // Dann: gibt es überhaupt eine Ansicht, die das aufnehmen könnte?
         // Auch das ist billiger als die Stelle zu zerlegen.
-        const bibleLeaf = this.holeOffenesBibelLeaf();
+        const bibleLeaf = this.findOpenBibleLeaf();
         if (!bibleLeaf || !(bibleLeaf.view instanceof BibleReaderView)) return;
 
         const zielText = linkEl.getAttribute("data-href") || linkEl.getAttribute("href");
         if (!zielText) return;
 
-        const reference = this.loeseBibelLinkAuf(zielText);
+        const reference = this.resolveBibleLink(zielText);
         if (!reference) return;
 
         // Verhindert, dass Obsidian daneben noch ein Tab öffnet.
@@ -562,7 +562,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
   }
 
   /**
-   * Durchsucht den Vault nach Bibelstellen ohne Pipe-Alias und bietet deren
+   * Durchsucht den Vault nach Bibelstellen without Pipe-Alias und bietet deren
    * Formatierung an.
    *
    * Gefunden wird aus dem Zwischenspeicher, written gegen den aktuellen
@@ -577,7 +577,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
       return;
     }
 
-    const files = hit.betroffen.length;
+    const files = hit.affected.length;
     new ConfirmModal(
       this.app,
       {
@@ -587,14 +587,14 @@ export default class BibleStudyCompanionPlugin extends Plugin {
           `die noch keinen Kurznamen-Alias haben.\n\n` +
           `Möchtest du diese Links jetzt mit Pipe-Aliasen ` +
           `(z. B. [[1. Mose 49#14|1Mo 49:14]]) versehen?`,
-        bestaetigen: "Jetzt formatieren",
+        confirmLabel: "Jetzt formatieren",
       },
-      () => void this.fuehreFormatierungAus(hit),
+      () => void this.runFormatting(hit),
     ).open();
   }
 
   /** Schreibt die bestätigte Formatierung und meldet, was dabei herauskam. */
-  private async fuehreFormatierungAus(hit: MigrationScan): Promise<void> {
+  private async runFormatting(hit: MigrationScan): Promise<void> {
     const ergebnis = await applyPipeMigration(this.app, hit);
 
     if (ergebnis.written === 0) {
@@ -612,10 +612,10 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     ];
     // Weniger zu tun als angekündigt gehört gesagt, sonst sucht der Nutzer
     // später nach Links, die er formatiert glaubte.
-    if (ergebnis.uebersprungen.length > 0) {
+    if (ergebnis.skipped.length > 0) {
       parts.push(
-        `${ergebnis.uebersprungen.length} Notiz` +
-          `${ergebnis.uebersprungen.length > 1 ? "en wurden" : " wurde"} ` +
+        `${ergebnis.skipped.length} Notiz` +
+          `${ergebnis.skipped.length > 1 ? "en wurden" : " wurde"} ` +
           `übersprungen (inzwischen geändert, gelöscht oder schon formatiert).`,
       );
     }

@@ -10,12 +10,12 @@ import { jwLibraryUrl, wolUrl, translationLabel } from "./languageService";
  *
  * Wie bei der Kapitelansicht entsteht hier nur das Modell; das Bauen der
  * Elemente übernimmt der Renderer. Dadurch lässt sich prüfen, *was* auf der
- * Karte steht, ohne Obsidian zu starten.
+ * Karte steht, without Obsidian zu starten.
  */
 
 export interface EmbedVerseVM {
   number: number;
-  /** Verstext ohne jede Auszeichnung — Markierungen gehören in den Reader. */
+  /** Verstext without jede Auszeichnung — Highlights gehören in den Reader. */
   text: string;
 }
 
@@ -27,7 +27,7 @@ export interface ScriptureEmbedVM {
   jwLibrary: string;
   wol: string;
   verses: EmbedVerseVM[];
-  /** Angeforderte Verse, die es im Kapitel nicht gibt. */
+  /** Angeforderte Verse, die es im Chapter nicht gibt. */
   missing: number[];
 }
 
@@ -48,7 +48,7 @@ export function buildEmbedViewModel(
 
   // Die tatsächlich gefundene Spanne bestimmt die Überschrift: wurde am
   // Kapitelende gekappt, soll die Karte nicht mehr versprechen, als sie zeigt.
-  const angezeigteStelle: ScriptureRef =
+  const displayedRef: ScriptureRef =
     found.length > 0
       ? {
           ...ref,
@@ -58,11 +58,11 @@ export function buildEmbedViewModel(
       : ref;
 
   return {
-    ref: angezeigteStelle,
-    title: formatRef(angezeigteStelle),
+    ref: displayedRef,
+    title: formatRef(displayedRef),
     translation: translationLabel(language),
-    jwLibrary: jwLibraryUrl(angezeigteStelle, language),
-    wol: wolUrl(angezeigteStelle, language),
+    jwLibrary: jwLibraryUrl(displayedRef, language),
+    wol: wolUrl(displayedRef, language),
     verses: found.map((v) => ({ number: v.number, text: plain(v.text) })),
     missing,
   };

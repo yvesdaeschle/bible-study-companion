@@ -14,11 +14,11 @@ import {
  * weg. Genau das prüfen die Fälle hier.
  */
 
-const BIBELORDNER = "Resources/Bibel";
+const BIBLE_FOLDER = "Resources/Bibel";
 
 function vault(files: Record<string, string>) {
   const contents = new Map(Object.entries(files));
-  const gelesenMitRead: string[] = [];
+  const readWithRead: string[] = [];
 
   const alsTFile = (path: string): TFile => {
     const file = new TFile();
@@ -30,9 +30,9 @@ function vault(files: Record<string, string>) {
   return {
     content: (path: string) => contents.get(path),
     /** Was from aussen written wurde, während die Rückfrage offenstand. */
-    vonAussenSchreiben: (path: string, updated: string) => contents.set(path, updated),
-    loeschen: (path: string) => contents.delete(path),
-    gelesenMitRead,
+    writeFromOutside: (path: string, updated: string) => contents.set(path, updated),
+    deleteLabel: (path: string) => contents.delete(path),
+    readWithRead,
     app: {
       vault: {
         getMarkdownFiles: () => [...contents.keys()].map(alsTFile),
@@ -41,7 +41,7 @@ function vault(files: Record<string, string>) {
         cachedRead: (file: TFile) => Promise.resolve(contents.get(file.path) ?? ""),
         // Darf für diesen Durchlauf gar nicht gebraucht werden.
         read: (file: TFile) => {
-          gelesenMitRead.push(file.path);
+          readWithRead.push(file.path);
           return Promise.resolve(contents.get(file.path) ?? "");
         },
         // Wie Obsidians vault.process: der Rückruf sieht den aktuellen Stand.
@@ -60,24 +60,24 @@ describe("scanVaultForPipes", () => {
     const v = vault({
       "Notes/Studium.md": "Siehe [[1. Mose 49#14]] und [[Epheser 4]].",
       "Notes/Fertig.md": "Schon formatiert: [[1. Mose 49#14|1Mo 49:14]].",
-      // Die Navigationszeile der Kapiteldatei ist bewusst ohne Alias applied.
+      // Die Navigationszeile der Kapiteldatei ist bewusst without Alias applied.
       "Resources/Bibel/01 1. Mose/1. Mose 49.md": "[[1. Mose 48]] | [[1. Mose 50]]",
     });
 
-    const hit = await scanVaultForPipes(v.app, BIBELORDNER);
+    const hit = await scanVaultForPipes(v.app, BIBLE_FOLDER);
 
     expect(hit.total).toBe(2);
-    expect(hit.betroffen.map((b) => b.path)).toEqual(["Notes/Studium.md"]);
+    expect(hit.affected.map((b) => b.path)).toEqual(["Notes/Studium.md"]);
   });
 
   it("liest aus dem Zwischenspeicher, nicht von der Platte", async () => {
     const v = vault({ "Notes/A.md": "[[Epheser 4]]", "Notes/B.md": "nichts" });
 
-    await scanVaultForPipes(v.app, BIBELORDNER);
+    await scanVaultForPipes(v.app, BIBLE_FOLDER);
 
     // `vault.read` griffe für jede Notiz des Vaults auf die Platte zu —
     // bei einigen tausend Notizen steht Obsidian dabei.
-    expect(v.gelesenMitRead).toEqual([]);
+    expect(v.readWithRead).toEqual([]);
   });
 });
 
@@ -85,12 +85,12 @@ describe("applyPipeMigration — fremde Änderung zwischen Prüfung und Schreibe
   it("überschreibt einen inzwischen hinzugefügten Absatz nicht", async () => {
     const v = vault({ "Notes/Studium.md": "Siehe [[1. Mose 49#14]]." });
 
-    const hit = await scanVaultForPipes(v.app, BIBELORDNER);
+    const hit = await scanVaultForPipes(v.app, BIBLE_FOLDER);
     expect(hit.total).toBe(1);
 
-    // Die Rückfrage steht offen. Syncthing, ein zweites Fenster oder der
+    // Die Rückfrage steht openFence. Syncthing, ein zweites Fenster oder der
     // Nutzer selbst schreibt in dieselbe Notiz.
-    v.vonAussenSchreiben(
+    v.writeFromOutside(
       "Notes/Studium.md",
       "Siehe [[1. Mose 49#14]].\n\nNeuer Absatz vom Nutzer.",
     );
@@ -102,20 +102,20 @@ describe("applyPipeMigration — fremde Änderung zwischen Prüfung und Schreibe
     // Das ist der Punkt: der fremde Absatz steht noch da.
     expect(danach).toContain("Neuer Absatz vom Nutzer.");
     expect(ergebnis.written).toBe(1);
-    expect(ergebnis.uebersprungen).toEqual([]);
+    expect(ergebnis.skipped).toEqual([]);
   });
 
   it("überspringt eine inzwischen selbst formatierte Notiz und meldet sie", async () => {
     const v = vault({ "Notes/Studium.md": "Siehe [[1. Mose 49#14]]." });
-    const hit = await scanVaultForPipes(v.app, BIBELORDNER);
+    const hit = await scanVaultForPipes(v.app, BIBLE_FOLDER);
 
-    v.vonAussenSchreiben("Notes/Studium.md", "Siehe [[1. Mose 49#14|1Mo 49:14]].");
+    v.writeFromOutside("Notes/Studium.md", "Siehe [[1. Mose 49#14|1Mo 49:14]].");
 
     const ergebnis = await applyPipeMigration(v.app, hit);
 
     expect(ergebnis.written).toBe(0);
     expect(ergebnis.files).toBe(0);
-    expect(ergebnis.uebersprungen).toEqual(["Notes/Studium.md"]);
+    expect(ergebnis.skipped).toEqual(["Notes/Studium.md"]);
   });
 
   it("überspringt eine inzwischen gelöschte Notiz, statt zu scheitern", async () => {
@@ -123,25 +123,25 @@ describe("applyPipeMigration — fremde Änderung zwischen Prüfung und Schreibe
       "Notes/Weg.md": "Siehe [[Epheser 4]].",
       "Notes/Bleibt.md": "Siehe [[Epheser 4]].",
     });
-    const hit = await scanVaultForPipes(v.app, BIBELORDNER);
-    expect(hit.betroffen).toHaveLength(2);
+    const hit = await scanVaultForPipes(v.app, BIBLE_FOLDER);
+    expect(hit.affected).toHaveLength(2);
 
-    v.loeschen("Notes/Weg.md");
+    v.deleteLabel("Notes/Weg.md");
 
     const ergebnis = await applyPipeMigration(v.app, hit);
 
-    expect(ergebnis.uebersprungen).toEqual(["Notes/Weg.md"]);
+    expect(ergebnis.skipped).toEqual(["Notes/Weg.md"]);
     expect(ergebnis.files).toBe(1);
     expect(v.content("Notes/Bleibt.md")).toBe("Siehe [[Epheser 4|Eph 4]].");
   });
 
   it("zählt die Ersetzungen des Schreibvorgangs, nicht die der Prüfung", async () => {
     const v = vault({ "Notes/Studium.md": "[[Epheser 4]] und [[Epheser 5]]" });
-    const hit = await scanVaultForPipes(v.app, BIBELORDNER);
+    const hit = await scanVaultForPipes(v.app, BIBLE_FOLDER);
     expect(hit.total).toBe(2);
 
     // Einer der beiden Links verschwindet, bevor bestätigt wird.
-    v.vonAussenSchreiben("Notes/Studium.md", "[[Epheser 4]]");
+    v.writeFromOutside("Notes/Studium.md", "[[Epheser 4]]");
 
     const ergebnis = await applyPipeMigration(v.app, hit);
 

@@ -39,7 +39,7 @@ function readFile(markdown: string): Map<string, MediaEntry[]> {
 }
 
 /**
- * Einfügen wie der Adapter: erst lesen, dann einfügen.
+ * Einfügen wie der Adapter: erst read3, dann einfügen.
  *
  * Der Schreiber ermittelt nicht selbst, was schon dasteht — das ist der Kern
  * der Sache. Ein Schreiber, der sein eigenes Lesen bestätigt, bestätigt nur,
@@ -126,9 +126,9 @@ media_attachments:
     - file: b.png
 ---
 `;
-    const gelesen = readFile(raw);
-    expect(gelesen.get("1Mo 1:1")).toEqual([{ file: "a.png" }]);
-    expect(gelesen.get("1Mo 1:2")).toEqual([{ file: "b.png" }]);
+    const readBack = readFile(raw);
+    expect(readBack.get("1Mo 1:1")).toEqual([{ file: "a.png" }]);
+    expect(readBack.get("1Mo 1:2")).toEqual([{ file: "b.png" }]);
   });
 
   it("überspringt Kommentare", () => {
@@ -150,9 +150,9 @@ media_attachments:
 tags: [studium]
 ---
 `;
-    const gelesen = readFile(raw);
-    expect(gelesen.size).toBe(1);
-    expect(gelesen.get("1Mo 1:1")).toEqual([{ file: "a.png" }]);
+    const readBack = readFile(raw);
+    expect(readBack.size).toBe(1);
+    expect(readBack.get("1Mo 1:1")).toEqual([{ file: "a.png" }]);
   });
 });
 
@@ -267,7 +267,7 @@ describe("zitiere", () => {
 describe("Einfügen verliert nichts", () => {
   // Eine from Hand gepflegte Datei mit allem, was schiefgehen könnte:
   // weitere Frontmatter-Felder, Kommentare, Text darunter.
-  const HANDGEMACHT = `---
+  const HANDMADE = `---
 tags: [studium, medien]
 aliases:
   - Medienindex
@@ -290,26 +290,26 @@ Eine Erklärung, die stehen bleiben muss.
 `;
 
   it("behält andere Frontmatter-Felder", () => {
-    const updated = insert(HANDGEMACHT, "Psalm 23:1", "neu.png");
+    const updated = insert(HANDMADE, "Psalm 23:1", "neu.png");
     expect(updated).toContain("tags: [studium, medien]");
     expect(updated).toContain("- Medienindex");
     expect(updated).toContain("erstellt: 2026-01-15");
   });
 
   it("behält Kommentare im Block", () => {
-    const updated = insert(HANDGEMACHT, "Psalm 23:1", "neu.png");
+    const updated = insert(HANDMADE, "Psalm 23:1", "neu.png");
     expect(updated).toContain("# Von Hand ergänzt, bitte behalten");
   });
 
   it("behält den Text unter dem Frontmatter", () => {
-    const updated = insert(HANDGEMACHT, "Psalm 23:1", "neu.png");
+    const updated = insert(HANDMADE, "Psalm 23:1", "neu.png");
     expect(updated).toContain("Eine Erklärung, die stehen bleiben muss.");
     expect(updated).toContain("- eine Liste");
   });
 
   it("behält alle bisherigen Einträge", () => {
-    const before = readFile(HANDGEMACHT);
-    const updated = insert(HANDGEMACHT, "Psalm 23:1", "neu.png");
+    const before = readFile(HANDMADE);
+    const updated = insert(HANDMADE, "Psalm 23:1", "neu.png");
     const after = readFile(updated);
     for (const [key, entries] of before) {
       expect(after.get(key), key).toEqual(entries);
@@ -317,8 +317,8 @@ Eine Erklärung, die stehen bleiben muss.
   });
 
   it("verliert auch nach fünfzig Einfügungen nichts", () => {
-    let current = HANDGEMACHT;
-    const before = readFile(HANDGEMACHT);
+    let current = HANDMADE;
+    const before = readFile(HANDMADE);
 
     for (let i = 0; i < 50; i++) {
       // Mal ein neuer Schlüssel, mal ein bestehender.
@@ -338,9 +338,9 @@ Eine Erklärung, die stehen bleiben muss.
     }
 
     // … und jede eingefügte Datei ist genau einmal auffindbar.
-    const alleDateien = [...after.values()].flat().map((e) => e.file);
+    const allFiles = [...after.values()].flat().map((e) => e.file);
     for (let i = 0; i < 50; i++) {
-      expect(alleDateien.filter((d) => d === `datei-${i}.png`), `datei-${i}`).toHaveLength(1);
+      expect(allFiles.filter((d) => d === `datei-${i}.png`), `datei-${i}`).toHaveLength(1);
     }
 
     // Und der Rest der Datei ist immer noch da.
@@ -350,7 +350,7 @@ Eine Erklärung, die stehen bleiben muss.
   });
 
   it("bleibt nach dem Einfügen wieder lesbar", () => {
-    let current = HANDGEMACHT;
+    let current = HANDMADE;
     for (let i = 0; i < 10; i++) {
       current = insert(current, `1Mo 2:${i}`, `x-${i}.png`);
       // Nach jedem Schritt muss die Datei erneut parsebar sein.
@@ -363,8 +363,8 @@ Eine Erklärung, die stehen bleiben muss.
 /**
  * Unabhängiges Orakel.
  *
- * Alle Prüfungen darüber lesen das Ergebnis mit `parseMediaIndex` zurück —
- * also mit demselben Modul, das es written hat. Teilen Schreiber und
+ * Alle Prüfungen darüber read3 das Ergebnis mit `parseMediaIndex` zurück —
+ * also mit demselben Modul, das es written has. Teilen Schreiber und
  * Leser eine Fehlvorstellung from YAML, bleiben sie grün und die Datei ist
  * trotzdem kaputt. Genau das ist passiert: `media_attachments: {}` und eine
  * from Hand abweichend eingerückte Liste erzeugten ungültiges YAML, und die
@@ -379,7 +379,7 @@ function asYaml(markdown: string): unknown {
 }
 
 describe("Das Ergebnis ist echtes YAML", () => {
-  const faelle: [string, string][] = [
+  const cases: [string, string][] = [
     ["leere Datei", ""],
     ["Datei ohne Frontmatter", "# Titel\n\nFliesstext"],
     ["Frontmatter ohne media_attachments", "---\ntags:\n  - bibel\n---\n\nText"],
@@ -410,23 +410,23 @@ describe("Das Ergebnis ist echtes YAML", () => {
     ],
   ];
 
-  it.each(faelle)("bleibt gültiges YAML: %s", (_name, before) => {
+  it.each(cases)("bleibt gültiges YAML: %s", (_name, before) => {
     const after = insert(before, "1Mo 49:14", "neu.png", "Neu");
     expect(() => asYaml(after)).not.toThrow();
   });
 
-  it.each(faelle)("und der Eintrag steht wirklich drin: %s", (_name, before) => {
+  it.each(cases)("und der Eintrag steht wirklich drin: %s", (_name, before) => {
     const after = insert(before, "1Mo 49:14", "neu.png", "Neu");
-    const gelesen = asYaml(after) as Record<string, unknown>;
-    const block = gelesen.media_attachments as Record<string, unknown>;
+    const readBack = asYaml(after) as Record<string, unknown>;
+    const block = readBack.media_attachments as Record<string, unknown>;
     expect(block["1Mo 49:14"]).toContainEqual({ file: "neu.png", title: "Neu" });
   });
 
   it("verliert keine anderen Frontmatter-Felder", () => {
     const before = "---\nmedia_attachments: {}\ntags:\n  - bibel\nalias: Medien\n---\n\nText";
-    const gelesen = asYaml(insert(before, "1Mo 49:14", "neu.png")) as Record<string, unknown>;
-    expect(gelesen.tags).toEqual(["bibel"]);
-    expect(gelesen.alias).toBe("Medien");
+    const readBack = asYaml(insert(before, "1Mo 49:14", "neu.png")) as Record<string, unknown>;
+    expect(readBack.tags).toEqual(["bibel"]);
+    expect(readBack.alias).toBe("Medien");
   });
 
   it("bleibt auch nach zwanzig Einfügungen gültiges YAML", () => {
@@ -557,10 +557,10 @@ describe("Schlüssel, die denselben Vers meinen", () => {
 
   it("hängt eine neue Datei an den vorhandenen Block statt daneben", () => {
     const updated = addMediaEntry(LANGFORM, readFile(LANGFORM), "1Mo 49:14", "zweite.png", "Zweite", sameVerse);
-    const gelesen = asYaml(updated) as { media_attachments: Record<string, unknown[]> };
+    const readBack = asYaml(updated) as { media_attachments: Record<string, unknown[]> };
 
-    expect(Object.keys(gelesen.media_attachments), "nur ein Schlüssel").toEqual(["1. Mose 49:14"]);
-    expect(gelesen.media_attachments["1. Mose 49:14"]).toHaveLength(2);
+    expect(Object.keys(readBack.media_attachments), "nur ein Schlüssel").toEqual(["1. Mose 49:14"]);
+    expect(readBack.media_attachments["1. Mose 49:14"]).toHaveLength(2);
   });
 
   it("ohne Vergleichsfunktion bleibt es bei Zeichengleichheit", () => {
@@ -588,8 +588,8 @@ describe("removeMediaEntry", () => {
       "Resources/Files/predigtwerk.mp3",
     );
 
-    const gelesen = readFile(ergebnis);
-    expect(gelesen.get("Mt 24:14")).toEqual([{ file: "Resources/Files/karte.pdf" }]);
+    const readBack = readFile(ergebnis);
+    expect(readBack.get("Mt 24:14")).toEqual([{ file: "Resources/Files/karte.pdf" }]);
   });
 
   it("entfernt den Versschlüssel komplett, wenn es der einzige Eintrag war", () => {
@@ -611,9 +611,9 @@ describe("removeMediaEntry", () => {
       "karte.png",
     );
 
-    const gelesen = readFile(ergebnis);
-    expect(gelesen.has("1Mo 49:14")).toBe(false);
-    expect(gelesen.has("Mt 24:14")).toBe(true);
+    const readBack = readFile(ergebnis);
+    expect(readBack.has("1Mo 49:14")).toBe(false);
+    expect(readBack.has("Mt 24:14")).toBe(true);
   });
 
   it("lässt die Datei unangetastet, wenn die Datei gar nicht im Index steht", () => {

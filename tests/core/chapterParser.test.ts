@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { parseChapter, extractVerseRange, lastVerseNumber } from "../../src/core/chapterParser";
 
 /** Aufbau wie die echten Dateien in Resources/Bibel/. */
-const KAPITEL = `# 1. Mose 49
+const CHAPTER = `# 1. Mose 49
 
 [[1. Mose 48|← 1. Mose 48]] | [[1. Mose]] | [[1. Mose 50|1. Mose 50 →]]
 ***
@@ -20,38 +20,38 @@ Er wird sehen, dass der Ruheort gut und das Land lieblich ist.
 
 describe("parseChapter", () => {
   it("findet alle Verse", () => {
-    const chapter = parseChapter(KAPITEL);
+    const chapter = parseChapter(CHAPTER);
     expect(chapter.verses.map((v) => v.number)).toEqual([13, 14, 15]);
   });
 
   it("liest den Verstext ohne umgebende Leerzeilen", () => {
-    const chapter = parseChapter(KAPITEL);
+    const chapter = parseChapter(CHAPTER);
     expect(chapter.byNumber.get(14)?.text).toBe(
       "Ịssachar ist ein Esel mit starken Knochen, der sich zwischen den beiden Satteltaschen hinlegt.",
     );
   });
 
   it("nimmt Überschrift, Navigationszeile und Trenner nicht als Vers", () => {
-    const chapter = parseChapter(KAPITEL);
-    const alleTexte = chapter.verses.map((v) => v.text).join("\n");
-    expect(alleTexte).not.toContain("# 1. Mose 49");
-    expect(alleTexte).not.toContain("[[1. Mose 48");
-    expect(alleTexte).not.toContain("***");
+    const chapter = parseChapter(CHAPTER);
+    const allTexts = chapter.verses.map((v) => v.text).join("\n");
+    expect(allTexts).not.toContain("# 1. Mose 49");
+    expect(allTexts).not.toContain("[[1. Mose 48");
+    expect(allTexts).not.toContain("***");
   });
 
   it("liefert Positionen, die genau den Verstext abdecken", () => {
-    // Grundlage für das Schreiben from Markierungen in Phase 3: Es wird nur
-    // dieser Ausschnitt ersetzt, die Datei nicht updated gebaut.
-    const chapter = parseChapter(KAPITEL);
+    // Grundlage für das Schreiben from Highlights in Phase 3: Es wird nur
+    // dieser Ausschnitt ersetzt, die Datei nicht updated built.
+    const chapter = parseChapter(CHAPTER);
     for (const verse of chapter.verses) {
-      expect(KAPITEL.slice(verse.textStart, verse.textEnd)).toBe(verse.text);
+      expect(CHAPTER.slice(verse.textStart, verse.textEnd)).toBe(verse.text);
     }
   });
 
   it("erlaubt das Ersetzen eines Verses ohne Kollateralschaden", () => {
-    const chapter = parseChapter(KAPITEL);
+    const chapter = parseChapter(CHAPTER);
     const verse = chapter.byNumber.get(14)!;
-    const updated = KAPITEL.slice(0, verse.textStart) + "ERSETZT" + KAPITEL.slice(verse.textEnd);
+    const updated = CHAPTER.slice(0, verse.textStart) + "ERSETZT" + CHAPTER.slice(verse.textEnd);
 
     expect(updated).toContain("###### 14\nERSETZT");
     expect(updated).toContain("Sẹbulon wird am Meeresufer");
@@ -112,7 +112,7 @@ Danach.
 });
 
 describe("extractVerseRange", () => {
-  const chapter = parseChapter(KAPITEL);
+  const chapter = parseChapter(CHAPTER);
 
   it("holt einen Einzelvers", () => {
     expect(extractVerseRange(chapter, 14, 14).map((v) => v.number)).toEqual([14]);
@@ -135,7 +135,7 @@ describe("extractVerseRange", () => {
   });
 
   it("überspringt Lücken, statt abzubrechen", () => {
-    const mitLuecke = parseChapter("###### 1\nEins\n\n###### 3\nDrei\n");
-    expect(extractVerseRange(mitLuecke, 1, 3).map((v) => v.number)).toEqual([1, 3]);
+    const withGap = parseChapter("###### 1\nEins\n\n###### 3\nDrei\n");
+    expect(extractVerseRange(withGap, 1, 3).map((v) => v.number)).toEqual([1, 3]);
   });
 });

@@ -13,7 +13,7 @@ import { chapterPath } from "../core/pathResolver";
  * auseinander.
  *
  * Was auf der Karte *steht*, entscheidet `core/embedViewModel.ts`. Hier wird
- * nur gebaut.
+ * nur built.
  */
 
 export interface KartenHandler {
@@ -67,18 +67,18 @@ export function buildScriptureCard(
   }
 }
 
-/** Die Karte für ein Kapitel, das im Vault nicht found wurde. */
+/** Die Karte für ein Chapter, das im Vault nicht found wurde. */
 export function buildMissingCard(
   target: HTMLElement,
   reference: ScriptureRef,
   settings: BibleStudySettings,
 ): void {
-  const fehlt = target.createDiv({ cls: "jw-scripture-embed is-missing" });
-  fehlt.createDiv({
+  const missing2 = target.createDiv({ cls: "jw-scripture-embed is-missing" });
+  missing2.createDiv({
     cls: "jw-embed-body",
     text: `${reference.book.name} ${reference.chapter} wurde nicht gefunden.`,
   });
-  fehlt.createEl("code", {
+  missing2.createEl("code", {
     text: chapterPath(reference.book, reference.chapter, settings.bibleFolder),
   });
 }
@@ -94,13 +94,13 @@ export function buildMissingCard(
  */
 function externerIconLink(
   parent: HTMLElement,
-  klasse: string,
+  klass: string,
   symbol: string,
   title: string,
   target: string,
 ): void {
   const link = parent.createEl("a", {
-    cls: `jw-embed-icon-link ${klasse}`,
+    cls: `jw-embed-icon-link ${klass}`,
     attr: {
       href: "#",
       "aria-label": title,
@@ -124,7 +124,7 @@ function externerIconLink(
  * `jwlibrary://` sowie in Electron für externe URLs standardmäßig `null` zurück,
  * weil kein DOM-Fenster geöffnet, sondern die Übergabe an das Betriebssystem
  * delegiert wird. Ein Rückgabewert from `null` ist daher kein Fehlerindikator;
- * nur wenn `open` eine Ausnahme wirft, wird ein Fehlerhinweis angezeigt.
+ * nur wenn `open` eine Ausnahme wirft, wird ein Fehlerhinweis displayed.
  */
 export function openExternal(win: Window, target: string): void {
   try {

@@ -20,7 +20,7 @@ function host() {
     formatBold: vi.fn(),
     formatItalic: vi.fn(),
     formatLink: vi.fn(),
-    fuegeTabEin: vi.fn(),
+    insertTab: vi.fn(),
   } satisfies NoteEditorHost & Record<string, unknown>;
 }
 
@@ -66,7 +66,7 @@ describe("behandleEditorTaste — die sechs Kürzel", () => {
   it("Tab rückt ein", () => {
     const h = host();
     expect(handleEditorKey(taste({ key: "Tab" }), h, AKTIV)).toBe(true);
-    expect(h.fuegeTabEin).toHaveBeenCalledOnce();
+    expect(h.insertTab).toHaveBeenCalledOnce();
   });
 });
 
@@ -150,8 +150,8 @@ describe("registriereEditorKuerzel", () => {
     const register = vi.fn();
     registerEditorShortcuts({ register } as never, () => host(), AKTIV);
 
-    const angemeldet = register.mock.calls.map(([mod, key]) => `${mod.join("+")}:${key}`);
-    expect(angemeldet).toEqual([
+    const registered = register.mock.calls.map(([mod, key]) => `${mod.join("+")}:${key}`);
+    expect(registered).toEqual([
       "Mod:Enter",
       ":Escape",
       "Mod:b",

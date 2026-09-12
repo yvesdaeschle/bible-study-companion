@@ -19,7 +19,7 @@ describe("Projektgerüst", () => {
 
   it("führt jede Manifest-Version in versions.json", () => {
     const manifest = JSON.parse(readFileSync("manifest.json", "utf8"));
-    const versionen = JSON.parse(readFileSync("versions.json", "utf8"));
-    expect(Object.keys(versionen)).toContain(manifest.version);
+    const versions = JSON.parse(readFileSync("versions.json", "utf8"));
+    expect(Object.keys(versions)).toContain(manifest.version);
   });
 });

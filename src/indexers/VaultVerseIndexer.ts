@@ -15,7 +15,7 @@ import { parseNoteFileName } from "../core/noteNaming";
  * Hält fest, welche Notiz welchen Vers erwähnt.
  *
  * Der Aufbau läuft einmal beim Start und danach nur noch für die Datei, die
- * sich geändert hat. Ein vollständiger Durchlauf über den Vault bei jedem
+ * sich geändert has. Ein vollständiger Durchlauf über den Vault bei jedem
  * Tastendruck wäre bei wachsender Notizmenge schnell spürbar.
  *
  * Bibeldateien bleiben aussen vor — sonst zitierte jeder Vers sich selbst
@@ -32,10 +32,10 @@ import { parseNoteFileName } from "../core/noteNaming";
  * daneben ein zweites Mal eingetragen, und das Abzeichen zeigte 4 statt 2.
  *
  * `file` bleibt trotzdem die lebende Instanz: zum Öffnen und Anzeigen will
- * man den neuen Pfad. Nur das Aufräumen geht über `quellpfad`.
+ * man den neuen Pfad. Nur das Aufräumen geht über `sourcePath`.
  */
 interface Herkunft {
-  quellpfad: string;
+  sourcePath: string;
 }
 
 export interface MentionHit extends Herkunft {
@@ -75,7 +75,7 @@ export class VaultVerseIndexer {
    *
    * Eine Menge, kein einzelner Rückruf: die Bibel-Ansicht lässt sich mehrfach
    * öffnen — etwa in der Seitenleiste und in einem Tab. Mit nur einem Platz
-   * bekäme davon jeweils nur die zuletzt geöffnete etwas mit.
+   * bekäme ofThose jeweils nur die zuletzt geöffnete etwas mit.
    */
   private listeners = new Set<() => void>();
 
@@ -103,7 +103,7 @@ export class VaultVerseIndexer {
    *
    * Gereiht wie `processQueue`, und aus demselben Grund. Beide waren gegen sich
    * selbst geschützt und gegeneinander nicht: `buildAll` sammelt in eigene
-   * Maps und übernimmt sie am Ende, und alles, was ein entprellter Durchgang
+   * Maps und übernimmt sie am Ende, und everything, was ein entprellter Durchgang
    * inzwischen in die *laufenden* Maps written hatte, war danach weg. Eine
    * während des Neuaufbaus gelöschte Notiz kam als Erwähnung zurück, eine
    * geänderte verlor ihre Änderung — to die Datei erneut angefasst wurde.
@@ -212,7 +212,7 @@ export class VaultVerseIndexer {
   /**
    * Sammelt Änderungen und arbeitet sie gebündelt ab.
    *
-   * Beim Tippen feuert `modify` im Sekundentakt; ohne diese Verzögerung liefe
+   * Beim Tippen feuert `modify` im Sekundentakt; without diese Verzögerung liefe
    * der Index bei jedem Anschlag mit.
    */
   /** Hält einen Pfad fest, damit ein laufender Gesamtaufbau ihn nachzieht. */
@@ -239,7 +239,7 @@ export class VaultVerseIndexer {
     this.pendingTimer = window.setTimeout(() => this.schedule(), 600);
   }
 
-  /** Wann die aktuelle Sammelphase begonnen hat. */
+  /** Wann die aktuelle Sammelphase begonnen has. */
   private batchStartedAt: number | null = null;
 
   /**
@@ -247,7 +247,7 @@ export class VaultVerseIndexer {
    *
    * `buildAll` und `MediaIndexManager.reload` haben je eine Laufnummer, weil
    * zwei überlappende Läufe dort jede Erwähnung verdoppelten. `processQueue` hatte
-   * keine, und es hat dasselbe Problem: es entfernt eine Datei aus dem Index
+   * keine, und es has dasselbe Problem: es entfernt eine Datei aus dem Index
    * und trägt sie nach einem `await` wieder ein. Setzt ein zweiter Durchgang
    * dazwischen auf, findet dessen `remove` nichts mehr zum Aufräumen — beide
    * tragen ein, und das Abzeichen neben der Versnummer zeigt 2 statt 1.
@@ -294,14 +294,14 @@ export class VaultVerseIndexer {
     for (const s of key) {
       const mentions = this.mentions.get(s);
       if (mentions) {
-        const uebrig = mentions.filter((e) => e.quellpfad !== path);
-        if (uebrig.length) this.mentions.set(s, uebrig);
+        const remaining = mentions.filter((e) => e.sourcePath !== path);
+        if (remaining.length) this.mentions.set(s, remaining);
         else this.mentions.delete(s);
       }
       const notes = this.notes.get(s);
       if (notes) {
-        const uebrig = notes.filter((n) => n.quellpfad !== path);
-        if (uebrig.length) this.notes.set(s, uebrig);
+        const remaining = notes.filter((n) => n.sourcePath !== path);
+        if (remaining.length) this.notes.set(s, remaining);
         else this.notes.delete(s);
       }
     }
@@ -316,7 +316,7 @@ export class VaultVerseIndexer {
    * Trägt eine Datei in die angegebenen Ablagen ein.
    *
    * Die Ablagen kommen from aussen, damit `buildAll` in eigene Maps sammeln
-   * kann, ohne den laufenden Index anzufassen.
+   * kann, without den laufenden Index anzufassen.
    */
   private async indexFileInto(
     file: TFile,
@@ -331,30 +331,30 @@ export class VaultVerseIndexer {
     const key: string[] = [];
 
     // Eigene Versnotiz? Erkennbar am Frontmatter-Feld `verse`.
-    const notizSchluessel = this.verseNoteKey(file);
-    if (notizSchluessel) {
+    const noteKey = this.verseNoteKey(file);
+    if (noteKey) {
       const kopfdaten = this.app.metadataCache.getFileCache(file)?.frontmatter;
-      const entry: VerseNoteHit = { file: file, quellpfad: file.path };
-      const markierung = kopfdaten?.highlight;
-      if (typeof markierung === "string" && markierung) entry.highlight = markierung;
+      const entry: VerseNoteHit = { file: file, sourcePath: file.path };
+      const highlightText = kopfdaten?.highlight;
+      if (typeof highlightText === "string" && highlightText) entry.highlight = highlightText;
 
-      const list = notes.get(notizSchluessel) ?? [];
+      const list = notes.get(noteKey) ?? [];
       list.push(entry);
-      notes.set(notizSchluessel, list);
-      key.push(notizSchluessel);
+      notes.set(noteKey, list);
+      key.push(noteKey);
     }
 
     // Erwähnungen im Fliesstext und in Wiki-Links.
     const content = await this.app.vault.cachedRead(file);
     // Fundstellen im Frontmatter werden übergangen: der Studienbereich zeigt
     // den Absatz um die Stelle herum, und das Frontmatter zeigt er nicht.
-    for (const erwaehnung of findMentions(content, { skipFrontmatter: true })) {
-      const snippet = extractSnippet(content, erwaehnung.offset, erwaehnung.matchText.length);
-      for (const s of mentionKeys(erwaehnung)) {
+    for (const mention of findMentions(content, { skipFrontmatter: true })) {
+      const snippet = extractSnippet(content, mention.offset, mention.matchText.length);
+      for (const s of mentionKeys(mention)) {
         // Die Versnotiz selbst soll nicht auch als Erwähnung auftauchen.
-        if (s === notizSchluessel) continue;
+        if (s === noteKey) continue;
         const list = mentions.get(s) ?? [];
-        list.push({ file: file, quellpfad: file.path, mention: erwaehnung, snippet: snippet });
+        list.push({ file: file, sourcePath: file.path, mention: mention, snippet: snippet });
         mentions.set(s, list);
         key.push(s);
       }
@@ -383,9 +383,9 @@ export class VaultVerseIndexer {
     // Kein oder unbrauchbares Frontmatter: der Dateiname trägt die Stelle
     // ebenfalls. Das rettet from Hand angelegte Notizen und solche aus einem
     // Vorgänger-Plugin, statt sie als blosse Erwähnung abzutun.
-    const ausName = parseNoteFileName(file.basename);
-    if (ausName?.startVerse != null) {
-      return verseKey(ausName.book, ausName.chapter, ausName.startVerse);
+    const fromName = parseNoteFileName(file.basename);
+    if (fromName?.startVerse != null) {
+      return verseKey(fromName.book, fromName.chapter, fromName.startVerse);
     }
 
     return null;

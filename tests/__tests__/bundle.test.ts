@@ -23,28 +23,28 @@ const editorLivePreviewField = StateField.define<boolean>({
  * passiert: mit `"type": "module"` hielt Node die CJS-Ausgabe für ein
  * ES-Modul, und `require` gab es dort nicht.
  *
- * Der Ersatz für `obsidian` liefert echte Basisklassen für alles, wovon geerbt
+ * Der Ersatz für `obsidian` liefert echte Basisklassen für everything, wovon geerbt
  * wird, und für jeden weiteren Namen eine Attrappe. Dadurch muss der Test beim
  * Hinzufügen einer API nicht nachgezogen werden — er hält aber fest, welche
  * Namen das Bundle tatsächlich braucht.
  *
- * Überspringt sich, wenn noch nichts gebaut wurde (dist/main.js existiert nicht).
+ * Überspringt sich, wenn noch nichts built wurde (dist/main.js existiert nicht).
  */
 
-const gebaut = existsSync("dist/main.js");
+const built = existsSync("dist/main.js");
 
-/** Jüngstes Änderungsdatum unterhalb eines Verzeichnisses, Tests ausgenommen. */
-function neuestesAenderungsdatum(verzeichnis: string): number {
-  let neuestes = 0;
-  for (const entry of readdirSync(verzeichnis, { withFileTypes: true })) {
-    const path = join(verzeichnis, entry.name);
+/** Jüngstes Änderungsdatum unterhalb eines Verzeichnisses, Tests excluded. */
+function newestMtime(dir: string): number {
+  let newest = 0;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
     if (entry.isDirectory()) {
-      neuestes = Math.max(neuestes, neuestesAenderungsdatum(path));
+      newest = Math.max(newest, newestMtime(path));
     } else if (entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts")) {
-      neuestes = Math.max(neuestes, statSync(path).mtimeMs);
+      newest = Math.max(newest, statSync(path).mtimeMs);
     }
   }
-  return neuestes;
+  return newest;
 }
 
 class Plugin {
@@ -127,7 +127,7 @@ function ladeBundle() {
         if (name in bekannt) return bekannt[name];
         // Alles Übrige muss beides können: als Funktion gerufen werden
         // (setIcon, normalizePath) und als Konstruktor dienen (Notice, Menu).
-        // Eine Klasse kann das nicht — sie wirft ohne `new`. Eine gewöhnliche
+        // Eine Klasse kann das nicht — sie wirft without `new`. Eine gewöhnliche
         // Funktion kann beides und gibt hier ihr erstes Argument zurück, was
         // für pfadverarbeitende Helfer die brauchbarste Antwort ist.
         return function Attrappe(this: unknown, ...args: unknown[]) {
@@ -176,7 +176,7 @@ function ladeBundle() {
  *
  * esbuild bindet das Modul an einen kurzen Alias (`var k = require("obsidian")`)
  * und greift danach als `k.Notice` darauf zu. Es können mehrere Aliase
- * auftreten, deshalb werden erst alle gesammelt.
+ * auftreten, deshalb werden erst all gesammelt.
  *
  * Der zweite Teil des Musters ist bewusst `\w+` und keine Aufzählung. Vorher
  * stand dort `[A-Z]\w*|setIcon|normalizePath` — damit war *jede* andere
@@ -199,7 +199,7 @@ function statischeNamen(): Set<string> {
   return namen;
 }
 
-describe.skipIf(!gebaut)("Gebautes Bundle", () => {
+describe.skipIf(!built)("Gebautes Bundle", () => {
   it("findet die Obsidian-Aliase im Bundle", () => {
     // Belegt, dass die statische Suche überhaupt etwas sieht — sonst wäre die
     // Prüfung darunter stillschweigend wirkungslos.
@@ -249,7 +249,7 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
      *
      *     RangeError: Block decorations may not be specified via plugins
      *
-     * Geprüft wird am gebauten Artefakt und ohne DOM: `EditorState` ist reine
+     * Geprüft wird am gebauten Artefakt und without DOM: `EditorState` ist reine
      * Rechnung, erst `EditorView` braucht einen Browser.
      */
     const { exported } = ladeBundle();
@@ -280,29 +280,29 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
       extensions: [editorLivePreviewField, instanz.editorErweiterungen as never],
     });
 
-    const bereiche: { block: boolean }[] = [];
+    const ranges: { block: boolean }[] = [];
     for (const menge of state.facet(EditorView.decorations)) {
       if (typeof menge === "function") continue;
-      menge.between(0, state.doc.length, (_von, _bis, value) => {
-        bereiche.push({ block: Boolean((value as { block?: boolean }).block) });
+      menge.between(0, state.doc.length, (_from, _bis, value) => {
+        ranges.push({ block: Boolean((value as { block?: boolean }).block) });
       });
     }
 
-    expect(bereiche, "die Einbettung wird übernommen").toHaveLength(1);
-    expect(bereiche[0].block, "und zwar als Block").toBe(true);
+    expect(ranges, "die Einbettung wird übernommen").toHaveLength(1);
+    expect(ranges[0].block, "und zwar als Block").toBe(true);
   });
 
   it("baut den Erwähnungsindex beim Start auf, nicht vorher", async () => {
     // getMarkdownFiles() liefert erst nach onLayoutReady den ganzen Vault.
     const { exported } = ladeBundle();
-    let indexLaeuftVorLayout = false;
+    let indexRunsBeforeLayout = false;
     let layoutFertig = false;
 
     const app = {
       vault: {
         on: () => ({}),
         getMarkdownFiles: () => {
-          if (!layoutFertig) indexLaeuftVorLayout = true;
+          if (!layoutFertig) indexRunsBeforeLayout = true;
           return [];
         },
         getAbstractFileByPath: () => null,
@@ -320,7 +320,7 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
 
     const instanz = new exported(app, {}) as { onload: () => Promise<void> };
     await instanz.onload();
-    expect(indexLaeuftVorLayout).toBe(false);
+    expect(indexRunsBeforeLayout).toBe(false);
   });
 
   /*
@@ -339,11 +339,11 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
    */
   it("hängt sich für den Medien-Index an alle vier Vault-Ereignisse", async () => {
     const { exported } = ladeBundle();
-    const angemeldet: string[] = [];
+    const registered: string[] = [];
     const app = {
       vault: {
         on: (name: string) => {
-          angemeldet.push(name);
+          registered.push(name);
           return {};
         },
         getMarkdownFiles: () => [],
@@ -366,8 +366,8 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
     // Der Erwähnungsindex meldet dieselben vier an. Entscheidend ist, dass
     // jedes zweimal vorkommt — einmal für ihn, einmal für die Medien.
     for (const event of ["modify", "create", "delete", "rename"]) {
-      const wieOft = angemeldet.filter((e) => e === event).length;
-      expect(wieOft, `${event} — angemeldet: ${angemeldet.join(", ")}`).toBeGreaterThanOrEqual(2);
+      const wieOft = registered.filter((e) => e === event).length;
+      expect(wieOft, `${event} — angemeldet: ${registered.join(", ")}`).toBeGreaterThanOrEqual(2);
     }
     instanz.onunload();
   });
@@ -377,12 +377,12 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
     // veraltet, prüfen sie den Stand from gestern und melden trotzdem grün.
     // `npm test` baut deshalb before; wer `vitest run` direkt aufruft, sieht
     // hier, dass er ein altes main.js prüft.
-    const gebautAm = statSync("dist/main.js").mtimeMs;
-    const juengsteQuelle = neuestesAenderungsdatum("src");
+    const builtAt = statSync("dist/main.js").mtimeMs;
+    const newestSource = newestMtime("src");
     expect(
-      gebautAm,
+      builtAt,
       "main.js ist älter als src/ — vor dem Testen `npm run build` laufen lassen",
-    ).toBeGreaterThanOrEqual(juengsteQuelle);
+    ).toBeGreaterThanOrEqual(newestSource);
   });
 
   it("bündelt obsidian nicht mit ein", () => {
@@ -397,13 +397,13 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
   });
 
   it("kommt mit den erwarteten Obsidian-Namen aus", () => {
-    // Zwei Quellen zusammen, weil keine allein genügt:
+    // Zwei Quellen together, weil keine allein genügt:
     //
     //   Zur Laufzeit sieht man nur, was beim Laden und in onload angefasst
     //   wird — eine API, die erst beim Klick auf einen Knopf zum Zug kommt,
     //   bliebe unbemerkt.
     //
-    //   Statisch sieht man alles, aber nur über die Aliase, die esbuild dem
+    //   Statisch sieht man everything, aber nur über die Aliase, die esbuild dem
     //   require zuweist.
     const { angefragt } = ladeBundle();
     for (const name of statischeNamen()) angefragt.add(name);

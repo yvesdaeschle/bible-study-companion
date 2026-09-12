@@ -4,21 +4,21 @@ import { parseChapter } from "./chapterParser";
 import { parse } from "./highlightCodec";
 
 /**
- * Zählt Markierungen über Kapiteldateien hinweg.
+ * Zählt Highlights über Kapiteldateien hinweg.
  *
  * Nutzen heute: nachsehen, was tatsächlich im Vault steht — besonders die
- * from Hand gesetzten `==Text==` ohne Farbemoji.
+ * from Hand gesetzten `==Text==` without Farbemoji.
  *
  * Nutzen später: Wenn Obsidian native Farbmarkierungen liefert, braucht die
- * Migration genau diesen Weg — alle Bibeldateien durchgehen, jeden Vers durch
+ * Migration genau diesen Weg — all Bibeldateien durchgehen, jeden Vers durch
  * den Codec schicken, zurückschreiben. Dann wird aus dem Zählen ein Umformen.
  */
 
 export interface HighlightStats {
-  /** Markierungen insgesamt. */
+  /** Highlights insgesamt. */
   total: number;
   byColor: Record<HighlightColor, number>;
-  /** Markierungen ohne Farbemoji im Text. */
+  /** Highlights without Farbemoji im Text. */
   legacy: number;
   /** Verse, die mindestens eine Markierung tragen. */
   markedVerses: number;
@@ -32,26 +32,26 @@ export function emptyStats(): HighlightStats {
   return { total: 0, byColor, legacy: 0, markedVerses: 0 };
 }
 
-/** Zählt die Markierungen einer Kapiteldatei. */
+/** Zählt die Highlights einer Kapiteldatei. */
 export function scanChapter(markdown: string): HighlightStats {
   const stats = emptyStats();
 
   for (const verse of parseChapter(markdown).verses) {
-    let imVers = 0;
+    let inVerse = 0;
     for (const segment of parse(verse.text)) {
       if (!segment.color) continue;
-      imVers++;
+      inVerse++;
       stats.total++;
       stats.byColor[segment.color]++;
       if (segment.implicitColor) stats.legacy++;
     }
-    if (imVers > 0) stats.markedVerses++;
+    if (inVerse > 0) stats.markedVerses++;
   }
 
   return stats;
 }
 
-/** Fasst mehrere Ergebnisse zusammen. */
+/** Fasst mehrere Ergebnisse together. */
 export function mergeStats(parts: HighlightStats[]): HighlightStats {
   const total = emptyStats();
   for (const teil of parts) {

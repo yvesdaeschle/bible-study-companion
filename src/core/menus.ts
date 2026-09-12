@@ -7,10 +7,10 @@ import { buildLink } from "./insertBuilders";
 /**
  * Was die drei Kontextmenüs anbieten.
  *
- * *Welche* Einträge ein Menü hat, in welcher Reihenfolge, welcher davon
+ * *Welche* Einträge ein Menü has, in welcher Reihenfolge, welcher ofThose
  * gefährlich ist und welcher Text beim Kopieren herauskommt — das sind
  * Entscheidungen. Sie lagen bisher mitten in `BibleReaderView` zwischen dem
- * Zeichnen des Kapitels und dem Schreiben in die Datei, und kein Test hat sie
+ * Zeichnen des Kapitels und dem Schreiben in die Datei, und kein Test has sie
  * je angesehen, obwohl über sie der gesamte Schreibpfad läuft.
  *
  * Möglich ist das, weil ein Menüeintrag nichts *tut*: er trägt einen Rückruf,
@@ -42,19 +42,19 @@ export type PopoverEntry = PopoverAction | PopoverColors | PopoverDivider;
 // --------------------------------------------------------------- Menü 1
 
 /** Klick auf die Versnummer. */
-export interface VersMenue {
+export interface VerseMenu {
   reference: ScriptureRef;
   language: LanguageCode;
-  notizAnlegen(): void;
-  mediumAnhaengen(): void;
+  createNoteCmd(): void;
+  attachMedium(): void;
   openExternal(url: string): void;
   /** Bekommt den fertigen Text und die Meldung, die danach erscheinen soll. */
-  copyToClipboard(text: string, meldung: string): void;
+  copyToClipboard(text: string, message: string): void;
   /** Markiert den ganzen Vers — der Aufrufer fragt nach, wenn dabei etwas wegfiele. */
-  faerbeVers(color: HighlightColor): void;
+  colorVerse(color: HighlightColor): void;
 }
 
-export function versMenue(m: VersMenue): PopoverEntry[] {
+export function verseMenu(m: VerseMenu): PopoverEntry[] {
   // Derselbe Link, den auch das Quick-Insert-Modal einfügt. Der Anker zeigt
   // auf den Anfangsvers, der Anzeigetext auf die Kurzform.
   const link = buildLink(m.reference);
@@ -64,13 +64,13 @@ export function versMenue(m: VersMenue): PopoverEntry[] {
       kind: "icon",
       icon: "notebook-pen",
       label: "Notiz zum Vers",
-      run: () => m.notizAnlegen(),
+      run: () => m.createNoteCmd(),
     },
     {
       kind: "icon",
       icon: "paperclip",
       label: "Datei oder Bild anhängen",
-      run: () => m.mediumAnhaengen(),
+      run: () => m.attachMedium(),
     },
     {
       kind: "icon",
@@ -91,25 +91,25 @@ export function versMenue(m: VersMenue): PopoverEntry[] {
       run: () => m.copyToClipboard(link, `Kopiert: ${link}`),
     },
     { kind: "divider" },
-    { kind: "colors", run: (color) => m.faerbeVers(color) },
+    { kind: "colors", run: (color) => m.colorVerse(color) },
   ];
 }
 
 // --------------------------------------------------------------- Menü 2
 
 /** Text im Vers ausgewählt. */
-export interface AuswahlMenue {
+export interface SelectionMenu {
   reference: ScriptureRef;
   language: LanguageCode;
   /** Der ausgewählte Klartext, bereits from Leerraum befreit. */
   selection: string;
-  faerbeAuswahl(color: HighlightColor): void;
-  notizAusAuswahl(): void;
-  copyToClipboard(text: string, meldung: string): void;
+  colorSelection(color: HighlightColor): void;
+  noteFromSelection(): void;
+  copyToClipboard(text: string, message: string): void;
 }
 
 /** Zitat mit Quellenangabe, so wie es in eine fremde Notiz gehört. */
-export function zitatMitQuelle(
+export function quoteWithSource(
   selection: string,
   reference: ScriptureRef,
   language: LanguageCode,
@@ -117,17 +117,17 @@ export function zitatMitQuelle(
   return `„${selection}“ — ${formatRef(reference)} (${translationLabel(language)})`;
 }
 
-export function auswahlMenue(m: AuswahlMenue): PopoverEntry[] {
+export function selectionMenu(m: SelectionMenu): PopoverEntry[] {
   return [
     // Die Farben zuerst: markieren ist das, was man mit einer Auswahl fast
     // immer will. Der Rest steht hinter dem Trenner.
-    { kind: "colors", run: (color) => m.faerbeAuswahl(color) },
+    { kind: "colors", run: (color) => m.colorSelection(color) },
     { kind: "divider" },
     {
       kind: "icon",
       icon: "notebook-pen",
       label: "Notiz aus Auswahl",
-      run: () => m.notizAusAuswahl(),
+      run: () => m.noteFromSelection(),
     },
     {
       kind: "icon",
@@ -135,7 +135,7 @@ export function auswahlMenue(m: AuswahlMenue): PopoverEntry[] {
       label: "Mit Quellenangabe kopieren",
       run: () =>
         m.copyToClipboard(
-          zitatMitQuelle(m.selection, m.reference, m.language),
+          quoteWithSource(m.selection, m.reference, m.language),
           "Mit Quellenangabe kopiert.",
         ),
     },
@@ -145,23 +145,23 @@ export function auswahlMenue(m: AuswahlMenue): PopoverEntry[] {
 // --------------------------------------------------------------- Menü 3
 
 /** Klick auf eine bestehende Markierung. */
-export interface MarkierungsMenue {
-  /** Die Farbe, die die Markierung gerade hat — sie bekommt den Ring. */
-  aktuelleFarbe: HighlightColor;
-  faerbeMarkierung(color: HighlightColor): void;
-  notizZurMarkierung(): void;
-  entferneMarkierung(): void;
+export interface HighlightMenu {
+  /** Die Farbe, die die Markierung gerade has — sie bekommt den Ring. */
+  currentColor: HighlightColor;
+  setHighlightColor(color: HighlightColor): void;
+  noteForHighlight(): void;
+  removeHighlightCb(): void;
 }
 
-export function markierungsMenue(m: MarkierungsMenue): PopoverEntry[] {
+export function highlightMenu(m: HighlightMenu): PopoverEntry[] {
   return [
     {
       kind: "colors",
-      active: m.aktuelleFarbe,
+      active: m.currentColor,
       // Dieselbe Farbe noch einmal ist keine Änderung — und ein Schreibvorgang
-      // ohne Änderung wäre einer zu viel in einer Bibeldatei.
+      // without Änderung wäre einer zu viel in einer Bibeldatei.
       run: (color) => {
-        if (color !== m.aktuelleFarbe) m.faerbeMarkierung(color);
+        if (color !== m.currentColor) m.setHighlightColor(color);
       },
     },
     { kind: "divider" },
@@ -169,14 +169,14 @@ export function markierungsMenue(m: MarkierungsMenue): PopoverEntry[] {
       kind: "icon",
       icon: "notebook-pen",
       label: "Notiz zur Markierung",
-      run: () => m.notizZurMarkierung(),
+      run: () => m.noteForHighlight(),
     },
     {
       kind: "icon",
       icon: "trash-2",
       label: "Markierung entfernen",
       danger: true,
-      run: () => m.entferneMarkierung(),
+      run: () => m.removeHighlightCb(),
     },
   ];
 }

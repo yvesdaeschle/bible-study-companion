@@ -10,11 +10,11 @@ import { TFile } from "obsidian";
  *
  * Diese Fälle liessen sich mit dem obsidianfreien Kern allein nicht prüfen —
  * sie entstehen erst daraus, *wann* die Adapter etwas tun. Jeder from ihnen
- * hat einmal echten Schaden angerichtet.
+ * has einmal echten Schaden angerichtet.
  */
 
 const MOSE = BIBLE_BOOKS[0];           // 1. Mose
-const MATTHAEUS = BIBLE_BOOKS[39];     // Matthäus
+const MATTHEW = BIBLE_BOOKS[39];     // Matthäus
 
 function chapter(text: string) { return `# X\n\n***\n\n###### 1\n${text}\n`; }
 
@@ -52,10 +52,10 @@ const app: any = {
 };
 
 const indexer: any = { countFor: () => 0, notesFor: () => [], mentionsFor: () => [], onUpdate: () => () => {} };
-const media: any = { forVerse: () => [], loeseAuf: () => null };
+const media: any = { forVerse: () => [], resolve: () => null };
 
-function textImBaum(e: El): string {
-  return [e.text, ...e.children.map(textImBaum)].filter(Boolean).join(" | ");
+function textInTree(e: El): string {
+  return [e.text, ...e.children.map(textInTree)].filter(Boolean).join(" | ");
 }
 
 describe("BibleReaderView — Nebenläufigkeit", () => {
@@ -66,19 +66,19 @@ describe("BibleReaderView — Nebenläufigkeit", () => {
     await view.onOpen();
 
     // Zwei Sprünge dicht hintereinander — wie zwei Klicks auf ›, oder
-    // Omnibox-Eingabe während das vorige Kapitel noch lädt.
+    // Omnibox-Eingabe während das vorige Chapter noch lädt.
     const langsam = view.gotoPosition(MOSE, 1, null);        // liest 40 ms
-    const schnell = view.gotoPosition(MATTHAEUS, 1, null);   // liest 1 ms
+    const schnell = view.gotoPosition(MATTHEW, 1, null);   // liest 1 ms
     await Promise.all([langsam, schnell]);
 
     const title = (view as any).titleTextEl.text;
-    const angezeigt = textImBaum((view as any).bodyEl);
+    const displayed = textInTree((view as any).bodyEl);
     console.log("Titel:", title);
-    console.log("Angezeigt:", angezeigt);
+    console.log("Angezeigt:", displayed);
     console.log("view.book:", (view as any).book.name, "chapter:", (view as any).chapter);
 
-    expect(angezeigt).toContain("MATTHAEUS");
-    expect(angezeigt).not.toContain("1. MOSE");
+    expect(displayed).toContain("MATTHAEUS");
+    expect(displayed).not.toContain("1. MOSE");
   });
 });
 
@@ -117,8 +117,8 @@ describe("BibleReaderView — Folge der Verwechslung", () => {
     (view as any).app = app2;
     await view.onOpen();
 
-    await Promise.all([view.gotoPosition(MOSE, 1, null), view.gotoPosition(MATTHAEUS, 1, null)]);
-    console.log("Auf dem Bildschirm steht:", textImBaum((view as any).bodyEl));
+    await Promise.all([view.gotoPosition(MOSE, 1, null), view.gotoPosition(MATTHEW, 1, null)]);
+    console.log("Auf dem Bildschirm steht:", textInTree((view as any).bodyEl));
 
     // Der Nutzer klickt auf Vers 1 und wählt Rot — der Vers, den er sieht.
     await (view as any).writeChange(1, (t: string) => highlightWholeVerse(t, "rot"));
@@ -127,12 +127,12 @@ describe("BibleReaderView — Folge der Verwechslung", () => {
     console.log("Neuer Inhalt:", JSON.stringify(written[0]?.content));
     // Die Bedingung, um die es geht: written wird in die Datei, deren Text
     // auf dem Schirm steht — nicht in die, die zuletzt angefordert wurde.
-    const angezeigt = textImBaum((view as any).bodyEl);
-    const buchAufDemSchirm = angezeigt.includes("MATTHAEUS") ? "Matthäus" : "1. Mose";
+    const displayed = textInTree((view as any).bodyEl);
+    const bookOnScreen = displayed.includes("MATTHAEUS") ? "Matthäus" : "1. Mose";
     expect(
       written[0].path,
-      `Auf dem Schirm steht ${buchAufDemSchirm}, geschrieben wurde in ${written[0].path}`,
-    ).toContain(buchAufDemSchirm);
+      `Auf dem Schirm steht ${bookOnScreen}, geschrieben wurde in ${written[0].path}`,
+    ).toContain(bookOnScreen);
   });
 });
 
@@ -150,7 +150,7 @@ describe("BibleReaderView — Änderung der angezeigten Datei", () => {
     files[MT_PFAD].content = MT_URSPRUNG;
   });
 
-  async function offeneAnsicht() {
+  async function openedView() {
     const view = new BibleReaderView(
       { app } as any,
       () => mergeSettings(undefined),
@@ -160,7 +160,7 @@ describe("BibleReaderView — Änderung der angezeigten Datei", () => {
     );
     (view as any).app = app;
     await view.onOpen();
-    await view.gotoPosition(MATTHAEUS, 1, null);
+    await view.gotoPosition(MATTHEW, 1, null);
     return view;
   }
 
@@ -171,28 +171,28 @@ describe("BibleReaderView — Änderung der angezeigten Datei", () => {
   }
 
   it("zeichnet neu, wenn die angezeigte Kapiteldatei sich ändert", async () => {
-    const view = await offeneAnsicht();
-    expect(textImBaum((view as any).bodyEl)).toContain("NEUER VERS AUS MATTHAEUS");
+    const view = await openedView();
+    expect(textInTree((view as any).bodyEl)).toContain("NEUER VERS AUS MATTHAEUS");
 
     files[MT_PFAD].content = chapter("VON AUSSEN GEAENDERT");
     fire("modify", file(MT_PFAD));
     await new Promise((r) => setTimeout(r, 20));
 
-    expect(textImBaum((view as any).bodyEl)).toContain("VON AUSSEN GEAENDERT");
+    expect(textInTree((view as any).bodyEl)).toContain("VON AUSSEN GEAENDERT");
   });
 
   it("lässt sich von einer fremden Datei nicht stören", async () => {
-    const view = await offeneAnsicht();
+    const view = await openedView();
 
-    // Der Inhalt auf der Platte ändert sich, aber gemeldet wird eine ganz
+    // Der Inhalt auf der Platte ändert sich, aber gemeldet wird eine whole
     // andere Datei. Zeichnete die Ansicht trotzdem updated, stünde der neue Text
     // auf dem Schirm — er darf es nicht.
     files[MT_PFAD].content = chapter("DARF NICHT ERSCHEINEN");
     fire("modify", file("Notes/irgendwas.md"));
     await new Promise((r) => setTimeout(r, 40));
 
-    expect(textImBaum((view as any).bodyEl)).toContain("NEUER VERS AUS MATTHAEUS");
-    expect(textImBaum((view as any).bodyEl)).not.toContain("DARF NICHT ERSCHEINEN");
+    expect(textInTree((view as any).bodyEl)).toContain("NEUER VERS AUS MATTHAEUS");
+    expect(textInTree((view as any).bodyEl)).not.toContain("DARF NICHT ERSCHEINEN");
   });
 });
 
@@ -208,10 +208,10 @@ describe("BibleReaderView — ganzen Vers markieren", () => {
 
   afterEach(() => {
     files[PFAD].content = URSPRUNG;
-    (globalThis as any).__offeneModals = [];
+    (globalThis as any).__openModals = [];
   });
 
-  function schreibenderApp() {
+  function writingApp() {
     return {
       vault: {
         on,
@@ -238,34 +238,34 @@ describe("BibleReaderView — ganzen Vers markieren", () => {
     );
     (view as any).app = app2;
     await view.onOpen();
-    await view.gotoPosition(MATTHAEUS, 1, null);
+    await view.gotoPosition(MATTHEW, 1, null);
     return view;
   }
 
-  const offeneModals = () => ((globalThis as any).__offeneModals ?? []) as { close(): void }[];
-  const letzterKnopf = () => {
-    const alle = ((globalThis as any).__knoepfe ?? []) as { text: string; klick: (() => void) | null }[];
-    return alle[alle.length - 1];
+  const openModals = () => ((globalThis as any).__openModals ?? []) as { close(): void }[];
+  const lastButton = () => {
+    const all = ((globalThis as any).__buttons ?? []) as { text: string; klick: (() => void) | null }[];
+    return all[all.length - 1];
   };
 
   it("markiert ohne Rückfrage, wenn nichts verloren geht", async () => {
-    const app2 = schreibenderApp();
+    const app2 = writingApp();
     const view = await openView(app2);
 
-    await (view as any).markiereGanzenVers(1, "rot");
+    await (view as any).highlightWholeVerseCmd(1, "rot");
 
-    expect(offeneModals(), "keine Rückfrage nötig").toHaveLength(0);
+    expect(openModals(), "keine Rückfrage nötig").toHaveLength(0);
     expect(files[PFAD].content).toContain("\u{1F534}");
   });
 
   it("fragt erst, wenn der Vers schon Markierungen trägt", async () => {
     files[PFAD].content = chapter("Ein ==\u{1F535} blaues== Stück im Vers.");
-    const app2 = schreibenderApp();
+    const app2 = writingApp();
     const view = await openView(app2);
 
-    await (view as any).markiereGanzenVers(1, "rot");
+    await (view as any).highlightWholeVerseCmd(1, "rot");
 
-    expect(offeneModals(), "es wird gefragt").toHaveLength(1);
+    expect(openModals(), "es wird gefragt").toHaveLength(1);
     expect(files[PFAD].content, "vor der Antwort wird nichts geschrieben").toContain(
       "==\u{1F535} blaues==",
     );
@@ -273,11 +273,11 @@ describe("BibleReaderView — ganzen Vers markieren", () => {
 
   it("schreibt erst nach dem Bestätigen", async () => {
     files[PFAD].content = chapter("Ein ==\u{1F535} blaues== Stück im Vers.");
-    const app2 = schreibenderApp();
+    const app2 = writingApp();
     const view = await openView(app2);
 
-    await (view as any).markiereGanzenVers(1, "rot");
-    const button = letzterKnopf();
+    await (view as any).highlightWholeVerseCmd(1, "rot");
+    const button = lastButton();
     expect(button.text).toBe("Ersetzen");
     button.klick?.();
     await new Promise((r) => setTimeout(r, 20));
@@ -295,20 +295,20 @@ describe("BibleReaderView — ganzen Vers markieren", () => {
    */
   it("fragt noch einmal, wenn inzwischen mehr Markierungen dazugekommen sind", async () => {
     files[PFAD].content = chapter("Ein ==\u{1F535} blaues== Stück im Vers.");
-    const app2 = schreibenderApp();
+    const app2 = writingApp();
     const view = await openView(app2);
 
-    await (view as any).markiereGanzenVers(1, "rot");
-    expect(offeneModals(), "einmal gefragt").toHaveLength(1);
+    await (view as any).highlightWholeVerseCmd(1, "rot");
+    expect(openModals(), "einmal gefragt").toHaveLength(1);
 
-    // Die Synchronisation legt zwei weitere Markierungen dazu, und die Ansicht
+    // Die Synchronisation legt zwei weitere Highlights dazu, und die Ansicht
     // zieht nach — genau das tut der modify-Zuhörer.
     files[PFAD].content = chapter(
       "Ein ==\u{1F535} blaues== und ==\u{1F7E2} grünes== und ==\u{1F7E1} gelbes== Stück.",
     );
-    await (view as any).drawChapter({ behaltePosition: true });
+    await (view as any).drawChapter({ keepPosition: true });
 
-    const button = letzterKnopf();
+    const button = lastButton();
     expect(button.text).toBe("Ersetzen");
     button.klick?.();
     await new Promise((r) => setTimeout(r, 20));
@@ -316,21 +316,21 @@ describe("BibleReaderView — ganzen Vers markieren", () => {
     expect(files[PFAD].content, "nicht geschrieben, sondern neu gefragt").toContain(
       "==\u{1F7E2} grünes==",
     );
-    expect(offeneModals(), "die neue Rückfrage steht offen").toHaveLength(1);
+    expect(openModals(), "die neue Rückfrage steht offen").toHaveLength(1);
   });
 
   it("schreibt weiterhin, wenn inzwischen weniger geworden sind", async () => {
     files[PFAD].content = chapter(
       "Ein ==\u{1F535} blaues== und ==\u{1F7E2} grünes== Stück im Vers.",
     );
-    const app2 = schreibenderApp();
+    const app2 = writingApp();
     const view = await openView(app2);
 
-    await (view as any).markiereGanzenVers(1, "rot");
+    await (view as any).highlightWholeVerseCmd(1, "rot");
     files[PFAD].content = chapter("Ein ==\u{1F535} blaues== Stück im Vers.");
-    await (view as any).drawChapter({ behaltePosition: true });
+    await (view as any).drawChapter({ keepPosition: true });
 
-    letzterKnopf().klick?.();
+    lastButton().klick?.();
     await new Promise((r) => setTimeout(r, 20));
 
     expect(files[PFAD].content, "die Zustimmung deckt weniger mit ab").toContain("\u{1F534}");
@@ -338,11 +338,11 @@ describe("BibleReaderView — ganzen Vers markieren", () => {
 
   it("lässt beim Abbrechen alles stehen", async () => {
     files[PFAD].content = chapter("Ein ==\u{1F535} blaues== Stück im Vers.");
-    const app2 = schreibenderApp();
+    const app2 = writingApp();
     const view = await openView(app2);
 
-    await (view as any).markiereGanzenVers(1, "rot");
-    offeneModals()[0].close();
+    await (view as any).highlightWholeVerseCmd(1, "rot");
+    openModals()[0].close();
     await new Promise((r) => setTimeout(r, 20));
 
     expect(files[PFAD].content).toContain("==\u{1F535} blaues==");
@@ -366,7 +366,7 @@ describe("BibleReaderView — ganzen Vers markieren", () => {
  * mit dem Finger highlighted.
  */
 describe("BibleReaderView — woran die Textauswahl hängt", () => {
-  async function offen() {
+  async function openFence() {
     const view = new BibleReaderView(
       { app } as any,
       () => mergeSettings(undefined),
@@ -376,22 +376,22 @@ describe("BibleReaderView — woran die Textauswahl hängt", () => {
     );
     (view as any).app = app;
     await view.onOpen();
-    await view.gotoPosition(MATTHAEUS, 1, null);
+    await view.gotoPosition(MATTHEW, 1, null);
     return view;
   }
 
   it("hört auf mouseup am Verstext und auf selectionchange am Dokument", async () => {
-    const view = await offen();
-    const angemeldet = (view as any).domEreignisse as { target: unknown; typ: string }[];
-    const typen = angemeldet.map((e) => e.typ);
+    const view = await openFence();
+    const registered = (view as any).domEreignisse as { target: unknown; typ: string }[];
+    const typen = registered.map((e) => e.typ);
 
     expect(typen, "der Weg mit der Maus").toContain("mouseup");
     expect(typen, "der Weg mit dem Finger").toContain("selectionchange");
 
     // Und jeweils am richtigen Ziel: der Verstext für die Maus, das Dokument
     // für die Auswahl — `selectionchange` feuert nur dort.
-    const mouseup = angemeldet.find((e) => e.typ === "mouseup");
-    const selection = angemeldet.find((e) => e.typ === "selectionchange");
+    const mouseup = registered.find((e) => e.typ === "mouseup");
+    const selection = registered.find((e) => e.typ === "selectionchange");
     expect(mouseup?.target).toBe((view as any).bodyEl);
     expect(selection?.target).toBe((view as any).contentEl.ownerDocument);
 
@@ -399,7 +399,7 @@ describe("BibleReaderView — woran die Textauswahl hängt", () => {
   });
 
   it("legt den entprellten Blick beim Schliessen wieder ab", async () => {
-    const view = await offen();
+    const view = await openFence();
 
     // Wie ein Ziehen an den Auswahlgriffen: mehrfach gemeldet, einmal geprüft.
     const selection = ((view as any).domEreignisse as { typ: string; target: unknown }[]).find(

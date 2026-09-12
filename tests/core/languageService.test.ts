@@ -12,9 +12,9 @@ import { parseReference } from "../../src/core/referenceParser";
 import type { ScriptureRef } from "../../src/core/types";
 
 const ref = (input: string): ScriptureRef => {
-  const gelesen = parseReference(input);
-  if (!gelesen) throw new Error(`Testaufbau falsch: "${input}" nicht lesbar`);
-  return gelesen;
+  const readBack = parseReference(input);
+  if (!readBack) throw new Error(`Testaufbau falsch: "${input}" nicht lesbar`);
+  return readBack;
 };
 
 describe("bibleCode", () => {
@@ -105,7 +105,7 @@ describe("Sprachtabelle", () => {
     for (const [code, config] of Object.entries(LANGUAGES)) {
       expect(config.wtSymbol, code).toMatch(/^[A-Z]$/);
       expect(config.wolBase, code).toMatch(/^\/[a-z]{2}\/wol\/b\/r\d+\/lp-[a-z]\/$/);
-      expect(config.bibleSymbol, code).toBeTruthy();
+      expect(config.bibleIcon, code).toBeTruthy();
       expect(config.label, code).toBeTruthy();
       expect(config.translation, code).toBeTruthy();
     }

@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { buildEmbedViewModel } from "../../src/core/embedViewModel";
 import { parseEmbedTarget } from "../../src/core/embedParser";
 
-const KAPITEL = `# 1. Mose 49
+const CHAPTER = `# 1. Mose 49
 
 [[1. Mose 48]] | [[1. Mose]] | [[1. Mose 50]]
 ***
@@ -17,7 +17,7 @@ Sẹbulon wird am Meeresufer wohnen.
 Er wird sehen, dass der Ruheort gut ist.
 `;
 
-const vm = (target: string, chapter = KAPITEL) =>
+const vm = (target: string, chapter = CHAPTER) =>
   buildEmbedViewModel(parseEmbedTarget(target)!, chapter, "de");
 
 describe("buildEmbedViewModel", () => {
@@ -32,7 +32,7 @@ describe("buildEmbedViewModel", () => {
   });
 
   it("zeigt Markierungen nicht an", () => {
-    // Die Karte ist ein Zitat; Markierungen gehören in den Reader.
+    // Die Karte ist ein Zitat; Highlights gehören in den Reader.
     const text = vm("1. Mose 49#14").verses[0].text;
     expect(text).toBe("Ịssachar ist ein Esel mit starken Knochen, der sich hinlegt.");
     expect(text).not.toContain("==");
@@ -64,8 +64,8 @@ describe("buildEmbedViewModel", () => {
   });
 
   it("meldet fehlende Verse", () => {
-    const mitLuecke = "###### 1\nEins.\n\n###### 3\nDrei.\n";
-    const model = vm("1. Mose 1#1-3", mitLuecke);
+    const withGap = "###### 1\nEins.\n\n###### 3\nDrei.\n";
+    const model = vm("1. Mose 1#1-3", withGap);
     expect(model.verses.map((v) => v.number)).toEqual([1, 3]);
     expect(model.missing).toEqual([2]);
   });
@@ -78,8 +78,8 @@ describe("buildEmbedViewModel", () => {
   });
 
   it("nimmt Überschrift und Navigationszeile nicht als Vers", () => {
-    const alles = vm("1. Mose 49#13-15").verses.map((v) => v.text).join(" ");
-    expect(alles).not.toContain("[[1. Mose 48]]");
-    expect(alles).not.toContain("***");
+    const everything = vm("1. Mose 49#13-15").verses.map((v) => v.text).join(" ");
+    expect(everything).not.toContain("[[1. Mose 48]]");
+    expect(everything).not.toContain("***");
   });
 });

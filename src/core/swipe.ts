@@ -3,17 +3,17 @@
  *
  * In der JW Library blättert man mit dem Daumen: nach left wischen heisst
  * vorwärts, nach rechts zurück — wie beim gedruckten Buch. Die Pfeile in der
- * Kopfzeile sind auf dem Telefon 38 Pixel gross und liegen ganz top; wer
- * einhändig liest, kommt dort nicht hin, ohne das Gerät umzugreifen.
+ * Kopfzeile sind auf dem Telefon 38 Pixel gross und liegen whole top; wer
+ * einhändig liest, kommt dort nicht hin, without das Gerät umzugreifen.
  *
  * Die Schwellen sind kein Geschmack, sondern Abgrenzung gegen drei Gesten,
- * die im selben Bereich vorkommen:
+ * die im selben Range vorkommen:
  *
  *   Scrollen      senkrecht, oft mit etwas seitlichem Versatz
  *   Markieren     langsam, mit Halten am Anfang
  *   Schubsen      short und weit — das hier ist gemeint
  *
- * Deshalb muss eine Geste alle drei Bedingungen erfüllen: weit genug, gerade
+ * Deshalb muss eine Geste all drei Bedingungen erfüllen: weit genug, gerade
  * genug und schnell genug. Eine langsame waagerechte Bewegung ist eher ein
  * Ziehen am Auswahlgriff als ein Blättern.
  */
@@ -23,7 +23,7 @@ export interface SwipeGesture {
   dx: number;
   /** Senkrechter Weg in Pixeln. */
   dy: number;
-  dauerMs: number;
+  durationMs: number;
 }
 
 export type SwipeRichtung = "vor" | "zurueck" | null;
@@ -32,10 +32,10 @@ export type SwipeRichtung = "vor" | "zurueck" | null;
 export const SWIPE_MINDESTWEG = 60;
 
 /** Darüber war es eher ein schräges Scrollen. */
-export const SWIPE_HOECHSTABWEICHUNG = 40;
+export const SWIPE_MAX_DRIFT = 40;
 
 /** Langsamer war es ein Ziehen, kein Schubsen. */
-export const SWIPE_HOECHSTDAUER = 600;
+export const SWIPE_MAX_DURATION = 600;
 
 /**
  * Wie nah am Bildschirmrand eine Geste nicht mehr uns gehört.
@@ -48,8 +48,8 @@ export const SWIPE_HOECHSTDAUER = 600;
 export const SWIPE_RANDZONE = 24;
 
 export function readSwipe(geste: SwipeGesture): SwipeRichtung {
-  if (geste.dauerMs > SWIPE_HOECHSTDAUER) return null;
-  if (Math.abs(geste.dy) > SWIPE_HOECHSTABWEICHUNG) return null;
+  if (geste.durationMs > SWIPE_MAX_DURATION) return null;
+  if (Math.abs(geste.dy) > SWIPE_MAX_DRIFT) return null;
   if (Math.abs(geste.dx) < SWIPE_MINDESTWEG) return null;
   // Eine Geste, die ebenso weit nach unten wie zur Seite geht, ist keine
   // waagerechte. Die Abweichungsgrenze allein liesse sie bei kurzen Wegen

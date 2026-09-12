@@ -24,10 +24,10 @@ export function normalizePath(path: string): string {
 }
 
 /**
- * Beide Unicode-Schreibweisen eines Pfades, ohne Dubletten.
+ * Beide Unicode-Schreibweisen eines Pfades, without Dubletten.
  *
  * Gedacht für Adapter: erst NFC versuchen, dann NFD — je nachdem, wie
- * Obsidian den Eintrag indiziert hat.
+ * Obsidian den Eintrag indiziert has.
  */
 export function pathVariants(path: string): string[] {
   const nfc = path.normalize("NFC");
@@ -43,7 +43,7 @@ export function bookFolder(book: BibleBook): string {
 /**
  * Dateiname eines Kapitels.
  *
- * Bücher mit nur einem Kapitel heissen im Vault wie das Buch selbst.
+ * Bücher mit nur einem Chapter heissen im Vault wie das Buch selbst.
  */
 export function chapterFileName(book: BibleBook, chapter: number): string {
   assertChapterInRange(book, chapter);
@@ -53,17 +53,17 @@ export function chapterFileName(book: BibleBook, chapter: number): string {
 /**
  * Der Name, unter dem ein Wiki-Link die Kapiteldatei erreicht.
  *
- * Dasselbe wie `chapterFileName` ohne Endung — und aus demselben Grund nötig:
+ * Dasselbe wie `chapterFileName` without Endung — und aus demselben Grund nötig:
  * Ein Einkapitel-Buch liegt als `Obadja.md` im Vault, also muss ein Link
  * `[[Obadja#5]]` heissen und nicht `[[Obadja 1#5]]`.
  *
  * Diese Funktion ist der Grund, dass es überhaupt eine gibt: Der Sonderfall
  * war in `chapterFileName` behoben, aber `insertBuilders` und `noteNaming`
- * bauten `${book.name} ${chapter}` weiterhin from Hand zusammen. Fünf Bücher
+ * bauten `${book.name} ${chapter}` weiterhin from Hand together. Fünf Bücher
  * bekamen dadurch Links, Einbettungsanker und Frontmatter-Verweise auf
  * Dateien, die es nicht gibt. Wer einen Anker braucht, holt ihn hier.
  *
- * Bewusst ohne Bereichsprüfung: ein Anker ist eine Zeichenkette, und eine
+ * Bewusst without Bereichsprüfung: ein Anker ist eine Zeichenkette, und eine
  * Ausnahme mitten im Zeichnen einer Karte wäre schlimmer als ein Link, der
  * ins Leere zeigt.
  */
@@ -124,9 +124,9 @@ function assertChapterInRange(book: BibleBook, chapter: number): void {
  * Leerraum bestehender Eintrag wird übergangen, sonst fiele der ganze Vault
  * weg.
  */
-export function isInsideExcludedFolder(path: string, ausgeschlossen: string[]): boolean {
+export function isInsideExcludedFolder(path: string, excluded2: string[]): boolean {
   const target = normalizePath(path);
-  for (const raw of ausgeschlossen) {
+  for (const raw of excluded2) {
     const folder = normalizePath(raw.trim().replace(/^\/+/, "").replace(/\/+$/, ""));
     if (!folder) continue;
     if (target === folder || target.startsWith(`${folder}/`)) return true;
@@ -137,16 +137,16 @@ export function isInsideExcludedFolder(path: string, ausgeschlossen: string[]): 
 /**
  * Der oberste Ordner eines Pfades, oder `null` für eine Datei an der Wurzel.
  */
-export function obersterOrdner(path: string): string | null {
+export function topFolder(path: string): string | null {
   const parts = normalizePath(path).split("/");
   return parts.length > 1 && parts[0] !== "" ? parts[0] : null;
 }
 
-export interface Uebermacht {
+export interface Overflow {
   /** Der oberste Ordner, aus dem die Mehrheit stammt. */
   folder: string;
   /** Wie viele Fundstellen aus ihm kommen. */
-  davon: number;
+  ofThose: number;
   /** Wie viele es insgesamt sind. */
   total: number;
 }
@@ -162,27 +162,27 @@ export interface Uebermacht {
  * Programm sagte, dass es dafür einen Schalter gibt.
  *
  * Gemeldet wird erst ab `mindestens` Fundstellen und nur, wenn ein Ordner
- * mehr als `anteil` davon stellt: bei drei Erwähnungen aus zwei Ordnern ist
+ * mehr als `anteil` ofThose stellt: bei drei Erwähnungen aus zwei Ordnern ist
  * nichts überdeckt, und ein Hinweis, der immer kommt, wird weggeklickt.
  */
-export function ueberdeckenderOrdner(
+export function coveringFolder(
   pfade: string[],
   mindestens = 8,
   anteil = 0.6,
-): Uebermacht | null {
+): Overflow | null {
   if (pfade.length < mindestens) return null;
 
-  const gezaehlt = new Map<string, number>();
+  const counted = new Map<string, number>();
   for (const path of pfade) {
-    const folder = obersterOrdner(path);
-    if (folder) gezaehlt.set(folder, (gezaehlt.get(folder) ?? 0) + 1);
+    const folder = topFolder(path);
+    if (folder) counted.set(folder, (counted.get(folder) ?? 0) + 1);
   }
 
-  let bester: Uebermacht | null = null;
-  for (const [folder, davon] of gezaehlt) {
-    if (davon <= (bester?.davon ?? 0)) continue;
-    bester = { folder, davon, total: pfade.length };
+  let bester: Overflow | null = null;
+  for (const [folder, ofThose] of counted) {
+    if (ofThose <= (bester?.ofThose ?? 0)) continue;
+    bester = { folder, ofThose, total: pfade.length };
   }
 
-  return bester && bester.davon > pfade.length * anteil ? bester : null;
+  return bester && bester.ofThose > pfade.length * anteil ? bester : null;
 }

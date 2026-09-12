@@ -1,11 +1,11 @@
 import { App, Component, MarkdownRenderer, setIcon } from "obsidian";
-import { markiereFundstelle } from "../core/snippetExtractor";
+import { markHit } from "../core/snippetExtractor";
 import { linkZiel } from "../core/mentionScanner";
-import { ueberdeckenderOrdner } from "../core/pathResolver";
+import { coveringFolder } from "../core/pathResolver";
 import type { MentionHit } from "../indexers/VaultVerseIndexer";
-import { openNote, oeffneBeiZeile } from "../obsidian/noteManager";
-import { hoverVorschauImBereich, hoverVorschauFuer } from "./hoverPreview";
-import { abschnitt } from "./studySection";
+import { openNote, openAtLine } from "../obsidian/noteManager";
+import { hoverPreviewInArea, hoverPreviewFor } from "./hoverPreview";
+import { section } from "./studySection";
 
 /**
  * „Erwähnungen im Vault“ — welche gewöhnliche Notiz diesen Vers zitiert.
@@ -28,7 +28,7 @@ export class MentionList {
     host: Component,
     mentions: MentionHit[],
   ): Promise<void> {
-    const area = abschnitt(parent, "Erwähnungen im Vault", mentions.length);
+    const area = section(parent, "Erwähnungen im Vault", mentions.length);
 
     if (mentions.length === 0) {
       area.createDiv({
@@ -38,7 +38,7 @@ export class MentionList {
       return;
     }
 
-    this.zeigeUebermacht(area, mentions);
+    this.showOverflow(area, mentions);
 
     for (const match of mentions) {
       const card = area.createDiv({ cls: "bsc-card" });
@@ -52,9 +52,9 @@ export class MentionList {
       });
       title.onclick = (e: MouseEvent) => {
         e.stopPropagation();
-        void oeffneBeiZeile(this.app, match.file, match.mention.line);
+        void openAtLine(this.app, match.file, match.mention.line);
       };
-      hoverVorschauFuer(this.app, title, match.file.path, match.file.path, host);
+      hoverPreviewFor(this.app, title, match.file.path, match.file.path, host);
 
       header.createSpan({
         cls: "bsc-verse-badge",
@@ -72,7 +72,7 @@ export class MentionList {
         void openNote(this.app, match.file);
       };
 
-      await this.zeichneAuszug(card, host, match);
+      await this.drawSnippet(card, host, match);
     }
   }
 
@@ -98,7 +98,7 @@ export class MentionList {
    * „… “ vor einem Aufzählungsstrich oder einer Überschrift machte aus dem
    * Absatz etwas anderes.
    */
-  private async zeichneAuszug(
+  private async drawSnippet(
     card: HTMLElement,
     host: Component,
     match: MentionHit,
@@ -110,10 +110,10 @@ export class MentionList {
     if (truncatedAfter) body.addClass("is-cut-after");
 
     const target = linkZiel(match.mention.matchText);
-    const source = target === null ? markiereFundstelle(text, matchStart, matchEnd) : text;
+    const source = target === null ? markHit(text, matchStart, matchEnd) : text;
 
     await MarkdownRenderer.render(this.app, source, body, match.file.path, host);
-    hoverVorschauImBereich(this.app, body, match.file.path, host);
+    hoverPreviewInArea(this.app, body, match.file.path, host);
 
     if (target !== null) this.hebeLinkHervor(body, target);
   }
@@ -130,15 +130,15 @@ export class MentionList {
    * Der Hinweis erscheint nur, wo tatsächlich etwas überdeckt ist — ein
    * Hinweis, der immer kommt, wird weggeklickt und hilft dann nicht mehr.
    */
-  private zeigeUebermacht(area: HTMLElement, mentions: MentionHit[]): void {
-    const match = ueberdeckenderOrdner(mentions.map((e) => e.file.path));
+  private showOverflow(area: HTMLElement, mentions: MentionHit[]): void {
+    const match = coveringFolder(mentions.map((e) => e.file.path));
     if (!match) return;
 
     const box = area.createDiv({ cls: "bsc-study-uebermacht" });
     setIcon(box.createSpan({ cls: "bsc-card-icon" }), "filter");
     box.createSpan({
       text:
-        `${match.davon} von ${match.total} Erwähnungen stehen in „${match.folder}“. ` +
+        `${match.ofThose} von ${match.total} Erwähnungen stehen in „${match.folder}“. ` +
         `Ein importiertes Archiv überdeckt das laufende Studium leicht.`,
     });
 
@@ -155,8 +155,8 @@ export class MentionList {
    *
    * Obsidian schreibt das Linkziel unverändert nach `data-href`; verglichen
    * wird also gegen genau das, was zwischen den Klammern stand. Steht dieselbe
-   * Stelle im Absatz mehrmals, werden alle highlighted — das ist richtiger, als
-   * eine davon zu erraten.
+   * Stelle im Absatz mehrmals, werden all highlighted — das ist richtiger, als
+   * eine ofThose zu erraten.
    */
   private hebeLinkHervor(body: HTMLElement, target: string): void {
     for (const link of Array.from(body.querySelectorAll?.("a") ?? [])) {

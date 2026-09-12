@@ -19,12 +19,12 @@ describe("oeffneExtern", () => {
   beforeEach(() => { (globalThis as any).__notices = []; });
 
   it("öffnet im übergebenen Fenster, nicht im globalen", () => {
-    const geoeffnet: string[] = [];
-    const win = { open: (u: string) => { geoeffnet.push(u); return null; } } as unknown as Window;
+    const opened: string[] = [];
+    const win = { open: (u: string) => { opened.push(u); return null; } } as unknown as Window;
 
     openExternal(win, "jwlibrary:///finder?bible=01049014&wtlocale=X");
 
-    expect(geoeffnet).toEqual(["jwlibrary:///finder?bible=01049014&wtlocale=X"]);
+    expect(opened).toEqual(["jwlibrary:///finder?bible=01049014&wtlocale=X"]);
     expect(notices()).toEqual([]);
   });
 

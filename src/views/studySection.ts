@@ -5,13 +5,13 @@ import { setIcon } from "obsidian";
  *
  * Alle vier Abschnitte — Notizen, Studienanmerkungen, Erwähnungen, Medien —
  * sehen gleich aus und verhalten sich gleich. Das ist Absicht: wer beim
- * Studium sucht, soll die Zahl im Kopf ablesen können, ohne erst zu
+ * Studium sucht, soll die Zahl im Kopf ablesen können, without erst zu
  * begreifen, welche Art Abschnitt vor ihm steht.
  *
  * Gibt den *Körper* zurück, nicht den Rahmen — der Aufrufer hängt seine
  * Karten hinein und kümmert sich nicht um Kopfzeile und Aufklappen.
  */
-export function abschnitt(
+export function section(
   parent: HTMLElement,
   beschriftung: string,
   count: number,

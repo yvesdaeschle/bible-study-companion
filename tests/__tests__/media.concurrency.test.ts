@@ -11,14 +11,14 @@ import { BIBLE_BOOKS } from "../../src/data/bibleBooks";
  * zwischen `clear()` und dem Wiederbefüllen liegt ein Lesevorgang. Zwei Läufe,
  * die sich darin überschnitten, leerten beide und hängten dann beide an.
  *
- * Ausgelöst hat das das Plugin selbst — `linkMedium` lädt nach dem Schreiben
+ * Ausgelöst has das das Plugin selbst — `linkMedium` lädt nach dem Schreiben
  * updated, und derselbe Schreibvorgang feuert `vault.on("modify")`, worauf `main`
  * ein zweites Mal updated lädt.
  */
 
 const INDEXPFAD = "Resources/Bibel/Medien/medien-index.md";
 
-const INHALT = [
+const CONTENT = [
   "---",
   "media_attachments:",
   '  "1Mo 49:14":',
@@ -27,14 +27,14 @@ const INHALT = [
   "",
 ].join("\n");
 
-function fakeApp(content = INHALT, verzoegerung = 5) {
+function fakeApp(content = CONTENT, delay = 5) {
   const file = new TFile();
   file.path = INDEXPFAD;
   return {
     vault: {
       getAbstractFileByPath: (p: string) => (p === INDEXPFAD ? file : null),
       // Ein echter Lesevorgang braucht Zeit — genau dort überlappen sie sich.
-      cachedRead: () => new Promise<string>((r) => setTimeout(() => r(content), verzoegerung)),
+      cachedRead: () => new Promise<string>((r) => setTimeout(() => r(content), delay)),
     },
     metadataCache: { getFirstLinkpathDest: () => null },
   } as never;
@@ -73,11 +73,11 @@ describe("MediaIndexManager — Nebenläufigkeit", () => {
     await media.reload();
     expect(media.forVerse(BIBLE_BOOKS[0], 49, 14)).toHaveLength(1);
 
-    const ohneDatei = {
+    const withoutFile = {
       vault: { getAbstractFileByPath: () => null, cachedRead: async () => "" },
       metadataCache: { getFirstLinkpathDest: () => null },
     } as never;
-    const leer = new MediaIndexManager(ohneDatei, () => mergeSettings(undefined));
+    const leer = new MediaIndexManager(withoutFile, () => mergeSettings(undefined));
     await leer.reload();
     expect(leer.forVerse(BIBLE_BOOKS[0], 49, 14)).toHaveLength(0);
   });
@@ -94,17 +94,17 @@ describe("MediaIndexManager — Nebenläufigkeit", () => {
  */
 describe("MediaIndexManager — Abschalten", () => {
   it("übernimmt nach dem Abmelden nichts mehr", async () => {
-    const m = new MediaIndexManager(fakeApp(INHALT, 20), () => mergeSettings(undefined));
+    const m = new MediaIndexManager(fakeApp(CONTENT, 20), () => mergeSettings(undefined));
 
-    const laeuft = m.reload();
+    const running = m.reload();
     m.dispose();
-    await laeuft;
+    await running;
 
     expect(m.forVerse(BIBLE_BOOKS[0], 49, 14)).toEqual([]);
   });
 
   it("fängt nach dem Abmelden gar keinen neuen Durchgang mehr an", async () => {
-    const m = new MediaIndexManager(fakeApp(INHALT, 1), () => mergeSettings(undefined));
+    const m = new MediaIndexManager(fakeApp(CONTENT, 1), () => mergeSettings(undefined));
     m.dispose();
 
     await m.reload();

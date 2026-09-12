@@ -14,7 +14,7 @@ import { MediaDeleteModal } from "../modals/MediaDeleteModal";
 import { ensureFolder } from "../obsidian/vaultAccess";
 
 /** Der Vers, um den es gerade geht. */
-export interface Versstelle {
+export interface VerseRef {
   book: BibleBook;
   chapter: number;
   verse: number;
@@ -33,29 +33,29 @@ export class StudyMedia {
     private readonly settings: () => BibleStudySettings,
     private readonly media: MediaIndexManager,
     /** Nach einer Änderung am Bestand: den Studienbereich updated zeichnen. */
-    private readonly beiAenderung: () => Promise<void>,
+    private readonly onChange: () => Promise<void>,
   ) {}
 
   /**
    * Alles, was zu diesem Vers gehört — aus dem Medien-Index.
    */
-  async sammle(target: Versstelle): Promise<MediaHit[]> {
+  async sammle(target: VerseRef): Promise<MediaHit[]> {
     return this.media.forVerse(target.book, target.chapter, target.verse);
   }
 
   /** Zeichnet die Medien in einen fertigen Abschnitt. */
-  drawInto(area: HTMLElement, alle: MediaHit[], target: Versstelle): void {
-    for (const medium of alle) this.zeichneMedium(area, medium, target);
+  drawInto(area: HTMLElement, all: MediaHit[], target: VerseRef): void {
+    for (const medium of all) this.drawMedium(area, medium, target);
 
-    const verknuepfen = area.createEl("button", { cls: "bsc-dashed" });
-    setIcon(verknuepfen.createSpan(), "paperclip");
-    verknuepfen.createSpan({ text: "Datei hinzufügen" });
-    verknuepfen.onclick = () => this.waehleMedium(target);
+    const linkLabel = area.createEl("button", { cls: "bsc-dashed" });
+    setIcon(linkLabel.createSpan(), "paperclip");
+    linkLabel.createSpan({ text: "Datei hinzufügen" });
+    linkLabel.onclick = () => this.pickMedium(target);
 
-    this.macheAblegbar(area, target);
+    this.makeDroppable(area, target);
   }
 
-  private zeichneMedium(area: HTMLElement, medium: MediaHit, target: Versstelle): void {
+  private drawMedium(area: HTMLElement, medium: MediaHit, target: VerseRef): void {
     const title = medium.title ?? fallbackTitle(medium.file);
     const istBild = medium.kind === "image" && medium.resolved !== null;
 
@@ -69,16 +69,16 @@ export class StudyMedia {
           loading: "lazy",
         },
       });
-      bild.onclick = () => void this.oeffneMedium(medium);
+      bild.onclick = () => void this.openMedium(medium);
     } else if (medium.resolved === null) {
       // Eine fehlende Datei soll auffallen, nicht stumm verschwinden.
-      const fehlt = card.createDiv({ cls: "bsc-media-missing" });
-      setIcon(fehlt.createSpan(), "image-off");
-      fehlt.createSpan({ text: "Datei nicht im Vault gefunden" });
+      const missing2 = card.createDiv({ cls: "bsc-media-missing" });
+      setIcon(missing2.createSpan(), "image-off");
+      missing2.createSpan({ text: "Datei nicht im Vault gefunden" });
     }
 
     const line = card.createDiv({ cls: "bsc-media-cap" });
-    setIcon(line.createSpan({ cls: "bsc-card-icon" }), this.symbolFuer(medium.kind));
+    setIcon(line.createSpan({ cls: "bsc-card-icon" }), this.iconFor(medium.kind));
     const beschriftung = line.createDiv({ cls: "bsc-media-meta" });
     beschriftung.createDiv({ cls: "bsc-media-name", text: title });
     beschriftung.createDiv({ cls: "bsc-media-path", text: medium.file });
@@ -104,18 +104,18 @@ export class StudyMedia {
           } else {
             new Notice(`Verknüpfung mit ${target.book.shortName} ${target.chapter}:${target.verse} aufgehoben.`);
           }
-          await this.beiAenderung();
+          await this.onChange();
         },
       ).open();
     };
 
     if (medium.resolved) {
       card.addClass("is-clickable");
-      line.onclick = () => void this.oeffneMedium(medium);
+      line.onclick = () => void this.openMedium(medium);
     }
   }
 
-  private symbolFuer(kind: MediaHit["kind"]): string {
+  private iconFor(kind: MediaHit["kind"]): string {
     if (kind === "image") return "image";
     if (kind === "audio") return "music";
     if (kind === "video") return "video";
@@ -123,7 +123,7 @@ export class StudyMedia {
     return "paperclip";
   }
 
-  private async oeffneMedium(medium: MediaHit): Promise<void> {
+  private async openMedium(medium: MediaHit): Promise<void> {
     if (!medium.resolved) {
       new Notice(`${medium.file} liegt nicht im Vault.`);
       return;
@@ -131,11 +131,11 @@ export class StudyMedia {
     await this.app.workspace.getLeaf("tab").openFile(medium.resolved);
   }
 
-  private waehleMedium(target: Versstelle): void {
+  private pickMedium(target: VerseRef): void {
     new MediaPickerModal(this.app, (file) => {
       void (async () => {
         await this.media.linkMedium(target.book, target.chapter, target.verse, file);
-        await this.beiAenderung();
+        await this.onChange();
       })();
     }).open();
   }
@@ -147,7 +147,7 @@ export class StudyMedia {
    * Datei from aussen wird zuerst neben den Medien-Index gelegt und dann
    * verknüpft. In keinem Fall entsteht eine clear Notiz.
    */
-  private macheAblegbar(area: HTMLElement, target: Versstelle): void {
+  private makeDroppable(area: HTMLElement, target: VerseRef): void {
     area.addEventListener("dragover", (event) => {
       event.preventDefault();
       area.addClass("is-dragover");
@@ -157,19 +157,19 @@ export class StudyMedia {
     area.addEventListener("drop", (event) => {
       event.preventDefault();
       area.removeClass("is-dragover");
-      void this.nimmAbgelegtes(event, target);
+      void this.takeDropped(event, target);
     });
   }
 
-  private async nimmAbgelegtes(event: DragEvent, target: Versstelle): Promise<void> {
+  private async takeDropped(event: DragEvent, target: VerseRef): Promise<void> {
     // Fall 1: aus dem Vault gezogen — der Pfad steht im Nutzdatenblock.
     const text = event.dataTransfer?.getData("text/plain")?.trim();
     if (text) {
       const verweis = text.replace(/^!?\[\[|\]\]$/g, "").split("|")[0];
-      const file = this.media.loeseAuf(verweis);
+      const file = this.media.resolve(verweis);
       if (file && mediaKind(file.path) !== "other") {
         await this.media.linkMedium(target.book, target.chapter, target.verse, file);
-        await this.beiAenderung();
+        await this.onChange();
         return;
       }
     }
@@ -186,12 +186,12 @@ export class StudyMedia {
         new Notice(`${file.name}: kein bekanntes Medienformat.`);
         continue;
       }
-      const created = await this.holeInDenVault(file);
+      const created = await this.fetchIntoVault(file);
       if (created) {
         await this.media.linkMedium(target.book, target.chapter, target.verse, created);
       }
     }
-    await this.beiAenderung();
+    await this.onChange();
   }
 
   /**
@@ -203,7 +203,7 @@ export class StudyMedia {
    * wieder. `linkMedium` tut dasselbe — nur läuft es später, und to dahin ist
    * die Datei schon nicht angekommen.
    */
-  private async holeInDenVault(file: File): Promise<TFile | null> {
+  private async fetchIntoVault(file: File): Promise<TFile | null> {
     const settings = this.settings();
     const folder = settings.mediaIndexPath.split("/").slice(0, -1).join("/") || "Resources";
 
@@ -216,12 +216,12 @@ export class StudyMedia {
 
     let target = obsidianNormalizePath(`${folder}/${file.name}`);
     // Vorhandenes nicht überschreiben.
-    let zaehler = 2;
+    let counter = 2;
     while (this.app.vault.getAbstractFileByPath(target)) {
       const dot = file.name.lastIndexOf(".");
       const stamm = dot > 0 ? file.name.slice(0, dot) : file.name;
       const endung = dot > 0 ? file.name.slice(dot) : "";
-      target = obsidianNormalizePath(`${folder}/${stamm} (${zaehler++})${endung}`);
+      target = obsidianNormalizePath(`${folder}/${stamm} (${counter++})${endung}`);
     }
 
     try {

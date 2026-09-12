@@ -7,10 +7,10 @@ import { El } from "./support/fakedom";
 /**
  * Quick-Insert und der noch nicht gelesene Vers.
  *
- * `lese()` setzt `this.reference` synchron, `this.verse` erst nach dem
+ * `read2()` setzt `this.reference` synchron, `this.verse` erst nach dem
  * Dateizugriff. `execute("quote")` prüfte nur `this.reference`. Wer die
- * *vorbelegte* Stelle mit ⇧↵ bestätigte, bevor die Kapiteldatei gelesen war,
- * bekam einen Zitatblock ohne Verstext — ohne Meldung, ohne Hinweis. Der
+ * *vorbelegte* Stelle mit ⇧↵ bestätigte, bevor die Kapiteldatei readBack war,
+ * bekam einen Zitatblock without Verstext — without Meldung, without Hinweis. Der
  * schnellste Weg (Stelle im Text markieren, Kürzel, bestätigen) ist genau der
  * gefährdete, und für den ist die Vorbelegung ja da.
  */
@@ -18,7 +18,7 @@ import { El } from "./support/fakedom";
 // fakedom kennt kein <input>.select().
 (El.prototype as any).select = () => {};
 
-const KAPITEL = `# 1. Mose 49
+const CHAPTER = `# 1. Mose 49
 
 ###### 14
 Ịssachar ist ein Esel mit starken Knochen.
@@ -27,7 +27,7 @@ const KAPITEL = `# 1. Mose 49
 Er wird sehen, dass der Ruheort gut ist.
 `;
 
-function baueApp(leseDauerMs: number, markdown: string | null = KAPITEL) {
+function buildApp(readDurationMs: number, markdown: string | null = CHAPTER) {
   const inserted: string[] = [];
   const file = Object.assign(new TFile(), {
     path: "Resources/Bibel/01 1. Mose/1. Mose 49.md",
@@ -47,7 +47,7 @@ function baueApp(leseDauerMs: number, markdown: string | null = KAPITEL) {
       getAbstractFileByPath: (p: string) =>
         markdown !== null && p === file.path ? file : null,
       cachedRead: () =>
-        new Promise<string>((res) => setTimeout(() => res(markdown ?? ""), leseDauerMs)),
+        new Promise<string>((res) => setTimeout(() => res(markdown ?? ""), readDurationMs)),
     },
   } as any;
   return { app, inserted };
@@ -70,7 +70,7 @@ describe("QuickInsertModal — sofort bestätigt, bevor die Datei gelesen ist", 
   it("wartet auf den Verstext, statt ein leeres Zitat einzufügen", async () => {
     // 40 ms: eine kalte Datei auf einer langsamen Platte, oder ein Vault in
     // der Cloud.
-    const { app, inserted } = baueApp(40);
+    const { app, inserted } = buildApp(40);
     const modal = openModal(app, "1Mo 49:14-15");
 
     await (modal as any).execute("quote");
@@ -81,7 +81,7 @@ describe("QuickInsertModal — sofort bestätigt, bevor die Datei gelesen ist", 
   });
 
   it("liefert dasselbe, wenn die Lesezeit ohnehin abgewartet wurde", async () => {
-    const { app, inserted } = baueApp(40);
+    const { app, inserted } = buildApp(40);
     const modal = openModal(app, "1Mo 49:14-15");
     await new Promise((r) => setTimeout(r, 120));
 
@@ -91,7 +91,7 @@ describe("QuickInsertModal — sofort bestätigt, bevor die Datei gelesen ist", 
   });
 
   it("sagt es, statt einen leeren Zitatblock zu schreiben, wenn die Datei fehlt", async () => {
-    const { app, inserted } = baueApp(5, null);
+    const { app, inserted } = buildApp(5, null);
     const modal = openModal(app, "1Mo 49:14-15");
 
     await (modal as any).execute("quote");
@@ -101,7 +101,7 @@ describe("QuickInsertModal — sofort bestätigt, bevor die Datei gelesen ist", 
   });
 
   it("Link und Einbettung brauchen den Wortlaut nicht und gehen weiterhin sofort", async () => {
-    const { app, inserted } = baueApp(5, null);
+    const { app, inserted } = buildApp(5, null);
     const modal = openModal(app, "1Mo 49:14-15");
 
     await (modal as any).execute("link");
@@ -114,7 +114,7 @@ describe("QuickInsertModal — sofort bestätigt, bevor die Datei gelesen ist", 
   });
 
   it("fällt bei Enter ohne offenen Editor auf 'open' zurück", async () => {
-    let geoeffnet: any = null;
+    let opened: any = null;
     const app = {
       workspace: {
         getActiveViewOfType: () => null,
@@ -129,7 +129,7 @@ describe("QuickInsertModal — sofort bestätigt, bevor die Datei gelesen ist", 
     const modal = new QuickInsertModal(
       app,
       () => mergeSettings(undefined),
-      (ref) => { geoeffnet = ref; },
+      (ref) => { opened = ref; },
       "1Mo 49:14",
     );
     modal.open();
@@ -148,9 +148,9 @@ describe("QuickInsertModal — sofort bestätigt, bevor die Datei gelesen ist", 
     await (modal as any).laden;
 
     expect(prevented).toBe(true);
-    expect(geoeffnet).not.toBeNull();
-    expect(geoeffnet?.book?.shortName).toBe("1Mo");
-    expect(geoeffnet?.chapter).toBe(49);
-    expect(geoeffnet?.startVerse).toBe(14);
+    expect(opened).not.toBeNull();
+    expect(opened?.book?.shortName).toBe("1Mo");
+    expect(opened?.chapter).toBe(49);
+    expect(opened?.startVerse).toBe(14);
   });
 });

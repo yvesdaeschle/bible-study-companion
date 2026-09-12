@@ -11,7 +11,7 @@ import { parseReference } from "../../src/core/referenceParser";
 
 const ref = (s: string) => parseReference(s)!;
 const V14 = ref("1. Mose 49:14");
-const VERS =
+const VERSE =
   "Ịssachar ist ein Esel mit starken Knochen, der sich zwischen den beiden Satteltaschen hinlegt.";
 
 describe("notePrefix", () => {
@@ -33,17 +33,17 @@ describe("shortenTitle", () => {
   });
 
   it("kürzt an der Wortgrenze", () => {
-    const gekuerzt = shortenTitle(VERS, 40);
-    expect(gekuerzt.length).toBeLessThanOrEqual(41);
-    expect(gekuerzt.endsWith("…")).toBe(true);
+    const truncated = shortenTitle(VERSE, 40);
+    expect(truncated.length).toBeLessThanOrEqual(41);
+    expect(truncated.endsWith("…")).toBe(true);
     // Kein abgehacktes Wort vor den Auslassungspunkten.
-    expect(gekuerzt).not.toMatch(/\s\S{1,2}…$/);
+    expect(truncated).not.toMatch(/\s\S{1,2}…$/);
   });
 
   it("schneidet ein einzelnes überlanges Wort hart", () => {
     // Sonst bliebe der Titel leer und der Dateiname nur das Präfix.
-    const gekuerzt = shortenTitle("A".repeat(200), 60);
-    expect(gekuerzt).toBe(`${"A".repeat(60)}…`);
+    const truncated = shortenTitle("A".repeat(200), 60);
+    expect(truncated).toBe(`${"A".repeat(60)}…`);
   });
 
   it("entfernt verbotene Zeichen", () => {
@@ -68,7 +68,7 @@ describe("noteFileName", () => {
   });
 
   it("kürzt nur den Titel, nie das Präfix", () => {
-    const name = noteFileName(V14, VERS, 30);
+    const name = noteFileName(V14, VERSE, 30);
     expect(name.startsWith("1Mo 49-14 ")).toBe(true);
     expect(name.endsWith(".md")).toBe(true);
   });
@@ -84,7 +84,7 @@ describe("noteFileName", () => {
   });
 
   it("berücksichtigt die eingestellte Höchstlänge", () => {
-    expect(noteFileName(V14, VERS, 20).length).toBeLessThan(noteFileName(V14, VERS, 80).length);
+    expect(noteFileName(V14, VERSE, 20).length).toBeLessThan(noteFileName(V14, VERSE, 80).length);
   });
 });
 
@@ -113,7 +113,7 @@ describe("uniqueNoteFileName", () => {
 });
 
 describe("noteTemplate", () => {
-  const vorlage = noteTemplate(V14, VERS, "NWÜ");
+  const vorlage = noteTemplate(V14, VERSE, "NWÜ");
 
   it("beginnt mit Frontmatter", () => {
     expect(vorlage.startsWith("---\n")).toBe(true);
@@ -125,7 +125,7 @@ describe("noteTemplate", () => {
 
   it("beginnt leer nach dem Frontmatter", () => {
     expect(vorlage).not.toContain("> [!quote]");
-    expect(vorlage).not.toContain(`> ${VERS}`);
+    expect(vorlage).not.toContain(`> ${VERSE}`);
   });
 
   it("lässt highlight weg, wenn die Notiz nicht aus einer Markierung entstand", () => {
@@ -133,12 +133,12 @@ describe("noteTemplate", () => {
   });
 
   it("nimmt den markierten Ausschnitt auf, wenn es einen gibt", () => {
-    const mitMarkierung = noteTemplate(V14, VERS, "NWÜ", "ein Esel mit starken Knochen");
-    expect(mitMarkierung).toContain('highlight: "ein Esel mit starken Knochen"');
+    const withHighlight = noteTemplate(V14, VERSE, "NWÜ", "ein Esel mit starken Knochen");
+    expect(withHighlight).toContain('highlight: "ein Esel mit starken Knochen"');
   });
 
   it("schützt Anführungszeichen im Ausschnitt", () => {
-    expect(noteTemplate(V14, VERS, "NWÜ", 'sagte „so" und')).toContain('\\"');
+    expect(noteTemplate(V14, VERSE, "NWÜ", 'sagte „so" und')).toContain('\\"');
   });
 
   it("endet zum Schreiben bereit", () => {
@@ -159,7 +159,7 @@ describe("parseNoteFileName", () => {
   });
 
   it("liest den Namen einer Notiz aus dem Vorgänger-Plugin", () => {
-    // "1Ch 7-4 Notiz.md" liegt ohne Frontmatter im Studienordner.
+    // "1Ch 7-4 Notiz.md" liegt without Frontmatter im Studienordner.
     const reference = parseNoteFileName("1Ch 7-4 Notiz.md");
     expect(reference?.book.number).toBe(13);
     expect(reference?.chapter).toBe(7);

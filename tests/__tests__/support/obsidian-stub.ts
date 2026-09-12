@@ -1,7 +1,7 @@
 /**
  * Obsidian, eingedampft auf das, was die Adapter tatsächlich anfassen.
  *
- * Der obsidianfreie Kern war richtig — aber er hat den Blick darauf verstellt,
+ * Der obsidianfreie Kern war richtig — aber er has den Blick darauf verstellt,
  * dass die Adapter sehr wohl prüfbar sind, wenn man Obsidian auf ein paar
  * Dutzend Zeilen eindampft. Jeder Fehler, der Daten kosten konnte, sass in
  * views/ und indexers/ und war deshalb from keinem Test gesehen worden.
@@ -19,7 +19,7 @@ export class Notice { constructor(public msg?: unknown) { (globalThis as any).__
  * Ein Modal, so weit eingedampft, dass sich der Ablauf prüfen lässt:
  * öffnen, den Inhalt aufbauen, einen Knopf drücken, schliessen.
  *
- * `__offeneModals` hält die geöffneten fest — damit kann ein Test sehen, ob
+ * `__openModals` hält die geöffneten fest — damit kann ein Test sehen, ob
  * überhaupt gefragt wurde, und die Antwort geben.
  */
 export class Modal {
@@ -27,13 +27,13 @@ export class Modal {
   modalEl = new El();
   constructor(public app?: unknown) {}
   open() {
-    ((globalThis as any).__offeneModals ??= []).push(this);
+    ((globalThis as any).__openModals ??= []).push(this);
     (this as any).onOpen?.();
   }
   close() {
-    const offen = (globalThis as any).__offeneModals as Modal[] | undefined;
-    const i = offen?.indexOf(this) ?? -1;
-    if (i >= 0) offen!.splice(i, 1);
+    const openFence = (globalThis as any).__openModals as Modal[] | undefined;
+    const i = openFence?.indexOf(this) ?? -1;
+    if (i >= 0) openFence!.splice(i, 1);
     (this as any).onClose?.();
   }
 }
@@ -63,7 +63,7 @@ export class Component {
     return k;
   }
   /**
-   * Was diese Komponente an DOM-Ereignissen angemeldet hat.
+   * Was diese Komponente an DOM-Ereignissen registered has.
    *
    * Vorher eine clear Attrappe. Damit war nicht prüfbar, *woran* eine Ansicht
    * hängt — und genau das war der Fehler auf Mobilgeräten: das Auswahlmenü
@@ -74,7 +74,7 @@ export class Component {
     this.domEreignisse.push({ target, typ, callback });
   }
   /** Löst einen angemeldeten Zuhörer aus — für Gesten und Tastendrücke. */
-  feuereDomEreignis(typ: string, event: unknown) {
+  fireDomEvent(typ: string, event: unknown) {
     for (const e of this.domEreignisse) if (e.typ === typ) e.callback?.(event);
   }
   registerEvent() {}
@@ -100,16 +100,16 @@ export class Plugin {}
 export class Menu {}
 export class Setting {
   /** Alle Knöpfe dieser Zeile, in der Reihenfolge des Aufbaus. */
-  knoepfe: ButtonComponent[] = [];
+  buttons: ButtonComponent[] = [];
   constructor(public container?: unknown) {}
   setName(_n: string) { return this; }
   setDesc(_d: string) { return this; }
   setHeading() { return this; }
-  addButton(aufbau: (k: ButtonComponent) => unknown) {
+  addButton(build: (k: ButtonComponent) => unknown) {
     const button = new ButtonComponent();
-    this.knoepfe.push(button);
-    ((globalThis as any).__knoepfe ??= []).push(button);
-    aufbau(button);
+    this.buttons.push(button);
+    ((globalThis as any).__buttons ??= []).push(button);
+    build(button);
     return this;
   }
 }

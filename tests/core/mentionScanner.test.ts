@@ -39,7 +39,7 @@ describe("Wiki-Links", () => {
   });
 
   it("übergeht Kapitel-Links ohne Vers", () => {
-    // "[[1. Mose 49]]" benennt ein Kapitel; sonst wäre es bei jedem Vers dabei.
+    // "[[1. Mose 49]]" benennt ein Chapter; sonst wäre es bei jedem Vers dabei.
     expect(findMentions("[[1. Mose 49]] und [[1. Mose]]")).toEqual([]);
   });
 
@@ -188,8 +188,8 @@ describe("Fundstellen im Frontmatter", () => {
   ].join("\n");
 
   it("findet sie normalerweise mit", () => {
-    const alle = findMentions(note);
-    expect(alle.map((m) => `${m.book.shortName} ${m.chapter}:${m.startVerse}`)).toEqual([
+    const all = findMentions(note);
+    expect(all.map((m) => `${m.book.shortName} ${m.chapter}:${m.startVerse}`)).toEqual([
       "1Mo 49:14",
       "Mt 24:14",
       "1Mo 49:15",
@@ -211,8 +211,8 @@ describe("Fundstellen im Frontmatter", () => {
   });
 
   it("stört sich nicht an einer Datei ganz ohne Frontmatter", () => {
-    const ohne = "Nur Text mit 1. Mose 49:14 darin.";
-    expect(findMentions(ohne, { skipFrontmatter: true })).toHaveLength(1);
+    const without = "Nur Text mit 1. Mose 49:14 darin.";
+    expect(findMentions(without, { skipFrontmatter: true })).toHaveLength(1);
   });
 });
 
@@ -303,13 +303,13 @@ describe("Ein Treffer bleibt in seiner Zeile", () => {
  * Der Aufwand wächst mit der Zahl der Fundstellen — nicht mit ihrem Quadrat.
  *
  * Vorher zählte jede Fundstelle die Zeilenumbrüche from vorn, und jeder
- * Fliesstext-Treffer lief über alle bisherigen Wiki-Links. Gemessen:
+ * Fliesstext-Treffer lief über all bisherigen Wiki-Links. Gemessen:
  * 1000 Fundstellen 50 ms, 2000 172 ms, 4000 842 ms, 8000 2757 ms. Da
  * `indexFileInto` innerhalb einer Datei nicht nachgibt, stand die Oberfläche
  * genau so lange still — und nach jedem Speichern erneut.
  */
 describe("findMentions — Aufwand", () => {
-  function grosseDatei(count: number): string {
+  function largeFile(count: number): string {
     const lines: string[] = [];
     for (let i = 0; i < count; i++) {
       lines.push(`Absatz ${i}: siehe 1Mo 49:14 und [[Matthäus 24#14]] dazu.\n`);
@@ -338,14 +338,14 @@ describe("findMentions — Aufwand", () => {
    *     gesund            6–9 ms
    *     mit dem Quadrat   254–491 ms
    *
-   * Eine feste Grenze bei 60 ms hat Faktor 7 gegen Rauschen und Faktor 4 gegen
+   * Eine feste Grenze bei 60 ms has Faktor 7 gegen Rauschen und Faktor 4 gegen
    * den Fehler. Dieselbe Bauart wie der Wächter über `extractSnippet`, der aus
    * demselben Grund trägt.
    */
   it("braucht für 8000 Fundstellen keine 60 ms", () => {
-    findMentions(grosseDatei(500)); // warmlaufen, damit der Ausdruck übersetzt ist
+    findMentions(largeFile(500)); // warmlaufen, damit der Ausdruck übersetzt ist
 
-    const text = grosseDatei(4000);
+    const text = largeFile(4000);
     const begonnen = performance.now();
     const hits = findMentions(text);
     const gebraucht = performance.now() - begonnen;
@@ -421,12 +421,12 @@ describe("linkZiel", () => {
  *
  * Der Ausdruck läuft gegen den rohen Dateiinhalt, und unter macOS kommt ein
  * Umlaut je nach Quelle als ein Zeichen oder als Buchstabe plus kombinierendes
- * Trema an. Wiki-Links waren nie betroffen — die gehen durch `parseReference`
- * und damit durch `normalizeBookKey`. Der Fliesstext schon: betroffen sind
+ * Trema an. Wiki-Links waren nie affected — die gehen durch `parseReference`
+ * und damit durch `normalizeBookKey`. Der Fliesstext schon: affected sind
  * Matthäus, Römer, Sprüche, 1./2. Könige und Hebräer.
  */
 describe("findMentions — beide Unicode-Schreibweisen", () => {
-  const mitUmlaut = [
+  const withUmlaut = [
     "Siehe Matthäus 24:14 dazu.",
     "Vergleiche Römer 8:28 damit.",
     "In Sprüche 4:18 steht es.",
@@ -434,7 +434,7 @@ describe("findMentions — beide Unicode-Schreibweisen", () => {
     "Wie Hebräer 11:1 sagt.",
   ];
 
-  for (const satz of mitUmlaut) {
+  for (const satz of withUmlaut) {
     it(`findet „${satz.trim()}“ in beiden Formen`, () => {
       const nfc = satz.normalize("NFC");
       const nfd = satz.normalize("NFD");

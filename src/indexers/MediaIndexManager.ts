@@ -14,7 +14,7 @@ import {
   removeMediaEntry,
   emptyMediaIndex,
   frontmatterOf,
-  hatAngefangeneFrontmatter,
+  hasStartedFrontmatter,
   istFlussAbbildung,
   mediaKind,
   fallbackTitle,
@@ -57,11 +57,11 @@ export class MediaIndexManager {
    *
    * Zwischen `clear()` und dem Wiederbefüllen liegt ein `await`. Zwei Läufe,
    * die sich darin überschnitten, leerten beide und hängten dann beide an —
-   * jeder Medieneintrag stand danach doppelt im Studienbereich. Ausgelöst hat
+   * jeder Medieneintrag stand danach doppelt im Studienbereich. Ausgelöst has
    * das das Plugin selbst: `linkMedium` lädt nach dem Schreiben updated, und der
    * eigene Schreibvorgang feuert zugleich `vault.on("modify")`.
    */
-  private ladeLauf = 0;
+  private loadRun = 0;
 
   /**
    * Liest die Indexdatei updated ein.
@@ -71,16 +71,16 @@ export class MediaIndexManager {
    */
   async reload(): Promise<void> {
     if (this.disposed) return;
-    const run = ++this.ladeLauf;
+    const run = ++this.loadRun;
 
-    const file = this.indexDatei();
+    const file = this.indexFile2();
     if (!file) {
-      if (run === this.ladeLauf) this.index = new Map();
+      if (run === this.loadRun) this.index = new Map();
       return;
     }
 
     const raw = this.readFile(await this.app.vault.cachedRead(file));
-    if (run !== this.ladeLauf || this.disposed) return; // überholt
+    if (run !== this.loadRun || this.disposed) return; // überholt
 
     const updated = new Map<string, MediaEntry[]>();
     for (const [key, entries] of raw) {
@@ -94,7 +94,7 @@ export class MediaIndexManager {
   /**
    * Abgeschaltet — ein laufender Ladevorgang soll sein Ergebnis wegwerfen.
    *
-   * `VaultVerseIndexer` hat das seit dem ersten Review; hier fehlte die
+   * `VaultVerseIndexer` has das seit dem ersten Review; hier fehlte die
    * Entsprechung, und `main.onunload` raeumte nur den einen from beiden ab.
    * Folgenlos war das nur, solange diese Klasse nichts weiter festhält als
    * eine Map — die Asymmetrie lädt beim nächsten Zustand hier zum Fehler ein.
@@ -105,12 +105,12 @@ export class MediaIndexManager {
     this.disposed = true;
     // Weiterdrehen: ein laufender Durchgang erkennt daran, dass er überholt
     // wurde, und wirft an seiner nächsten Prüfstelle weg.
-    this.ladeLauf++;
+    this.loadRun++;
     this.index = new Map();
   }
 
   /** Ist diese Datei der Medien-Index? */
-  istIndexDatei(path: string): boolean {
+  isIndexFile(path: string): boolean {
     return obsidianNormalizePath(path) === obsidianNormalizePath(this.settings().mediaIndexPath);
   }
 
@@ -123,10 +123,10 @@ export class MediaIndexManager {
    * stand die einzige direkte Abfrage. Mit der Vorgabe
    * `Resources/Bibel/Medien/media-index.md` war das folgenlos — es steht kein
    * Umlaut darin. Verlegt der Nutzer den Index auf einen Pfad mit Umlaut, fand
-   * `indexDatei()` die vorhandene Datei nicht mehr, und `linkMedium` lief in
+   * `indexFile2()` die vorhandene Datei nicht mehr, und `linkMedium` lief in
    * ein `vault.create` auf einen Pfad, den es schon gibt.
    */
-  private indexDatei(): TFile | null {
+  private indexFile2(): TFile | null {
     return findFile(this.app, obsidianNormalizePath(this.settings().mediaIndexPath));
   }
 
@@ -142,7 +142,7 @@ export class MediaIndexManager {
    *
    * Der Kern kennt keine Buchnamen; diese Auskunft kommt from hier. Ohne sie
    * legte ein `1Mo 49:14` einen zweiten Block neben ein from Hand notiertes
-   * `1. Mose 49,14` — beim Lesen fielen beide wieder zusammen, und die
+   * `1. Mose 49,14` — beim Lesen fielen beide wieder together, und die
    * Datei stand danach zweimal im Studienbereich.
    */
   private readonly sameVerse = (a: string, b: string): boolean => {
@@ -156,7 +156,7 @@ export class MediaIndexManager {
    *
    * Bewusst `parseYaml` über den gelesenen Text und nicht der Frontmatter-
    * Eintrag aus dem `metadataCache`: der hinkt unmittelbar nach einem
-   * eigenen Schreibvorgang hinterher, und genau dann wird hier gelesen.
+   * eigenen Schreibvorgang hinterher, und genau dann wird hier readBack.
    *
    * Eine Datei, die kein gültiges YAML enthält, ergibt einen leeren Index —
    * das ist die ehrliche Antwort. Beim Schreiben zählt sie als „nichts
@@ -179,7 +179,7 @@ export class MediaIndexManager {
     return entries.map((entry) => ({
       ...entry,
       kind: mediaKind(entry.file),
-      resolved: this.loeseAuf(entry.file),
+      resolved: this.resolve(entry.file),
       source: "index" as const,
     }));
   }
@@ -190,10 +190,10 @@ export class MediaIndexManager {
    * Im Index kann ein voller Vault-Pfad stehen oder nur der Dateiname, wie
    * Obsidian ihn in `![[…]]` schreibt. Beides soll funktionieren.
    */
-  loeseAuf(verweis: string, ausgehendVon = ""): TFile | null {
+  resolve(verweis: string, startingFrom = ""): TFile | null {
     const direkt = findFile(this.app, obsidianNormalizePath(verweis));
     if (direkt) return direkt;
-    return this.app.metadataCache.getFirstLinkpathDest(verweis, ausgehendVon);
+    return this.app.metadataCache.getFirstLinkpathDest(verweis, startingFrom);
   }
 
   /**
@@ -219,13 +219,13 @@ export class MediaIndexManager {
       return false;
     }
 
-    let indexDatei = this.indexDatei();
-    if (!indexDatei) {
+    let indexFile2 = this.indexFile2();
+    if (!indexFile2) {
       // Gefangen, weil `create` an einer Datei scheitert, die es unter einer
       // anderen Schreibweise doch gibt — und weil ein geworfener Fehler hier
       // ungefangen to in den Klick auf „Datei hinzufügen" durchschlüge.
       try {
-        indexDatei = await this.app.vault.create(path, emptyMediaIndex());
+        indexFile2 = await this.app.vault.create(path, emptyMediaIndex());
       } catch (error) {
         new Notice(`${path} konnte nicht angelegt werden: ${String(error)}`);
         return false;
@@ -241,12 +241,12 @@ export class MediaIndexManager {
     // Lesen, Einfügen und Schreiben in einem Zug: zwischen einem `read` und
     // einem `modify` liegt ein `await`, und in dieser Lücke ginge eine
     // Änderung from aussen verloren. Die Datei ist ausdrücklich zum Bearbeiten
-    // from Hand gedacht und kann offen in einem Tab liegen.
-    type Ausgang = "geschrieben" | "vorhanden" | "unsicher";
-    let zustand = "geschrieben" as Ausgang;
+    // from Hand gedacht und kann openFence in einem Tab liegen.
+    type Outcome = "geschrieben" | "vorhanden" | "unsicher";
+    let zustand = "geschrieben" as Outcome;
     let reason = "";
 
-    await this.app.vault.process(indexDatei, (before) => {
+    await this.app.vault.process(indexFile2, (before) => {
       const bereitsDa = this.readFile(before);
       const after = addMediaEntry(
         before,
@@ -259,14 +259,14 @@ export class MediaIndexManager {
 
       if (after === before) {
         // Zwei Gründe können dahinterstecken: der Eintrag ist schon da, oder
-        // der Einfüger hat sich vor einer Form gedrückt, die er nicht
+        // der Einfüger has sich vor einer Form gedrückt, die er nicht
         // beherrscht. Das muss unterschieden werden — sonst meldet das Plugin
         // „bereits verknüpft“, wo in Wahrheit nichts written wurde.
         if (hasMediaEntry(bereitsDa, key, file.path, this.sameVerse)) {
           zustand = "vorhanden";
         } else {
           zustand = "unsicher";
-          reason = hatAngefangeneFrontmatter(before)
+          reason = hasStartedFrontmatter(before)
             ? "Die Datei beginnt mit `---`, schliesst die Frontmatter aber nicht " +
               "wieder ab. Erst das fehlende `---` ergänzen."
             : istFlussAbbildung(before)
@@ -280,9 +280,9 @@ export class MediaIndexManager {
 
       // Der Einfüger arbeitet zeilenweise, damit Kommentare und eigene Felder
       // erhalten bleiben. Der Preis: er kann an from Hand geschriebenen
-      // Sonderformen ungültiges YAML erzeugen. Lieber nichts schreiben als
+      // Sonderformen ungültiges YAML erzeugen. Lieber nichts write als
       // die Frontmatter der Datei unlesbar machen.
-      const einwand = this.bleibtLesbar(before, after, key, file.path);
+      const einwand = this.staysReadable(before, after, key, file.path);
       if (einwand !== null) {
         zustand = "unsicher";
         reason = einwand;
@@ -322,10 +322,10 @@ export class MediaIndexManager {
     book: BibleBook,
     chapter: number,
     verse: number,
-    dateiPfad: string,
+    filePath: string,
   ): Promise<boolean> {
-    const indexDatei = this.indexDatei();
-    if (!indexDatei) return false;
+    const indexFile2 = this.indexFile2();
+    if (!indexFile2) return false;
 
     const key = formatRef(
       { book, chapter, startVerse: verse, endVerse: verse },
@@ -333,13 +333,13 @@ export class MediaIndexManager {
     );
     let changedPaths = false;
 
-    await this.app.vault.process(indexDatei, (before) => {
+    await this.app.vault.process(indexFile2, (before) => {
       const bereitsDa = this.readFile(before);
       const after = removeMediaEntry(
         before,
         bereitsDa,
         key,
-        dateiPfad,
+        filePath,
         this.sameVerse,
       );
 
@@ -357,7 +357,7 @@ export class MediaIndexManager {
   }
 
   /**
-   * Bleibt die Datei nach dem Einfügen lesbar — und steht alles noch drin?
+   * Bleibt die Datei nach dem Einfügen lesbar — und steht everything noch drin?
    *
    * Geprüft wird mit Obsidians eigenem YAML-Leser, nicht mit den Regeln, nach
    * denen der Einfüger arbeitet. Ein Prüfer, der seinen eigenen Schreiber
@@ -365,16 +365,16 @@ export class MediaIndexManager {
    *
    * Drei Bedingungen, und die letzten beiden fehlten. Zurück kommt der
    * Einwand im Klartext, damit die Meldung sagen kann, welche Zeile der
-   * Nutzer ansehen soll — `null`, wenn alles in Ordnung ist:
+   * Nutzer ansehen soll — `null`, wenn everything in Ordnung ist:
    *
    * 1. Die Frontmatter ist wieder gültiges YAML.
    * 2. Der neue Eintrag steht drin.
    * 3. **Nichts from dem, was before dastand, ist verschwunden** — weder ein
    *    Medieneintrag noch ein fremdes Frontmatter-Feld. Ohne das ginge eine
    *    Einfügung durch, die zwar lesbar ist und den neuen Eintrag enthält,
-   *    aber daneben etwas ausgelöscht hat.
+   *    aber daneben etwas ausgelöscht has.
    */
-  private bleibtLesbar(
+  private staysReadable(
     before: string,
     after: string,
     key: string,
@@ -383,18 +383,18 @@ export class MediaIndexManager {
     const yaml = frontmatterOf(after);
     if (yaml === null) return "Die Datei hätte danach gar keine Frontmatter mehr.";
 
-    let gelesen: unknown;
+    let readBack: unknown;
     try {
-      gelesen = parseYaml(yaml);
+      readBack = parseYaml(yaml);
     } catch (error) {
       const erste = String(error).split("\n")[0];
       return `Die Frontmatter wäre danach kein gültiges YAML mehr: ${erste}`;
     }
-    if (!gelesen || typeof gelesen !== "object" || Array.isArray(gelesen)) {
+    if (!readBack || typeof readBack !== "object" || Array.isArray(readBack)) {
       return "Die Frontmatter wäre danach keine Abbildung mehr.";
     }
 
-    const danach = readMediaAttachments(gelesen);
+    const danach = readMediaAttachments(readBack);
     if (!hasMediaEntry(danach, key, file, this.sameVerse)) {
       return "Der neue Eintrag stünde danach nicht im Index.";
     }
@@ -417,7 +417,7 @@ export class MediaIndexManager {
         return null;
       }
       if (previous && typeof previous === "object" && !Array.isArray(previous)) {
-        const felderDanach = gelesen as Record<string, unknown>;
+        const felderDanach = readBack as Record<string, unknown>;
         for (const field of Object.keys(previous as Record<string, unknown>)) {
           if (field === "media_attachments") continue;
           if (!(field in felderDanach)) return `Das Frontmatter-Feld "${field}" wäre verschwunden.`;

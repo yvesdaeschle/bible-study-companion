@@ -4,10 +4,10 @@ import { mediaKind } from "./mediaIndex";
  * Findet Medien, die in einer Notiz eingebettet sind.
  *
  * Ein `![[bild.png]]` in einer Versnotiz soll im Studienbereich sichtbar
- * werden, ohne dass es zusätzlich in den Medien-Index eingetragen werden
- * muss — der Nutzer hat es ja bereits verknüpft.
+ * werden, without dass es zusätzlich in den Medien-Index eingetragen werden
+ * muss — der Nutzer has es ja bereits verknüpft.
  *
- * `[[bild.png]]` ohne Ausrufezeichen zählt nicht: das ist ein Verweis,
+ * `[[bild.png]]` without Ausrufezeichen zählt nicht: das ist ein Verweis,
  * keine Einbettung.
  */
 

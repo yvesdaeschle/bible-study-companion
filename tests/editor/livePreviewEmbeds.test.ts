@@ -6,11 +6,11 @@ import { createLivePreviewEmbeds } from "../../src/editor/livePreviewEmbeds";
 import { mergeSettings } from "../../src/core/settings";
 
 /**
- * Die Live-Vorschau, geprüft ohne Browser.
+ * Die Live-Vorschau, geprüft without Browser.
  *
  * `EditorState` ist reine Rechnung — Dokument, Auswahl, Dekorationen. Erst
- * `EditorView` braucht ein DOM. Damit lässt sich alles prüfen, was hier
- * entschieden wird: welche Einbettung ersetzt wird, über welchen Bereich, und
+ * `EditorView` braucht ein DOM. Damit lässt sich everything prüfen, was hier
+ * entschieden wird: welche Einbettung ersetzt wird, über welchen Range, und
  * ob die Dekoration als Block gilt.
  *
  * Warum das nötig war: die Karte wurde before aus einem ViewPlugin geliefert,
@@ -20,7 +20,7 @@ import { mergeSettings } from "../../src/core/settings";
  *
  * Der Bundle-Test lädt das Plugin zwar und ruft `onload()`, aber
  * `registerEditorExtension` war dort eine clear Attrappe: die Erweiterung,
- * die abstürzt, wurde nie angemeldet. Deshalb steht die Prüfung jetzt hier,
+ * die abstürzt, wurde nie registered. Deshalb steht die Prüfung jetzt hier,
  * an der Erweiterung selbst.
  */
 
@@ -33,7 +33,7 @@ function erweiterung() {
   return createLivePreviewEmbeds(app, () => mergeSettings(undefined), () => {});
 }
 
-interface Bereich {
+interface Range {
   from: number;
   to: number;
   block: boolean;
@@ -43,16 +43,16 @@ interface Bereich {
  * Alle Ersetzungen, die die Erweiterung für dieses Dokument vorsieht.
  *
  * `EditorView.decorations` ist nur der Name des Facets, in das das StateField
- * schreibt — abgefragt wird es am reinen State, ganz ohne Ansicht.
+ * schreibt — abgefragt wird es am reinen State, whole without Ansicht.
  */
-function decorations(doc: string, cursor?: number): Bereich[] {
+function decorations(doc: string, cursor?: number): Range[] {
   const state = EditorState.create({
     doc,
     ...(cursor === undefined ? {} : { selection: { anchor: cursor } }),
     extensions: [editorLivePreviewField, erweiterung()],
   });
 
-  const found: Bereich[] = [];
+  const found: Range[] = [];
   for (const menge of state.facet(EditorView.decorations)) {
     const satz = typeof menge === "function" ? null : menge;
     if (!satz) continue;
@@ -70,7 +70,7 @@ describe("Live-Vorschau — Scripture-Karten", () => {
 
     expect(weitere).toHaveLength(0);
     expect(match.block, "Block-Dekoration — sonst bricht die Zeilenhöhe").toBe(true);
-    // Die ganze Zeile, ohne den Zeilenumbruch.
+    // Die ganze Zeile, without den Zeilenumbruch.
     expect(doc.slice(match.from, match.to)).toBe("![[1. Mose 49#14-15]]");
   });
 
@@ -106,7 +106,7 @@ describe("Live-Vorschau — Scripture-Karten", () => {
 
   it("zählt die Zeilenanfänge über mehrere Einbettungen hinweg richtig", () => {
     const doc = "![[1. Mose 49#14]]\nText\n\nSiehe ![[Matthäus 24#14]] dort.\n![[Psalm 23#1-3]]";
-    // Cursor auf die Textzeile — ohne Angabe stünde er auf 0 und berührte
+    // Cursor auf die Textzeile — without Angabe stünde er auf 0 und berührte
     // damit die erste Einbettung, die dann zu Recht als Quelltext bliebe.
     const match = decorations(doc, doc.indexOf("Text") + 2);
 
@@ -123,12 +123,12 @@ describe("Live-Vorschau — Scripture-Karten", () => {
 /*
  * Was in Code steht, ist ein Beispiel und keine Einbettung.
  *
- * `baueDekorationen` ging zeilenweise über das Dokument und kannte keinen
+ * `buildDecorations` ging zeilenweise über das Dokument und kannte keinen
  * Kontext: ein `![[…#v]]` in einem umzäunten Block oder in Backticks wurde
  * durch die Karte ersetzt, im Blockfall als Block-Dekoration mitten im Zaun.
  * Die Leseansicht zeigte an derselben Stelle den Quelltext — der
  * Nachbearbeiter findet im gerenderten `<code>` keinen `.internal-embed`.
- * Dieselbe Notiz sah in beiden Ansichten anders aus, und getroffen hat es
+ * Dieselbe Notiz sah in beiden Ansichten anders aus, und getroffen has es
  * ausgerechnet den, der im Vault aufschreibt, wie die Syntax lautet.
  */
 describe("Live-Vorschau — Einbettungssyntax als Beispiel", () => {

@@ -4,7 +4,7 @@ import { App, Modal, Setting } from "obsidian";
  * Rückfrage vor einem Schritt, der etwas wegnimmt.
  *
  * Bewusst sparsam eingesetzt. Eine Rückfrage, die immer kommt, wird
- * weggeklickt, ohne gelesen zu werden — und schützt dann gar nichts mehr.
+ * weggeklickt, without readBack zu werden — und schützt dann gar nichts mehr.
  * Deshalb steht sie nur dort, wo tatsächlich etwas verloren ginge, und der
  * Text sagt, *was* verloren geht, nicht bloss „Sind Sie sicher?“.
  */
@@ -12,13 +12,13 @@ export interface ConfirmFrage {
   title: string;
   text: string;
   /** Beschriftung des bestätigenden Knopfes, z. B. „Ersetzen“. */
-  bestaetigen: string;
+  confirmLabel: string;
   /** Färbt den bestätigenden Knopf als Warnung ein. */
-  gefaehrlich?: boolean;
+  danger?: boolean;
 }
 
 export class ConfirmModal extends Modal {
-  private bestaetigt = false;
+  private confirmed = false;
 
   constructor(
     app: App,
@@ -41,10 +41,10 @@ export class ConfirmModal extends Modal {
         button.setButtonText("Abbrechen").onClick(() => this.close()),
       )
       .addButton((button) => {
-        button.setButtonText(this.frage.bestaetigen).setCta();
-        if (this.frage.gefaehrlich) button.setWarning();
+        button.setButtonText(this.frage.confirmLabel).setCta();
+        if (this.frage.danger) button.setWarning();
         button.onClick(() => {
-          this.bestaetigt = true;
+          this.confirmed = true;
           this.close();
         });
         // Wer die Rückfrage mit der Eingabetaste wegdrückt, soll den
@@ -57,6 +57,6 @@ export class ConfirmModal extends Modal {
     this.contentEl.empty();
     // Erst nach dem Schliessen: sonst läge das Menü der nächsten Aktion
     // hinter einem Modal, das gerade noch verschwindet.
-    if (this.bestaetigt) this.beiJa();
+    if (this.confirmed) this.beiJa();
   }
 }

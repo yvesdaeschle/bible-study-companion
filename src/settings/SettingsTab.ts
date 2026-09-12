@@ -25,7 +25,7 @@ export class BibleStudySettingTab extends PluginSettingTab {
      * Aufgezählt wurde before die ganze Matrix. Wer Englisch wählte, bekam
      * englische Links und das Kürzel „NWT" über einem Verstext, der weiterhin
      * deutsch aus den Kapiteldateien kam — die Übersetzung kann das Plugin
-     * nicht liefern. Die Matrix bleibt offen, das Angebot nicht.
+     * nicht liefern. Die Matrix bleibt openFence, das Angebot nicht.
      */
     const sprachen = aktiveSprachen();
     const spracheinstellung = new Setting(containerEl)
@@ -166,7 +166,7 @@ export class BibleStudySettingTab extends PluginSettingTab {
    *
    * Bereinigt wird mit derselben Regel, die `mergeSettings` beim Laden
    * anwendet — sie kommt als Parameter herein, statt hier ein zweites Mal
-   * dazustehen. Vorher wurde `value` raw written, und nur der ganz clear
+   * dazustehen. Vorher wurde `value` raw written, und nur der whole clear
    * Wert fiel auf die Vorgabe zurück: ein hineinkopiertes „/Resources/Bibel"
    * oder ein Leerzeichen am Ende machte jeden Kapitelpfad unbrauchbar, to
    * Obsidian updated startete und die Bereinigung nachholte.
@@ -177,21 +177,21 @@ export class BibleStudySettingTab extends PluginSettingTab {
   private pfadFeld(
     container: HTMLElement,
     name: string,
-    beschreibung: string,
-    lesen: () => string,
-    schreiben: (value: string) => void,
+    description: string,
+    read3: () => string,
+    write: (value: string) => void,
     vorgabe: string,
     bereinige: (value: unknown, ersatz: string) => string,
   ): void {
     new Setting(container)
       .setName(name)
-      .setDesc(beschreibung)
+      .setDesc(description)
       .addText((field) =>
         field
           .setPlaceholder(vorgabe)
-          .setValue(lesen())
+          .setValue(read3())
           .onChange(async (value) => {
-            schreiben(bereinige(value, vorgabe));
+            write(bereinige(value, vorgabe));
             await this.plugin.saveSettings();
           }),
       );

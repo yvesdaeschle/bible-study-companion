@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
 import {
-  hoverVorschauImBereich,
-  hoverVorschauFuer,
-  HOVER_QUELLE,
+  hoverPreviewInArea,
+  hoverPreviewFor,
+  HOVER_SOURCE,
 } from "../../src/views/hoverPreview";
 
 /**
@@ -19,7 +19,7 @@ function app() {
   return { app: { workspace: { trigger } } as any, trigger };
 }
 
-/** Ein Element, eingedampft auf das, was das Modul davon benutzt. */
+/** Ein Element, eingedampft auf das, was das Modul ofThose benutzt. */
 function element(match: Record<string, string> | null = null) {
   const listeners: ((e: any) => void)[] = [];
   const link = match
@@ -41,13 +41,13 @@ describe("hoverVorschauImBereich", () => {
     const { app: a, trigger } = app();
     const area = element({ "data-href": "Matthäus 24#14" });
 
-    hoverVorschauImBereich(a, area, "Notes/Studium.md", {} as never);
+    hoverPreviewInArea(a, area, "Notes/Studium.md", {} as never);
     area.schwebe();
 
     expect(trigger).toHaveBeenCalledOnce();
     const [name, daten] = trigger.mock.calls[0];
     expect(name).toBe("hover-link");
-    expect(daten.source).toBe(HOVER_QUELLE);
+    expect(daten.source).toBe(HOVER_SOURCE);
     expect(daten.linktext).toBe("Matthäus 24#14");
     expect(daten.sourcePath).toBe("Notes/Studium.md");
   });
@@ -58,7 +58,7 @@ describe("hoverVorschauImBereich", () => {
     const { app: a, trigger } = app();
     const area = element({ "data-href": "Matthäus 24#14", href: "Mt 24:14" });
 
-    hoverVorschauImBereich(a, area, "Notes/Studium.md", {} as never);
+    hoverPreviewInArea(a, area, "Notes/Studium.md", {} as never);
     area.schwebe();
 
     expect(trigger.mock.calls[0][1].linktext).toBe("Matthäus 24#14");
@@ -68,7 +68,7 @@ describe("hoverVorschauImBereich", () => {
     const { app: a, trigger } = app();
     const area = element(null);
 
-    hoverVorschauImBereich(a, area, "Notes/Studium.md", {} as never);
+    hoverPreviewInArea(a, area, "Notes/Studium.md", {} as never);
     area.schwebe();
 
     expect(trigger).not.toHaveBeenCalled();
@@ -78,7 +78,7 @@ describe("hoverVorschauImBereich", () => {
     const { app: a, trigger } = app();
     const area = element({});
 
-    hoverVorschauImBereich(a, area, "Notes/Studium.md", {} as never);
+    hoverPreviewInArea(a, area, "Notes/Studium.md", {} as never);
     area.schwebe();
 
     expect(trigger).not.toHaveBeenCalled();
@@ -90,7 +90,7 @@ describe("hoverVorschauFuer", () => {
     const { app: a, trigger } = app();
     const title = element();
 
-    hoverVorschauFuer(a, title, "Notes/Bibelstudium/1Mo 49-14.md", "", {} as never);
+    hoverPreviewFor(a, title, "Notes/Bibelstudium/1Mo 49-14.md", "", {} as never);
     title.schwebe();
 
     expect(trigger).toHaveBeenCalledOnce();
@@ -102,7 +102,7 @@ describe("ohne Obsidian daneben", () => {
   it("scheitert nicht, wenn workspace.trigger fehlt", () => {
     // Der Studienbereich darf an einer fehlenden Vorschau nicht hängenbleiben.
     const area = element({ "data-href": "Matthäus 24#14" });
-    hoverVorschauImBereich({ workspace: {} } as any, area, "x.md", {} as never);
+    hoverPreviewInArea({ workspace: {} } as any, area, "x.md", {} as never);
     expect(() => area.schwebe()).not.toThrow();
   });
 });

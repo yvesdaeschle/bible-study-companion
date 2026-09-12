@@ -6,11 +6,11 @@ import { BIBLE_BOOKS } from "../../src/data/bibleBooks";
 import type { MediaHit } from "../../src/indexers/MediaIndexManager";
 
 /**
- * Zwei Quellen laufen im Medienbereich zusammen — der Medien-Index und
+ * Zwei Quellen laufen im Medienbereich together — der Medien-Index und
  * Einbettungen, die schon in einer Versnotiz stehen. Das Zusammenführen und
  * Entdoppeln stand bisher mitten im Studienbereich und war from keinem Test
- * einzeln erreichbar; erst als eigene Klasse lässt es sich prüfen, ohne den
- * ganzen Bereich zu zeichnen.
+ * einzeln erreichbar; erst als eigene Klasse lässt es sich prüfen, without den
+ * ganzen Range zu zeichnen.
  */
 
 const ZIEL = { book: BIBLE_BOOKS[0], chapter: 49, verse: 14 };
@@ -28,22 +28,22 @@ function file(path: string): TFile {
   return f;
 }
 
-function area(notizInhalte: Record<string, string>, imIndex: MediaHit[] = []) {
+function area(noteContents: Record<string, string>, imIndex: MediaHit[] = []) {
   const app = {
-    vault: { cachedRead: async (f: TFile) => notizInhalte[f.path] ?? "" },
+    vault: { cachedRead: async (f: TFile) => noteContents[f.path] ?? "" },
   } as never;
 
   const media = {
     forVerse: () => imIndex,
     // So löst Obsidian einen Verweis auf: der Dateiname genügt.
-    loeseAuf: (verweis: string) =>
+    resolve: (verweis: string) =>
       verweis.includes("fehlt") ? null : file(`Resources/Files/${verweis.split("/").pop()}`),
   } as never;
 
   return new StudyMedia(app, () => mergeSettings(undefined), media, async () => {});
 }
 
-const ausIndex = (path: string): MediaHit => ({
+const fromIndex = (path: string): MediaHit => ({
   file: path,
   kind: "image",
   resolved: file(path),
@@ -52,9 +52,9 @@ const ausIndex = (path: string): MediaHit => ({
 
 describe("StudyMedia.sammle", () => {
   it("liefert die Einträge des Index unverändert", async () => {
-    const m = area({}, [ausIndex("Resources/Files/karte.png")]);
+    const m = area({}, [fromIndex("Resources/Files/karte.png")]);
 
-    expect(await m.sammle(ZIEL)).toEqual([ausIndex("Resources/Files/karte.png")]);
+    expect(await m.sammle(ZIEL)).toEqual([fromIndex("Resources/Files/karte.png")]);
   });
 
   it("liefert eine leere Liste, wenn der Index keine Einträge hat", async () => {
@@ -67,15 +67,15 @@ describe("StudyMedia.sammle", () => {
 /*
  * Eine Datei from aussen auf den Medienbereich ziehen.
  *
- * `holeInDenVault` schrieb mit `vault.createBinary` neben den Medien-Index —
- * ohne before `ensureFolder` zu rufen. Auf einem frischen Vault, in dem
+ * `fetchIntoVault` schrieb mit `vault.createBinary` neben den Medien-Index —
+ * without before `ensureFolder` zu rufen. Auf einem frischen Vault, in dem
  * `Resources/Bibel/Medien/` noch nicht existiert, war das *erste*
  * Ziehen-und-Ablegen ein Fehlschlag, und beim zweiten Versuch derselbe:
- * `holeInDenVault` läuft vor `linkMedium`, das den Ordner created hätte.
+ * `fetchIntoVault` läuft vor `linkMedium`, das den Ordner created hätte.
  */
 describe("StudyMedia — eine Datei von aussen ablegen", () => {
-  function baueApp(vorhandeneOrdner: string[]) {
-    const folder = new Set(vorhandeneOrdner);
+  function buildApp(existingFolders: string[]) {
+    const folder = new Set(existingFolders);
     const created = new Map<string, ArrayBuffer>();
     const app: any = {
       vault: {
@@ -100,7 +100,7 @@ describe("StudyMedia — eine Datei von aussen ablegen", () => {
     return new StudyMedia(
       app as never,
       () => mergeSettings(undefined),
-      { forVerse: () => [], loeseAuf: () => null } as never,
+      { forVerse: () => [], resolve: () => null } as never,
       async () => {},
     );
   }
@@ -112,8 +112,8 @@ describe("StudyMedia — eine Datei von aussen ablegen", () => {
     }) as unknown as File;
 
   it("legt den Ordner an, wenn es ihn noch nicht gibt", async () => {
-    const v = baueApp([]);
-    const created = await (area(v.app) as any).holeInDenVault(file());
+    const v = buildApp([]);
+    const created = await (area(v.app) as any).fetchIntoVault(file());
 
     expect(created, "die Datei ist im Vault gelandet").not.toBeNull();
     expect(v.folder.has("Resources/Bibel/Medien")).toBe(true);
@@ -121,16 +121,16 @@ describe("StudyMedia — eine Datei von aussen ablegen", () => {
   });
 
   it("überschreibt Vorhandenes weiterhin nicht", async () => {
-    const v = baueApp(["Resources/Bibel/Medien"]);
+    const v = buildApp(["Resources/Bibel/Medien"]);
     const b = area(v.app);
-    await (b as any).holeInDenVault(file());
+    await (b as any).fetchIntoVault(file());
     // Ab jetzt sieht der Vault die eben angelegte Datei — und die Ordner
     // weiterhin als Ordner.
     v.app.vault.getAbstractFileByPath = (p: string) => {
       if (v.folder.has(p)) return Object.assign(new TFolder(), { path: p });
       return v.created.has(p) ? Object.assign(new TFile(), { path: p }) : null;
     };
-    await (b as any).holeInDenVault(file());
+    await (b as any).fetchIntoVault(file());
 
     expect([...v.created.keys()]).toEqual([
       "Resources/Bibel/Medien/Gebiet Issachar.png",

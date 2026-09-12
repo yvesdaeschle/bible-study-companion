@@ -15,8 +15,8 @@ import type { HighlightColor, HighlightSegment } from "./types";
  *    eine Zeichenklasse trifft dann eine halbe Hälfte und zerstört das
  *    Zeichen beim Zurückschreiben. Genau das ist im Prototyp passiert.
  *
- * 2. Ein `==Text==` ohne Emoji bleibt beim Serialisieren ohne Emoji. Im Vault
- *    gibt es bereits from Hand gesetzte Markierungen; die dürfen durch einen
+ * 2. Ein `==Text==` without Emoji bleibt beim Serialisieren without Emoji. Im Vault
+ *    gibt es bereits from Hand gesetzte Highlights; die dürfen durch einen
  *    Lesevorgang nicht stillschweigend umgeschrieben werden.
  */
 
@@ -29,21 +29,21 @@ export const COLOR_EMOJI: Record<HighlightColor, string> = {
   rot: "\u{1F534}", // 🔴
 };
 
-const EMOJI_ZU_FARBE = new Map<string, HighlightColor>(
+const EMOJI_TO_COLOR = new Map<string, HighlightColor>(
   (Object.entries(COLOR_EMOJI) as [HighlightColor, string][]).map(([color, emoji]) => [
     emoji,
     color,
   ]),
 );
 
-/** Farbe ohne eigenes Emoji — so werden Alt-Markierungen gelesen. */
+/** Farbe without eigenes Emoji — so werden Alt-Highlights readBack. */
 export const FALLBACK_COLOR: HighlightColor = "gelb";
 
-/** Ein Markierungspaar. Der Inhalt wird genügsam gelesen, damit `a==b==c==d` clean zerfällt. */
-const MARKIERUNG = /==([\s\S]*?)==/gu;
+/** Ein Markierungspaar. Der Inhalt wird genügsam readBack, damit `a==b==c==d` clean zerfällt. */
+const HIGHLIGHT = /==([\s\S]*?)==/gu;
 
 /** Führendes Farbemoji samt folgenden Leerzeichen. */
-const FUEHRENDES_EMOJI = new RegExp(
+const LEADING_EMOJI = new RegExp(
   `^(${Object.values(COLOR_EMOJI).join("|")})[ \\t]*`,
   "u",
 );
@@ -51,35 +51,35 @@ const FUEHRENDES_EMOJI = new RegExp(
 /**
  * Zerlegt Verstext in markierte und unmarkierte Abschnitte.
  *
- * Unmarkierter Text bekommt kein `color`. Eine Markierung ohne Emoji
+ * Unmarkierter Text bekommt kein `color`. Eine Markierung without Emoji
  * bekommt `color: "gelb"` und `implicitColor: true`.
  */
 export function parse(markdown: string): HighlightSegment[] {
   const segments: HighlightSegment[] = [];
   if (!markdown) return segments;
 
-  MARKIERUNG.lastIndex = 0;
+  HIGHLIGHT.lastIndex = 0;
   let zuletzt = 0;
   let match: RegExpExecArray | null;
 
-  while ((match = MARKIERUNG.exec(markdown)) !== null) {
+  while ((match = HIGHLIGHT.exec(markdown)) !== null) {
     if (match.index > zuletzt) {
       segments.push({ text: markdown.slice(zuletzt, match.index) });
     }
 
     const content = match[1];
-    const emojiTreffer = FUEHRENDES_EMOJI.exec(content);
+    const emojiTreffer = LEADING_EMOJI.exec(content);
 
     if (emojiTreffer) {
       segments.push({
         text: content.slice(emojiTreffer[0].length),
-        color: EMOJI_ZU_FARBE.get(emojiTreffer[1]) ?? FALLBACK_COLOR,
+        color: EMOJI_TO_COLOR.get(emojiTreffer[1]) ?? FALLBACK_COLOR,
       });
     } else {
       segments.push({ text: content, color: FALLBACK_COLOR, implicitColor: true });
     }
 
-    zuletzt = MARKIERUNG.lastIndex;
+    zuletzt = HIGHLIGHT.lastIndex;
   }
 
   if (zuletzt < markdown.length) {
@@ -100,7 +100,7 @@ export function serialize(segments: HighlightSegment[]): string {
 }
 
 /**
- * Reiner Text ohne jede Auszeichnung.
+ * Reiner Text without jede Auszeichnung.
  *
  * Grundlage für Kopieren, Zitate, Einbettungen und die Vorschau — überall
  * dort darf weder `==` noch ein Farbemoji auftauchen.

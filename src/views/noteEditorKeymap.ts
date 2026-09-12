@@ -7,7 +7,7 @@ import type { Modifier, Scope } from "obsidian";
  * Bibel-Ansicht, in einer eigenen Scope des Studienbereichs, in einem Zuhörer
  * am Fenster und in einem am Textfeld. Rund zweihundert fast gleiche Zeilen,
  * die schon auseinandergelaufen waren — die eine Fassung prüfte nur, ob ein
- * Entwurf offen ist, die andere zusätzlich, ob der Fokus wirklich im Feld
+ * Entwurf openFence ist, die andere zusätzlich, ob der Fokus wirklich im Feld
  * steht.
  *
  * Die vier Stellen bleiben. Sie sind nicht aus Versehen entstanden: Obsidian
@@ -29,10 +29,10 @@ export interface NoteEditorHost {
   formatBold(): void;
   formatItalic(): void;
   formatLink(): void;
-  fuegeTabEin(): void;
+  insertTab(): void;
 }
 
-interface Kuerzel {
+interface Shortcut {
   /** Modifikatoren für `Scope.register`. */
   scopeMod: Modifier[];
   /** Tastenbezeichnungen für `Scope.register` — Gross und klein einzeln. */
@@ -48,11 +48,11 @@ function mod(event: KeyboardEvent): boolean {
 }
 
 /** Ein Buchstabenkürzel, unabhängig from Layout und Gross-/Kleinschreibung. */
-function buchstabe(event: KeyboardEvent, klein: string, code: string): boolean {
+function letter(event: KeyboardEvent, klein: string, code: string): boolean {
   return mod(event) && ((event.key ?? "").toLowerCase() === klein || event.code === code);
 }
 
-export const EDITOR_KUERZEL: Kuerzel[] = [
+export const EDITOR_SHORTCUTS: Shortcut[] = [
   {
     scopeMod: ["Mod"],
     scopeTasten: ["Enter"],
@@ -69,26 +69,26 @@ export const EDITOR_KUERZEL: Kuerzel[] = [
   {
     scopeMod: ["Mod"],
     scopeTasten: ["b", "B"],
-    fits: (e) => buchstabe(e, "b", "KeyB"),
+    fits: (e) => letter(e, "b", "KeyB"),
     execute: (host) => host.formatBold(),
   },
   {
     scopeMod: ["Mod"],
     scopeTasten: ["i", "I"],
-    fits: (e) => buchstabe(e, "i", "KeyI"),
+    fits: (e) => letter(e, "i", "KeyI"),
     execute: (host) => host.formatItalic(),
   },
   {
     scopeMod: ["Mod"],
     scopeTasten: ["k", "K"],
-    fits: (e) => buchstabe(e, "k", "KeyK"),
+    fits: (e) => letter(e, "k", "KeyK"),
     execute: (host) => host.formatLink(),
   },
   {
     scopeMod: [],
     scopeTasten: ["Tab"],
     fits: (e) => e.key === "Tab" || e.code === "Tab",
-    execute: (host) => host.fuegeTabEin(),
+    execute: (host) => host.insertTab(),
   },
 ];
 
@@ -98,7 +98,7 @@ export const EDITOR_KUERZEL: Kuerzel[] = [
  * `host` wird bei jedem Anschlag updated erfragt: die Bibel-Ansicht baut ihre
  * Scope im Konstruktor auf, den Studienbereich gibt es zu dem Zeitpunkt noch
  * nicht. `active` entscheidet, ob das Kürzel überhaupt greift — steht kein
- * Entwurf offen, gibt der Rückruf `undefined` zurück und Obsidian reicht die
+ * Entwurf openFence, gibt der Rückruf `undefined` zurück und Obsidian reicht die
  * Taste an seine eigenen Befehle weiter.
  */
 export function registerEditorShortcuts(
@@ -106,13 +106,13 @@ export function registerEditorShortcuts(
   host: () => NoteEditorHost | null,
   active: () => boolean,
 ): void {
-  for (const kuerzel of EDITOR_KUERZEL) {
-    for (const taste of kuerzel.scopeTasten) {
-      scope.register(kuerzel.scopeMod, taste, (event: KeyboardEvent) => {
+  for (const shortcut of EDITOR_SHORTCUTS) {
+    for (const taste of shortcut.scopeTasten) {
+      scope.register(shortcut.scopeMod, taste, (event: KeyboardEvent) => {
         const target = host();
         if (!target || !active()) return;
         event.preventDefault();
-        kuerzel.execute(target);
+        shortcut.execute(target);
         return false;
       });
     }
@@ -135,12 +135,12 @@ export function handleEditorKey(
   if (event.defaultPrevented) return false;
   if (!host || !active()) return false;
 
-  const kuerzel = EDITOR_KUERZEL.find((k) => k.fits(event));
-  if (!kuerzel) return false;
+  const shortcut = EDITOR_SHORTCUTS.find((k) => k.fits(event));
+  if (!shortcut) return false;
 
   event.preventDefault();
   event.stopPropagation();
   event.stopImmediatePropagation();
-  kuerzel.execute(host);
+  shortcut.execute(host);
   return true;
 }

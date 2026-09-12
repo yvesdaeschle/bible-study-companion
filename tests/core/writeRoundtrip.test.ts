@@ -22,7 +22,7 @@ import { HIGHLIGHT_COLORS } from "../../src/core/types";
  */
 
 const VAULT = process.env.VAULT_PATH ?? "/Users/yves/Documents/Notes";
-const QUELLE = (() => {
+const SOURCE = (() => {
   for (const variante of pathVariants(chapterPath(BIBLE_BOOKS[0], 49))) {
     const absolut = join(VAULT, variante);
     if (existsSync(absolut)) return absolut;
@@ -30,23 +30,23 @@ const QUELLE = (() => {
   return null;
 })();
 
-let arbeitsordner: string;
+let workDir: string;
 let copy: string;
 
 beforeAll(() => {
-  if (!QUELLE) return;
-  arbeitsordner = mkdtempSync(join(tmpdir(), "bsc-test-"));
-  copy = join(arbeitsordner, "1. Mose 49.md");
-  writeFileSync(copy, readFileSync(QUELLE, "utf8"), "utf8");
+  if (!SOURCE) return;
+  workDir = mkdtempSync(join(tmpdir(), "bsc-test-"));
+  copy = join(workDir, "1. Mose 49.md");
+  writeFileSync(copy, readFileSync(SOURCE, "utf8"), "utf8");
 });
 
 afterAll(() => {
-  if (arbeitsordner) rmSync(arbeitsordner, { recursive: true, force: true });
+  if (workDir) rmSync(workDir, { recursive: true, force: true });
 });
 
-describe.skipIf(!QUELLE)("Schreiben und Zurücklesen über die Platte", () => {
+describe.skipIf(!SOURCE)("Schreiben und Zurücklesen über die Platte", () => {
   it("arbeitet auf einer Kopie, nicht am Original", () => {
-    expect(copy).not.toBe(QUELLE);
+    expect(copy).not.toBe(SOURCE);
     expect(copy).toContain("bsc-test-");
   });
 
@@ -55,24 +55,24 @@ describe.skipIf(!QUELLE)("Schreiben und Zurücklesen über die Platte", () => {
     const verse = parseChapter(original).byNumber.get(14)!;
     const wortlaut = verse.text;
 
-    // markieren und schreiben
+    // markieren und write
     const applied = applyHighlight(wortlaut, 13, 41, "rot");
     expect(applied.ok).toBe(true);
     if (!applied.ok) return;
     writeFileSync(copy, replaceVerseText(original, verse.textStart, verse.textEnd, applied.markdown), "utf8");
 
     // zurücklesen
-    const gelesen = readFileSync(copy, "utf8");
-    const wieder = parseChapter(gelesen).byNumber.get(14)!;
+    const readBack = readFileSync(copy, "utf8");
+    const wieder = parseChapter(readBack).byNumber.get(14)!;
     expect(wieder.text).toBe(applied.markdown);
     expect(wieder.text).toContain(COLOR_EMOJI.rot);
     expect(plain(wieder.text)).toBe(wortlaut);
 
-    // entfernen und wieder schreiben
+    // entfernen und wieder write
     const entfernt = removeHighlight(wieder.text, 0);
     expect(entfernt.ok).toBe(true);
     if (!entfernt.ok) return;
-    writeFileSync(copy, replaceVerseText(gelesen, wieder.textStart, wieder.textEnd, entfernt.markdown), "utf8");
+    writeFileSync(copy, replaceVerseText(readBack, wieder.textStart, wieder.textEnd, entfernt.markdown), "utf8");
 
     // Die Datei ist Byte für Byte wieder das Original.
     expect(readFileSync(copy, "utf8")).toBe(original);
@@ -85,7 +85,7 @@ describe.skipIf(!QUELLE)("Schreiben und Zurücklesen über die Platte", () => {
     for (const color of HIGHLIGHT_COLORS) {
       const applied = applyHighlight(verse.text, 0, 8, color);
       if (!applied.ok) throw new Error(applied.reason);
-      const path = join(arbeitsordner, `probe-${color}.md`);
+      const path = join(workDir, `probe-${color}.md`);
       writeFileSync(path, applied.markdown, "utf8");
 
       const back = readFileSync(path, "utf8");
@@ -104,7 +104,7 @@ describe.skipIf(!QUELLE)("Schreiben und Zurücklesen über die Platte", () => {
 
     const applied = applyHighlight(verse.text, 0, 8, "gruen");
     if (!applied.ok) throw new Error(applied.reason);
-    const path = join(arbeitsordner, "sonderzeichen.md");
+    const path = join(workDir, "sonderzeichen.md");
     writeFileSync(path, applied.markdown, "utf8");
 
     const back = readFileSync(path, "utf8");
@@ -115,7 +115,7 @@ describe.skipIf(!QUELLE)("Schreiben und Zurücklesen über die Platte", () => {
 
   it("lässt das Original unangetastet", () => {
     // Zum Schluss: die echte Vault-Datei ist unverändert geblieben.
-    const jetzt = readFileSync(QUELLE!, "utf8");
+    const jetzt = readFileSync(SOURCE!, "utf8");
     expect(jetzt).not.toContain("==🔴");
     expect(parseChapter(jetzt).verses).toHaveLength(33);
   });

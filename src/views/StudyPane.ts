@@ -16,23 +16,23 @@ import type { MediaIndexManager } from "../indexers/MediaIndexManager";
 import { StudyMedia } from "./StudyMedia";
 import { MentionList } from "./studyMentions";
 import { NoteEditor } from "./noteEditor";
-import { abschnitt } from "./studySection";
+import { section } from "./studySection";
 import { ConfirmModal } from "../modals/ConfirmModal";
-import { hoverVorschauImBereich, hoverVorschauFuer } from "./hoverPreview";
+import { hoverPreviewInArea, hoverPreviewFor } from "./hoverPreview";
 
 /**
- * „Persönliches Studium“ — der Bereich neben dem Bibeltext.
+ * „Persönliches Studium“ — der Range neben dem Bibeltext.
  *
  * Ein einziger, fortlaufender Strom: erst die eigenen Notizen zum Vers, dann
- * die Erwähnungen im übrigen Vault. Bewusst ohne Reiter — wer beim Studium
+ * die Erwähnungen im übrigen Vault. Bewusst without Reiter — wer beim Studium
  * zwischen zwei Karteikästen umschalten muss, verliert den Faden.
  *
- * Notizen lassen sich hier bearbeiten, ohne die Bibel zu verlassen. Bei einem
+ * Notizen lassen sich hier bearbeiten, without die Bibel zu verlassen. Bei einem
  * Verswechsel mit offenem Feld wird gespeichert, nicht verworfen.
  */
 export class StudyPane extends Component {
   private wurzelEl: HTMLElement;
-  private titelEl!: HTMLElement;
+  private titleEl!: HTMLElement;
   private stromEl!: HTMLElement;
 
   private book: BibleBook | null = null;
@@ -45,7 +45,7 @@ export class StudyPane extends Component {
    * `draw` leert den Strom und haengt danach an — dazwischen liegen mehrere
    * `await` (ein Lesevorgang je Notiz). Zwei Ausloeser dicht hintereinander,
    * etwa ein Versklick und der Rueckruf des Indexers, verschraenkten sich:
-   * beide leerten, beide haengten an, und der Bereich zeigte jeden Abschnitt
+   * beide leerten, beide haengten an, und der Range zeigte jeden Abschnitt
    * doppelt.
    */
   private drawRun = 0;
@@ -57,7 +57,7 @@ export class StudyPane extends Component {
    * die Kinderliste mit jedem Verswechsel weiter. Stattdessen bekommt jeder
    * Zeichenvorgang eine eigene, und die vorige wird entladen.
    */
-  private renderTraeger: Component | null = null;
+  private renderHost: Component | null = null;
   /**
    * Das offene Vorschaufenster.
    *
@@ -71,8 +71,8 @@ export class StudyPane extends Component {
     container: HTMLElement,
     private readonly settings: () => BibleStudySettings,
     private readonly indexer: VaultVerseIndexer,
-    /** Liefert den Verstext ohne Auszeichnung, für neue Notizen. */
-    private readonly verstextGeben: (verse: number) => string | null,
+    /** Liefert den Verstext without Auszeichnung, für neue Notizen. */
+    private readonly provideVerseText: (verse: number) => string | null,
     /** Liefert den rohen Verstext mit Auszeichnung, für die Kartenfarbe. */
     private readonly rohtextGeben: (verse: number) => string | null,
     media: MediaIndexManager,
@@ -80,28 +80,28 @@ export class StudyPane extends Component {
     excludeFolder: (folder: string) => Promise<void>,
   ) {
     super();
-    this.medienBereich = new StudyMedia(app, settings, media, () => this.draw());
-    this.erwaehnungsListe = new MentionList(app, excludeFolder);
+    this.mediaArea = new StudyMedia(app, settings, media, () => this.draw());
+    this.mentionList = new MentionList(app, excludeFolder);
     this.editor = new NoteEditor(app, () => this.draw());
     this.wurzelEl = container.createDiv({ cls: "bsc-study" });
-    this.baueGeruest();
+    this.buildScaffold();
   }
 
   /** „Medien zum Vers“ — eigener Zustand, eigenes Ziehen-und-Ablegen. */
-  private readonly medienBereich: StudyMedia;
+  private readonly mediaArea: StudyMedia;
 
   /** „Erwähnungen im Vault“ — eigene Datei, weil er nichts mit dem Rest teilt. */
-  private readonly erwaehnungsListe: MentionList;
+  private readonly mentionList: MentionList;
 
   /** Der Notiz-Editor — aller Entwurfszustand liegt dort, nicht hier. */
   private readonly editor: NoteEditor;
 
-  private baueGeruest(): void {
+  private buildScaffold(): void {
     const header = this.wurzelEl.createDiv({ cls: "bsc-study-head" });
     setIcon(header.createSpan({ cls: "bsc-study-icon" }), "book-open");
     const beschriftung = header.createDiv({ cls: "bsc-study-labels" });
     beschriftung.createDiv({ cls: "bsc-study-kicker", text: "Persönliches Studium" });
-    this.titelEl = beschriftung.createDiv({
+    this.titleEl = beschriftung.createDiv({
       cls: "bsc-study-ref",
       text: "Kein Vers ausgewählt",
     });
@@ -110,9 +110,9 @@ export class StudyPane extends Component {
   }
 
   /**
-   * Setzt den Vers, auf den sich der Bereich bezieht.
+   * Setzt den Vers, auf den sich der Range bezieht.
    *
-   * Konnte ein offener Entwurf nicht gesichert werden, bleibt der Bereich, wo
+   * Konnte ein offener Entwurf nicht gesichert werden, bleibt der Range, wo
    * er ist. Vorher wurde trotzdem gewechselt: das Feld verschwand mitsamt dem
    * Entwurf vom Schirm — sichtbar nur wieder, wenn man zufällig auf denselben
    * Vers zurückkam —, und `refresh()` stieg from da an immer aus, weil
@@ -136,17 +136,17 @@ export class StudyPane extends Component {
    * Ein Neuaufbau, der noch aussteht, weil gerade editingPath wurde.
    *
    * Der Indexer meldet sich nach *jeder* Änderung im Vault — eine
-   * Synchronisation im Hintergrund genügt. Wurde daraufhin updated gezeichnet,
+   * Synchronisation im Hintergrund genügt. Wurde daraufhin updated drawn,
    * entstand die Textarea updated: der Entwurf überlebte, aber der Cursor sprang
-   * ans Ende und der Bereich scrollte weg. Unter den Händen des Nutzers wird
+   * ans Ende und der Range scrollte weg. Unter den Händen des Nutzers wird
    * nicht umgebaut; nachgeholt wird, sobald das Feld zu ist.
    */
-  private nachholen = false;
+  private catchUp = false;
 
-  /** Zeichnet updated, ohne den Vers zu wechseln. */
+  /** Zeichnet updated, without den Vers zu wechseln. */
   async refresh(): Promise<void> {
     if (this.editor.isOpen()) {
-      this.nachholen = true;
+      this.catchUp = true;
       return;
     }
     await this.draw();
@@ -164,9 +164,9 @@ export class StudyPane extends Component {
 
   private async draw(): Promise<void> {
     const run = ++this.drawRun;
-    this.nachholen = false;
+    this.catchUp = false;
     const reference = this.reference();
-    this.titelEl.setText(reference ? formatRef(reference) : "Kein Vers ausgewählt");
+    this.titleEl.setText(reference ? formatRef(reference) : "Kein Vers ausgewählt");
     this.stromEl.empty();
 
     if (!reference || !this.book || this.verse === null) {
@@ -183,7 +183,7 @@ export class StudyPane extends Component {
     // Der Strom wird in einem Rutsch aufgebaut und erst am Ende eingehängt.
     // Zwischen den Lesevorgängen kann ein neuerer Zeichenvorgang starten; der
     // ältere darf dann nichts mehr anhängen.
-    const bau = createDiv();
+    const build2 = createDiv();
     const host = new Component();
     this.addChild(host);
 
@@ -191,30 +191,30 @@ export class StudyPane extends Component {
       this.removeChild(host);
     };
 
-    await this.zeichneNotizen(bau, host, notes, reference);
+    await this.drawNotes(build2, host, notes, reference);
     if (run !== this.drawRun) return verwerfen();
-    await this.erwaehnungsListe.draw(bau, host, mentions);
+    await this.mentionList.draw(build2, host, mentions);
     if (run !== this.drawRun) return verwerfen();
-    await this.zeichneMedien(bau);
+    await this.drawMedia(build2);
     if (run !== this.drawRun) return verwerfen();
 
-    if (this.renderTraeger) this.removeChild(this.renderTraeger);
-    this.renderTraeger = host;
-    this.stromEl.replaceChildren(...Array.from(bau.childNodes));
+    if (this.renderHost) this.removeChild(this.renderHost);
+    this.renderHost = host;
+    this.stromEl.replaceChildren(...Array.from(build2.childNodes));
   }
 
   // ------------------------------------------------------------- Versnotizen
 
-  private async zeichneNotizen(
+  private async drawNotes(
     parent: HTMLElement,
     host: Component,
     notes: VerseNoteHit[],
     reference: ScriptureRef,
   ): Promise<void> {
-    const area = abschnitt(parent, "Notizen zum Vers", notes.length);
+    const area = section(parent, "Notizen zum Vers", notes.length);
 
     for (const note of notes) {
-      await this.zeichneNotizkarte(area, host, note);
+      await this.drawNoteCard(area, host, note);
     }
 
     const anlegen = area.createEl("button", { cls: "bsc-dashed" });
@@ -223,7 +223,7 @@ export class StudyPane extends Component {
     anlegen.onclick = () => void this.createNote(reference);
   }
 
-  private async zeichneNotizkarte(
+  private async drawNoteCard(
     area: HTMLElement,
     host: Component,
     note: VerseNoteHit,
@@ -236,7 +236,7 @@ export class StudyPane extends Component {
 
     // Die Kartenfarbe wird nicht gespeichert, sondern jedes Mal aus dem
     // Bibeltext ermittelt — so folgt sie einem Farbwechsel sofort.
-    const color = this.farbeDerMarkierung(note.highlight);
+    const color = this.highlightColor(note.highlight);
     if (color) card.dataset.color = color;
 
     const header = card.createDiv({ cls: "bsc-card-head" });
@@ -250,7 +250,7 @@ export class StudyPane extends Component {
       e.stopPropagation();
       void openNote(this.app, note.file);
     };
-    hoverVorschauFuer(this.app, title, note.file.path, note.file.path, host);
+    hoverPreviewFor(this.app, title, note.file.path, note.file.path, host);
 
     if (wirdBearbeitet) {
       this.editor.drawHeaderButtons(header);
@@ -275,27 +275,27 @@ export class StudyPane extends Component {
       setIcon(bearbeiten, "pencil");
       bearbeiten.onclick = () => void this.editor.begin(note.file, content);
 
-      const oeffnen = header.createEl("button", {
+      const openLabel = header.createEl("button", {
         cls: "bsc-card-act",
         attr: { "aria-label": "In Obsidian öffnen" },
       });
-      setIcon(oeffnen, "external-link");
-      oeffnen.onclick = () => void openNote(this.app, note.file);
+      setIcon(openLabel, "external-link");
+      openLabel.onclick = () => void openNote(this.app, note.file);
 
-      const loeschen = header.createEl("button", {
+      const deleteLabel = header.createEl("button", {
         cls: "bsc-card-act bsc-card-danger",
         attr: { "aria-label": "Notiz löschen", title: "Notiz in den Papierkorb verschieben" },
       });
-      setIcon(loeschen, "trash-2");
-      loeschen.onclick = (e: MouseEvent) => {
+      setIcon(deleteLabel, "trash-2");
+      deleteLabel.onclick = (e: MouseEvent) => {
         e.stopPropagation();
         new ConfirmModal(
           this.app,
           {
             title: "Notiz löschen",
             text: `Möchtest du „${note.file.basename}“ wirklich in den Papierkorb verschieben?`,
-            bestaetigen: "In den Papierkorb",
-            gefaehrlich: true,
+            confirmLabel: "In den Papierkorb",
+            danger: true,
           },
           () => {
             void (async () => {
@@ -325,16 +325,16 @@ export class StudyPane extends Component {
       // [[Klammern]] und Aufzählungsstriche wörtlich in der Karte.
       const body = bodyEl.createDiv({ cls: "bsc-card-body markdown-rendered" });
       await MarkdownRenderer.render(this.app, vorschau, body, note.file.path, host);
-      hoverVorschauImBereich(this.app, body, note.file.path, host);
+      hoverPreviewInArea(this.app, body, note.file.path, host);
     }
   }
 
   /** Sucht die Farbe der Markierung im aktuellen Bibeltext. */
-  private farbeDerMarkierung(markierung?: string): HighlightColor | null {
-    if (!markierung || this.verse === null) return null;
+  private highlightColor(highlightText?: string): HighlightColor | null {
+    if (!highlightText || this.verse === null) return null;
     const raw = this.rohtextGeben(this.verse);
     if (!raw) return null;
-    const match = parseHighlights(raw).find((s) => s.color && s.text === markierung);
+    const match = parseHighlights(raw).find((s) => s.color && s.text === highlightText);
     return match?.color ?? null;
   }
 
@@ -356,13 +356,13 @@ export class StudyPane extends Component {
 
 
   /** Wartet noch ein Neuaufbau darauf, dass das Feld zugeht? */
-  hatAusstehendenNeuaufbau(): boolean {
-    return this.nachholen;
+  hasPendingRebuild(): boolean {
+    return this.catchUp;
   }
 
 
   private async createNote(reference: ScriptureRef): Promise<void> {
-    const verseText = this.verstextGeben(reference.startVerse ?? 1);
+    const verseText = this.provideVerseText(reference.startVerse ?? 1);
     if (!verseText) {
       new Notice("Der Verstext konnte nicht gelesen werden.");
       return;
@@ -373,17 +373,17 @@ export class StudyPane extends Component {
   // ----------------------------------------------------------------- Medien
 
   /**
-   * Medien zum Vers — gebaut from `StudyMedia`.
+   * Medien zum Vers — built from `StudyMedia`.
    *
-   * Gesammelt wird zuerst, gezeichnet danach: die Zahl im Abschnittskopf
+   * Gesammelt wird zuerst, drawn danach: die Zahl im Abschnittskopf
    * steht erst fest, wenn beide Quellen zusammengelaufen sind.
    */
-  private async zeichneMedien(parent: HTMLElement): Promise<void> {
+  private async drawMedia(parent: HTMLElement): Promise<void> {
     if (!this.book || this.verse === null) return;
     const target = { book: this.book, chapter: this.chapter, verse: this.verse };
 
-    const alle = await this.medienBereich.sammle(target);
-    this.medienBereich.drawInto(abschnitt(parent, "Medien zum Vers", alle.length), alle, target);
+    const all = await this.mediaArea.sammle(target);
+    this.mediaArea.drawInto(section(parent, "Medien zum Vers", all.length), all, target);
   }
 
 
@@ -416,7 +416,7 @@ export class StudyPane extends Component {
     return this.editor.isActive();
   }
 
-  /** Steht ein Bearbeitungsfeld offen? Nur für Prüfungen from aussen. */
+  /** Steht ein Bearbeitungsfeld openFence? Nur für Prüfungen from aussen. */
   isEditing(): boolean {
     return this.editor.isOpen();
   }
@@ -441,7 +441,7 @@ export class StudyPane extends Component {
     this.editor.formatLink();
   }
 
-  fuegeTabEin(): void {
-    this.editor.fuegeTabEin();
+  insertTab(): void {
+    this.editor.insertTab();
   }
 }

@@ -23,10 +23,10 @@ export interface BibleStudySettings {
   mediaIndexPath: string;
   /** Wo die Bibel-Ansicht standardmässig aufgeht. */
   defaultOpenLocation: OpenLocation;
-  /** Höchstlänge des Titelteils einer Versnotiz, ohne Bibelstellen-Präfix. */
+  /** Höchstlänge des Titelteils einer Versnotiz, without Bibelstellen-Präfix. */
   noteTitleMaxLength: number;
   /**
-   * Ordner, die from der Erwähnungssuche ausgenommen bleiben.
+   * Ordner, die from der Erwähnungssuche excluded bleiben.
    *
    * Ein importiertes Archiv kann den Studienbereich sonst überdecken — dort
    * stehen tausende Bibelstellen, die mit dem laufenden Studium nichts zu tun
@@ -78,7 +78,7 @@ export function bereinigePfad(value: unknown, ersatz: string): string {
 }
 
 /**
- * Führt gespeicherte Werte mit den Vorgaben zusammen.
+ * Führt gespeicherte Werte mit den Vorgaben together.
  *
  * Unbekannte oder unbrauchbare Werte fallen auf die Vorgabe zurück, statt
  * die Ansicht später mit einem undefinierten Pfad scheitern zu lassen.
@@ -105,7 +105,7 @@ export function mergeSettings(gespeichert: unknown): BibleStudySettings {
       ? Math.floor(raw.noteTitleMaxLength)
       : DEFAULT_SETTINGS.noteTitleMaxLength;
 
-  const ordnerListe = Array.isArray(raw.excludedFolders)
+  const folderList = Array.isArray(raw.excludedFolders)
     ? raw.excludedFolders
         .filter((e): e is string => typeof e === "string")
         .map((e) => e.trim().replace(/^\/+/, "").replace(/\/+$/, ""))
@@ -119,7 +119,7 @@ export function mergeSettings(gespeichert: unknown): BibleStudySettings {
     mediaIndexPath: bereinigePfad(raw.mediaIndexPath, DEFAULT_SETTINGS.mediaIndexPath),
     defaultOpenLocation: ort,
     noteTitleMaxLength: len,
-    excludedFolders: ordnerListe,
+    excludedFolders: folderList,
     openLinksInBibleView:
       typeof raw.openLinksInBibleView === "boolean"
         ? raw.openLinksInBibleView

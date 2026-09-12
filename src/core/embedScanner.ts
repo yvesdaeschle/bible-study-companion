@@ -19,7 +19,7 @@ export interface EmbedFund {
   from: number;
   /** Index hinter dem schliessenden `]]`. */
   to: number;
-  /** Der Text zwischen den Klammern, ohne `![[` und `]]`. */
+  /** Der Text zwischen den Klammern, without `![[` und `]]`. */
   target: string;
 }
 
@@ -35,22 +35,22 @@ export interface EmbedFund {
  * gleiche Zeichen. Ein Zaun schliesst nur, wenn er aus demselben Zeichen
  * besteht, mindestens so lang ist und nichts weiter auf der Zeile steht.
  */
-export function zaunWechsel(lineText: string, offen: string | null): string | null {
+export function fenceToggle(lineText: string, openFence: string | null): string | null {
   const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(lineText);
-  if (!match) return offen;
+  if (!match) return openFence;
 
-  const zaun = match[1];
+  const fence = match[1];
   const rest = match[2];
 
-  if (offen === null) {
+  if (openFence === null) {
     // Ein Zaun aus Backticks darf in seiner Infozeile keine Backticks tragen.
-    if (zaun[0] === "`" && rest.includes("`")) return null;
-    return zaun;
+    if (fence[0] === "`" && rest.includes("`")) return null;
+    return fence;
   }
 
-  const schliesst =
-    zaun[0] === offen[0] && zaun.length >= offen.length && rest.trim() === "";
-  return schliesst ? null : offen;
+  const closes =
+    fence[0] === openFence[0] && fence.length >= openFence.length && rest.trim() === "";
+  return closes ? null : openFence;
 }
 
 /**
@@ -59,25 +59,25 @@ export function zaunWechsel(lineText: string, offen: string | null): string | nu
  * Nach CommonMark öffnet ein Lauf von n Backticks eine Spanne, die der nächste
  * Lauf von *genau* n Backticks schliesst. Ohne Gegenstück ist es kein Code.
  */
-function codeSpannen(lineText: string): [number, number][] {
-  const laeufe: [number, number][] = [];
-  const muster = /`+/g;
+function codeSpans(lineText: string): [number, number][] {
+  const runs: [number, number][] = [];
+  const pattern = /`+/g;
   let match: RegExpExecArray | null;
-  while ((match = muster.exec(lineText)) !== null) {
-    laeufe.push([match.index, match[0].length]);
+  while ((match = pattern.exec(lineText)) !== null) {
+    runs.push([match.index, match[0].length]);
   }
 
-  const spannen: [number, number][] = [];
-  for (let i = 0; i < laeufe.length; i++) {
-    const [start, len] = laeufe[i];
-    for (let j = i + 1; j < laeufe.length; j++) {
-      if (laeufe[j][1] !== len) continue;
-      spannen.push([start, laeufe[j][0] + len]);
+  const spanList: [number, number][] = [];
+  for (let i = 0; i < runs.length; i++) {
+    const [start, len] = runs[i];
+    for (let j = i + 1; j < runs.length; j++) {
+      if (runs[j][1] !== len) continue;
+      spanList.push([start, runs[j][0] + len]);
       i = j;
       break;
     }
   }
-  return spannen;
+  return spanList;
 }
 
 /**
@@ -93,22 +93,22 @@ function codeSpannen(lineText: string): [number, number][] {
  * durch die Karte ersetzt, im Blockfall mitten im Zaun. Die Leseansicht zeigte
  * an derselben Stelle den Quelltext, weil der Nachbearbeiter im gerenderten
  * `<code>` gar keinen `.internal-embed` findet — dieselbe Notiz sah in beiden
- * Ansichten anders aus. Getroffen hat es ausgerechnet den, der im Vault
+ * Ansichten anders aus. Getroffen has es ausgerechnet den, der im Vault
  * aufschreibt, wie die Syntax lautet.
  */
 export function findScriptureEmbeds(text: string): EmbedFund[] {
   const hits: EmbedFund[] = [];
   if (!text) return hits;
 
-  const spannen = codeSpannen(text);
-  const muster = /!\[\[([^\]\n]+)\]\]/g;
+  const spanList = codeSpans(text);
+  const pattern = /!\[\[([^\]\n]+)\]\]/g;
   let match: RegExpExecArray | null;
 
-  while ((match = muster.exec(text)) !== null) {
+  while ((match = pattern.exec(text)) !== null) {
     const ref = parseEmbedTarget(match[1]);
     if (!ref) continue;
     const from = match.index;
-    if (spannen.some(([a, b]) => from >= a && from < b)) continue;
+    if (spanList.some(([a, b]) => from >= a && from < b)) continue;
     hits.push({
       ref,
       from: from,
@@ -121,7 +121,7 @@ export function findScriptureEmbeds(text: string): EmbedFund[] {
 }
 
 /**
- * Überschneidet sich der Bereich mit einer der Auswahlen?
+ * Überschneidet sich der Range mit einer der Auswahlen?
  *
  * Die Live-Vorschau zeigt den Quelltext wieder, sobald der Cursor in einer
  * Einbettung steht — sonst liesse sie sich nicht bearbeiten. Ein Cursor
@@ -131,9 +131,9 @@ export function findScriptureEmbeds(text: string): EmbedFund[] {
 export function touchesSelection(
   from: number,
   to: number,
-  auswahlen: readonly { from: number; to: number }[],
+  selections: readonly { from: number; to: number }[],
 ): boolean {
-  return auswahlen.some((a) => a.to >= from - 1 && a.from <= to + 1);
+  return selections.some((a) => a.to >= from - 1 && a.from <= to + 1);
 }
 
 /**
@@ -144,6 +144,6 @@ export function touchesSelection(
  * CodeMirror-Plugin. `hit.from` und `hit.to` sind Positionen *innerhalb*
  * dieser Zeile; eine Einbettung kann keine Zeile überspannen.
  */
-export function alleinInDerZeile(lineText: string, hit: EmbedFund): boolean {
+export function aloneOnLine(lineText: string, hit: EmbedFund): boolean {
   return lineText.trim() === lineText.slice(hit.from, hit.to).trim();
 }

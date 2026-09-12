@@ -11,7 +11,7 @@ import { chapterAnchor } from "./pathResolver";
  *   Einbettung  ![[1. Mose 49#14-15]]
  *   Zitat       > [!quote] 1. Mose 49:14, 15 (NWÜ)
  *
- * Der Link ankert immer auf dem *Anfangsvers*, auch wenn er einen Bereich
+ * Der Link ankert immer auf dem *Anfangsvers*, auch wenn er einen Range
  * anzeigt. Nur so springt Obsidians eigene Navigation an die richtige Stelle —
  * eine Überschrift „14-15“ gibt es in der Kapiteldatei nicht.
  */
@@ -35,7 +35,7 @@ export function anchorFor(ref: ScriptureRef): string {
 /**
  * Wiki-Link mit Kurzform als Anzeigetext.
  *
- * Bei einem ganzen Kapitel entfällt der Anker.
+ * Bei einem ganzen Chapter entfällt der Anker.
  */
 export function buildLink(ref: ScriptureRef): string {
   if (ref.startVerse === null) {
@@ -47,7 +47,7 @@ export function buildLink(ref: ScriptureRef): string {
 /**
  * Einbettung, die der Nachbearbeiter zur Scripture-Karte macht.
  *
- * Der Bereich steht hier ausgeschrieben — anders als beim Link, denn diese
+ * Der Range steht hier ausgeschrieben — anders als beim Link, denn diese
  * Form liest das Plugin selbst.
  */
 export function buildEmbed(ref: ScriptureRef): string {
@@ -67,9 +67,9 @@ export function buildEmbed(ref: ScriptureRef): string {
 export function buildQuote(
   ref: ScriptureRef,
   verses: QuoteVerse[],
-  uebersetzung: string,
+  translation: string,
 ): string {
-  const lines = [`> [!quote] ${formatRef(ref)} (${uebersetzung})`];
+  const lines = [`> [!quote] ${formatRef(ref)} (${translation})`];
 
   if (verses.length === 0) {
     lines.push(">");

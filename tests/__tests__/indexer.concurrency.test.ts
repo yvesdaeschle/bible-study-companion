@@ -9,12 +9,12 @@ import { mergeSettings } from "../../src/core/settings";
  *
  * Diese Fälle liessen sich mit dem obsidianfreien Kern allein nicht prüfen —
  * sie entstehen erst daraus, *wann* die Adapter etwas tun. Jeder from ihnen
- * hat einmal echten Schaden angerichtet.
+ * has einmal echten Schaden angerichtet.
  */
 
-function fakeApp(specs: { path: string; content: string }[], verzoegerung = 1) {
+function fakeApp(specs: { path: string; content: string }[], delay = 1) {
   // Echte TFile-Instanzen: `processQueue` prüft mit `instanceof`, und der
-  // Umbenennen-Fall lebt genau davon, dass es dieselbe Instanz bleibt.
+  // Umbenennen-Fall lebt genau ofThose, dass es dieselbe Instanz bleibt.
   const files = specs.map((d) =>
     Object.assign(new TFile(), {
       path: d.path,
@@ -37,7 +37,7 @@ function fakeApp(specs: { path: string; content: string }[], verzoegerung = 1) {
         getAbstractFileByPath: (p: string) => files.find((f) => f.path === p) ?? null,
         cachedRead: (f: { path: string }) =>
           new Promise<string>((res) =>
-            setTimeout(() => res(contents.get(f.path) ?? ""), verzoegerung),
+            setTimeout(() => res(contents.get(f.path) ?? ""), delay),
           ),
         on: (name: string, fn: (...a: any[]) => void) => {
           (listeners[name] ??= []).push(fn);
@@ -118,7 +118,7 @@ describe("VaultVerseIndexer — Umbenennen", () => {
  *
  * `buildAll` und `MediaIndexManager.reload` haben je eine Laufnummer, weil zwei
  * überlappende Läufe dort jede Erwähnung verdoppelten. `processQueue` hatte keine
- * und hat dasselbe Problem: es entfernt eine Datei aus dem Index und trägt sie
+ * und has dasselbe Problem: es entfernt eine Datei aus dem Index und trägt sie
  * nach einem `await` wieder ein. Setzt ein zweiter Durchgang dazwischen auf,
  * findet dessen `remove` nichts mehr zum Aufräumen — beide tragen ein, und
  * das Abzeichen neben der Versnummer zeigt 2 statt 1.
@@ -134,7 +134,7 @@ describe("VaultVerseIndexer — überlappende Durchgänge", () => {
       basename: "a",
       extension: "md",
     });
-    let leseZaehler = 0;
+    let readCounter = 0;
     const app = {
       vault: {
         getMarkdownFiles: () => [file],
@@ -143,7 +143,7 @@ describe("VaultVerseIndexer — überlappende Durchgänge", () => {
         // Änderungen — genau die Lücke, in der sich die Durchgänge kreuzten.
         cachedRead: () =>
           new Promise<string>((res) =>
-            setTimeout(() => res("Siehe 1. Mose 49:14 dazu."), leseZaehler++ === 0 ? 1000 : 5),
+            setTimeout(() => res("Siehe 1. Mose 49:14 dazu."), readCounter++ === 0 ? 1000 : 5),
           ),
         on: () => ({}),
       },
@@ -170,9 +170,9 @@ describe("VaultVerseIndexer — überlappende Durchgänge", () => {
     const { app } = fakeApp([{ path: "Notes/a.md", content: "Siehe 1. Mose 49:14 dazu." }], 20);
     const idx = new VaultVerseIndexer(app, () => mergeSettings(undefined));
 
-    const laeuft = idx.buildAll();
+    const running = idx.buildAll();
     idx.dispose();
-    await laeuft;
+    await running;
 
     expect(idx.countFor(BIBLE_BOOKS[0], 49, 14)).toBe(0);
   });
@@ -185,22 +185,22 @@ describe("VaultVerseIndexer — überlappende Durchgänge", () => {
  * `buildAll` war gegen sich selbst durch eine Laufnummer geschützt,
  * `processQueue` gegen sich selbst durch die Reihe. Gegeneinander war keins from
  * beidem geschützt: `buildAll` sammelt in eigene Maps und übernimmt sie am
- * Ende, und alles, was in der Zwischenzeit in die *laufenden* Maps written
+ * Ende, und everything, was in der Zwischenzeit in die *laufenden* Maps written
  * oder daraus entfernt wurde, war danach weg.
  *
  * Auslöser im Alltag: `onLayoutReady` und eine anlaufende Synchronisation, oder
  * eine geänderte Einstellung (`main.ziehenNach`) während im Vault getippt wird.
- * Gemessen am echten Vault steht das Fenster 211 ms offen — 3885 Notizen,
+ * Gemessen am echten Vault steht das Fenster 211 ms openFence — 3885 Notizen,
  * 11,3 MB.
  */
 describe("VaultVerseIndexer — Gesamtaufbau und entprellter Durchgang", () => {
-  function vieleNotizen(count: number, content: string) {
+  function manyNotes(count: number, content: string) {
     const contents = new Map<string, string>();
     for (let i = 0; i < count; i++) contents.set(`Notes/n${i}.md`, content);
     return contents;
   }
 
-  function baueApp(contents: Map<string, string>, leseVerzoegerung: number) {
+  function buildApp(contents: Map<string, string>, readDelay: number) {
     const files = [...contents.keys()].map((p) =>
       Object.assign(new TFile(), {
         path: p,
@@ -221,7 +221,7 @@ describe("VaultVerseIndexer — Gesamtaufbau und entprellter Durchgang", () => {
             contents.has(p) ? (files.find((f) => f.path === p) ?? null) : null,
           cachedRead: (f: { path: string }) =>
             new Promise<string>((res) =>
-              setTimeout(() => res(contents.get(f.path) ?? ""), leseVerzoegerung),
+              setTimeout(() => res(contents.get(f.path) ?? ""), readDelay),
             ),
           on: (name: string, fn: (...a: any[]) => void) => {
             (listeners[name] ??= []).push(fn);
@@ -234,8 +234,8 @@ describe("VaultVerseIndexer — Gesamtaufbau und entprellter Durchgang", () => {
   }
 
   it("lässt eine während des Neuaufbaus gelöschte Notiz nicht zurückkommen", async () => {
-    const contents = vieleNotizen(120, "Siehe 1. Mose 49:14 dazu.");
-    const v = baueApp(contents, 2);
+    const contents = manyNotes(120, "Siehe 1. Mose 49:14 dazu.");
+    const v = buildApp(contents, 2);
     const idx = new VaultVerseIndexer(v.app, () => mergeSettings(undefined));
     idx.events();
 
@@ -257,8 +257,8 @@ describe("VaultVerseIndexer — Gesamtaufbau und entprellter Durchgang", () => {
 
   it("verliert die Änderung einer während des Neuaufbaus geänderten Notiz nicht", async () => {
     // Genug Dateien, dass der Neuaufbau länger dauert als die Entprellung.
-    const contents = vieleNotizen(1500, "Nichts hier.");
-    const v = baueApp(contents, 1);
+    const contents = manyNotes(1500, "Nichts hier.");
+    const v = buildApp(contents, 1);
     const idx = new VaultVerseIndexer(v.app, () => mergeSettings(undefined));
     idx.events();
     await idx.buildAll();

@@ -8,7 +8,7 @@ import { TFile } from "obsidian";
 /**
  * Der offene Entwurf und die Wege, auf denen er verschwinden konnte.
  *
- * `sichereEntwurf` steigt in zwei Fällen bewusst aus, ohne zu schreiben: bei
+ * `sichereEntwurf` steigt in zwei Fällen bewusst aus, without zu write: bei
  * einem Schreibkonflikt und bei einem leergeräumten Feld. Das ist richtig —
  * nur wurde es aus `setVerse` gerufen, und das zeichnete danach den *neuen*
  * Vers. Dort gab es die Karte nicht mehr, in der die Textarea sass:
@@ -26,8 +26,8 @@ import { TFile } from "obsidian";
 
 const PFAD = "Notes/Bibelstudium/1Mo 49-14 Esel.md";
 
-function baue(startInhalt: string) {
-  let content = startInhalt;
+function build3(startContent: string) {
+  let content = startContent;
   const created = new Map<string, string>();
   const file: any = Object.assign(new TFile(), { path: PFAD, basename: "1Mo 49-14 Esel" });
 
@@ -58,7 +58,7 @@ function baue(startInhalt: string) {
     } as any,
     () => "Verstext",
     () => "Verstext",
-    { forVerse: () => [], loeseAuf: () => null } as any,
+    { forVerse: () => [], resolve: () => null } as any,
     async () => {},
   );
 
@@ -66,11 +66,11 @@ function baue(startInhalt: string) {
 }
 
 /** Steht im gezeichneten Baum irgendwo ein <textarea>? */
-function hatFeld(el: El): boolean {
-  return el.tag === "textarea" || el.children.some(hatFeld);
+function hasField(el: El): boolean {
+  return el.tag === "textarea" || el.children.some(hasField);
 }
 
-async function mitKonflikt(v: ReturnType<typeof baue>, draft: string) {
+async function withConflict(v: ReturnType<typeof build3>, draft: string) {
   await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
   await (v.pane as any).editor.begin(v.file, "---\nverse: x\n---\n\nAlt.");
   (v.pane as any).editor.draft = draft;
@@ -84,19 +84,19 @@ describe("StudyPane — Verswechsel mit einem Entwurf, der nicht gespeichert wer
   beforeEach(() => { (globalThis as any).__notices = []; });
 
   it("bleibt beim alten Vers, statt das Feld unter der Hand wegzuziehen", async () => {
-    const v = baue("---\nverse: x\n---\n\nAlt.");
-    await mitKonflikt(v, "---\nverse: x\n---\n\nEine halbe Stunde Arbeit.");
-    expect(hatFeld(v.container), "das Feld steht offen").toBe(true);
+    const v = build3("---\nverse: x\n---\n\nAlt.");
+    await withConflict(v, "---\nverse: x\n---\n\nEine halbe Stunde Arbeit.");
+    expect(hasField(v.container), "das Feld steht offen").toBe(true);
 
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 15);
 
     expect(notices()).toContain("anderswo geändert");
-    expect(hatFeld(v.container), "der Entwurf ist noch zu sehen").toBe(true);
+    expect(hasField(v.container), "der Entwurf ist noch zu sehen").toBe(true);
     expect(v.content(), "die fremde Änderung bleibt unangetastet").toContain("VON AUSSEN.");
   });
 
   it("dasselbe für ein leergeräumtes Feld", async () => {
-    const v = baue("---\nverse: x\n---\n\nWichtiger Gedanke.");
+    const v = build3("---\nverse: x\n---\n\nWichtiger Gedanke.");
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
     await (v.pane as any).editor.begin(v.file, "---\nverse: x\n---\n\nWichtiger Gedanke.");
     (v.pane as any).editor.draft = "   ";
@@ -104,7 +104,7 @@ describe("StudyPane — Verswechsel mit einem Entwurf, der nicht gespeichert wer
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 15);
 
     expect(notices()).toContain("nicht geleert");
-    expect(hatFeld(v.container)).toBe(true);
+    expect(hasField(v.container)).toBe(true);
     expect(v.content()).toContain("Wichtiger Gedanke.");
   });
 
@@ -116,22 +116,22 @@ describe("StudyPane — Verswechsel mit einem Entwurf, der nicht gespeichert wer
    * und der aufgeschobene Neuaufbau kommt beim Schliessen nach.
    */
   it("schiebt den Neuaufbau auf, holt ihn aber nach, sobald das Feld zugeht", async () => {
-    const v = baue("---\nverse: x\n---\n\nAlt.");
-    await mitKonflikt(v, "---\nverse: x\n---\n\nMeins.");
+    const v = build3("---\nverse: x\n---\n\nAlt.");
+    await withConflict(v, "---\nverse: x\n---\n\nMeins.");
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 15);
 
     await v.pane.refresh();
-    expect(v.pane.hatAusstehendenNeuaufbau(), "aufgeschoben, solange das Feld offen ist").toBe(true);
+    expect(v.pane.hasPendingRebuild(), "aufgeschoben, solange das Feld offen ist").toBe(true);
     expect(v.pane.isEditing()).toBe(true);
 
     await (v.pane as any).discardDraft();
     expect(v.pane.isEditing(), "das Feld liess sich schliessen").toBe(false);
-    expect(v.pane.hatAusstehendenNeuaufbau(), "und der Neuaufbau ist nachgeholt").toBe(false);
+    expect(v.pane.hasPendingRebuild(), "und der Neuaufbau ist nachgeholt").toBe(false);
   });
 
   it("ein Klick auf den Stift der Nachbarkarte überschreibt ihn nicht", async () => {
-    const v = baue("---\nverse: x\n---\n\nAlt.");
-    await mitKonflikt(v, "---\nverse: x\n---\n\nEine halbe Stunde Arbeit.");
+    const v = build3("---\nverse: x\n---\n\nAlt.");
+    await withConflict(v, "---\nverse: x\n---\n\nEine halbe Stunde Arbeit.");
 
     const andere: any = Object.assign(new TFile(), {
       path: "Notes/Bibelstudium/1Mo 49-14 Zweite.md",
@@ -148,8 +148,8 @@ describe("StudyPane — Schliessen mit einem Entwurf, der nicht gespeichert werd
   beforeEach(() => { (globalThis as any).__notices = []; });
 
   it("legt ihn als eigene Datei neben dem Original ab", async () => {
-    const v = baue("---\nverse: x\n---\n\nAlt.");
-    await mitKonflikt(v, "---\nverse: x\n---\n\nEine halbe Stunde Arbeit.");
+    const v = build3("---\nverse: x\n---\n\nAlt.");
+    await withConflict(v, "---\nverse: x\n---\n\nEine halbe Stunde Arbeit.");
 
     await v.pane.dispose();
 
@@ -163,7 +163,7 @@ describe("StudyPane — Schliessen mit einem Entwurf, der nicht gespeichert werd
   });
 
   it("legt nichts an, wenn ganz normal gespeichert werden konnte", async () => {
-    const v = baue("---\nverse: x\n---\n\nAlt.");
+    const v = build3("---\nverse: x\n---\n\nAlt.");
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
     await (v.pane as any).editor.begin(v.file, "---\nverse: x\n---\n\nAlt.");
     (v.pane as any).editor.draft = "---\nverse: x\n---\n\nNeu.";
@@ -178,7 +178,7 @@ describe("StudyPane — Schliessen mit einem Entwurf, der nicht gespeichert werd
 describe("StudyPane — Frontmatter-Schutz beim Bearbeiten", () => {
   it("schneidet Frontmatter beim Bearbeiten ab und stellt es beim Speichern wieder voran", async () => {
     const start = "---\nverse: \"[[1Mo 49#14|1Mo 49:14]]\"\nhighlight: Ein Esel\n---\n\nNotizentwurf.";
-    const v = baue(start);
+    const v = build3(start);
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
 
     await (v.pane as any).editor.begin(v.file, start);
@@ -196,7 +196,7 @@ describe("StudyPane — Frontmatter-Schutz beim Bearbeiten", () => {
   });
 
   it("funktioniert unverändert auch bei Notizen ohne Frontmatter", async () => {
-    const v = baue("Einfacher Text ohne YAML.");
+    const v = build3("Einfacher Text ohne YAML.");
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
 
     await (v.pane as any).editor.begin(v.file, "Einfacher Text ohne YAML.");
@@ -213,7 +213,7 @@ describe("StudyPane — Frontmatter-Schutz beim Bearbeiten", () => {
 
 describe("StudyPane — Editor-Tastenkürzel & Formatierung", () => {
   it("meldet korrekten Zustand über istEditorAktiv", async () => {
-    const v = baue("Inhalt.");
+    const v = build3("Inhalt.");
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
     expect(v.pane.isEditorActive()).toBe(false);
 
@@ -225,7 +225,7 @@ describe("StudyPane — Editor-Tastenkürzel & Formatierung", () => {
   });
 
   it("formatiert Fett, Kursiv, Link, Zitat, Liste und Tab", async () => {
-    const v = baue("Hallo Welt");
+    const v = build3("Hallo Welt");
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
     await (v.pane as any).editor.begin(v.file, "Hallo Welt");
 
@@ -255,7 +255,7 @@ describe("StudyPane — Editor-Tastenkürzel & Formatierung", () => {
     // Tab
     field.selectionStart = 0;
     field.selectionEnd = 0;
-    v.pane.fuegeTabEin();
+    v.pane.insertTab();
     expect(field.value).toBe("  *Hallo* [[**Welt**]]");
   });
 });

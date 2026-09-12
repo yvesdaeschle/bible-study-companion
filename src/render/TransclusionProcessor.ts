@@ -52,7 +52,7 @@ export function createTransclusionProcessor(
 /**
  * Lebenszyklus einer einzelnen Karte.
  *
- * Als MarkdownRenderChild angemeldet, damit Obsidian sie wieder abräumt, wenn
+ * Als MarkdownRenderChild registered, damit Obsidian sie wieder abräumt, wenn
  * der Block verschwindet — sonst blieben beim Scrollen durch ein langes
  * Dokument Zuhörer und Zeitgeber zurück.
  */

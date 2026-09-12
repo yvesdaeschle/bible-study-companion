@@ -11,7 +11,7 @@ import { mediaKind } from "../core/mediaIndex";
 export class MediaPickerModal extends FuzzySuggestModal<TFile> {
   constructor(
     app: App,
-    private readonly beiAuswahl: (file: TFile) => void,
+    private readonly onSelect: (file: TFile) => void,
   ) {
     super(app);
     this.setPlaceholder("Bild, Audio oder PDF im Vault suchen …");
@@ -38,6 +38,6 @@ export class MediaPickerModal extends FuzzySuggestModal<TFile> {
   }
 
   override onChooseItem(file: TFile): void {
-    this.beiAuswahl(file);
+    this.onSelect(file);
   }
 }

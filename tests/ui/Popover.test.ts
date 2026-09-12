@@ -12,7 +12,7 @@ import { El } from "../__tests__/support/fakedom";
  * Koordinaten stammten ohnehin aus jenem anderen Fenster.
  */
 
-function fensterMitDokument(innerWidth = 1200, innerHeight = 900) {
+function windowWithDocument(innerWidth = 1200, innerHeight = 900) {
   const body = new El("body");
   const win = {
     setTimeout: (fn: () => void, ms?: number) => setTimeout(fn, ms) as unknown as number,
@@ -40,11 +40,11 @@ function fensterMitDokument(innerWidth = 1200, innerHeight = 900) {
 
 const anchor = { top: 100, bottom: 120, left: 50, width: 40, height: 20 } as DOMRect;
 
-function menue(gedrueckt: string[]): PopoverEntry[] {
+function menu(pressed: string[]): PopoverEntry[] {
   return [
-    { kind: "colors", run: (color) => gedrueckt.push(color) },
+    { kind: "colors", run: (color) => pressed.push(color) },
     { kind: "divider" },
-    { kind: "icon", icon: "copy", label: "Kopieren", run: () => gedrueckt.push("kopieren") },
+    { kind: "icon", icon: "copy", label: "Kopieren", run: () => pressed.push("kopieren") },
   ];
 }
 
@@ -54,21 +54,21 @@ afterEach(() => hidePopover());
 
 describe("showPopover", () => {
   it("hängt das Menü in das Dokument, aus dem der Anker stammt", () => {
-    const haupt = fensterMitDokument();
-    const ausgeklappt = fensterMitDokument();
+    const haupt = windowWithDocument();
+    const poppedOut = windowWithDocument();
 
-    showPopover(menue([]), anchor, ausgeklappt.doc);
+    showPopover(menu([]), anchor, poppedOut.doc);
 
-    expect(bars(ausgeklappt.body), "im ausgeklappten Fenster").toHaveLength(1);
+    expect(bars(poppedOut.body), "im ausgeklappten Fenster").toHaveLength(1);
     expect(bars(haupt.body), "nicht im Hauptfenster").toHaveLength(0);
   });
 
   it("schliesst das vorige Menü, auch wenn es in einem anderen Fenster stand", () => {
-    const eins = fensterMitDokument();
-    const zwei = fensterMitDokument();
+    const eins = windowWithDocument();
+    const zwei = windowWithDocument();
 
-    showPopover(menue([]), anchor, eins.doc);
-    showPopover(menue([]), anchor, zwei.doc);
+    showPopover(menu([]), anchor, eins.doc);
+    showPopover(menu([]), anchor, zwei.doc);
 
     expect(bars(eins.body)).toHaveLength(0);
     expect(bars(zwei.body)).toHaveLength(1);
@@ -76,8 +76,8 @@ describe("showPopover", () => {
   });
 
   it("räumt sich beim Schliessen restlos ab", () => {
-    const w = fensterMitDokument();
-    showPopover(menue([]), anchor, w.doc);
+    const w = windowWithDocument();
+    showPopover(menu([]), anchor, w.doc);
     hidePopover();
 
     expect(bars(w.body)).toHaveLength(0);
@@ -85,8 +85,8 @@ describe("showPopover", () => {
   });
 
   it("baut sechs Farbpunkte, einen Trenner und die Knöpfe", () => {
-    const w = fensterMitDokument();
-    showPopover(menue([]), anchor, w.doc);
+    const w = windowWithDocument();
+    showPopover(menu([]), anchor, w.doc);
     const bar = bars(w.body)[0];
 
     expect(bar.children.filter((k) => k.cls.includes("bsc-popover-dot"))).toHaveLength(6);
@@ -95,15 +95,15 @@ describe("showPopover", () => {
   });
 
   it("reicht die gewählte Farbe an den Aufrufer weiter", () => {
-    const gedrueckt: string[] = [];
-    const w = fensterMitDokument();
-    showPopover(menue(gedrueckt), anchor, w.doc);
+    const pressed: string[] = [];
+    const w = windowWithDocument();
+    showPopover(menu(pressed), anchor, w.doc);
     const bar = bars(w.body)[0];
 
     const punkte = bar.children.filter((k) => k.cls.includes("bsc-popover-dot"));
     (punkte[2].onclick as (e: { stopPropagation(): void }) => void)({ stopPropagation() {} });
 
-    expect(gedrueckt).toEqual(["blau"]);
+    expect(pressed).toEqual(["blau"]);
   });
 });
 
@@ -118,10 +118,10 @@ describe("showPopover", () => {
  */
 describe("Popover — Schliessen mit dem Finger", () => {
   it("hört auf mousedown und auf touchstart", async () => {
-    const { body, listeners, doc } = fensterMitDokument();
-    showPopover(menue([]), anchor, doc);
-    // Die Zuhörer werden erst im nächsten Zyklus angemeldet, damit der Klick,
-    // der das Menü geöffnet hat, es nicht sofort wieder schliesst.
+    const { body, listeners, doc } = windowWithDocument();
+    showPopover(menu([]), anchor, doc);
+    // Die Zuhörer werden erst im nächsten Zyklus registered, damit der Klick,
+    // der das Menü geöffnet has, es nicht sofort wieder schliesst.
     await new Promise((r) => setTimeout(r, 5));
 
     const typen = listeners.map((z) => z.typ);
@@ -131,8 +131,8 @@ describe("Popover — Schliessen mit dem Finger", () => {
   });
 
   it("schliesst bei einer Berührung ausserhalb", async () => {
-    const { body, listeners, doc } = fensterMitDokument();
-    showPopover(menue([]), anchor, doc);
+    const { body, listeners, doc } = windowWithDocument();
+    showPopover(menu([]), anchor, doc);
     await new Promise((r) => setTimeout(r, 5));
 
     const touch = listeners.find((z) => z.typ === "touchstart")!;
@@ -143,8 +143,8 @@ describe("Popover — Schliessen mit dem Finger", () => {
   });
 
   it("bleibt stehen, wenn die Berührung das Menü selbst trifft", async () => {
-    const { body, listeners, doc } = fensterMitDokument();
-    showPopover(menue([]), anchor, doc);
+    const { body, listeners, doc } = windowWithDocument();
+    showPopover(menu([]), anchor, doc);
     await new Promise((r) => setTimeout(r, 5));
 
     const touch = listeners.find((z) => z.typ === "touchstart")!;
@@ -154,8 +154,8 @@ describe("Popover — Schliessen mit dem Finger", () => {
   });
 
   it("meldet beim Schliessen alles wieder ab", async () => {
-    const { doc, listeners } = fensterMitDokument();
-    showPopover(menue([]), anchor, doc);
+    const { doc, listeners } = windowWithDocument();
+    showPopover(menu([]), anchor, doc);
     await new Promise((r) => setTimeout(r, 5));
     expect(listeners.length).toBeGreaterThan(0);
 
@@ -198,9 +198,9 @@ describe("showPopover — the bar stays on screen", () => {
   it("pushes it back in instead of clipping it at the bottom", () => {
     // Short window, anchor in the middle: it does not fit above, and below it
     // used to stick out by 26 pixels.
-    const { body, doc } = fensterMitDokument(400, 240);
+    const { body, doc } = windowWithDocument(400, 240);
     withDimensions(() =>
-      showPopover(menue([]), { top: 120, bottom: 140, left: 180, width: 38, height: 20 } as DOMRect, doc),
+      showPopover(menu([]), { top: 120, bottom: 140, left: 180, width: 38, height: 20 } as DOMRect, doc),
     );
 
     const { top } = position(body);
@@ -209,9 +209,9 @@ describe("showPopover — the bar stays on screen", () => {
   });
 
   it("still flips below the anchor on the first verse", () => {
-    const { body, doc } = fensterMitDokument(375, 812);
+    const { body, doc } = windowWithDocument(375, 812);
     withDimensions(() =>
-      showPopover(menue([]), { top: 40, bottom: 62, left: 60, width: 44, height: 44 } as DOMRect, doc),
+      showPopover(menu([]), { top: 40, bottom: 62, left: 60, width: 44, height: 44 } as DOMRect, doc),
     );
 
     // Above the anchor it would be 40 − 117 − 9 = −86, so below.
@@ -219,9 +219,9 @@ describe("showPopover — the bar stays on screen", () => {
   });
 
   it("stays above the anchor on the last verse", () => {
-    const { body, doc } = fensterMitDokument(375, 812);
+    const { body, doc } = windowWithDocument(375, 812);
     withDimensions(() =>
-      showPopover(menue([]), { top: 782, bottom: 804, left: 60, width: 44, height: 44 } as DOMRect, doc),
+      showPopover(menu([]), { top: 782, bottom: 804, left: 60, width: 44, height: 44 } as DOMRect, doc),
     );
 
     // 782 − 117 − 9 = 656, fits above and is left alone.
@@ -229,9 +229,9 @@ describe("showPopover — the bar stays on screen", () => {
   });
 
   it("pins a bar taller than the window to the top edge", () => {
-    const { body, doc } = fensterMitDokument(375, 100);
+    const { body, doc } = windowWithDocument(375, 100);
     withDimensions(() =>
-      showPopover(menue([]), { top: 50, bottom: 70, left: 60, width: 44, height: 44 } as DOMRect, doc),
+      showPopover(menu([]), { top: 50, bottom: 70, left: 60, width: 44, height: 44 } as DOMRect, doc),
     );
 
     // Clipping cannot be avoided — but from the top it is reachable, whereas

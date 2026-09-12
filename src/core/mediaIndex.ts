@@ -15,7 +15,7 @@
  * Zwei Entscheidungen prägen diese Datei, und sie sind nicht symmetrisch:
  *
  * 1. **Geschrieben wird ausschliesslich durch Einfügen.** Die Datei wird nie
- *    aus einer geparsten Struktur updated gebaut — sonst gingen Kommentare, eigene
+ *    aus einer geparsten Struktur updated built — sonst gingen Kommentare, eigene
  *    Felder und Reihenfolge verloren, und ein Missverständnis beim Lesen
  *    würde stillschweigend Einträge löschen. Das bleibt.
  *
@@ -37,7 +37,7 @@ import { strip, zitiere } from "./yaml";
 export interface MediaEntry {
   /** Vault-Pfad der Datei. */
   file: string;
-  /** Anzeigename; fehlt er, wird der Dateiname genommen. */
+  /** Anzeigename; missing2 er, wird der Dateiname genommen. */
   title?: string;
 }
 
@@ -70,31 +70,31 @@ const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(\r?\n|$)/;
 export { zitiere } from "./yaml";
 
 /**
- * Der YAML-Teil einer Datei, oder `null`, wenn sie keine Frontmatter hat.
+ * Der YAML-Teil einer Datei, oder `null`, wenn sie keine Frontmatter has.
  *
  * Nach aussen gegeben, damit der Adapter das Ergebnis eines Einfügens from
  * einem echten YAML-Leser prüfen lassen kann statt from diesem Modul selbst.
  */
 export function frontmatterOf(markdown: string): string | null {
   const teil = parts(markdown);
-  return teil.hatFrontmatter ? teil.yaml : null;
+  return teil.hasFrontmatter ? teil.yaml : null;
 }
 
 /** Trennt Frontmatter und Rumpf. */
-function parts(markdown: string): { yaml: string; rumpf: string; hatFrontmatter: boolean } {
+function parts(markdown: string): { yaml: string; rumpf: string; hasFrontmatter: boolean } {
   const match = FRONTMATTER.exec(markdown);
-  if (!match) return { yaml: "", rumpf: markdown, hatFrontmatter: false };
+  if (!match) return { yaml: "", rumpf: markdown, hasFrontmatter: false };
   return {
     yaml: match[1],
     rumpf: markdown.slice(match[0].length),
-    hatFrontmatter: true,
+    hasFrontmatter: true,
   };
 }
 
 /**
  * Liest den Block `media_attachments` aus einer bereits geparsten Frontmatter.
  *
- * Was hier ankommt, hat ein echter YAML-Leser erzeugt — die Struktur stimmt
+ * Was hier ankommt, has ein echter YAML-Leser erzeugt — die Struktur stimmt
  * also, aber sie kommt aus einer Datei, die from Hand editingPath werden darf.
  * Deshalb wird jeder Wert geprüft statt geglaubt, und was nicht fits, fällt
  * weg, statt den ganzen Index zu sprengen.
@@ -113,7 +113,7 @@ export function readMediaAttachments(frontmatter: unknown): Map<string, MediaEnt
   if (!block || typeof block !== "object" || Array.isArray(block)) return ergebnis;
 
   for (const [key, value] of Object.entries(block as Record<string, unknown>)) {
-    const entries = leseEintraege(value);
+    const entries = readEntries(value);
     if (entries.length === 0) continue;
     // Zwei Schlüssel können nach YAML verschieden sein und trotzdem hierher
     // zusammenfallen (etwa nach einer Normalisierung durch den Aufrufer).
@@ -126,11 +126,11 @@ export function readMediaAttachments(frontmatter: unknown): Map<string, MediaEnt
  * Die Einträge eines Versschlüssels.
  *
  * Erlaubt sind die Liste from Abbildungen, die das Plugin selbst schreibt, ein
- * einzelner Eintrag ohne Liste, und der blosse Dateiname als Zeichenkette —
- * alles drei sind Formen, die from Hand naheliegen. Auf die Reihenfolge from
+ * einzelner Eintrag without Liste, und der blosse Dateiname als Zeichenkette —
+ * everything drei sind Formen, die from Hand naheliegen. Auf die Reihenfolge from
  * `file` und `title` kommt es nicht an.
  */
-function leseEintraege(value: unknown): MediaEntry[] {
+function readEntries(value: unknown): MediaEntry[] {
   const list = Array.isArray(value) ? value : [value];
   const ergebnis: MediaEntry[] = [];
 
@@ -163,16 +163,16 @@ function leseEintraege(value: unknown): MediaEntry[] {
  * `1Mo 49:14` auch einen from Hand als `1. Mose 49,14` geschriebenen Block,
  * statt einen zweiten daneben anzulegen.
  */
-export type SchluesselVergleich = (a: string, b: string) => boolean;
+export type KeyComparison = (a: string, b: string) => boolean;
 
-const ZEICHENGLEICH: SchluesselVergleich = (a, b) => a === b;
+const CHAR_IDENTICAL: KeyComparison = (a, b) => a === b;
 
 /** Steht die Datei bereits unter einem Schlüssel, der diesen Vers meint? */
 export function hasMediaEntry(
   index: Map<string, MediaEntry[]>,
   key: string,
   file: string,
-  sameVerse: SchluesselVergleich = ZEICHENGLEICH,
+  sameVerse: KeyComparison = CHAR_IDENTICAL,
 ): boolean {
   for (const [vorhandener, entries] of index) {
     if (!sameVerse(vorhandener, key)) continue;
@@ -188,12 +188,12 @@ export function hasMediaEntry(
  * wird der neue Eintrag hinter dessen letzten gehängt; sonst kommt ein neuer
  * Block ans Ende from `media_attachments`.
  *
- * Ist die Datei bereits eingetragen, bleibt alles unverändert.
+ * Ist die Datei bereits eingetragen, bleibt everything unverändert.
  */
 export function addMediaEntry(
   markdown: string,
   /**
-   * Was schon im Index steht, gelesen mit einem echten YAML-Leser.
+   * Was schon im Index steht, readBack mit einem echten YAML-Leser.
    *
    * Bewusst from aussen und nicht hier drin ermittelt: ein Schreiber, der sein
    * eigenes Lesen bestätigt, bestätigt nur, dass beide dieselbe
@@ -204,39 +204,39 @@ export function addMediaEntry(
   key: string,
   file: string,
   title?: string,
-  sameVerse: SchluesselVergleich = ZEICHENGLEICH,
+  sameVerse: KeyComparison = CHAR_IDENTICAL,
 ): string {
   if (hasMediaEntry(existing, key, file, sameVerse)) return markdown;
 
-  const zeilenFuer = (schluesselEinzug: string, eintragEinzug: string) => {
-    const raus = [`${eintragEinzug}- file: ${zitiere(file)}`];
-    if (title) raus.push(`${eintragEinzug}  title: ${zitiere(title)}`);
-    return { schluesselZeile: `${schluesselEinzug}${zitiere(key)}:`, entry: raus };
+  const linesFor = (keyIndent2: string, entryIndent: string) => {
+    const out = [`${entryIndent}- file: ${zitiere(file)}`];
+    if (title) out.push(`${entryIndent}  title: ${zitiere(title)}`);
+    return { keyLine: `${keyIndent2}${zitiere(key)}:`, entry: out };
   };
 
-  const vorgabe = zeilenFuer("  ", "    ");
+  const vorgabe = linesFor("  ", "    ");
 
-  const { yaml, rumpf, hatFrontmatter } = parts(markdown);
+  const { yaml, rumpf, hasFrontmatter } = parts(markdown);
 
   /*
    * Fall 1: noch gar kein Frontmatter — davor ein Riegel.
    *
    * `parts` sagt „keine Frontmatter“ auch dann, wenn die Datei mit `---`
-   * beginnt, der Abschluss aber fehlt. Ohne diese Prüfung setzte der Einfüger
+   * beginnt, der Abschluss aber missing2. Ohne diese Prüfung setzte der Einfüger
    * eine ganze neue Frontmatter davor, und die angefangene rutschte samt
    * ihrer Einträge in den Rumpf: nichts ging verloren, aber der Index sah die
    * Einträge nicht mehr und legte sie beim nächsten Mal ein zweites Mal an.
-   * `bleibtLesbar` konnte das nicht auffangen — es hat before nichts zu lesen
+   * `staysReadable` konnte das nicht auffangen — es has before nichts zu read3
    * found und deshalb nichts zu bewahren.
    *
    * Eine Datei, die so aussieht, ist beschädigt. Sie gehört dem Nutzer.
    */
-  if (!hatFrontmatter) {
-    if (hatAngefangeneFrontmatter(markdown)) return markdown;
+  if (!hasFrontmatter) {
+    if (hasStartedFrontmatter(markdown)) return markdown;
     const header = [
       "---",
       "media_attachments:",
-      vorgabe.schluesselZeile,
+      vorgabe.keyLine,
       ...vorgabe.entry,
       "---",
       "",
@@ -248,28 +248,28 @@ export function addMediaEntry(
   // Zeilenenden der Datei beibehalten. Eine mit CRLF geschriebene Datei soll
   // nicht dadurch gemischte Enden bekommen, dass hier eine Zeile dazukommt.
   const eol = yaml.includes("\r\n") ? "\r\n" : "\n";
-  const zusammen = (z: string[]) => `---${eol}${z.join(eol)}${eol}---${eol}${rumpf}`;
+  const together = (z: string[]) => `---${eol}${z.join(eol)}${eol}---${eol}${rumpf}`;
   const blockStart = lines.findIndex((z) => /^media_attachments\s*:/.test(z));
 
-  // Fall 2: Frontmatter ohne media_attachments.
+  // Fall 2: Frontmatter without media_attachments.
   if (blockStart < 0) {
-    lines.push("media_attachments:", vorgabe.schluesselZeile, ...vorgabe.entry);
-    return zusammen(lines);
+    lines.push("media_attachments:", vorgabe.keyLine, ...vorgabe.entry);
+    return together(lines);
   }
 
   // Steht rechts vom Doppelpunkt schon ein Wert, ist der Block keine
   // Blockabbildung, sondern eine Fluss-Abbildung ("media_attachments: {}").
   // Eine eingerückte Zeile darunter wäre dann ungültiges YAML — und zerstörte
   // die gesamte Frontmatter der Datei, samt aller anderen Felder.
-  const wertRechts = /^media_attachments\s*:(.*)$/.exec(lines[blockStart])?.[1].trim() ?? "";
-  if (wertRechts !== "") {
+  const valueRight = /^media_attachments\s*:(.*)$/.exec(lines[blockStart])?.[1].trim() ?? "";
+  if (valueRight !== "") {
     // Die clear Fluss-Abbildung bedeutet dasselbe wie ein leerer Block und
     // darf deshalb umgeschrieben werden. Alles andere bleibt unangetastet.
-    if (wertRechts !== "{}") return markdown;
+    if (valueRight !== "{}") return markdown;
     lines[blockStart] = "media_attachments:";
   }
 
-  // Ende des Blocks suchen: die erste Zeile ohne Einrückung danach.
+  // Ende des Blocks suchen: die erste Zeile without Einrückung danach.
   let blockEnde = lines.length;
   for (let i = blockStart + 1; i < lines.length; i++) {
     if (lines[i].trim() !== "" && !/^\s/.test(lines[i])) {
@@ -283,63 +283,63 @@ export function addMediaEntry(
   // Zeichenkette: sonst bekäme ein from Hand als "1. Mose 49:14" notierter
   // Block einen zweiten namens "1Mo 49:14" daneben, und dieselbe Datei
   // stünde danach zweimal im Studienbereich.
-  let schluesselZeile = -1;
+  let keyLine = -1;
   for (let i = blockStart + 1; i < blockEnde; i++) {
     const match = /^\s{1,4}(".*?"|'.*?'|\S.*?)\s*:\s*$/.exec(lines[i]);
     if (match && sameVerse(strip(match[1]), key)) {
-      schluesselZeile = i;
+      keyLine = i;
       break;
     }
   }
 
-  if (schluesselZeile >= 0) {
-    let einfuegeStelle = schluesselZeile + 1;
+  if (keyLine >= 0) {
+    let insertRef = keyLine + 1;
     // Die Einrückung der vorhandenen Einträge übernehmen. Wer from Hand mit
-    // sechs Leerzeichen written hat, bekäme sonst eine Liste mit zwei
+    // sechs Leerzeichen written has, bekäme sonst eine Liste mit zwei
     // verschiedenen Einrückungen — und damit ungültiges YAML.
-    let eintragEinzug: string | null = null;
-    for (let i = schluesselZeile + 1; i < blockEnde; i++) {
+    let entryIndent: string | null = null;
+    for (let i = keyLine + 1; i < blockEnde; i++) {
       // Ein weiterer Versschlüssel beendet den eigenen Abschnitt.
       if (/^\s{1,4}(".*?"|'.*?'|\S.*?)\s*:\s*$/.test(lines[i])) break;
       if (lines[i].trim() === "") break;
-      const strich = /^(\s+)-\s/.exec(lines[i]);
-      if (strich && eintragEinzug === null) eintragEinzug = strich[1];
-      einfuegeStelle = i + 1;
+      const dash = /^(\s+)-\s/.exec(lines[i]);
+      if (dash && entryIndent === null) entryIndent = dash[1];
+      insertRef = i + 1;
     }
-    const einzugDesSchluessels = /^(\s*)/.exec(lines[schluesselZeile])?.[1] ?? "  ";
-    const selected = zeilenFuer(einzugDesSchluessels, eintragEinzug ?? `${einzugDesSchluessels}  `);
-    lines.splice(einfuegeStelle, 0, ...selected.entry);
+    const keyIndent = /^(\s*)/.exec(lines[keyLine])?.[1] ?? "  ";
+    const selected = linesFor(keyIndent, entryIndent ?? `${keyIndent}  `);
+    lines.splice(insertRef, 0, ...selected.entry);
   } else {
     // Fall 4: neuer Versschlüssel ans Blockende, in der Einrückung der
     // vorhandenen Schlüssel.
-    let einzugDesSchluessels: string | null = null;
-    let eintragEinzug: string | null = null;
+    let keyIndent: string | null = null;
+    let entryIndent: string | null = null;
     for (let i = blockStart + 1; i < blockEnde; i++) {
-      if (einzugDesSchluessels === null) {
+      if (keyIndent === null) {
         const key = /^(\s{1,4})(".*?"|'.*?'|\S.*?)\s*:\s*$/.exec(lines[i]);
-        if (key) einzugDesSchluessels = key[1];
+        if (key) keyIndent = key[1];
       }
-      if (eintragEinzug === null) {
-        const strich = /^(\s+)-\s/.exec(lines[i]);
-        if (strich) eintragEinzug = strich[1];
+      if (entryIndent === null) {
+        const dash = /^(\s+)-\s/.exec(lines[i]);
+        if (dash) entryIndent = dash[1];
       }
     }
-    const kEinzug = einzugDesSchluessels ?? "  ";
-    const selected = zeilenFuer(kEinzug, eintragEinzug ?? `${kEinzug}  `);
-    lines.splice(blockEnde, 0, selected.schluesselZeile, ...selected.entry);
+    const childIndent = keyIndent ?? "  ";
+    const selected = linesFor(childIndent, entryIndent ?? `${childIndent}  `);
+    lines.splice(blockEnde, 0, selected.keyLine, ...selected.entry);
   }
 
-  return zusammen(lines);
+  return together(lines);
 }
 
 /**
- * Beginnt die Datei mit `---`, ohne dass die Frontmatter abgeschlossen wird?
+ * Beginnt die Datei mit `---`, without dass die Frontmatter abgeschlossen wird?
  *
  * Für `parts` ist das dasselbe wie „gar keine Frontmatter“, und der Unterschied
  * ist folgenschwer: im einen Fall darf eine Frontmatter created werden, im
  * anderen stünde danach eine angefangene mitten im Rumpf.
  */
-export function hatAngefangeneFrontmatter(markdown: string): boolean {
+export function hasStartedFrontmatter(markdown: string): boolean {
   if (!/^---\r?\n/.test(markdown)) return false;
   return !FRONTMATTER.test(markdown);
 }
@@ -349,15 +349,15 @@ export function hatAngefangeneFrontmatter(markdown: string): boolean {
  *
  * `media_attachments: { "Mt 24:14": [] }` und `media_attachments: *anchor` sind
  * gültiges YAML, aber der zeilenweise Einfüger kann darunter nichts einrücken,
- * ohne die Frontmatter zu zerlegen. Er lässt die Datei deshalb unangetastet —
+ * without die Frontmatter zu zerlegen. Er lässt die Datei deshalb unangetastet —
  * und der Aufrufer kann mit dieser Auskunft sagen, *warum* nichts written
- * wurde, statt es bei „hat eine Form, die das Einfügen nicht beherrscht" zu
+ * wurde, statt es bei „has eine Form, die das Einfügen nicht beherrscht" zu
  * belassen. Die clear Abbildung `{}` zählt nicht mit: die darf umgeschrieben
  * werden, sie bedeutet dasselbe wie ein leerer Block.
  */
 export function istFlussAbbildung(markdown: string): boolean {
-  const { yaml, hatFrontmatter } = parts(markdown);
-  if (!hatFrontmatter) return false;
+  const { yaml, hasFrontmatter } = parts(markdown);
+  if (!hasFrontmatter) return false;
   for (const line of yaml.split(/\r?\n/)) {
     const match = /^media_attachments\s*:(.*)$/.exec(line);
     if (!match) continue;
@@ -386,24 +386,24 @@ export function emptyMediaIndex(): string {
  * Entfernt einen Eintrag aus dem Medien-Index und gibt die modifizierte Datei zurück.
  *
  * Sucht die Zeile(n) des Eintrags unter dem angegebenen Vers.
- * Bleibt der Versschlüssel danach ohne Einträge, wird auch der Schlüssel entfernt.
- * Ist die Datei nicht eingetragen, bleibt alles unverändert.
+ * Bleibt der Versschlüssel danach without Einträge, wird auch der Schlüssel entfernt.
+ * Ist die Datei nicht eingetragen, bleibt everything unverändert.
  */
 export function removeMediaEntry(
   markdown: string,
   existing: Map<string, MediaEntry[]>,
   key: string,
   file: string,
-  sameVerse: SchluesselVergleich = ZEICHENGLEICH,
+  sameVerse: KeyComparison = CHAR_IDENTICAL,
 ): string {
   if (!hasMediaEntry(existing, key, file, sameVerse)) return markdown;
 
-  const { yaml, rumpf, hatFrontmatter } = parts(markdown);
-  if (!hatFrontmatter) return markdown;
+  const { yaml, rumpf, hasFrontmatter } = parts(markdown);
+  if (!hasFrontmatter) return markdown;
 
   const lines = yaml.split(/\r?\n/);
   const eol = yaml.includes("\r\n") ? "\r\n" : "\n";
-  const zusammen = (z: string[]) => `---${eol}${z.join(eol)}${eol}---${eol}${rumpf}`;
+  const together = (z: string[]) => `---${eol}${z.join(eol)}${eol}---${eol}${rumpf}`;
 
   const blockStart = lines.findIndex((z) => /^media_attachments\s*:/.test(z));
   if (blockStart < 0) return markdown;
@@ -418,69 +418,69 @@ export function removeMediaEntry(
   }
 
   // Passenden Versschlüssel suchen
-  let schluesselZeile = -1;
+  let keyLine = -1;
   for (let i = blockStart + 1; i < blockEnde; i++) {
     const match = /^\s{1,4}(".*?"|'.*?'|\S.*?)\s*:\s*$/.exec(lines[i]);
     if (match && sameVerse(strip(match[1]), key)) {
-      schluesselZeile = i;
+      keyLine = i;
       break;
     }
   }
-  if (schluesselZeile < 0) return markdown;
+  if (keyLine < 0) return markdown;
 
-  // Bereich dieses Verses finden
-  let versEnde = blockEnde;
-  for (let i = schluesselZeile + 1; i < blockEnde; i++) {
+  // Range dieses Verses finden
+  let verseEnd = blockEnde;
+  for (let i = keyLine + 1; i < blockEnde; i++) {
     if (/^\s{1,4}(".*?"|'.*?'|\S.*?)\s*:\s*$/.test(lines[i])) {
-      versEnde = i;
+      verseEnd = i;
       break;
     }
   }
 
   // Die einzelnen Einträge parsen
-  interface EintragBereich {
+  interface EntryRange {
     start: number;
     end: number;
     file: string;
   }
-  const entries: EintragBereich[] = [];
-  let aktuellerEintrag: { start: number; file: string } | null = null;
+  const entries: EntryRange[] = [];
+  let currentEntry: { start: number; file: string } | null = null;
 
-  for (let i = schluesselZeile + 1; i < versEnde; i++) {
+  for (let i = keyLine + 1; i < verseEnd; i++) {
     const line = lines[i];
     // Eintrag beginnt mit Strich
-    const strichTreffer = /^\s*-\s+(.*)$/.exec(line);
-    if (strichTreffer) {
-      if (aktuellerEintrag) {
-        entries.push({ start: aktuellerEintrag.start, end: i, file: aktuellerEintrag.file });
+    const dashMatch = /^\s*-\s+(.*)$/.exec(line);
+    if (dashMatch) {
+      if (currentEntry) {
+        entries.push({ start: currentEntry.start, end: i, file: currentEntry.file });
       }
-      const rest = strichTreffer[1].trim();
+      const rest = dashMatch[1].trim();
       const fileMatch = /^file:\s*(".*?"|'.*?'|\S.*?)\s*$/.exec(rest);
-      const gefundeneDatei = fileMatch ? strip(fileMatch[1]) : strip(rest);
-      aktuellerEintrag = { start: i, file: gefundeneDatei };
-    } else if (aktuellerEintrag) {
+      const foundFile = fileMatch ? strip(fileMatch[1]) : strip(rest);
+      currentEntry = { start: i, file: foundFile };
+    } else if (currentEntry) {
       const filePropMatch = /^\s+file:\s*(".*?"|'.*?'|\S.*?)\s*$/.exec(line);
       if (filePropMatch) {
-        aktuellerEintrag.file = strip(filePropMatch[1]);
+        currentEntry.file = strip(filePropMatch[1]);
       }
     }
   }
-  if (aktuellerEintrag) {
-    entries.push({ start: aktuellerEintrag.start, end: versEnde, file: aktuellerEintrag.file });
+  if (currentEntry) {
+    entries.push({ start: currentEntry.start, end: verseEnd, file: currentEntry.file });
   }
 
-  const indexZuLoeschen = entries.findIndex((e) => e.file === file);
-  if (indexZuLoeschen < 0) return markdown;
+  const indexToDelete = entries.findIndex((e) => e.file === file);
+  if (indexToDelete < 0) return markdown;
 
-  const zuLoeschen = entries[indexZuLoeschen];
+  const toDelete = entries[indexToDelete];
 
   // Wenn dies der einzige Eintrag für diesen Vers war: die gesamte Vers-Sektion entfernen
   if (entries.length <= 1) {
-    lines.splice(schluesselZeile, versEnde - schluesselZeile);
+    lines.splice(keyLine, verseEnd - keyLine);
   } else {
     // Nur die Zeilen dieses Eintrags entfernen
-    lines.splice(zuLoeschen.start, zuLoeschen.end - zuLoeschen.start);
+    lines.splice(toDelete.start, toDelete.end - toDelete.start);
   }
 
-  return zusammen(lines);
+  return together(lines);
 }

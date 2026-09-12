@@ -4,7 +4,7 @@ import { BIBLE_BOOKS } from "../../src/data/bibleBooks";
 
 const book = (nr: number) => BIBLE_BOOKS[nr - 1];
 
-const KAPITEL = `# 1. Mose 49
+const CHAPTER = `# 1. Mose 49
 
 [[1. Mose 48|← 1. Mose 48]] | [[1. Mose]] | [[1. Mose 50|1. Mose 50 →]]
 ***
@@ -21,7 +21,7 @@ Er wird ==🟢 seine Schulter beugen== und ==🔵 hart arbeiten==.
 `;
 
 describe("buildChapterViewModel", () => {
-  const vm = buildChapterViewModel(book(1), 49, KAPITEL);
+  const vm = buildChapterViewModel(book(1), 49, CHAPTER);
 
   it("setzt Titel und Einordnung", () => {
     expect(vm.title).toBe("1. Mose 49");
@@ -39,14 +39,14 @@ describe("buildChapterViewModel", () => {
   });
 
   it("nimmt Überschrift und Navigationszeile nicht als Vers", () => {
-    const alles = vm.verses.map((v) => v.plainText).join(" ");
-    expect(alles).not.toContain("[[1. Mose 48");
-    expect(alles).not.toContain("***");
+    const everything = vm.verses.map((v) => v.plainText).join(" ");
+    expect(everything).not.toContain("[[1. Mose 48");
+    expect(everything).not.toContain("***");
   });
 });
 
 describe("Markierungen im Anzeigemodell", () => {
-  const vm = buildChapterViewModel(book(1), 49, KAPITEL);
+  const vm = buildChapterViewModel(book(1), 49, CHAPTER);
   const verse = (n: number) => vm.verses.find((v) => v.number === n)!;
 
   it("zerlegt einen Vers in unmarkierte und markierte Stücke", () => {
@@ -64,10 +64,10 @@ describe("Markierungen im Anzeigemodell", () => {
   });
 
   it("behält mehrere Markierungen mit eigenen Farben", () => {
-    const farben = verse(15)
+    const colors = verse(15)
       .segments.filter((s) => s.color)
       .map((s) => s.color);
-    expect(farben).toEqual(["gruen", "blau"]);
+    expect(colors).toEqual(["gruen", "blau"]);
   });
 
   it("setzt die Segmente wieder zum reinen Verstext zusammen", () => {
@@ -86,9 +86,9 @@ describe("Markierungen im Anzeigemodell", () => {
 
 describe("Positionen zum Zurückschreiben", () => {
   it("zeigen im Quelltext auf den unveränderten Verstext", () => {
-    const vm = buildChapterViewModel(book(1), 49, KAPITEL);
+    const vm = buildChapterViewModel(book(1), 49, CHAPTER);
     for (const v of vm.verses) {
-      const excerpt = KAPITEL.slice(v.textStart, v.textEnd);
+      const excerpt = CHAPTER.slice(v.textStart, v.textEnd);
       // Der Ausschnitt trägt noch die Auszeichnung, der reine Text nicht.
       expect(excerpt.length).toBeGreaterThanOrEqual(v.plainText.length);
       expect(excerpt).toContain(v.segments[0].text);
@@ -132,7 +132,7 @@ describe("Randfälle", () => {
 });
 
 describe("Positionen der Segmente", () => {
-  const vm = buildChapterViewModel(book(1), 49, KAPITEL);
+  const vm = buildChapterViewModel(book(1), 49, CHAPTER);
 
   it("schliessen lückenlos aneinander an", () => {
     for (const v of vm.verses) {

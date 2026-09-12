@@ -19,7 +19,7 @@ function asYaml(value: string): unknown {
 const durchYaml = (value: string) => (asYaml(value) as { w: unknown }).w;
 
 describe("zitiere", () => {
-  const faelle: [string, string][] = [
+  const cases: [string, string][] = [
     ["gewöhnlicher Text", "Karte des Zuteilungsgebiets"],
     ["Doppelpunkt", "1Mo 49:14"],
     ["Anführungszeichen", 'Titel mit "Zitat"'],
@@ -35,7 +35,7 @@ describe("zitiere", () => {
     ["Emoji", "🔴 markiert"],
   ];
 
-  for (const [name, value] of faelle) {
+  for (const [name, value] of cases) {
     it(`überlebt einen echten YAML-Leser: ${name}`, () => {
       expect(durchYaml(value)).toBe(value);
     });

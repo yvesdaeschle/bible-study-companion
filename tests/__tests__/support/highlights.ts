@@ -4,7 +4,7 @@ import { parse } from "../../../src/core/highlightCodec";
  * Welche laufende Nummer eine bei `from` eingefügte Markierung bekommt.
  *
  * `applyHighlight` liefert den neuen Verstext, aber nicht die Nummer der
- * Markierung, die es created hat. Wer sie wieder entfernen will, muss sie
+ * Markierung, die es created has. Wer sie wieder entfernen will, muss sie
  * kennen — und beide Vault-Tests nahmen dafür einfach `0` an.
  *
  * Das stimmte, solange der Bibelordner unmarkiert war. Genau das hört mit dem
@@ -14,10 +14,10 @@ import { parse } from "../../../src/core/highlightCodec";
  * war.
  *
  * Gezählt wird in Klartextpositionen — dieselbe Rechnung wie in
- * `highlightOps`: Markierungen liegen in Lesereihenfolge, also ist die neue
- * Nummer gleich der Zahl der Markierungen, die vollständig vor `from` enden.
+ * `highlightOps`: Highlights liegen in Lesereihenfolge, also ist die neue
+ * Nummer gleich der Zahl der Highlights, die vollständig vor `from` enden.
  */
-export function neueMarkierungsNummer(verseText: string, from: number): number {
+export function newHighlightIndex(verseText: string, from: number): number {
   let position = 0;
   let davor = 0;
   for (const segment of parse(verseText)) {

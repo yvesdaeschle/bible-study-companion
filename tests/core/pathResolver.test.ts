@@ -8,8 +8,8 @@ import {
   isInsideBibleFolder,
   DEFAULT_BIBLE_FOLDER,
   isInsideExcludedFolder,
-  obersterOrdner,
-  ueberdeckenderOrdner,
+  topFolder,
+  coveringFolder,
 } from "../../src/core/pathResolver";
 import { BIBLE_BOOKS } from "../../src/data/bibleBooks";
 
@@ -23,7 +23,7 @@ describe("chapterFileName", () => {
   });
 
   it("lässt sie bei Einkapitel-Büchern weg", () => {
-    // Im Vault liegt "Obadja.md", nicht "Obadja 1.md" — ohne diesen Sonderfall
+    // Im Vault liegt "Obadja.md", nicht "Obadja 1.md" — without diesen Sonderfall
     // sind fünf Bücher schlicht nicht auffindbar.
     expect(chapterFileName(book(31), 1)).toBe("Obadja.md");
     expect(chapterFileName(book(57), 1)).toBe("Philemon.md");
@@ -95,7 +95,7 @@ describe("bookOverviewPath", () => {
   });
 
   it("gleicht bei Einkapitel-Büchern der Kapiteldatei", () => {
-    // Dort sind Übersicht und einziges Kapitel dieselbe Datei.
+    // Dort sind Übersicht und einziges Chapter dieselbe Datei.
     expect(bookOverviewPath(book(31))).toBe(chapterPath(book(31), 1));
   });
 });
@@ -122,14 +122,14 @@ describe("Unicode-Normalisierung", () => {
   });
 
   it("gibt bei Pfaden ohne Umlaut nur eine Variante zurück", () => {
-    const ohne = "Resources/Bibel/01 1. Mose/1. Mose 1.md";
-    expect(pathVariants(ohne)).toEqual([ohne]);
+    const without = "Resources/Bibel/01 1. Mose/1. Mose 1.md";
+    expect(pathVariants(without)).toEqual([without]);
   });
 
   it("liefert für jedes Umlaut-Buch beide Varianten", () => {
-    const mitUmlaut = BIBLE_BOOKS.filter((b) => /[äöüÄÖÜ]/.test(b.name));
-    expect(mitUmlaut.length).toBeGreaterThan(0);
-    for (const b of mitUmlaut) {
+    const withUmlaut = BIBLE_BOOKS.filter((b) => /[äöüÄÖÜ]/.test(b.name));
+    expect(withUmlaut.length).toBeGreaterThan(0);
+    for (const b of withUmlaut) {
       expect(pathVariants(chapterPath(b, 1))).toHaveLength(2);
     }
   });
@@ -198,15 +198,15 @@ describe("isInsideExcludedFolder", () => {
 
 describe("obersterOrdner", () => {
   it("liefert den ersten Pfadteil", () => {
-    expect(obersterOrdner("_Archive/OneNoteImport/Notizen/a.md")).toBe("_Archive");
+    expect(topFolder("_Archive/OneNoteImport/Notizen/a.md")).toBe("_Archive");
   });
 
   it("liefert null für eine Datei an der Wurzel", () => {
-    expect(obersterOrdner("a.md")).toBe(null);
+    expect(topFolder("a.md")).toBe(null);
   });
 
   it("vereinheitlicht die Unicode-Schreibweise", () => {
-    expect(obersterOrdner("Bücher/a.md".normalize("NFD"))).toBe("Bücher".normalize("NFC"));
+    expect(topFolder("Bücher/a.md".normalize("NFD"))).toBe("Bücher".normalize("NFC"));
   });
 });
 
@@ -219,27 +219,27 @@ describe("obersterOrdner", () => {
  * Schalter gibt.
  */
 describe("ueberdeckenderOrdner", () => {
-  const ausArchiv = (n: number) =>
+  const fromArchive = (n: number) =>
     Array.from({ length: n }, (_, i) => `_Archive/OneNoteImport/n${i}.md`);
-  const ausNotizen = (n: number) => Array.from({ length: n }, (_, i) => `Notes/n${i}.md`);
+  const fromNotes = (n: number) => Array.from({ length: n }, (_, i) => `Notes/n${i}.md`);
 
   it("meldet den Ordner, der die Mehrheit stellt", () => {
-    const match = ueberdeckenderOrdner([...ausArchiv(18), ...ausNotizen(2)]);
-    expect(match).toEqual({ folder: "_Archive", davon: 18, total: 20 });
+    const match = coveringFolder([...fromArchive(18), ...fromNotes(2)]);
+    expect(match).toEqual({ folder: "_Archive", ofThose: 18, total: 20 });
   });
 
   it("schweigt bei wenigen Fundstellen, auch wenn alle aus einem Ordner kommen", () => {
-    expect(ueberdeckenderOrdner(ausArchiv(5))).toBe(null);
+    expect(coveringFolder(fromArchive(5))).toBe(null);
   });
 
   it("schweigt, wenn sich die Fundstellen verteilen", () => {
-    expect(ueberdeckenderOrdner([...ausArchiv(10), ...ausNotizen(10)])).toBe(null);
+    expect(coveringFolder([...fromArchive(10), ...fromNotes(10)])).toBe(null);
   });
 
   it("nimmt den grössten, wenn mehrere Ordner beteiligt sind", () => {
-    const match = ueberdeckenderOrdner([
-      ...ausArchiv(15),
-      ...ausNotizen(3),
+    const match = coveringFolder([
+      ...fromArchive(15),
+      ...fromNotes(3),
       "Vorlagen/a.md",
       "Vorlagen/b.md",
     ]);
@@ -248,6 +248,6 @@ describe("ueberdeckenderOrdner", () => {
   });
 
   it("übergeht Dateien an der Wurzel, statt sie zu einem Ordner zu zählen", () => {
-    expect(ueberdeckenderOrdner(Array.from({ length: 12 }, (_, i) => `n${i}.md`))).toBe(null);
+    expect(coveringFolder(Array.from({ length: 12 }, (_, i) => `n${i}.md`))).toBe(null);
   });
 });

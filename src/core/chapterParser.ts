@@ -18,13 +18,13 @@
  * "###### N" und fallen dadurch from selbst weg.
  *
  * Neben dem Text liefert der Parser die Zeichenpositionen des Verstextes im
- * Original. Damit kann Phase 3 Markierungen schreiben, ohne die Datei updated zu
+ * Original. Damit kann Phase 3 Highlights write, without die Datei updated zu
  * build — es wird nur der betroffene Ausschnitt ersetzt.
  */
 
 export interface ParsedVerse {
   number: number;
-  /** Verstext ohne umgebende Leerzeilen, so wie er in der Datei steht. */
+  /** Verstext without umgebende Leerzeilen, so wie er in der Datei steht. */
   text: string;
   /** Index des ersten Zeichens from `text` im Quelltext. */
   textStart: number;
@@ -38,18 +38,18 @@ export interface ParsedChapter {
 }
 
 /** Versüberschrift: sechs Rauten, Leerzeichen, Zahl, sonst nichts. */
-const VERS_UEBERSCHRIFT = /^######[ \t]+(\d+)[ \t]*$/gm;
+const VERSE_HEADING = /^######[ \t]+(\d+)[ \t]*$/gm;
 
 export function parseChapter(markdown: string): ParsedChapter {
   const verses: ParsedVerse[] = [];
   const byNumber = new Map<number, ParsedVerse>();
   if (!markdown) return { verses, byNumber };
 
-  // Erst alle Überschriften einsammeln, dann die Zwischenräume zuordnen.
+  // Erst all Überschriften einsammeln, dann die Zwischenräume zuordnen.
   const kopfzeilen: { number: number; blockStart: number }[] = [];
-  VERS_UEBERSCHRIFT.lastIndex = 0;
+  VERSE_HEADING.lastIndex = 0;
   let match: RegExpExecArray | null;
-  while ((match = VERS_UEBERSCHRIFT.exec(markdown)) !== null) {
+  while ((match = VERSE_HEADING.exec(markdown)) !== null) {
     kopfzeilen.push({
       number: Number(match[1]),
       blockStart: match.index + match[0].length,
@@ -58,14 +58,14 @@ export function parseChapter(markdown: string): ParsedChapter {
 
   for (let i = 0; i < kopfzeilen.length; i++) {
     const header = kopfzeilen[i];
-    const naechster = kopfzeilen[i + 1];
+    const nextOne = kopfzeilen[i + 1];
     // Der Block reicht to zur nächsten Überschrift, sonst to zum Dateiende.
     // `blockStart` der nächsten Überschrift zeigt hinter deren Text, deshalb
     // wird from dort aus zurückgesucht.
     const blockEnde =
-      naechster === undefined
+      nextOne === undefined
         ? markdown.length
-        : markdown.lastIndexOf("\n######", naechster.blockStart);
+        : markdown.lastIndexOf("\n######", nextOne.blockStart);
 
     const raw = markdown.slice(header.blockStart, blockEnde < 0 ? markdown.length : blockEnde);
 
@@ -112,7 +112,7 @@ export function extractVerseRange(
   return ergebnis;
 }
 
-/** Höchste vorkommende Versnummer, 0 bei leerem Kapitel. */
+/** Höchste vorkommende Versnummer, 0 bei leerem Chapter. */
 export function lastVerseNumber(chapter: ParsedChapter): number {
   return chapter.verses.reduce((max, v) => (v.number > max ? v.number : max), 0);
 }

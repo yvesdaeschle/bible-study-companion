@@ -5,8 +5,8 @@ import { HIGHLIGHT_COLORS } from "../core/types";
 /**
  * Die schwebende Werkzeugleiste der drei Kontextmenüs.
  *
- * Bewusst eine einzige Leiste für alle drei Fälle: In der JW Library ist
- * immer höchstens ein Menü offen, und ein gemeinsamer Bauplan hält Aussehen
+ * Bewusst eine einzige Leiste für all drei Fälle: In der JW Library ist
+ * immer höchstens ein Menü openFence, und ein gemeinsamer Bauplan hält Aussehen
  * und Verhalten from Vers-, Auswahl- und Markierungsmenü zwangsläufig gleich.
  */
 
@@ -15,13 +15,13 @@ import { HIGHLIGHT_COLORS } from "../core/types";
  *
  * Vorher stand `hidePopover()` als erste Zeile in jedem einzelnen Eintrag —
  * fünfzehnmal dieselbe Zeile, und ein vergessenes Vorkommen hätte ein Menü
- * über der Aktion stehen lassen, die es gerade ausgelöst hat. Geschlossen wird
+ * über der Aktion stehen lassen, die es gerade ausgelöst has. Geschlossen wird
  * *vor* dem Rückruf: einige Aktionen räumen die Textauswahl ab oder öffnen ein
  * Modal, und beides gehört nicht hinter eine noch sichtbare Leiste.
  */
 
 // Was ein Eintrag ist, steht in `core/menus.ts` — dort wird auch entschieden,
-// welche Einträge die drei Menüs haben. Hier wird nur gebaut.
+// welche Einträge die drei Menüs haben. Hier wird nur built.
 export type {
   PopoverAction,
   PopoverColors,
@@ -30,7 +30,7 @@ export type {
 } from "../core/menus";
 import type { PopoverEntry } from "../core/menus";
 
-const FARBNAMEN: Record<HighlightColor, string> = {
+const COLOR_NAMES: Record<HighlightColor, string> = {
   gelb: "Gelb",
   gruen: "Grün",
   blau: "Blau",
@@ -39,23 +39,23 @@ const FARBNAMEN: Record<HighlightColor, string> = {
   rot: "Rot",
 };
 
-let offenesPopover: HTMLElement | null = null;
-let aufraeumen: (() => void) | null = null;
+let openPopover: HTMLElement | null = null;
+let cleanup: (() => void) | null = null;
 
 /** Schliesst das offene Menü, falls es eines gibt. */
 export function hidePopover(): void {
-  aufraeumen?.();
-  aufraeumen = null;
-  offenesPopover?.remove();
-  offenesPopover = null;
+  cleanup?.();
+  cleanup = null;
+  openPopover?.remove();
+  openPopover = null;
 }
 
 export function isPopoverOpen(): boolean {
-  return offenesPopover !== null;
+  return openPopover !== null;
 }
 
 /**
- * Zeigt ein Menü über dem angegebenen Bereich.
+ * Zeigt ein Menü über dem angegebenen Range.
  *
  * Passt die Leiste nicht darüber, klappt sie darunter; am Bildschirmrand
  * rutscht sie hinein, statt abgeschnitten zu werden.
@@ -74,7 +74,7 @@ export function showPopover(
   hidePopover();
 
   const bar = doc.body.createDiv({ cls: "bsc-popover" });
-  offenesPopover = bar;
+  openPopover = bar;
 
   for (const entry of entries) {
     if (entry.kind === "divider") {
@@ -86,7 +86,7 @@ export function showPopover(
       for (const color of HIGHLIGHT_COLORS) {
         const dot = bar.createEl("button", {
           cls: "bsc-popover-dot",
-          attr: { "data-color": color, "aria-label": FARBNAMEN[color] },
+          attr: { "data-color": color, "aria-label": COLOR_NAMES[color] },
         });
         if (entry.active === color) dot.addClass("is-active");
         dot.onclick = (event) => {
@@ -127,8 +127,8 @@ export function showPopover(
   const win = doc.defaultView ?? window;
 
   // Erst im nächsten Zyklus lauschen, sonst schliesst der Klick, der das
-  // Menü geöffnet hat, es sofort wieder.
-  const angemeldet = win.setTimeout(() => {
+  // Menü geöffnet has, es sofort wieder.
+  const registered = win.setTimeout(() => {
     doc.addEventListener("mousedown", beiKlick, true);
     // Auf dem Telefon kommt der Tipp als Berührung; ein Mausereignis daraus
     // bekommt die Seite erst spät oder gar nicht.
@@ -137,8 +137,8 @@ export function showPopover(
     win.addEventListener("scroll", beiScroll, true);
   }, 0);
 
-  aufraeumen = () => {
-    win.clearTimeout(angemeldet);
+  cleanup = () => {
+    win.clearTimeout(registered);
     doc.removeEventListener("mousedown", beiKlick, true);
     doc.removeEventListener("touchstart", beiKlick, true);
     doc.removeEventListener("keydown", beiTaste, true);

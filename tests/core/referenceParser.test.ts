@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { parseReference, findBook, formatRef, normalizeBookKey } from "../../src/core/referenceParser";
 import type { ScriptureRef } from "../../src/core/types";
 
-/** Kompakte Darstellung für Vergleiche: "Buchnummer|Kapitel|Start|Ende". */
+/** Kompakte Darstellung für Vergleiche: "Buchnummer|Chapter|Start|Ende". */
 function short(input: string): string | null {
   const ref = parseReference(input);
   return ref ? `${ref.book.number}|${ref.chapter}|${ref.startVerse}|${ref.endVerse}` : null;
@@ -17,9 +17,9 @@ describe("normalizeBookKey", () => {
   });
 
   it("behandelt zerlegte und zusammengesetzte Umlaute gleich", () => {
-    const zusammengesetzt = "Könige"; // ö als ein Zeichen
+    const composed = "Könige"; // ö als ein Zeichen
     const zerlegt = "Könige"; // o + kombinierendes Trema
-    expect(normalizeBookKey(zusammengesetzt)).toBe(normalizeBookKey(zerlegt));
+    expect(normalizeBookKey(composed)).toBe(normalizeBookKey(zerlegt));
   });
 
   it("entfernt Punkte, Leerzeichen und Groß-/Kleinschreibung", () => {
@@ -42,7 +42,7 @@ describe("findBook", () => {
 
   it("findet über deutsche Aliase", () => {
     expect(findBook("1mose")?.number).toBe(1);
-    expect(findBook("koenige")).toBeNull(); // ohne Zähler nicht eindeutig genug
+    expect(findBook("koenige")).toBeNull(); // without Zähler nicht eindeutig genug
     expect(findBook("1koenige")?.number).toBe(11);
     expect(findBook("2koenige")?.number).toBe(12);
   });
@@ -215,9 +215,9 @@ describe("parseReference — Ablehnung", () => {
   });
 
   it("lehnt Kapitel jenseits des Buchendes ab", () => {
-    expect(parseReference("1. Mose 51:1")).toBeNull(); // hat 50
-    expect(parseReference("Obadja 2:1")).toBeNull(); // hat 1
-    expect(parseReference("Psalm 151:1")).toBeNull(); // hat 150
+    expect(parseReference("1. Mose 51:1")).toBeNull(); // has 50
+    expect(parseReference("Obadja 2:1")).toBeNull(); // has 1
+    expect(parseReference("Psalm 151:1")).toBeNull(); // has 150
   });
 
   it("nimmt das jeweils letzte gültige Kapitel an", () => {
@@ -242,8 +242,8 @@ describe("parseReference — Ablehnung", () => {
 
 describe("formatRef", () => {
   const ref = (chapter: number, start: number | null, end: number | null): ScriptureRef => {
-    const gelesen = parseReference("1. Mose 1")!;
-    return { book: gelesen.book, chapter: chapter, startVerse: start, endVerse: end };
+    const readBack = parseReference("1. Mose 1")!;
+    return { book: readBack.book, chapter: chapter, startVerse: start, endVerse: end };
   };
 
   it("schreibt Einzelverse", () => {
@@ -266,15 +266,15 @@ describe("formatRef", () => {
 
   it("ist mit parseReference wechselseitig verträglich", () => {
     for (const input of ["1. Mose 49:14", "1. Mose 49:14, 15", "1. Mose 1:1-3", "1. Mose 49"]) {
-      const gelesen = parseReference(input);
-      expect(gelesen).not.toBeNull();
-      expect(formatRef(gelesen!)).toBe(input);
+      const readBack = parseReference(input);
+      expect(readBack).not.toBeNull();
+      expect(formatRef(readBack!)).toBe(input);
     }
   });
 });
 
 /*
- * Das Kapitel wurde from jeher gegen `book.chapters` geprüft — für den Vers
+ * Das Chapter wurde from jeher gegen `book.chapters` geprüft — für den Vers
  * fehlte die Entsprechung. Ein `[[1. Mose 1#1-500000]]` (ein Tippfehler, eine
  * Jahreszahl, eine aus einem Import übernommene Bereichsangabe) liess
  * `mentionKeys` eine halbe Million Schlüssel build und ebenso viele Einträge in
@@ -288,7 +288,7 @@ describe("Versnummern haben eine Obergrenze", () => {
   });
 
   it("lässt durch, was es wirklich gibt", () => {
-    // Psalm 119 ist mit 176 Versen das längste Kapitel der Bibel.
+    // Psalm 119 ist mit 176 Versen das längste Chapter der Bibel.
     expect(parseReference("Psalm 119:176")).toMatchObject({ startVerse: 176 });
     expect(parseReference("Psalm 119:1-176")).toMatchObject({ startVerse: 1, endVerse: 176 });
   });

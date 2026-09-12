@@ -10,7 +10,7 @@ import {
 } from "../../src/core/highlightCodec";
 import { HIGHLIGHT_COLORS } from "../../src/core/types";
 
-const VERS_14 =
+const VERSE_14 =
   "Ịssachar ist ein Esel mit starken Knochen, der sich zwischen den beiden Satteltaschen hinlegt.";
 
 describe("Farbemoji", () => {
@@ -40,9 +40,9 @@ describe("Farbemoji", () => {
 
 describe("parse", () => {
   it("gibt reinen Text unverändert als ein Segment zurück", () => {
-    const segments = parse(VERS_14);
+    const segments = parse(VERSE_14);
     expect(segments).toHaveLength(1);
-    expect(segments[0].text).toBe(VERS_14);
+    expect(segments[0].text).toBe(VERSE_14);
     expect(segments[0].color).toBeUndefined();
   });
 
@@ -71,7 +71,7 @@ describe("parse", () => {
   });
 
   it("behandelt eine Markierung ohne Emoji als vorgefunden, nicht als gelb gesetzt", () => {
-    // Im Vault stehen from Hand gesetzte ==…== ohne Farbe. Sie bekommen eine
+    // Im Vault stehen from Hand gesetzte ==…== without Farbe. Sie bekommen eine
     // Anzeigefarbe, behalten aber die Kennzeichnung, dass keine im Text steht.
     const segments = parse("a ==ohne Emoji== b");
     expect(segments[1].color).toBe(FALLBACK_COLOR);
@@ -145,7 +145,7 @@ describe("plain", () => {
   });
 
   it("lässt unmarkierten Text unverändert", () => {
-    expect(plain(VERS_14)).toBe(VERS_14);
+    expect(plain(VERSE_14)).toBe(VERSE_14);
   });
 
   it("hinterlässt weder Gleichheitszeichen noch Emoji", () => {
@@ -174,7 +174,7 @@ describe("wrap und hasHighlight", () => {
   });
 
   it("erkennt Markierungen zuverlässig", () => {
-    expect(hasHighlight(VERS_14)).toBe(false);
+    expect(hasHighlight(VERSE_14)).toBe(false);
     expect(hasHighlight("a ==🔴 b== c")).toBe(true);
     expect(hasHighlight("a ==ohne Emoji== c")).toBe(true);
     expect(hasHighlight("2 = 1 + 1")).toBe(false);

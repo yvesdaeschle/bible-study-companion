@@ -1,5 +1,5 @@
 import { App, Modal, Setting, TFile, setIcon } from "obsidian";
-import type { Versstelle } from "../views/StudyMedia";
+import type { VerseRef } from "../views/StudyMedia";
 import type { MediaHit } from "../indexers/MediaIndexManager";
 
 export type MediaDeleteAction = "unlink" | "delete";
@@ -13,7 +13,7 @@ export class MediaDeleteModal extends Modal {
   constructor(
     app: App,
     private readonly medium: MediaHit,
-    private readonly target: Versstelle,
+    private readonly target: VerseRef,
     private readonly title: string,
     private readonly onAction: (action: MediaDeleteAction) => Promise<void>,
   ) {
@@ -34,7 +34,7 @@ export class MediaDeleteModal extends Modal {
       text: `Wie möchtest du „${this.title}“ von ${refText} entfernen?`,
     });
 
-    const dateiVorhanden = this.medium.resolved instanceof TFile;
+    const fileExists = this.medium.resolved instanceof TFile;
 
     const optGruppe = contentEl.createDiv({ cls: "bsc-media-delete-options" });
 
@@ -57,7 +57,7 @@ export class MediaDeleteModal extends Modal {
     };
 
     // Option 2: Verknüpfung aufheben & Datei löschen (nur wenn Datei physisch existiert)
-    if (dateiVorhanden) {
+    if (fileExists) {
       const opt2 = optGruppe.createDiv({ cls: "bsc-media-delete-option" });
       const btn2 = opt2.createEl("button", {
         cls: "bsc-media-delete-btn mod-warning",

@@ -2,8 +2,8 @@ import { describe, it, expect } from "vitest";
 import {
   findScriptureEmbeds,
   touchesSelection,
-  alleinInDerZeile,
-  zaunWechsel,
+  aloneOnLine,
+  fenceToggle,
 } from "../../src/core/embedScanner";
 
 describe("findScriptureEmbeds", () => {
@@ -86,7 +86,7 @@ describe("beruehrtAuswahl", () => {
 describe("alleinInDerZeile", () => {
   const nur = (line: string) => {
     const hits = findScriptureEmbeds(line);
-    return hits.map((f) => alleinInDerZeile(line, f));
+    return hits.map((f) => aloneOnLine(line, f));
   };
 
   it("erkennt die Einbettung als einzigen Inhalt der Zeile", () => {
@@ -113,45 +113,45 @@ describe("alleinInDerZeile", () => {
 
 describe("zaunWechsel", () => {
   it("öffnet bei drei Backticks", () => {
-    expect(zaunWechsel("```", null)).toBe("```");
+    expect(fenceToggle("```", null)).toBe("```");
   });
 
   it("öffnet auch mit Infozeile", () => {
-    expect(zaunWechsel("```markdown", null)).toBe("```");
+    expect(fenceToggle("```markdown", null)).toBe("```");
   });
 
   it("schliesst mit demselben Zeichen", () => {
-    expect(zaunWechsel("```", "```")).toBe(null);
+    expect(fenceToggle("```", "```")).toBe(null);
   });
 
   it("schliesst auch mit einem längeren Zaun", () => {
-    expect(zaunWechsel("`````", "```")).toBe(null);
+    expect(fenceToggle("`````", "```")).toBe(null);
   });
 
   it("schliesst nicht mit einem kürzeren", () => {
-    expect(zaunWechsel("```", "`````")).toBe("`````");
+    expect(fenceToggle("```", "`````")).toBe("`````");
   });
 
   it("schliesst nicht mit dem anderen Zeichen", () => {
-    expect(zaunWechsel("~~~", "```")).toBe("```");
+    expect(fenceToggle("~~~", "```")).toBe("```");
   });
 
   it("schliesst nicht, wenn noch etwas auf der Zeile steht", () => {
-    expect(zaunWechsel("``` und mehr", "```")).toBe("```");
+    expect(fenceToggle("``` und mehr", "```")).toBe("```");
   });
 
   it("lässt gewöhnliche Zeilen den Zustand unverändert", () => {
-    expect(zaunWechsel("![[1. Mose 49#14-15]]", "```")).toBe("```");
-    expect(zaunWechsel("![[1. Mose 49#14-15]]", null)).toBe(null);
+    expect(fenceToggle("![[1. Mose 49#14-15]]", "```")).toBe("```");
+    expect(fenceToggle("![[1. Mose 49#14-15]]", null)).toBe(null);
   });
 
   it("erlaubt bis zu drei Leerzeichen Einrückung", () => {
-    expect(zaunWechsel("   ```", null)).toBe("```");
-    expect(zaunWechsel("    ```", null)).toBe(null);
+    expect(fenceToggle("   ```", null)).toBe("```");
+    expect(fenceToggle("    ```", null)).toBe(null);
   });
 
   it("nimmt eine Backtick-Infozeile mit Backtick nicht als Zaun", () => {
-    expect(zaunWechsel("``` `nein`", null)).toBe(null);
+    expect(fenceToggle("``` `nein`", null)).toBe(null);
   });
 });
 

@@ -17,17 +17,17 @@ import { zitiere } from "./yaml";
  */
 
 /** In Obsidian-Dateinamen unzulässige Zeichen. */
-const UNZULAESSIG = /[[\]#^|/\\:*?"<>]/g;
+const INVALID = /[[\]#^|/\\:*?"<>]/g;
 
 export const DEFAULT_TITLE_MAX_LENGTH = 60;
 
 /**
  * Bibelstellen-Präfix, z. B. "1Mo 49-14".
  *
- * Bewusst from Hand gebaut und nicht aus `formatRef` abgeleitet: `formatRef`
+ * Bewusst from Hand built und nicht aus `formatRef` abgeleitet: `formatRef`
  * folgt der Schreibweise der Publikationen und schreibt ein Einkapitel-Buch
- * als „Ob 5“ ohne Kapitelzahl. Für einen Dateinamen ist das die falsche
- * Regel — `parseNoteFileName` expected „Buch Kapitel-Vers“ und fände die
+ * als „Ob 5“ without Kapitelzahl. Für einen Dateinamen ist das die falsche
+ * Regel — `parseNoteFileName` expected „Buch Chapter-Vers“ und fände die
  * Stelle sonst nicht mehr. Anzeige und Dateiname sind zwei Dinge.
  */
 export function notePrefix(ref: ScriptureRef): string {
@@ -41,20 +41,20 @@ export function notePrefix(ref: ScriptureRef): string {
  * Titel leer, und der Dateiname bestünde nur noch aus dem Präfix.
  */
 export function shortenTitle(title: string, maxLength = DEFAULT_TITLE_MAX_LENGTH): string {
-  const clean = title.replace(UNZULAESSIG, " ").replace(/\s+/g, " ").trim();
+  const clean = title.replace(INVALID, " ").replace(/\s+/g, " ").trim();
   if (clean.length <= maxLength) return clean;
 
-  const abschnitt = clean.slice(0, maxLength);
-  const anWortgrenze = abschnitt.replace(/\s+\S*$/, "").trim();
+  const section = clean.slice(0, maxLength);
+  const anWortgrenze = section.replace(/\s+\S*$/, "").trim();
   // Nur an der Wortgrenze kürzen, wenn dabei noch etwas Sinnvolles übrig bleibt.
-  const selected = anWortgrenze.length > maxLength * 0.5 ? anWortgrenze : abschnitt.trim();
+  const selected = anWortgrenze.length > maxLength * 0.5 ? anWortgrenze : section.trim();
   return `${selected}…`;
 }
 
 /**
  * Baut den Dateinamen einer Versnotiz.
  *
- * `title` ist der markierte Ausschnitt oder, wenn ohne Markierung created,
+ * `title` ist der markierte Ausschnitt oder, wenn without Markierung created,
  * der Verstext.
  */
 export function noteFileName(
@@ -62,9 +62,9 @@ export function noteFileName(
   title: string,
   maxLength = DEFAULT_TITLE_MAX_LENGTH,
 ): string {
-  const praefix = notePrefix(ref);
-  const gekuerzt = shortenTitle(title, maxLength);
-  return gekuerzt ? `${praefix} ${gekuerzt}.md` : `${praefix}.md`;
+  const prefix = notePrefix(ref);
+  const truncated = shortenTitle(title, maxLength);
+  return truncated ? `${prefix} ${truncated}.md` : `${prefix}.md`;
 }
 
 /**
@@ -76,19 +76,19 @@ export function noteFileName(
 export function uniqueNoteFileName(
   ref: ScriptureRef,
   title: string,
-  existiert: (dateiname: string) => boolean,
+  existiert: (fileName: string) => boolean,
   maxLength = DEFAULT_TITLE_MAX_LENGTH,
 ): string {
   const basis = noteFileName(ref, title, maxLength);
   if (!existiert(basis)) return basis;
 
-  const ohneEndung = basis.slice(0, -3);
+  const withoutExtension = basis.slice(0, -3);
   for (let n = 2; n < 1000; n++) {
-    const kandidat = `${ohneEndung} (${n}).md`;
+    const kandidat = `${withoutExtension} (${n}).md`;
     if (!existiert(kandidat)) return kandidat;
   }
   // Praktisch unerreichbar; lieber ein Zeitstempel als eine Endlosschleife.
-  return `${ohneEndung} (${Date.now()}).md`;
+  return `${withoutExtension} (${Date.now()}).md`;
 }
 
 /**
@@ -99,8 +99,8 @@ export function uniqueNoteFileName(
  */
 export function noteTemplate(
   ref: ScriptureRef,
-  _verstext: string,
-  _uebersetzung: string,
+  _verseText: string,
+  _translation: string,
   highlight?: string,
 ): string {
   // Über `chapterAnchor`, damit der Verweis auch bei einem Einkapitel-Buch
@@ -120,18 +120,18 @@ export function noteTemplate(
 /**
  * Liest die Bibelstelle aus einem Dateinamen zurück.
  *
- * Die Umkehrung from `noteFileName`. Gebraucht wird sie für Notizen ohne
+ * Die Umkehrung from `noteFileName`. Gebraucht wird sie für Notizen without
  * Frontmatter — etwa solche, die from Hand oder from einem Vorgänger-Plugin
  * created wurden. Der Name trägt die Stelle ja sichtbar, also soll sie auch
- * gelesen werden, statt die Notiz als blosse Erwähnung zu behandeln.
+ * readBack werden, statt die Notiz als blosse Erwähnung zu behandeln.
  *
  *     "1Mo 49-14 ein Esel mit starken Knochen"  →  1. Mose 49:14
  *     "1Ch 7-4 Notiz"                           →  1. Chronika 7:4
  */
-export function parseNoteFileName(dateiname: string): ScriptureRef | null {
-  const ohneEndung = dateiname.replace(/\.md$/i, "");
-  // Buchteil, Kapitel, Bindestrich, Vers — alles Weitere ist der Titel.
-  const match = /^\s*((?:\d\s*\.?\s*)?[^\d]+?)\s*(\d+)\s*-\s*(\d+)(?:\s|$)/.exec(ohneEndung);
+export function parseNoteFileName(fileName: string): ScriptureRef | null {
+  const withoutExtension = fileName.replace(/\.md$/i, "");
+  // Buchteil, Chapter, Bindestrich, Vers — everything Weitere ist der Titel.
+  const match = /^\s*((?:\d\s*\.?\s*)?[^\d]+?)\s*(\d+)\s*-\s*(\d+)(?:\s|$)/.exec(withoutExtension);
   if (!match) return null;
 
   return parseReference(`${match[1]} ${match[2]}:${match[3]}`);

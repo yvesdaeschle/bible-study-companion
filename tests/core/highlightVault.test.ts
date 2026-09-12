@@ -6,12 +6,12 @@ import { chapterPath, pathVariants } from "../../src/core/pathResolver";
 import { parseChapter } from "../../src/core/chapterParser";
 import { applyHighlight, removeHighlight, replaceVerseText, highlightWholeVerse } from "../../src/core/highlightOps";
 import { plain, parse, serialize } from "../../src/core/highlightCodec";
-import { neueMarkierungsNummer, schonMarkiert } from "../__tests__/support/highlights";
+import { newHighlightIndex, schonMarkiert } from "../__tests__/support/highlights";
 
 /**
  * Markieren und Entfernen über *jeden* Vers des Vaults.
  *
- * vaultIntegrity.test.ts prüft denselben Weg an einem einzigen Kapitel. Über
+ * vaultIntegrity.test.ts prüft denselben Weg an einem einzigen Chapter. Über
  * die ganze Bibel sind es 93 180 Operationen an 31 078 Versen — und sie
  * kosten unter einer Sekunde. Es gibt keinen Grund, sich mit einer Stichprobe
  * zu begnügen, wenn die riskanteste Operation des Plugins so vollständig
@@ -22,26 +22,26 @@ import { neueMarkierungsNummer, schonMarkiert } from "../__tests__/support/highl
  */
 const VAULT = process.env.VAULT_PATH ?? "/Users/yves/Documents/Notes";
 const existing = existsSync(join(VAULT, "Resources/Bibel"));
-function lese(rel: string): string | null {
+function read2(rel: string): string | null {
   for (const v of pathVariants(rel)) { const a = join(VAULT, v); if (existsSync(a)) return readFileSync(a, "utf8"); }
   return null;
 }
 
 describe.skipIf(!existing)("Markieren/Entfernen über die ganze Bibel", () => {
   it("stellt jeden Vers zeichengenau wieder her", () => {
-    let verse = 0, geprueft = 0, ganzeVerse = 0;
+    let verse = 0, checked = 0, wholeVerses = 0;
     const error: string[] = [];
-    const codecFehler: string[] = [];
+    const codecErrors: string[] = [];
 
     for (const b of BIBLE_BOOKS) {
       for (let k = 1; k <= b.chapters; k++) {
-        const content = lese(chapterPath(b, k));
+        const content = read2(chapterPath(b, k));
         if (content === null) { error.push(`${b.name} ${k}: Datei fehlt`); continue; }
         const kap = parseChapter(content);
         for (const v of kap.verses) {
           verse++;
           // 1) Codec-Roundtrip: parse -> serialize muss die Identität sein.
-          if (serialize(parse(v.text)) !== v.text) codecFehler.push(`${b.name} ${k}:${v.number}`);
+          if (serialize(parse(v.text)) !== v.text) codecErrors.push(`${b.name} ${k}:${v.number}`);
 
           // 2) Markieren und wieder entfernen an drei Stellen.
           const kt = plain(v.text);
@@ -49,10 +49,10 @@ describe.skipIf(!existing)("Markieren/Entfernen über die ganze Bibel", () => {
           for (const [from, to] of [[0, 8], [Math.floor(kt.length / 2), Math.floor(kt.length / 2) + 6], [kt.length - 8, kt.length]] as const) {
             const applied = applyHighlight(v.text, from, to, "rot");
             if (!applied.ok) continue; // Ablehnung ist erlaubt
-            geprueft++;
+            checked++;
             // Nicht `0`: liegt im Vers schon eine Markierung vor der neuen,
             // trägt die neue eine höhere Nummer.
-            const num = neueMarkierungsNummer(v.text, from);
+            const num = newHighlightIndex(v.text, from);
             const back = removeHighlight(applied.markdown, num);
             if (!back.ok || back.markdown !== v.text) {
               if (error.length < 15) error.push(`${b.name} ${k}:${v.number} [${from}-${to}] → ${JSON.stringify(applied.markdown.slice(0, 90))}`);
@@ -69,19 +69,19 @@ describe.skipIf(!existing)("Markieren/Entfernen über die ganze Bibel", () => {
            * Verglichen wird gegen den *originalen* Verstext, nicht gegen
            * `plain(v.text).trim()`. Der lockere Massstab hätte bestätigt, was
            * `highlightWholeVerse` ohnehin tut — auch dann, wenn das `.trim()`
-           * darin Zeichen aus der Bibeldatei entfernt. Über alle 31 078 Verse
+           * darin Zeichen aus der Bibeldatei entfernt. Über all 31 078 Verse
            * ist der strenge Massstab erfüllt: es gibt keinen Vers mit
            * Leerraum an den Rändern, keinen mehrzeiligen, keinen mit `==`.
            */
           // Nur für unmarkierte Verse: `highlightWholeVerse` verwirft
-          // bestehende Markierungen absichtlich, ein zeichengenaues Zurück
+          // bestehende Highlights absichtlich, ein zeichengenaues Zurück
           // gibt es dann nicht.
-          const ganz = schonMarkiert(v.text)
+          const whole = schonMarkiert(v.text)
             ? ({ ok: false } as const)
             : highlightWholeVerse(v.text, "blau");
-          if (ganz.ok) {
-            ganzeVerse++;
-            const back = removeHighlight(ganz.markdown, 0);
+          if (whole.ok) {
+            wholeVerses++;
+            const back = removeHighlight(whole.markdown, 0);
             if ((!back.ok || back.markdown !== v.text) && error.length < 15) {
               error.push(
                 `${b.name} ${k}:${v.number}: ganzer Vers nicht zeichengenau wiederhergestellt`,
@@ -91,10 +91,10 @@ describe.skipIf(!existing)("Markieren/Entfernen über die ganze Bibel", () => {
         }
       }
     }
-    console.log(`Verse: ${verse} · geprüfte Markierungen: ${geprueft} · ganze Verse: ${ganzeVerse}`);
-    console.log(`Codec-Roundtrip-Verletzungen: ${codecFehler.length}`, codecFehler.slice(0, 5));
+    console.log(`Verse: ${verse} · geprüfte Markierungen: ${checked} · ganze Verse: ${wholeVerses}`);
+    console.log(`Codec-Roundtrip-Verletzungen: ${codecErrors.length}`, codecErrors.slice(0, 5));
     console.log(`Fehler: ${error.length}`, error.slice(0, 10));
     expect(error).toEqual([]);
-    expect(codecFehler).toEqual([]);
+    expect(codecErrors).toEqual([]);
   }, 120000);
 });

@@ -162,7 +162,7 @@ describe("MediaIndexManager.verknuepfe — das Netz", () => {
   it("schreibt nicht, wenn dabei ungültiges YAML entstünde", async () => {
     // Tabulatoren als Einrückung: der zeilenweise Einfüger übernimmt sie, und
     // YAML verbietet sie. Lieber ein fehlender Eintrag als eine Frontmatter,
-    // die keiner mehr lesen kann.
+    // die keiner mehr read3 kann.
     const raw = ["---", "media_attachments:", '\t"1Mo 49:14":', '\t\t- file: "a.png"', "---", ""].join(
       "\n",
     );
@@ -201,9 +201,9 @@ describe("MediaIndexManager.verknuepfe — das Netz", () => {
 
     expect(await media.linkMedium(MOSE, 49, 14, medium("Resources/Files/karte.png"))).toBe(true);
 
-    const gelesen = asYaml(v.content()) as unknown as Record<string, unknown>;
-    expect(gelesen.tags).toEqual(["bibel"]);
-    expect(gelesen.autor).toBe("Yves");
+    const readBack = asYaml(v.content()) as unknown as Record<string, unknown>;
+    expect(readBack.tags).toEqual(["bibel"]);
+    expect(readBack.autor).toBe("Yves");
     expect(v.content()).toContain("# Karten zu 1. Mose");
     expect(v.content()).toContain("Eigener Text.");
   });
@@ -247,11 +247,11 @@ describe("MediaIndexManager.verknuepfe — das Netz", () => {
     const v = fakeVault('---\ntags: [x]\nmedia_attachments:\n---\n');
     const media = new MediaIndexManager(v.app, settings);
     const kaputt = media as unknown as {
-      bleibtLesbar(a: string, b: string, c: string, d: string): string | null;
+      staysReadable(a: string, b: string, c: string, d: string): string | null;
     };
 
     expect(
-      kaputt.bleibtLesbar(
+      kaputt.staysReadable(
         '---\ntags: [x]\nmedia_attachments:\n---\n',
         '---\nmedia_attachments:\n  "1Mo 49:14":\n    - file: "a.png"\n---\n',
         "1Mo 49:14",
@@ -264,11 +264,11 @@ describe("MediaIndexManager.verknuepfe — das Netz", () => {
     const v = fakeVault("---\nmedia_attachments:\n---\n");
     const media = new MediaIndexManager(v.app, settings);
     const kaputt = media as unknown as {
-      bleibtLesbar(a: string, b: string, c: string, d: string): string | null;
+      staysReadable(a: string, b: string, c: string, d: string): string | null;
     };
 
     expect(
-      kaputt.bleibtLesbar(
+      kaputt.staysReadable(
         '---\nmedia_attachments:\n  "Mt 24:14":\n    - file: "alt.png"\n---\n',
         '---\nmedia_attachments:\n  "1Mo 49:14":\n    - file: "neu.png"\n---\n',
         "1Mo 49:14",
@@ -282,12 +282,12 @@ describe("MediaIndexManager.verknuepfe — das Netz", () => {
  * Eine angefangene Frontmatter ist kein „noch keine Frontmatter".
  *
  * `parts` unterscheidet die beiden nicht — für sie ist eine Datei, die mit
- * `---` beginnt und den Abschluss vermissen lässt, schlicht ohne Frontmatter.
+ * `---` beginnt und den Abschluss vermissen lässt, schlicht without Frontmatter.
  * Der Einfüger setzte daraufhin eine ganze neue davor, und die angefangene
  * rutschte samt ihrer Einträge in den Rumpf. Verloren war nichts, aber der
  * Index sah die Einträge nicht mehr und hätte dieselbe Datei ein zweites Mal
- * eingetragen. `bleibtLesbar` konnte das nicht auffangen: es hat before nichts
- * gelesen und deshalb nichts zu bewahren found.
+ * eingetragen. `staysReadable` konnte das nicht auffangen: es has before nichts
+ * readBack und deshalb nichts zu bewahren found.
  */
 describe("MediaIndexManager.verknuepfe — angefangene Frontmatter", () => {
   const kaputt = `---
@@ -339,7 +339,7 @@ media_attachments:
  *
  * Mit der Vorgabe `Resources/Bibel/Medien/media-index.md` fiel das nicht auf:
  * kein Umlaut darin. Verlegt der Nutzer den Index — die Einstellung lädt dazu
- * ein —, fand `indexDatei()` die vorhandene Datei nicht und `linkMedium` lief
+ * ein —, fand `indexFile2()` die vorhandene Datei nicht und `linkMedium` lief
  * in ein ungefangenes `vault.create` auf einen Pfad, den es schon gibt.
  */
 describe("MediaIndexManager — zerlegte Schreibweise im Indexpfad", () => {
@@ -347,7 +347,7 @@ describe("MediaIndexManager — zerlegte Schreibweise im Indexpfad", () => {
   const NFD = NFC.normalize("NFD");
 
   /** Ein Vault, der den Pfad nur zerlegt kennt — so legt macOS ihn ab. */
-  function vaultMitNfdDatei(content: string) {
+  function vaultWithNfdFile(content: string) {
     let gespeichert = content;
     const created: string[] = [];
     const file: any = Object.assign(new TFile(), { path: NFD, basename: "medien-übersicht" });
@@ -374,7 +374,7 @@ describe("MediaIndexManager — zerlegte Schreibweise im Indexpfad", () => {
   const settings = () => ({ ...mergeSettings(undefined), mediaIndexPath: NFC });
 
   it("findet die zerlegt abgelegte Datei und schreibt in sie hinein", async () => {
-    const v = vaultMitNfdDatei('---\nmedia_attachments:\n  "1Mo 49:14":\n    - file: "a.png"\n---\n');
+    const v = vaultWithNfdFile('---\nmedia_attachments:\n  "1Mo 49:14":\n    - file: "a.png"\n---\n');
     const m = new MediaIndexManager(v.app, settings);
 
     const file: any = Object.assign(new TFile(), { path: "b.png", basename: "b" });
@@ -387,7 +387,7 @@ describe("MediaIndexManager — zerlegte Schreibweise im Indexpfad", () => {
   });
 
   it("liest sie auch über reload() ein", async () => {
-    const v = vaultMitNfdDatei('---\nmedia_attachments:\n  "1Mo 49:14":\n    - file: "a.png"\n---\n');
+    const v = vaultWithNfdFile('---\nmedia_attachments:\n  "1Mo 49:14":\n    - file: "a.png"\n---\n');
     const m = new MediaIndexManager(v.app, settings);
     await m.reload();
 

@@ -9,7 +9,7 @@ import {
 /**
  * Der Notiz-Editor im Studienbereich.
  *
- * Eine Notiz lässt sich neben dem Bibeltext bearbeiten, ohne den Leser zu
+ * Eine Notiz lässt sich neben dem Bibeltext bearbeiten, without den Leser zu
  * verlassen. Das ist der einzige Teil des Studienbereichs mit eigenem
  * Zustand — Entwurf, Grundlage, geschütztes Frontmatter, offener Scope — und
  * der einzige, der in Notizdateien des Nutzers schreibt. Im `StudyPane` lag er
@@ -21,7 +21,7 @@ import {
  *
  * 1. **Ein Entwurf wird nie stillschweigend fallengelassen.** Weder beim
  *    Verswechsel noch beim Klick auf eine Nachbarkarte noch beim Schliessen
- *    der Ansicht. Lässt er sich nicht schreiben, bleibt das Feld offen — und
+ *    der Ansicht. Lässt er sich nicht write, bleibt das Feld openFence — und
  *    wo es kein Feld mehr gibt, landet er als eigene Datei daneben.
  * 2. **Geschrieben wird nur auf der Grundlage, auf der er entstand.** Steht in
  *    der Datei inzwischen etwas anderes, wird nicht written.
@@ -43,7 +43,7 @@ export class NoteEditor implements NoteEditorHost {
    * Der Dateiinhalt, auf dem der Entwurf aufsetzt.
    *
    * Bearbeitet wird die ganze Datei. Steht beim Speichern etwas anderes auf
-   * der Platte als hier, hat jemand anders written — ein zweiter Tab, die
+   * der Platte als hier, has jemand anders written — ein zweiter Tab, die
    * Synchronisation, das Plugin selbst. Dann darf der Entwurf nicht einfach
    * darübergebügelt werden; das verlöre die fremde Änderung vollständig.
    */
@@ -72,17 +72,17 @@ export class NoteEditor implements NoteEditorHost {
     private readonly redrawPane: () => Promise<void>,
   ) {}
 
-  /** Welche Notiz gerade offen ist. */
+  /** Welche Notiz gerade openFence ist. */
   get path(): string | null {
     return this.editingPath;
   }
 
-  /** Steht überhaupt ein Entwurf offen? */
+  /** Steht überhaupt ein Entwurf openFence? */
   isOpen(): boolean {
     return this.editingPath !== null;
   }
 
-  /** Steht ein Entwurf offen *und* gibt es ein Feld dafür? */
+  /** Steht ein Entwurf openFence *und* gibt es ein Feld dafür? */
   isActive(): boolean {
     return this.editingPath !== null && this.activeTextarea !== null;
   }
@@ -92,7 +92,7 @@ export class NoteEditor implements NoteEditorHost {
   async begin(file: TFile, content: string): Promise<void> {
     // Konnte der vorige Entwurf nicht gesichert werden, wird er hier nicht
     // überschrieben — sonst kostet ein Klick auf den Stift der Nachbarkarte
-    // genau den Text, den die Meldung gerade zu bewahren versprochen hat.
+    // genau den Text, den die Meldung gerade zu bewahren versprochen has.
     if (!(await this.save())) return;
     this.editingPath = file.path;
     this.baseline = content;
@@ -187,12 +187,12 @@ export class NoteEditor implements NoteEditorHost {
       true,
     );
 
-    const hinweis = editorBox.createDiv({ cls: "bsc-card-hint" });
-    hinweis.createSpan({ text: "⌘↵ speichern" });
-    hinweis.createSpan({ text: "Esc verwerfen" });
-    hinweis.createSpan({ text: "⌘B fett" });
-    hinweis.createSpan({ text: "⌘I kursiv" });
-    hinweis.createSpan({ text: "⌘K Link" });
+    const hint = editorBox.createDiv({ cls: "bsc-card-hint" });
+    hint.createSpan({ text: "⌘↵ speichern" });
+    hint.createSpan({ text: "Esc verwerfen" });
+    hint.createSpan({ text: "⌘B fett" });
+    hint.createSpan({ text: "⌘I kursiv" });
+    hint.createSpan({ text: "⌘K Link" });
 
     window.setTimeout(() => {
       field.focus();
@@ -291,11 +291,11 @@ export class NoteEditor implements NoteEditorHost {
   formatQuote(): void {
     this.applyFormatting((before, selection, after) => {
       const t = selection || "Zitat";
-      const praefix = before.endsWith("\n") || before === "" ? "> " : "\n> ";
+      const prefix = before.endsWith("\n") || before === "" ? "> " : "\n> ";
       return {
-        text: `${before}${praefix}${t}${after}`,
-        cursorStart: before.length + praefix.length,
-        cursorEnd: before.length + praefix.length + t.length,
+        text: `${before}${prefix}${t}${after}`,
+        cursorStart: before.length + prefix.length,
+        cursorEnd: before.length + prefix.length + t.length,
       };
     });
   }
@@ -303,11 +303,11 @@ export class NoteEditor implements NoteEditorHost {
   formatList(): void {
     this.applyFormatting((before, selection, after) => {
       const t = selection || "Punkt";
-      const praefix = before.endsWith("\n") || before === "" ? "- " : "\n- ";
+      const prefix = before.endsWith("\n") || before === "" ? "- " : "\n- ";
       return {
-        text: `${before}${praefix}${t}${after}`,
-        cursorStart: before.length + praefix.length,
-        cursorEnd: before.length + praefix.length + t.length,
+        text: `${before}${prefix}${t}${after}`,
+        cursorStart: before.length + prefix.length,
+        cursorEnd: before.length + prefix.length + t.length,
       };
     });
   }
@@ -323,8 +323,8 @@ export class NoteEditor implements NoteEditorHost {
     });
   }
 
-  fuegeTabEin(): void {
-    this.applyFormatting((before, _auswahl, after) => ({
+  insertTab(): void {
+    this.applyFormatting((before, _selection, after) => ({
       text: `${before}  ${after}`,
       cursorStart: before.length + 2,
       cursorEnd: before.length + 2,
@@ -381,7 +381,7 @@ export class NoteEditor implements NoteEditorHost {
   }
 
   /**
-   * Setzt den Entwurf wieder mit dem geschützten Frontmatter zusammen.
+   * Setzt den Entwurf wieder mit dem geschützten Frontmatter together.
    *
    * Falls der Entwurf bereits ein Frontmatter enthält (z. B. in Tests), wird
    * dieses nicht doppelt vorangestellt.
@@ -393,12 +393,12 @@ export class NoteEditor implements NoteEditorHost {
   }
 
   /**
-   * Schreibt einen offenen Entwurf zurück, falls er sich geändert hat.
+   * Schreibt einen offenen Entwurf zurück, falls er sich geändert has.
    *
    * Lesen, Vergleichen und Schreiben geschehen in einem `vault.process`, damit
    * zwischen Prüfung und Schreibvorgang nichts dazwischenkommt. Hat sich die
    * Datei seit dem Öffnen des Feldes geändert, wird **nicht** written —
-   * der Entwurf bleibt offen, damit der Nutzer entscheiden kann.
+   * der Entwurf bleibt openFence, damit der Nutzer entscheiden kann.
    */
   async save(): Promise<boolean> {
     if (!this.editingPath) return true;
@@ -422,8 +422,8 @@ export class NoteEditor implements NoteEditorHost {
      *
      * Vorher passierte genau das: das Feld ging zu, die alte Fassung kam
      * zurück, und es gab keine Meldung. Wer die Notiz absichtlich geleert
-     * hatte, sah seine Arbeit rückgängig gemacht, ohne zu erfahren, warum.
-     * Jetzt bleibt das Feld offen und sagt, was zu tun ist.
+     * hatte, sah seine Arbeit rückgängig gemacht, without zu erfahren, warum.
+     * Jetzt bleibt das Feld openFence und sagt, was zu tun ist.
      */
     if (draft.trim() === "" && baseline.trim() !== "") {
       new Notice(
@@ -434,20 +434,20 @@ export class NoteEditor implements NoteEditorHost {
       return false;
     }
 
-    const vollerEntwurf = this.fullContent(draft);
+    const fullDraft = this.fullContent(draft);
 
     await this.app.vault.process(file, (current) => {
       if (current !== baseline) {
         konflikt = true;
         return current;
       }
-      if (current === vollerEntwurf) return current;
+      if (current === fullDraft) return current;
       written = true;
-      return vollerEntwurf;
+      return fullDraft;
     });
 
     if (konflikt) {
-      // Feld offen lassen — der Entwurf ist das Einzige, was der Nutzer noch hat.
+      // Feld openFence lassen — der Entwurf ist das Einzige, was der Nutzer noch has.
       new Notice(
         `${file.basename} wurde inzwischen anderswo geändert. Nicht gespeichert — ` +
           `Text sichern und die Bearbeitung neu beginnen.`,
@@ -471,15 +471,15 @@ export class NoteEditor implements NoteEditorHost {
   async rescue(): Promise<void> {
     this.detachScope();
     const path = this.editingPath;
-    const vollerEntwurf = this.fullContent(this.draft);
+    const fullDraft = this.fullContent(this.draft);
     this.clear();
-    if (!path || vollerEntwurf.trim() === "") return;
+    if (!path || fullDraft.trim() === "") return;
 
     const stempel = new Date().toISOString().slice(0, 16).replace("T", "-").replace(":", "");
     const target = `${path.replace(/\.md$/i, "")}.konflikt-${stempel}.md`;
 
     try {
-      await this.app.vault.create(target, vollerEntwurf);
+      await this.app.vault.create(target, fullDraft);
       new Notice(`Nicht gespeicherter Entwurf abgelegt unter ${target}`, 12000);
     } catch (error) {
       new Notice(`Der Entwurf konnte nicht gerettet werden: ${String(error)}`, 12000);

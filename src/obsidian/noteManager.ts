@@ -10,7 +10,7 @@ import { translationLabel } from "../core/languageService";
  * Anlegen und Öffnen from Versnotizen.
  *
  * Der Dateiname entsteht im Kern (noteNaming); hier geht es nur noch um
- * Ordner anlegen, schreiben und im Editor öffnen.
+ * Ordner anlegen, write und im Editor öffnen.
  */
 
 /**
@@ -35,7 +35,7 @@ export async function createVerseNote(
   }
 
   const folder = obsidianNormalizePath(settings.studyNotesFolder);
-  const dateiname = uniqueNoteFileName(
+  const fileName = uniqueNoteFileName(
     ref,
     highlight ?? verseText,
     // Beide Unicode-Schreibweisen prüfen. Unter macOS steht ein Umlaut auf der
@@ -57,7 +57,7 @@ export async function createVerseNote(
   );
 
   try {
-    const file = await app.vault.create(`${folder}/${dateiname}`, content);
+    const file = await app.vault.create(`${folder}/${fileName}`, content);
     await openNote(app, file);
     return file;
   } catch (error) {
@@ -77,7 +77,7 @@ export async function openNote(app: App, file: TFile): Promise<void> {
  *
  * Gedacht für „Zeile X anspringen“ auf einer Erwähnungskarte.
  */
-export async function oeffneBeiZeile(app: App, file: TFile, line: number): Promise<void> {
+export async function openAtLine(app: App, file: TFile, line: number): Promise<void> {
   const leaf = app.workspace.getLeaf("tab");
   await leaf.openFile(file, { eState: { line: Math.max(0, line - 1) } });
 }

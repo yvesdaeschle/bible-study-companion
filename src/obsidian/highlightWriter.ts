@@ -25,7 +25,7 @@ import { findChapterFile } from "./vaultAccess";
  *    Verstext mit und wird im selben `process` verglichen — siehe
  *    `core/highlightOps.applyToVerse`.
  *
- * Verändert wird ausschliesslich der Bereich des einen Verses.
+ * Verändert wird ausschliesslich der Range des einen Verses.
  */
 export async function changeVerseHighlight(
   app: App,
@@ -35,11 +35,11 @@ export async function changeVerseHighlight(
   bibleFolder: string,
   /**
    * Der Verstext, auf den sich die Änderung bezieht — genau so, wie die
-   * Ansicht ihn gezeichnet hat. Stimmt er nicht mehr, wird nicht written.
+   * Ansicht ihn drawn has. Stimmt er nicht mehr, wird nicht written.
    */
-  erwarteterVerstext: string,
+  expectedVerseText: string,
   /** Bekommt den aktuellen Verstext, liefert den neuen. */
-  aenderung: (verseMarkdown: string) => OpResult,
+  change: (verseMarkdown: string) => OpResult,
 ): Promise<boolean> {
   const file = findChapterFile(app, book, chapter, bibleFolder);
   if (!file) {
@@ -58,7 +58,7 @@ export async function changeVerseHighlight(
       return content;
     }
 
-    const ergebnis = applyToVerse(erwarteterVerstext, verse.text, aenderung);
+    const ergebnis = applyToVerse(expectedVerseText, verse.text, change);
     if (!ergebnis.ok) {
       reason = ergebnis.reason;
       return content;

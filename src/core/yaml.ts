@@ -1,5 +1,5 @@
 /**
- * Werte in YAML schreiben.
+ * Werte in YAML write.
  *
  * An zwei Stellen schreibt das Plugin YAML from Hand: in den Medien-Index und
  * in die Frontmatter einer neuen Versnotiz. Beide brauchen dieselbe Regel,
@@ -12,7 +12,7 @@
  * Setzt Anführungszeichen um einen Wert und maskiert, was darin nicht
  * unmaskiert stehen darf.
  *
- * Doppelt zitiert, weil das die einzige YAML-Form ist, in der sich alles
+ * Doppelt zitiert, weil das die einzige YAML-Form ist, in der sich everything
  * ausdrücken lässt: Doppelpunkte, Anführungszeichen, Rückstriche und
  * Zeilenumbrüche. Ein Zeilenumbruch im Wert würde die Zeile sonst beenden und
  * die Frontmatter zerlegen.
@@ -36,20 +36,20 @@ export function zitiere(value: string): string {
  * dieselbe Datei landete ein zweites Mal im Index.
  */
 export function strip(value: string): string {
-  const getrimmt = value.trim();
-  const doppelt = getrimmt.startsWith('"') && getrimmt.endsWith('"') && getrimmt.length > 1;
-  const einfach = getrimmt.startsWith("'") && getrimmt.endsWith("'") && getrimmt.length > 1;
-  if (!doppelt && !einfach) return getrimmt;
+  const trimmed = value.trim();
+  const double = trimmed.startsWith('"') && trimmed.endsWith('"') && trimmed.length > 1;
+  const single = trimmed.startsWith("'") && trimmed.endsWith("'") && trimmed.length > 1;
+  if (!double && !single) return trimmed;
 
-  const innen = getrimmt.slice(1, -1);
+  const inner = trimmed.slice(1, -1);
   // Einfach zitiert kennt YAML keine Rückstrich-Maskierung; dort steht `''`
   // für ein Anführungszeichen.
-  if (einfach) return innen.replace(/''/g, "'");
+  if (single) return inner.replace(/''/g, "'");
 
-  return innen.replace(/\\(["\\rnt])/g, (_ganz, zeichen: string) => {
-    if (zeichen === "r") return "\r";
-    if (zeichen === "n") return "\n";
-    if (zeichen === "t") return "\t";
-    return zeichen;
+  return inner.replace(/\\(["\\rnt])/g, (_whole, char: string) => {
+    if (char === "r") return "\r";
+    if (char === "n") return "\n";
+    if (char === "t") return "\t";
+    return char;
   });
 }

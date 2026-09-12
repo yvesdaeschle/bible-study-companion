@@ -12,7 +12,7 @@ describe("nextChapter", () => {
   });
 
   it("springt am Buchende ins nächste Buch", () => {
-    const target = nextChapter(book(1), 50); // 1. Mose hat 50
+    const target = nextChapter(book(1), 50); // 1. Mose has 50
     expect(target?.book.name).toBe("2. Mose");
     expect(target?.chapter).toBe(1);
   });
@@ -79,9 +79,9 @@ describe("Vor und zurück heben sich auf", () => {
     let schritte = 1;
     // Obergrenze verhindert eine Endlosschleife, falls die Kette bricht.
     while (schritte < 5000) {
-      const naechstes = nextChapter(position!.book, position!.chapter);
-      if (!naechstes) break;
-      position = naechstes;
+      const nextItem = nextChapter(position!.book, position!.chapter);
+      if (!nextItem) break;
+      position = nextItem;
       schritte++;
     }
     expect(schritte).toBe(1189);
@@ -108,9 +108,9 @@ describe("absoluteChapterIndex", () => {
     let position = { book: book(1), chapter: 1 };
     let before = absoluteChapterIndex(position.book, position.chapter);
     for (let i = 0; i < 200; i++) {
-      const naechstes = nextChapter(position.book, position.chapter);
-      if (!naechstes) break;
-      position = naechstes;
+      const nextItem = nextChapter(position.book, position.chapter);
+      if (!nextItem) break;
+      position = nextItem;
       const jetzt = absoluteChapterIndex(position.book, position.chapter);
       expect(jetzt).toBe(before + 1);
       before = jetzt;

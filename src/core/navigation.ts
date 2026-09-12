@@ -2,7 +2,7 @@ import type { BibleBook } from "./types";
 import { BIBLE_BOOKS, bookByNumber } from "../data/bibleBooks";
 
 /**
- * Blättern über Kapitel- und Buchgrenzen hinweg.
+ * Blättern über Chapter- und Buchgrenzen hinweg.
  *
  * Am Ende from 1. Mose 50 geht es in 2. Mose 1 weiter, am Anfang from
  * 2. Mose 1 zurück nach 1. Mose 50. Nur an den beiden Enden der Bibel
@@ -16,8 +16,8 @@ export interface ChapterPosition {
 
 export function nextChapter(book: BibleBook, chapter: number): ChapterPosition | null {
   if (chapter < book.chapters) return { book, chapter: chapter + 1 };
-  const naechstes = bookByNumber(book.number + 1);
-  return naechstes ? { book: naechstes, chapter: 1 } : null;
+  const nextItem = bookByNumber(book.number + 1);
+  return nextItem ? { book: nextItem, chapter: 1 } : null;
 }
 
 export function previousChapter(book: BibleBook, chapter: number): ChapterPosition | null {

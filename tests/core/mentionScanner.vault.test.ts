@@ -23,13 +23,13 @@ const existing = existsSync(join(VAULT, "Notes"));
  * Vorher lief dieser Test über 48 Dateien, der Indexer im Betrieb über 2634.
  * Was den Studienbereich tatsächlich füllt, hatte damit nie ein Test gesehen.
  */
-function alleNotizen(): { path: string; content: string }[] {
+function allNotes(): { path: string; content: string }[] {
   if (!existing) return [];
   const ergebnis: { path: string; content: string }[] = [];
-  const walk = (verzeichnis: string) => {
-    for (const entry of readdirSync(verzeichnis)) {
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir)) {
       if (entry.startsWith(".")) continue;
-      const voll = join(verzeichnis, entry);
+      const voll = join(dir, entry);
       if (statSync(voll).isDirectory()) {
         walk(voll);
       } else if (entry.endsWith(".md")) {
@@ -44,7 +44,7 @@ function alleNotizen(): { path: string; content: string }[] {
 }
 
 describe.skipIf(!existing)("Erwähnungen im echten Vault", () => {
-  const notes = alleNotizen();
+  const notes = allNotes();
 
   it("liest überhaupt Notizen ein", () => {
     expect(notes.length).toBeGreaterThan(10);

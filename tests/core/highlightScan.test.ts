@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { scanChapter, mergeStats, emptyStats, formatStats } from "../../src/core/highlightScan";
 
-const KAPITEL = `# Probe
+const CHAPTER = `# Probe
 
 ###### 1
 Ganz ohne Markierung.
@@ -14,7 +14,7 @@ Und ==von Hand== ohne Emoji.
 `;
 
 describe("scanChapter", () => {
-  const stats = scanChapter(KAPITEL);
+  const stats = scanChapter(CHAPTER);
 
   it("zählt alle Markierungen", () => {
     expect(stats.total).toBe(3);
@@ -23,7 +23,7 @@ describe("scanChapter", () => {
   it("zählt je Farbe", () => {
     expect(stats.byColor.rot).toBe(1);
     expect(stats.byColor.blau).toBe(1);
-    expect(stats.byColor.gelb).toBe(1); // die ohne Emoji zählt als gelb
+    expect(stats.byColor.gelb).toBe(1); // die without Emoji zählt als gelb
     expect(stats.byColor.gruen).toBe(0);
   });
 
@@ -51,7 +51,7 @@ describe("scanChapter", () => {
 
 describe("mergeStats", () => {
   it("summiert mehrere Kapitel", () => {
-    const total = mergeStats([scanChapter(KAPITEL), scanChapter(KAPITEL)]);
+    const total = mergeStats([scanChapter(CHAPTER), scanChapter(CHAPTER)]);
     expect(total.total).toBe(6);
     expect(total.byColor.rot).toBe(2);
     expect(total.legacy).toBe(2);
@@ -69,7 +69,7 @@ describe("formatStats", () => {
   });
 
   it("nennt Gesamtzahl und Farben", () => {
-    const text = formatStats(scanChapter(KAPITEL));
+    const text = formatStats(scanChapter(CHAPTER));
     expect(text).toContain("3 Markierungen");
     expect(text).toContain("rot: 1");
     expect(text).toContain("ohne Farbemoji");

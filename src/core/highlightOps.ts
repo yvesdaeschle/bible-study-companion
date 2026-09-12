@@ -2,7 +2,7 @@ import type { HighlightColor, HighlightSegment } from "./types";
 import { parse, serialize, plain } from "./highlightCodec";
 
 /**
- * Setzen, Umfärben und Entfernen from Markierungen.
+ * Setzen, Umfärben und Entfernen from Highlights.
  *
  * Alles hier arbeitet auf Zeichenketten: der Verstext geht hinein, der neue
  * Verstext kommt heraus. Kein DOM, keine Datei, kein Obsidian. Das ist
@@ -31,14 +31,14 @@ function spans(verseMarkdown: string): SegmentSpan[] {
   const segments = parse(verseMarkdown);
   const ergebnis: SegmentSpan[] = [];
   let position = 0;
-  let markierungen = 0;
+  let highlights = 0;
 
   segments.forEach((segment, index) => {
     const len = segment.text.length;
     ergebnis.push({
       segment,
       index,
-      highlightIndex: segment.color ? markierungen++ : -1,
+      highlightIndex: segment.color ? highlights++ : -1,
       start: position,
       end: position + len,
     });
@@ -90,8 +90,8 @@ export function applyHighlight(
   }
 
   const text = beginn.segment.text;
-  const relativVon = from - beginn.start;
-  const relativBis = to - beginn.start;
+  const relativeFrom = from - beginn.start;
+  const relativeTo = to - beginn.start;
 
   const updated: HighlightSegment[] = [];
   for (const span of segmentSpans) {
@@ -99,15 +99,15 @@ export function applyHighlight(
       updated.push(span.segment);
       continue;
     }
-    if (relativVon > 0) updated.push({ text: text.slice(0, relativVon) });
-    updated.push({ text: text.slice(relativVon, relativBis), color });
-    if (relativBis < text.length) updated.push({ text: text.slice(relativBis) });
+    if (relativeFrom > 0) updated.push({ text: text.slice(0, relativeFrom) });
+    updated.push({ text: text.slice(relativeFrom, relativeTo), color });
+    if (relativeTo < text.length) updated.push({ text: text.slice(relativeTo) });
   }
 
   return { ok: true, markdown: serialize(updated) };
 }
 
-/** Markiert den ganzen Vers. Bestehende Markierungen werden dabei ersetzt. */
+/** Markiert den ganzen Vers. Bestehende Highlights werden dabei ersetzt. */
 export function highlightWholeVerse(verseMarkdown: string, color: HighlightColor): OpResult {
   const text = plain(verseMarkdown).trim();
   if (!text) return { ok: false, reason: "Der Vers ist leer." };
@@ -117,8 +117,8 @@ export function highlightWholeVerse(verseMarkdown: string, color: HighlightColor
 /**
  * Ändert die Farbe der n-ten Markierung des Verses.
  *
- * War die Markierung bisher ohne Farbemoji notiert, bekommt sie jetzt eines —
- * der Nutzer hat schliesslich ausdrücklich eine Farbe gewählt.
+ * War die Markierung bisher without Farbemoji notiert, bekommt sie jetzt eines —
+ * der Nutzer has schliesslich ausdrücklich eine Farbe gewählt.
  */
 export function recolorHighlight(
   verseMarkdown: string,
@@ -151,7 +151,7 @@ export function removeHighlight(verseMarkdown: string, highlightIndex: number): 
   return { ok: true, markdown: serialize(updated) };
 }
 
-/** Entfernt alle Markierungen eines Verses. */
+/** Entfernt all Highlights eines Verses. */
 export function removeAllHighlights(verseMarkdown: string): OpResult {
   return { ok: true, markdown: plain(verseMarkdown) };
 }
@@ -173,18 +173,18 @@ export function removeAllHighlights(verseMarkdown: string): OpResult {
  *
  *     ausgewählt:  „Esel“ (Klartext 17–21)
  *     inzwischen:  „Dann sagte Jakob: Ịssachar ist ein Esel …“
- *     ohne Prüfung: Dann sagte Jakob: ==🔴 Iss==achar ist ein Esel …
+ *     without Prüfung: Dann sagte Jakob: ==🔴 Iss==achar ist ein Esel …
  *
  * Deshalb reist der erwartete Wortlaut mit und wird unmittelbar vor dem
- * Schreiben verglichen. Lieber nichts schreiben und updated zeichnen als an der
+ * Schreiben verglichen. Lieber nichts write und updated zeichnen als an der
  * falschen Stelle in eine Bibeldatei greifen.
  */
 export function applyToVerse(
-  erwarteterVerstext: string,
-  aktuellerVerstext: string,
-  aenderung: (verseMarkdown: string) => OpResult,
+  expectedVerseText: string,
+  currentVerseText: string,
+  change: (verseMarkdown: string) => OpResult,
 ): OpResult {
-  if (aktuellerVerstext !== erwarteterVerstext) {
+  if (currentVerseText !== expectedVerseText) {
     return {
       ok: false,
       reason:
@@ -192,7 +192,7 @@ export function applyToVerse(
         "nichts geschrieben. Bitte noch einmal auswählen.",
     };
   }
-  return aenderung(aktuellerVerstext);
+  return change(currentVerseText);
 }
 
 /** Klartext einer bestimmten Markierung — Grundlage für Notiztitel. */
@@ -201,7 +201,7 @@ export function highlightText(verseMarkdown: string, highlightIndex: number): st
   return target ? target.segment.text : null;
 }
 
-/** Anzahl der Markierungen im Vers. */
+/** Anzahl der Highlights im Vers. */
 export function countHighlights(verseMarkdown: string): number {
   return spans(verseMarkdown).filter((a) => a.highlightIndex >= 0).length;
 }
@@ -209,20 +209,20 @@ export function countHighlights(verseMarkdown: string): number {
 /**
  * Ersetzt einen Vers in der Kapiteldatei.
  *
- * Es wird ausschliesslich der Bereich zwischen den beiden Positionen getauscht.
- * Überschrift, Navigationszeile und alle anderen Verse bleiben Zeichen für
- * Zeichen unangetastet — die Datei wird nicht updated gebaut.
+ * Es wird ausschliesslich der Range zwischen den beiden Positionen getauscht.
+ * Überschrift, Navigationszeile und all anderen Verse bleiben Zeichen für
+ * Zeichen unangetastet — die Datei wird nicht updated built.
  */
 export function replaceVerseText(
   chapterMarkdown: string,
   textStart: number,
   textEnd: number,
-  neuerVerstext: string,
+  newVerseText: string,
 ): string {
   if (textStart < 0 || textEnd > chapterMarkdown.length || textStart > textEnd) {
     throw new RangeError(
       `Ungültiger Bereich ${textStart}–${textEnd} für eine Datei mit ${chapterMarkdown.length} Zeichen.`,
     );
   }
-  return chapterMarkdown.slice(0, textStart) + neuerVerstext + chapterMarkdown.slice(textEnd);
+  return chapterMarkdown.slice(0, textStart) + newVerseText + chapterMarkdown.slice(textEnd);
 }

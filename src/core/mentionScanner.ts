@@ -8,11 +8,11 @@ import { frontmatterLength } from "./snippetExtractor";
  *
  * Zwei Schreibweisen kommen im Vault vor:
  *
- *   [[1. Mose 49#14]]        Wiki-Link, auch mit Alias und Bereich
+ *   [[1. Mose 49#14]]        Wiki-Link, auch mit Alias und Range
  *   1Mo 49:14                reiner Fliesstext
  *
  * Für den Fliesstext wird der Ausdruck aus den Buchnamen und Kürzeln der
- * Datenbasis gebaut, nicht geraten. Ein allgemeines Muster wie "Wort Zahl
+ * Datenbasis built, nicht geraten. Ein allgemeines Muster wie "Wort Zahl
  * Doppelpunkt Zahl" würde Uhrzeiten, Seitenzahlen und Verhältnisse
  * mitschleifen; so trifft es nur, was wirklich ein Buch benennt.
  */
@@ -49,29 +49,29 @@ function escapeRegex(text: string): string {
  * `[[Matthäus 24#14]]` weiterhin traf: Wiki-Links gehen durch `parseReference`
  * und damit durch `normalizeBookKey`, das normalisiert.
  *
- * Den Heuhaufen zu normalisieren wäre der falsche Weg — das verschöbe alle
+ * Den Heuhaufen zu normalisieren wäre der falsche Weg — das verschöbe all
  * Zeichenpositionen, an denen `extractSnippet` und „Zeile X anspringen" hängen.
  * Die Nadel gibt es dafür zweimal; das `Set` wirft weg, was zusammenfällt, und
- * für die 60 Bücher ohne Umlaut ändert sich nichts.
+ * für die 60 Bücher without Umlaut ändert sich nichts.
  */
-let buchMuster: string | null = null;
-function getBuchMuster(): string {
-  if (buchMuster) return buchMuster;
-  const bezeichnungen = new Set<string>();
+let bookPattern: string | null = null;
+function getBookPattern(): string {
+  if (bookPattern) return bookPattern;
+  const labels = new Set<string>();
   const merke = (wort: string) => {
-    bezeichnungen.add(wort.normalize("NFC"));
-    bezeichnungen.add(wort.normalize("NFD"));
+    labels.add(wort.normalize("NFC"));
+    labels.add(wort.normalize("NFD"));
   };
   for (const book of BIBLE_BOOKS) {
     merke(book.name);
     merke(book.shortName);
     for (const alias of book.abbreviations) merke(alias);
   }
-  buchMuster = [...bezeichnungen]
+  bookPattern = [...labels]
     .sort((a, b) => b.length - a.length)
     .map(escapeRegex)
     .join("|");
-  return buchMuster;
+  return bookPattern;
 }
 
 /**
@@ -83,7 +83,7 @@ function getBuchMuster(): string {
  *
  * Für diese Bezeichnungen wird im Fliesstext deshalb der Doppelpunkt verlangt,
  * der nichts anderes bedeuten kann. "Mi 5:6" wird weiterhin found, "Mi 5, 6"
- * nicht mehr. Wiki-Links sind nicht betroffen — wer `[[Micha 5#6]]` schreibt,
+ * nicht mehr. Wiki-Links sind nicht affected — wer `[[Micha 5#6]]` schreibt,
  * meint es so.
  */
 const MEHRDEUTIG = new Set(["am", "da", "hi", "mi", "na", "mal", "ob", "job"]);
@@ -97,16 +97,16 @@ const MEHRDEUTIG = new Set(["am", "da", "hi", "mi", "na", "mal", "ob", "job"]);
  * zurückgesetzt, und da nichts hier `await` benutzt, kann sich kein zweiter
  * Durchlauf dazwischenschieben.
  */
-let plainMuster: RegExp | null = null;
-function getPlainMuster(): RegExp {
-  if (!plainMuster) {
-    plainMuster = new RegExp(
-      `(?<![\\w\\]])(${getBuchMuster()})[ \\t]*(\\d{1,3})[ \\t]*([:,])[ \\t]*(\\d{1,3})(?:[ \\t]*[-–—][ \\t]*(\\d{1,3}))?`,
+let plainPattern: RegExp | null = null;
+function getPlainPattern(): RegExp {
+  if (!plainPattern) {
+    plainPattern = new RegExp(
+      `(?<![\\w\\]])(${getBookPattern()})[ \\t]*(\\d{1,3})[ \\t]*([:,])[ \\t]*(\\d{1,3})(?:[ \\t]*[-–—][ \\t]*(\\d{1,3}))?`,
       "gi",
     );
   }
-  plainMuster.lastIndex = 0;
-  return plainMuster;
+  plainPattern.lastIndex = 0;
+  return plainPattern;
 }
 
 /**
@@ -118,22 +118,22 @@ function getPlainMuster(): RegExp {
  * 8000 2757 ms. Da `indexFileInto` innerhalb einer Datei nicht nachgibt, stand
  * die Oberfläche so lange still — und nach jedem Speichern erneut.
  */
-function zeilenAnfaenge(text: string): number[] {
-  const anfaenge = [0];
+function lineStarts(text: string): number[] {
+  const starts = [0];
   for (let i = 0; i < text.length; i++) {
-    if (text[i] === "\n") anfaenge.push(i + 1);
+    if (text[i] === "\n") starts.push(i + 1);
   }
-  return anfaenge;
+  return starts;
 }
 
 /** Zeilennummer (ab 1) zu einer Zeichenposition. */
-function zeileVon(anfaenge: number[], offset: number): number {
+function lineOf(starts: number[], offset: number): number {
   let left = 0;
-  let rechts = anfaenge.length - 1;
+  let rechts = starts.length - 1;
   while (left < rechts) {
-    const mitte = (left + rechts + 1) >> 1;
-    if (anfaenge[mitte] <= offset) left = mitte;
-    else rechts = mitte - 1;
+    const middle = (left + rechts + 1) >> 1;
+    if (starts[middle] <= offset) left = middle;
+    else rechts = middle - 1;
   }
   return left + 1;
 }
@@ -155,10 +155,10 @@ export interface FindMentionsOptions {
 }
 
 /**
- * Sammelt alle Bibelstellen eines Dokuments.
+ * Sammelt all Bibelstellen eines Dokuments.
  *
- * Stellen ohne Versangabe ("[[1. Mose 49]]") werden übergangen: sie benennen
- * ein Kapitel, keine Stelle, und würden sonst bei jedem Vers des Kapitels als
+ * Stellen without Versangabe ("[[1. Mose 49]]") werden übergangen: sie benennen
+ * ein Chapter, keine Stelle, und würden sonst bei jedem Vers des Kapitels als
  * Erwähnung auftauchen.
  *
  * Positionen sind immer absolut im übergebenen Text — auch wenn das
@@ -168,18 +168,18 @@ export function findMentions(text: string, optionen: FindMentionsOptions = {}): 
   if (!text) return [];
   const match: Mention[] = [];
   const belegt: [number, number][] = [];
-  const koerperAb = optionen.skipFrontmatter ? frontmatterLength(text) : 0;
-  const anfaenge = zeilenAnfaenge(text);
+  const bodyFrom = optionen.skipFrontmatter ? frontmatterLength(text) : 0;
+  const starts = lineStarts(text);
 
-  // 1) Wiki-Links. Ziel und Anker werden zusammengesetzt gelesen.
-  const wikiMuster = /\[\[([^\]|#\n]+?)(?:#([^\]|\n]+?))?(?:\|[^\]\n]*?)?\]\]/g;
+  // 1) Wiki-Links. Ziel und Anker werden composed readBack.
+  const wikiPattern = /\[\[([^\]|#\n]+?)(?:#([^\]|\n]+?))?(?:\|[^\]\n]*?)?\]\]/g;
   let m: RegExpExecArray | null;
-  while ((m = wikiMuster.exec(text)) !== null) {
+  while ((m = wikiPattern.exec(text)) !== null) {
     const target = m[1].trim();
     const anchor = m[2]?.trim();
     const reference = parseReference(anchor ? `${target}#${anchor}` : target);
     if (!reference || reference.startVerse === null) continue;
-    if (m.index < koerperAb) continue;
+    if (m.index < bodyFrom) continue;
 
     match.push({
       book: reference.book,
@@ -187,7 +187,7 @@ export function findMentions(text: string, optionen: FindMentionsOptions = {}): 
       startVerse: reference.startVerse,
       endVerse: reference.endVerse ?? reference.startVerse,
       matchText: m[0],
-      line: zeileVon(anfaenge, m.index),
+      line: lineOf(starts, m.index),
       offset: m.index,
       form: "wikilink",
     });
@@ -205,20 +205,20 @@ export function findMentions(text: string, optionen: FindMentionsOptions = {}): 
    *
    *     - 12 Punkte
    *
-   * wurde dadurch als *ein* Treffer "Jes 40:8\n\n- 12" gelesen: der Bindestrich
+   * wurde dadurch als *ein* Treffer "Jes 40:8\n\n- 12" readBack: der Bindestrich
    * des zweiten Listenpunktes galt als Bereichsstrich. Ergebnis war Jesaja
-   * 40:8-12 — vier Verse, die niemand erwähnt hat, mit Abzeichen und Karte.
+   * 40:8-12 — vier Verse, die niemand erwähnt has, mit Abzeichen und Karte.
    * Eine Bibelstelle steht immer in einer Zeile.
    */
   /*
    * `belegt` ist nach Anfang sortiert (der Ausdruck läuft from left nach
    * rechts) und überschneidungsfrei, und auch die Fliesstext-Treffer kommen
    * aufsteigend. Ein mitlaufender Zeiger genügt deshalb; ein `some()` über
-   * alle Wiki-Links war der zweite quadratische Anteil.
+   * all Wiki-Links war der zweite quadratische Anteil.
    */
-  const muster = getPlainMuster();
+  const pattern = getPlainPattern();
   let belegtAb = 0;
-  while ((m = muster.exec(text)) !== null) {
+  while ((m = pattern.exec(text)) !== null) {
     while (belegtAb < belegt.length && belegt[belegtAb][1] <= m.index) belegtAb++;
     if (belegtAb < belegt.length && m.index >= belegt[belegtAb][0]) continue;
 
@@ -227,7 +227,7 @@ export function findMentions(text: string, optionen: FindMentionsOptions = {}): 
 
     const reference = parseReference(m[0]);
     if (!reference || reference.startVerse === null) continue;
-    if (m.index < koerperAb) continue;
+    if (m.index < bodyFrom) continue;
 
     match.push({
       book: reference.book,
@@ -235,7 +235,7 @@ export function findMentions(text: string, optionen: FindMentionsOptions = {}): 
       startVerse: reference.startVerse,
       endVerse: reference.endVerse ?? reference.startVerse,
       matchText: m[0],
-      line: zeileVon(anfaenge, m.index),
+      line: lineOf(starts, m.index),
       offset: m.index,
       form: "plain",
     });
