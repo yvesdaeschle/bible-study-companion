@@ -22,7 +22,13 @@ import { createLivePreviewEmbeds } from "./editor/livePreviewEmbeds";
 import { QuickInsertModal } from "./modals/QuickInsertModal";
 import { hidePopover } from "./ui/Popover";
 import { parseBibleLink, addPipesToMarkdown } from "./core/pipeMigration";
+import {
+  scanVaultForPipes,
+  applyPipeMigration,
+  type MigrationScan,
+} from "./obsidian/pipeMigrationRunner";
 import { ConfirmModal } from "./modals/ConfirmModal";
+import { HOVER_QUELLE } from "./views/hoverPreview";
 
 /**
  * Bible Study Companion
@@ -226,6 +232,21 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     this.registerEditorExtension(
       createLivePreviewEmbeds(this.app, () => this.settings, imLeserOeffnen),
     );
+
+    /*
+     * Die Seitenvorschau anmelden.
+     *
+     * Damit taucht „Bible Study Companion" unter Einstellungen → Seitenvorschau
+     * als eigene Quelle auf und lässt sich dort getrennt ein- und ausschalten.
+     * `defaultMod: true` heisst: Vorschau beim Schweben mit gedrückter
+     * Strg-/Befehlstaste — dieselbe Vorgabe wie im Editor.
+     */
+    if (typeof this.registerHoverLinkSource === "function") {
+      this.registerHoverLinkSource(HOVER_QUELLE, {
+        display: "Bible Study Companion",
+        defaultMod: true,
+      });
+    }
 
     this.addSettingTab(new BibleStudySettingTab(this.app, this));
   }
@@ -456,129 +477,148 @@ export default class BibleStudyCompanionPlugin extends Plugin {
   }
 
   /**
-   * Fängt Klicks auf Bibelstellen-Links ab, wenn eine Bibel-Ansicht geöffnet ist,
-   * und navigiert direkt dorthin, statt ein neues Notiz-Tab zu öffnen.
+   * Fängt Klicks auf Bibelstellen-Links ab und navigiert die offene
+   * Bibel-Ansicht dorthin, statt ein neues Notiz-Tab zu öffnen.
+   *
+   * Nur über die Ereignisse, nicht über `app.workspace.openLinkText`.
+   *
+   * Dort stand einmal ein Austausch der Methode: die ursprüngliche merken,
+   * eine eigene hinsetzen, beim Abschalten zurücksetzen. Das ist nicht
+   * zusammensetzbar. Tauscht ein zweites Plugin dieselbe Methode *nach* uns
+   * aus, setzt unser Zurücksetzen dessen Fassung wieder ab — und wer nach uns
+   * kommt, konserviert unsere und gibt sie beim Abschalten zurück, obwohl es
+   * das Plugin dann längst nicht mehr gibt. Ein Klick auf einen gewöhnlichen
+   * Link liefe danach durch Code, der nicht mehr geladen ist.
+   *
+   * Der Klick selbst genügt: jede Oberfläche, die interne Links zeigt —
+   * Editor, Leseansicht, Rückverweise, Suche, Vorschau-Fenster — erzeugt
+   * dafür ein `a.internal-link`. Was `openLinkText` darüber hinaus abdeckte,
+   * waren ausgeklappte Fenster; die bekommen jetzt ihren eigenen Zuhörer.
    */
   private registriereLinkKlickInterception(): void {
-    // 1. Hooke in app.workspace.openLinkText ein (für Tastatur, API, etc.)
-    if (typeof this.app.workspace?.openLinkText === "function") {
-      const originalOpenLinkText = this.app.workspace.openLinkText.bind(this.app.workspace);
-      this.app.workspace.openLinkText = async (
-        linktext: string,
-        sourcePath: string,
-        newLeaf?: any,
-        openViewState?: any,
-      ) => {
-        if (this.settings.openLinksInBibleView) {
-          const stelle = this.loeseBibelLinkAuf(linktext);
-          if (stelle) {
-            const bibleLeaf = this.holeOffenesBibelLeaf();
-            if (bibleLeaf && bibleLeaf.view instanceof BibleReaderView) {
-              await this.app.workspace.revealLeaf(bibleLeaf);
-              await bibleLeaf.view.gotoPosition(stelle.book, stelle.chapter, stelle.startVerse);
-              return;
-            }
-          }
+    if (typeof this.registerDomEvent !== "function") return;
+
+    if (typeof document !== "undefined") this.lauscheAufLinkKlicks(document);
+
+    // Obsidian lässt Blätter in ein eigenes Fenster ausklappen. Das hat sein
+    // eigenes `document`; ein Zuhörer am Hauptfenster erreicht es nicht.
+    this.registerEvent(
+      this.app.workspace.on("window-open", (_blatt, fenster) => {
+        if (fenster?.document) this.lauscheAufLinkKlicks(fenster.document);
+      }),
+    );
+  }
+
+  /** Hängt den Klick-Zuhörer an ein Dokument. */
+  private lauscheAufLinkKlicks(dokument: Document): void {
+    this.registerDomEvent(
+      dokument,
+      "click",
+      (ereignis: MouseEvent) => {
+        if (!this.settings.openLinksInBibleView) return;
+
+        /*
+         * Zusatztasten und Nebentasten gehören Obsidian.
+         *
+         * Strg/Cmd öffnet in einem neuen Tab, Alt in einem neuen Fenster,
+         * Umschalt in einer Teilung. Die Umschalttaste fehlte hier — wer
+         * eine Bibelstelle bewusst neben die Notiz legen wollte, sah sie
+         * stattdessen in der Seitenleiste umspringen.
+         */
+        if (ereignis.ctrlKey || ereignis.metaKey || ereignis.altKey || ereignis.shiftKey) {
+          return;
         }
-        return originalOpenLinkText(linktext, sourcePath, newLeaf, openViewState);
-      };
+        if (ereignis.button !== 0) return;
 
-      if (typeof this.register === "function") {
-        this.register(() => {
-          this.app.workspace.openLinkText = originalOpenLinkText;
-        });
-      }
-    }
+        // Zuerst die billigste Frage: war das überhaupt ein interner Link?
+        // Das fällt für nahezu jeden Klick im Programm sofort durch.
+        const ziel = ereignis.target as HTMLElement | null;
+        const linkEl = ziel?.closest("a.internal-link, a.cm-underline[data-href]");
+        if (!linkEl) return;
 
-    // 2. Erfasse DOM-Klicks auf interne Links in der Capture-Phase
-    if (typeof this.registerDomEvent === "function" && typeof document !== "undefined") {
-      this.registerDomEvent(
-        document,
-        "click",
-        (ereignis: MouseEvent) => {
-          if (!this.settings.openLinksInBibleView) return;
-          // Bei Zusatztasten (Strg, Cmd, Alt) soll das Obsidian-Standardverhalten gelten
-          if (ereignis.ctrlKey || ereignis.metaKey || ereignis.altKey) return;
+        // Dann: gibt es überhaupt eine Ansicht, die das aufnehmen könnte?
+        // Auch das ist billiger als die Stelle zu zerlegen.
+        const bibleLeaf = this.holeOffenesBibelLeaf();
+        if (!bibleLeaf || !(bibleLeaf.view instanceof BibleReaderView)) return;
 
-          const ziel = ereignis.target as HTMLElement | null;
-          const linkEl = ziel?.closest("a.internal-link, a.cm-underline[data-href]");
-          if (!linkEl) return;
+        const zielText = linkEl.getAttribute("data-href") || linkEl.getAttribute("href");
+        if (!zielText) return;
 
-          const zielText = linkEl.getAttribute("data-href") || linkEl.getAttribute("href");
-          if (!zielText) return;
+        const stelle = this.loeseBibelLinkAuf(zielText);
+        if (!stelle) return;
 
-          const stelle = this.loeseBibelLinkAuf(zielText);
-          if (!stelle) return;
+        // Verhindert, dass Obsidian daneben noch ein Tab öffnet.
+        ereignis.preventDefault();
+        ereignis.stopPropagation();
 
-          const bibleLeaf = this.holeOffenesBibelLeaf();
-          if (!bibleLeaf || !(bibleLeaf.view instanceof BibleReaderView)) return;
-
-          // Verhindert das Öffnen eines neuen Tabs durch Obsidian
-          ereignis.preventDefault();
-          ereignis.stopPropagation();
-
-          void (async () => {
-            await this.app.workspace.revealLeaf(bibleLeaf);
-            await (bibleLeaf.view as BibleReaderView).gotoPosition(
-              stelle.book,
-              stelle.chapter,
-              stelle.startVerse,
-            );
-          })();
-        },
-        true,
-      );
-    }
+        const ansicht = bibleLeaf.view;
+        void (async () => {
+          await this.app.workspace.revealLeaf(bibleLeaf);
+          await ansicht.gotoPosition(stelle.book, stelle.chapter, stelle.startVerse);
+        })();
+      },
+      true,
+    );
   }
 
   /**
-   * Durchsucht alle Markdown-Dateien im Vault (ausserhalb des Bibelordners)
-   * nach Bibelstellen ohne Pipe-Alias und bietet deren Formatierung an.
+   * Durchsucht den Vault nach Bibelstellen ohne Pipe-Alias und bietet deren
+   * Formatierung an.
+   *
+   * Gefunden wird aus dem Zwischenspeicher, geschrieben gegen den aktuellen
+   * Stand der Datei — warum das nicht dasselbe ist, steht in
+   * `obsidian/pipeMigrationRunner.ts`.
    */
   private async formatiereBibelLinksImVault(): Promise<void> {
-    const dateien = this.app.vault
-      .getMarkdownFiles()
-      .filter((d) => !isInsideBibleFolder(d.path, this.settings.bibleFolder));
+    const fund = await scanVaultForPipes(this.app, this.settings.bibleFolder);
 
-    let betroffeneDateien = 0;
-    let gesamteErsetzungen = 0;
-    const zuAendern: { datei: TFile; inhalt: string; ersetzungen: number }[] = [];
-
-    for (const datei of dateien) {
-      const inhalt = await this.app.vault.read(datei);
-      const { updated, replacements } = addPipesToMarkdown(inhalt);
-      if (replacements > 0) {
-        betroffeneDateien++;
-        gesamteErsetzungen += replacements;
-        zuAendern.push({ datei, inhalt: updated, ersetzungen: replacements });
-      }
-    }
-
-    if (gesamteErsetzungen === 0) {
+    if (fund.gesamt === 0) {
       new Notice("Im Vault wurden keine Bibelstellen ohne Pipe-Alias gefunden.");
       return;
     }
 
+    const dateien = fund.betroffen.length;
     new ConfirmModal(
       this.app,
       {
         titel: "Bibelstellen im Vault formatieren",
-        text: `Es wurden ${gesamteErsetzungen} Bibelstellen-Links in ${betroffeneDateien} Notizen gefunden, die noch keinen Kurznamen-Alias haben.\n\nMöchtest du diese Links jetzt mit Pipe-Aliasen (z. B. [[1. Mose 49#14|1Mo 49:14]]) versehen?`,
+        text:
+          `Es wurden ${fund.gesamt} Bibelstellen-Links in ${dateien} Notizen gefunden, ` +
+          `die noch keinen Kurznamen-Alias haben.\n\n` +
+          `Möchtest du diese Links jetzt mit Pipe-Aliasen ` +
+          `(z. B. [[1. Mose 49#14|1Mo 49:14]]) versehen?`,
         bestaetigen: "Jetzt formatieren",
       },
-      () => {
-        void (async () => {
-          let geaendert = 0;
-          for (const item of zuAendern) {
-            await this.app.vault.modify(item.datei, item.inhalt);
-            geaendert += item.ersetzungen;
-          }
-          new Notice(
-            `Fertig: ${geaendert} Bibelstellen-Link${geaendert > 1 ? "e" : ""} in ${betroffeneDateien} Notizen formatiert.`,
-            6000,
-          );
-        })();
-      },
+      () => void this.fuehreFormatierungAus(fund),
     ).open();
+  }
+
+  /** Schreibt die bestätigte Formatierung und meldet, was dabei herauskam. */
+  private async fuehreFormatierungAus(fund: MigrationScan): Promise<void> {
+    const ergebnis = await applyPipeMigration(this.app, fund);
+
+    if (ergebnis.geschrieben === 0) {
+      new Notice(
+        "Nichts geändert — die gefundenen Notizen wurden inzwischen anderswo " +
+          "bearbeitet oder sind schon formatiert.",
+        8000,
+      );
+      return;
+    }
+
+    const teile = [
+      `Fertig: ${ergebnis.geschrieben} Bibelstellen-Link` +
+        `${ergebnis.geschrieben > 1 ? "e" : ""} in ${ergebnis.dateien} Notizen formatiert.`,
+    ];
+    // Weniger zu tun als angekündigt gehört gesagt, sonst sucht der Nutzer
+    // später nach Links, die er formatiert glaubte.
+    if (ergebnis.uebersprungen.length > 0) {
+      teile.push(
+        `${ergebnis.uebersprungen.length} Notiz` +
+          `${ergebnis.uebersprungen.length > 1 ? "en wurden" : " wurde"} ` +
+          `übersprungen (inzwischen geändert, gelöscht oder schon formatiert).`,
+      );
+    }
+    new Notice(teile.join("\n"), 8000);
   }
 }
