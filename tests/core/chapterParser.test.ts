@@ -40,8 +40,8 @@ describe("parseChapter", () => {
   });
 
   it("liefert Positionen, die genau den Verstext abdecken", () => {
-    // Grundlage für das Schreiben von Markierungen in Phase 3: Es wird nur
-    // dieser Ausschnitt ersetzt, die Datei nicht neu gebaut.
+    // Grundlage für das Schreiben from Markierungen in Phase 3: Es wird nur
+    // dieser Ausschnitt ersetzt, die Datei nicht updated gebaut.
     const kapitel = parseChapter(KAPITEL);
     for (const vers of kapitel.verses) {
       expect(KAPITEL.slice(vers.textStart, vers.textEnd)).toBe(vers.text);
@@ -51,12 +51,12 @@ describe("parseChapter", () => {
   it("erlaubt das Ersetzen eines Verses ohne Kollateralschaden", () => {
     const kapitel = parseChapter(KAPITEL);
     const vers = kapitel.byNumber.get(14)!;
-    const neu = KAPITEL.slice(0, vers.textStart) + "ERSETZT" + KAPITEL.slice(vers.textEnd);
+    const updated = KAPITEL.slice(0, vers.textStart) + "ERSETZT" + KAPITEL.slice(vers.textEnd);
 
-    expect(neu).toContain("###### 14\nERSETZT");
-    expect(neu).toContain("Sẹbulon wird am Meeresufer");
-    expect(neu).toContain("Er wird sehen, dass der Ruheort");
-    expect(parseChapter(neu).byNumber.get(14)?.text).toBe("ERSETZT");
+    expect(updated).toContain("###### 14\nERSETZT");
+    expect(updated).toContain("Sẹbulon wird am Meeresufer");
+    expect(updated).toContain("Er wird sehen, dass der Ruheort");
+    expect(parseChapter(updated).byNumber.get(14)?.text).toBe("ERSETZT");
   });
 
   it("liest mehrzeilige Verse vollständig", () => {

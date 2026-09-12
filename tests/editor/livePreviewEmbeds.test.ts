@@ -13,13 +13,13 @@ import { mergeSettings } from "../../src/core/settings";
  * entschieden wird: welche Einbettung ersetzt wird, über welchen Bereich, und
  * ob die Dekoration als Block gilt.
  *
- * Warum das nötig war: die Karte wurde vorher aus einem ViewPlugin geliefert,
- * und CodeMirror nimmt Block-Dekorationen von dort nicht entgegen —
+ * Warum das nötig war: die Karte wurde before aus einem ViewPlugin geliefert,
+ * und CodeMirror nimmt Block-Dekorationen from dort nicht entgegen —
  *
  *     RangeError: Block decorations may not be specified via plugins
  *
  * Der Bundle-Test lädt das Plugin zwar und ruft `onload()`, aber
- * `registerEditorExtension` war dort eine leere Attrappe: die Erweiterung,
+ * `registerEditorExtension` war dort eine clear Attrappe: die Erweiterung,
  * die abstürzt, wurde nie angemeldet. Deshalb steht die Prüfung jetzt hier,
  * an der Erweiterung selbst.
  */
@@ -34,8 +34,8 @@ function erweiterung() {
 }
 
 interface Bereich {
-  von: number;
-  bis: number;
+  from: number;
+  to: number;
   block: boolean;
 }
 
@@ -45,61 +45,61 @@ interface Bereich {
  * `EditorView.decorations` ist nur der Name des Facets, in das das StateField
  * schreibt — abgefragt wird es am reinen State, ganz ohne Ansicht.
  */
-function dekorationen(doc: string, cursor?: number): Bereich[] {
+function decorations(doc: string, cursor?: number): Bereich[] {
   const state = EditorState.create({
     doc,
     ...(cursor === undefined ? {} : { selection: { anchor: cursor } }),
     extensions: [editorLivePreviewField, erweiterung()],
   });
 
-  const gefunden: Bereich[] = [];
+  const found: Bereich[] = [];
   for (const menge of state.facet(EditorView.decorations)) {
     const satz = typeof menge === "function" ? null : menge;
     if (!satz) continue;
-    satz.between(0, doc.length, (von, bis, wert) => {
-      gefunden.push({ von, bis, block: Boolean((wert as { block?: boolean }).block) });
+    satz.between(0, doc.length, (from, to, wert) => {
+      found.push({ from, to, block: Boolean((wert as { block?: boolean }).block) });
     });
   }
-  return gefunden;
+  return found;
 }
 
 describe("Live-Vorschau — Scripture-Karten", () => {
   it("ersetzt eine Einbettung, die allein in ihrer Zeile steht, als Block", () => {
     const doc = "Vorher\n\n![[1. Mose 49#14-15]]\n\nNachher";
-    const [treffer, ...weitere] = dekorationen(doc);
+    const [treffer, ...weitere] = decorations(doc);
 
     expect(weitere).toHaveLength(0);
     expect(treffer.block, "Block-Dekoration — sonst bricht die Zeilenhöhe").toBe(true);
     // Die ganze Zeile, ohne den Zeilenumbruch.
-    expect(doc.slice(treffer.von, treffer.bis)).toBe("![[1. Mose 49#14-15]]");
+    expect(doc.slice(treffer.from, treffer.to)).toBe("![[1. Mose 49#14-15]]");
   });
 
   it("ersetzt eine Einbettung mitten im Absatz inline", () => {
     const doc = "Siehe ![[1. Mose 49#14-15]] dazu.";
-    const [treffer] = dekorationen(doc);
+    const [treffer] = decorations(doc);
 
     expect(treffer.block, "inline — eine Block-Dekoration risse den Absatz auf").toBe(false);
-    expect(doc.slice(treffer.von, treffer.bis)).toBe("![[1. Mose 49#14-15]]");
+    expect(doc.slice(treffer.from, treffer.to)).toBe("![[1. Mose 49#14-15]]");
   });
 
   it("zeigt den Quelltext, sobald der Cursor in der Einbettung steht", () => {
     const doc = "Vorher\n\n![[1. Mose 49#14-15]]\n\nNachher";
-    expect(dekorationen(doc, doc.indexOf("![[") + 5)).toHaveLength(0);
+    expect(decorations(doc, doc.indexOf("![[") + 5)).toHaveLength(0);
   });
 
   it("lässt eine Einbettung ohne Versangabe Obsidian", () => {
-    expect(dekorationen("![[1. Mose 49]]")).toHaveLength(0);
+    expect(decorations("![[1. Mose 49]]")).toHaveLength(0);
   });
 
   it("lässt gewöhnliche Notizen, Bilder und Blockverweise in Ruhe", () => {
-    expect(dekorationen("![[Bild.png]]\n\n[[1. Mose 49#14]]\n\n![[Notiz#^abc]]")).toHaveLength(0);
+    expect(decorations("![[Bild.png]]\n\n[[1. Mose 49#14]]\n\n![[Notiz#^abc]]")).toHaveLength(0);
   });
 
   it("findet auch die letzte Einbettung eines langen Dokuments", () => {
     // Vorher lief der Aufbau nur über die sichtbaren Bereiche; was
     // ausserhalb lag oder genau auf einer Grenze, blieb ungerendert.
     const doc = `${"Fülltext\n".repeat(5000)}![[1. Mose 49#14-15]]\n`;
-    const treffer = dekorationen(doc);
+    const treffer = decorations(doc);
     expect(treffer).toHaveLength(1);
     expect(treffer[0].block).toBe(true);
   });
@@ -108,9 +108,9 @@ describe("Live-Vorschau — Scripture-Karten", () => {
     const doc = "![[1. Mose 49#14]]\nText\n\nSiehe ![[Matthäus 24#14]] dort.\n![[Psalm 23#1-3]]";
     // Cursor auf die Textzeile — ohne Angabe stünde er auf 0 und berührte
     // damit die erste Einbettung, die dann zu Recht als Quelltext bliebe.
-    const treffer = dekorationen(doc, doc.indexOf("Text") + 2);
+    const treffer = decorations(doc, doc.indexOf("Text") + 2);
 
-    expect(treffer.map((t) => doc.slice(t.von, t.bis))).toEqual([
+    expect(treffer.map((t) => doc.slice(t.from, t.to))).toEqual([
       "![[1. Mose 49#14]]",
       "![[Matthäus 24#14]]",
       "![[Psalm 23#1-3]]",
@@ -142,17 +142,17 @@ describe("Live-Vorschau — Einbettungssyntax als Beispiel", () => {
       "",
       "Fertig.",
     ].join("\n");
-    expect(dekorationen(doc, 0)).toEqual([]);
+    expect(decorations(doc, 0)).toEqual([]);
   });
 
   it("lässt auch einen Tilden-Zaun in Ruhe", () => {
     const doc = ["~~~", "![[1. Mose 49#14-15]]", "~~~"].join("\n");
-    expect(dekorationen(doc, 0)).toEqual([]);
+    expect(decorations(doc, 0)).toEqual([]);
   });
 
   it("lässt Backticks in Ruhe", () => {
     const doc = "Die Syntax lautet `![[1. Mose 49#14-15]]` — nicht mehr.";
-    expect(dekorationen(doc, 0)).toEqual([]);
+    expect(decorations(doc, 0)).toEqual([]);
   });
 
   it("nimmt nach dem Ende des Zauns wieder auf", () => {
@@ -163,14 +163,14 @@ describe("Live-Vorschau — Einbettungssyntax als Beispiel", () => {
       "",
       "![[Matthäus 24#14]]",
     ].join("\n");
-    const treffer = dekorationen(doc, 0);
+    const treffer = decorations(doc, 0);
     expect(treffer).toHaveLength(1);
-    expect(doc.slice(treffer[0].von, treffer[0].bis)).toBe("![[Matthäus 24#14]]");
+    expect(doc.slice(treffer[0].from, treffer[0].to)).toBe("![[Matthäus 24#14]]");
   });
 
   it("verwechselt einen einzelnen Backtick nicht mit einer Codespanne", () => {
     const doc = "Ein Apostroph ` und dann ![[1. Mose 49#14-15]] dazu.";
-    const treffer = dekorationen(doc, 0);
+    const treffer = decorations(doc, 0);
     expect(treffer).toHaveLength(1);
     expect(treffer[0].block, "mitten im Absatz bleibt es inline").toBe(false);
   });

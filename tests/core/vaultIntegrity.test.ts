@@ -18,12 +18,12 @@ import { neueMarkierungsNummer, schonMarkiert } from "../__tests__/support/highl
  * im Prototyp der Sonderfall der Einkapitel-Bücher aufgefallen.
  *
  * Ohne Vault überspringt er sich, damit die Suite anderswo lauffähig bleibt.
- * Anderer Ort: VAULT_PATH=/pfad/zum/vault npm test
+ * Anderer Ort: VAULT_PATH=/path/zum/vault npm test
  */
 
 const VAULT = process.env.VAULT_PATH ?? "/Users/yves/Documents/Notes";
 const BIBELORDNER = join(VAULT, "Resources/Bibel");
-const vorhanden = existsSync(BIBELORDNER);
+const existing = existsSync(BIBELORDNER);
 
 /** Liest eine Vault-Datei und probiert dabei beide Unicode-Schreibweisen. */
 function leseVaultDatei(relativerPfad: string): string | null {
@@ -34,9 +34,9 @@ function leseVaultDatei(relativerPfad: string): string | null {
   return null;
 }
 
-describe.skipIf(!vorhanden)("Kern gegen echten Vault", () => {
+describe.skipIf(!existing)("Kern gegen echten Vault", () => {
   it("findet den Bibelordner", () => {
-    expect(vorhanden, `${BIBELORDNER} nicht gefunden`).toBe(true);
+    expect(existing, `${BIBELORDNER} nicht gefunden`).toBe(true);
   });
 
   it("löst für alle 66 Bücher das erste Kapitel auf", () => {
@@ -58,9 +58,9 @@ describe.skipIf(!vorhanden)("Kern gegen echten Vault", () => {
 
   it("erreicht Einkapitel-Bücher über die Datei ohne Kapitelnummer", () => {
     for (const b of BIBLE_BOOKS.filter((x) => x.chapters === 1)) {
-      const pfad = chapterPath(b, 1);
-      expect(pfad, b.name).toBe(`Resources/Bibel/${b.folder}/${b.name}.md`);
-      expect(leseVaultDatei(pfad), `${b.name} nicht lesbar`).not.toBeNull();
+      const path = chapterPath(b, 1);
+      expect(path, b.name).toBe(`Resources/Bibel/${b.folder}/${b.name}.md`);
+      expect(leseVaultDatei(path), `${b.name} nicht lesbar`).not.toBeNull();
     }
   });
 
@@ -74,17 +74,17 @@ describe.skipIf(!vorhanden)("Kern gegen echten Vault", () => {
   });
 });
 
-describe.skipIf(!vorhanden)("Kapitelparser gegen echte Dateien", () => {
+describe.skipIf(!existing)("Kapitelparser gegen echte Dateien", () => {
   it("liest 1. Mose 49 mit 33 Versen", () => {
-    const inhalt = leseVaultDatei(chapterPath(BIBLE_BOOKS[0], 49))!;
-    const kapitel = parseChapter(inhalt);
+    const content = leseVaultDatei(chapterPath(BIBLE_BOOKS[0], 49))!;
+    const kapitel = parseChapter(content);
     expect(kapitel.verses).toHaveLength(33);
     expect(lastVerseNumber(kapitel)).toBe(33);
   });
 
   it("liest den bekannten Wortlaut von 1. Mose 49:14", () => {
-    const inhalt = leseVaultDatei(chapterPath(BIBLE_BOOKS[0], 49))!;
-    const vers = parseChapter(inhalt).byNumber.get(14);
+    const content = leseVaultDatei(chapterPath(BIBLE_BOOKS[0], 49))!;
+    const vers = parseChapter(content).byNumber.get(14);
     expect(plain(vers?.text ?? "")).toBe(
       "Ịssachar ist ein Esel mit starken Knochen, der sich zwischen den beiden Satteltaschen hinlegt.",
     );
@@ -100,44 +100,44 @@ describe.skipIf(!vorhanden)("Kapitelparser gegen echte Dateien", () => {
       [66, 22],
     ] as const;
 
-    const fehler: string[] = [];
+    const error: string[] = [];
     for (const [buchNr, kapitelNr] of stichprobe) {
       const buch = BIBLE_BOOKS[buchNr - 1];
-      const inhalt = leseVaultDatei(chapterPath(buch, kapitelNr));
-      if (inhalt === null) {
-        fehler.push(`${buch.name} ${kapitelNr}: Datei fehlt`);
+      const content = leseVaultDatei(chapterPath(buch, kapitelNr));
+      if (content === null) {
+        error.push(`${buch.name} ${kapitelNr}: Datei fehlt`);
         continue;
       }
-      const kapitel = parseChapter(inhalt);
+      const kapitel = parseChapter(content);
       const nummern = kapitel.verses.map((v) => v.number);
-      const erwartet = [...Array(nummern.length)].map((_, i) => i + 1);
-      if (JSON.stringify(nummern) !== JSON.stringify(erwartet)) {
-        fehler.push(`${buch.name} ${kapitelNr}: ${nummern.slice(0, 5).join(",")}…`);
+      const expected = [...Array(nummern.length)].map((_, i) => i + 1);
+      if (JSON.stringify(nummern) !== JSON.stringify(expected)) {
+        error.push(`${buch.name} ${kapitelNr}: ${nummern.slice(0, 5).join(",")}…`);
       }
     }
-    expect(fehler).toEqual([]);
+    expect(error).toEqual([]);
   });
 
   it("liefert für jedes Kapitel mindestens einen Vers", () => {
     const leer: string[] = [];
     for (const b of BIBLE_BOOKS) {
       for (let k = 1; k <= b.chapters; k++) {
-        const inhalt = leseVaultDatei(chapterPath(b, k));
-        if (inhalt === null) continue;
-        if (parseChapter(inhalt).verses.length === 0) leer.push(`${b.name} ${k}`);
+        const content = leseVaultDatei(chapterPath(b, k));
+        if (content === null) continue;
+        if (parseChapter(content).verses.length === 0) leer.push(`${b.name} ${k}`);
       }
     }
     expect(leer.slice(0, 20), `${leer.length} Kapitel ohne erkannten Vers`).toEqual([]);
   });
 });
 
-describe.skipIf(!vorhanden)("Markierungen gegen echte Verse", () => {
+describe.skipIf(!existing)("Markierungen gegen echte Verse", () => {
   it("stellt jeden Vers von 1. Mose 49 zeichengenau wieder her", () => {
     // Der gefährlichste Weg des Plugins, gegen echten Text geprüft:
     // markieren, wieder entfernen, Original muss zurückkommen.
-    const inhalt = leseVaultDatei(chapterPath(BIBLE_BOOKS[0], 49))!;
-    const kapitel = parseChapter(inhalt);
-    const fehler: string[] = [];
+    const content = leseVaultDatei(chapterPath(BIBLE_BOOKS[0], 49))!;
+    const kapitel = parseChapter(content);
+    const error: string[] = [];
 
     for (const vers of kapitel.verses) {
       /*
@@ -151,56 +151,56 @@ describe.skipIf(!vorhanden)("Markierungen gegen echte Verse", () => {
       const klartext = plain(vers.text);
       const woerter = klartext.split(" ");
       if (woerter.length < 3) continue;
-      const ausschnitt = woerter.slice(1, 3).join(" ");
-      const von = klartext.indexOf(ausschnitt);
+      const excerpt = woerter.slice(1, 3).join(" ");
+      const from = klartext.indexOf(excerpt);
 
-      const gesetzt = applyHighlight(vers.text, von, von + ausschnitt.length, "rot");
-      if (!gesetzt.ok) {
+      const applied = applyHighlight(vers.text, from, from + excerpt.length, "rot");
+      if (!applied.ok) {
         // Überschneidet die Auswahl eine bestehende Markierung, ist die
         // Ablehnung richtig — das ist kein Fehler.
-        if (!schonMarkiert(vers.text)) fehler.push(`V${vers.number}: ${gesetzt.reason}`);
+        if (!schonMarkiert(vers.text)) error.push(`V${vers.number}: ${applied.reason}`);
         continue;
       }
-      const zurueck = removeHighlight(gesetzt.markdown, neueMarkierungsNummer(vers.text, von));
-      if (!zurueck.ok || zurueck.markdown !== vers.text) {
-        fehler.push(`V${vers.number}: nicht wiederhergestellt`);
+      const back = removeHighlight(applied.markdown, neueMarkierungsNummer(vers.text, from));
+      if (!back.ok || back.markdown !== vers.text) {
+        error.push(`V${vers.number}: nicht wiederhergestellt`);
       }
     }
 
     expect(kapitel.verses.length).toBe(33);
-    expect(fehler).toEqual([]);
+    expect(error).toEqual([]);
   });
 
   it("lässt beim Schreiben in die Kapiteldatei alles Übrige unberührt", () => {
-    const inhalt = leseVaultDatei(chapterPath(BIBLE_BOOKS[0], 49))!;
-    const kapitel = parseChapter(inhalt);
+    const content = leseVaultDatei(chapterPath(BIBLE_BOOKS[0], 49))!;
+    const kapitel = parseChapter(content);
     const vers = kapitel.byNumber.get(14)!;
 
-    const gesetzt = applyHighlight(vers.text, 13, 41, "rot");
-    expect(gesetzt.ok).toBe(true);
-    if (!gesetzt.ok) return;
+    const applied = applyHighlight(vers.text, 13, 41, "rot");
+    expect(applied.ok).toBe(true);
+    if (!applied.ok) return;
 
-    const neu = replaceVerseText(inhalt, vers.textStart, vers.textEnd, gesetzt.markdown);
+    const updated = replaceVerseText(content, vers.textStart, vers.textEnd, applied.markdown);
 
     // Alles vor und nach dem Vers ist identisch geblieben.
-    expect(neu.slice(0, vers.textStart)).toBe(inhalt.slice(0, vers.textStart));
-    expect(neu.slice(vers.textStart + gesetzt.markdown.length)).toBe(inhalt.slice(vers.textEnd));
+    expect(updated.slice(0, vers.textStart)).toBe(content.slice(0, vers.textStart));
+    expect(updated.slice(vers.textStart + applied.markdown.length)).toBe(content.slice(vers.textEnd));
 
     // Und die Datei bleibt lesbar: gleiche Verse, gleicher Klartext.
-    const wieder = parseChapter(neu);
+    const wieder = parseChapter(updated);
     expect(wieder.verses.map((v) => v.number)).toEqual(kapitel.verses.map((v) => v.number));
     expect(plain(wieder.byNumber.get(14)!.text)).toBe(vers.text);
   });
 
   it("überlebt alle sechs Farben auf echtem Text", () => {
-    const inhalt = leseVaultDatei(chapterPath(BIBLE_BOOKS[39], 24))!;
-    const vers = parseChapter(inhalt).byNumber.get(14)!;
-    for (const farbe of HIGHLIGHT_COLORS) {
-      const gesetzt = applyHighlight(vers.text, 0, 10, farbe);
-      expect(gesetzt.ok, farbe).toBe(true);
-      if (!gesetzt.ok) continue;
-      const zurueck = removeHighlight(gesetzt.markdown, 0);
-      expect(zurueck.ok && zurueck.markdown, farbe).toBe(vers.text);
+    const content = leseVaultDatei(chapterPath(BIBLE_BOOKS[39], 24))!;
+    const vers = parseChapter(content).byNumber.get(14)!;
+    for (const color of HIGHLIGHT_COLORS) {
+      const applied = applyHighlight(vers.text, 0, 10, color);
+      expect(applied.ok, color).toBe(true);
+      if (!applied.ok) continue;
+      const back = removeHighlight(applied.markdown, 0);
+      expect(back.ok && back.markdown, color).toBe(vers.text);
     }
   });
 });

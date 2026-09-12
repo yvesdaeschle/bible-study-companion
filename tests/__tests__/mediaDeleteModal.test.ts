@@ -5,7 +5,7 @@ import { BIBLE_BOOKS } from "../../src/data/bibleBooks";
 import type { MediaHit } from "../../src/indexers/MediaIndexManager";
 
 describe("MediaDeleteModal", () => {
-  const ziel = { book: BIBLE_BOOKS[0], chapter: 49, verse: 14 };
+  const target = { book: BIBLE_BOOKS[0], chapter: 49, verse: 14 };
 
   it("bietet beide Optionen an, wenn die Datei im Vault existiert", async () => {
     const file = Object.assign(new TFile(), { path: "Resources/Medien/bild.png" });
@@ -16,14 +16,14 @@ describe("MediaDeleteModal", () => {
       source: "index",
     };
 
-    let gewaehlt: MediaDeleteAction | null = null;
+    let selected: MediaDeleteAction | null = null;
     const modal = new MediaDeleteModal(
       {} as any,
       medium,
-      ziel,
+      target,
       "Testbild",
-      async (aktion) => {
-        gewaehlt = aktion;
+      async (action) => {
+        selected = action;
       },
     );
 
@@ -37,7 +37,7 @@ describe("MediaDeleteModal", () => {
     expect(deleteBtn.textContent).toContain("Verknüpfung aufheben & Datei löschen");
     deleteBtn.click();
 
-    expect(gewaehlt).toBe("delete");
+    expect(selected).toBe("delete");
   });
 
   it("bietet nur Unlink an, wenn die Datei im Vault fehlt", async () => {
@@ -48,14 +48,14 @@ describe("MediaDeleteModal", () => {
       source: "index",
     };
 
-    let gewaehlt: MediaDeleteAction | null = null;
+    let selected: MediaDeleteAction | null = null;
     const modal = new MediaDeleteModal(
       {} as any,
       medium,
-      ziel,
+      target,
       "Fehlende Datei",
-      async (aktion) => {
-        gewaehlt = aktion;
+      async (action) => {
+        selected = action;
       },
     );
 
@@ -68,6 +68,6 @@ describe("MediaDeleteModal", () => {
     expect(unlinkBtn.textContent).toContain("Nur Verknüpfung aufheben");
     unlinkBtn.click();
 
-    expect(gewaehlt).toBe("unlink");
+    expect(selected).toBe("unlink");
   });
 });

@@ -9,7 +9,7 @@ import { TFile } from "obsidian";
  * Nebenläufigkeit der Adapter.
  *
  * Diese Fälle liessen sich mit dem obsidianfreien Kern allein nicht prüfen —
- * sie entstehen erst daraus, *wann* die Adapter etwas tun. Jeder von ihnen
+ * sie entstehen erst daraus, *wann* die Adapter etwas tun. Jeder from ihnen
  * hat einmal echten Schaden angerichtet.
  */
 
@@ -29,7 +29,7 @@ const indexer: any = {
   notesFor: () => [{ file: notizDatei }],
   mentionsFor: () => [],
 };
-const medien: any = { forVerse: () => [], loeseAuf: () => null };
+const media: any = { forVerse: () => [], loeseAuf: () => null };
 
 describe("StudyPane — Nebenläufigkeit", () => {
   it("zwei überlappende Zeichenvorgänge stapeln den Studienbereich doppelt", async () => {
@@ -41,7 +41,7 @@ describe("StudyPane — Nebenläufigkeit", () => {
       indexer,
       () => "Verstext",
       () => "Verstext",
-      medien,
+      media,
       async () => {},
     );
 
@@ -51,7 +51,7 @@ describe("StudyPane — Nebenläufigkeit", () => {
     console.log("einzeln:", einzeln);
 
     // Zwei Auslöser dicht hintereinander: ein Versklick und gleichzeitig
-    // der Rückruf des Indexers (indexer.onUpdate -> studium.refresh()).
+    // der Rückruf des Indexers (indexer.onUpdate -> study.refresh()).
     const a = pane.setVerse(BIBLE_BOOKS[0], 49, 15);
     const b = pane.refresh();
     await Promise.all([a, b]);
@@ -67,11 +67,11 @@ describe("StudyPane — Nebenläufigkeit", () => {
  *
  * Der Indexer meldet sich nach *jeder* Änderung im Vault — eine
  * Synchronisation im Hintergrund genügt, und die Bibel-Ansicht reicht das an
- * `refresh()` weiter. Wurde daraufhin neu gezeichnet, entstand die Textarea
- * neu: der Entwurf überlebte, aber der Cursor sprang ans Ende.
+ * `refresh()` weiter. Wurde daraufhin updated gezeichnet, entstand die Textarea
+ * updated: der Entwurf überlebte, aber der Cursor sprang ans Ende.
  */
 describe("StudyPane — offenes Bearbeitungsfeld", () => {
-  function bereich() {
+  function area() {
     const container = new El();
     const pane = new StudyPane(
       app,
@@ -80,60 +80,60 @@ describe("StudyPane — offenes Bearbeitungsfeld", () => {
       indexer,
       () => "Verstext",
       () => "Verstext",
-      medien,
+      media,
       async () => {},
     );
     return { container, pane };
   }
 
   /** Die Textarea im aufgebauten Baum, falls eine dasteht. */
-  function feld(e: El): El | null {
+  function field(e: El): El | null {
     if (e.tag === "textarea") return e;
     for (const kind of e.children) {
-      const treffer = feld(kind);
+      const treffer = field(kind);
       if (treffer) return treffer;
     }
     return null;
   }
 
   it("baut den Bereich nicht neu, solange bearbeitet wird", async () => {
-    const { container, pane } = bereich();
+    const { container, pane } = area();
     await pane.setVerse(BIBLE_BOOKS[0], 49, 14);
 
-    await (pane as any).editor.beginne(notizDatei, "Alter Inhalt");
-    expect(pane.bearbeitetGerade()).toBe(true);
-    const offenesFeld = feld(container);
+    await (pane as any).editor.begin(notizDatei, "Alter Inhalt");
+    expect(pane.isEditing()).toBe(true);
+    const offenesFeld = field(container);
     expect(offenesFeld, "das Feld steht offen").not.toBeNull();
 
     // Der Indexer meldet sich — irgendeine Datei im Vault hat sich geändert.
     await pane.refresh();
 
-    expect(feld(container), "dieselbe Textarea, nicht eine neue").toBe(offenesFeld);
+    expect(field(container), "dieselbe Textarea, nicht eine neue").toBe(offenesFeld);
     expect(pane.hatAusstehendenNeuaufbau(), "nachgeholt wird später").toBe(true);
   });
 
   it("holt den Neuaufbau nach, sobald das Feld zugeht", async () => {
-    const { container, pane } = bereich();
+    const { container, pane } = area();
     await pane.setVerse(BIBLE_BOOKS[0], 49, 14);
-    await (pane as any).editor.beginne(notizDatei, "Alter Inhalt");
+    await (pane as any).editor.begin(notizDatei, "Alter Inhalt");
     await pane.refresh();
     expect(pane.hatAusstehendenNeuaufbau()).toBe(true);
 
-    await (pane as any).verwirfEntwurf();
+    await (pane as any).discardDraft();
 
-    expect(pane.bearbeitetGerade()).toBe(false);
+    expect(pane.isEditing()).toBe(false);
     expect(pane.hatAusstehendenNeuaufbau(), "nachgeholt").toBe(false);
-    expect(feld(container), "kein Feld mehr").toBeNull();
+    expect(field(container), "kein Feld mehr").toBeNull();
   });
 
   it("zeichnet ohne offenes Feld wie bisher neu", async () => {
-    const { container, pane } = bereich();
+    const { container, pane } = area();
     await pane.setVerse(BIBLE_BOOKS[0], 49, 14);
-    const vorher = container.abschnitte();
+    const before = container.abschnitte();
 
     await pane.refresh();
 
-    expect(container.abschnitte()).toEqual(vorher);
+    expect(container.abschnitte()).toEqual(before);
     expect(pane.hatAusstehendenNeuaufbau()).toBe(false);
   });
 });
@@ -143,19 +143,19 @@ describe("StudyPane — offenes Bearbeitungsfeld", () => {
  */
 describe("StudyPane — Speichern", () => {
   function bereichMitDatei(startInhalt: string) {
-    let inhalt = startInhalt;
+    let content = startInhalt;
     // Eine echte TFile-Instanz: `sichereEntwurf` prüft mit `instanceof`.
-    const datei: any = Object.assign(new TFile(), {
+    const file: any = Object.assign(new TFile(), {
       path: notizDatei.path,
       basename: notizDatei.basename,
     });
     const eigenerApp: any = {
       vault: {
-        cachedRead: async () => inhalt,
-        getAbstractFileByPath: (p: string) => (p === datei.path ? datei : null),
+        cachedRead: async () => content,
+        getAbstractFileByPath: (p: string) => (p === file.path ? file : null),
         process: async (_f: unknown, fn: (d: string) => string) => {
-          inhalt = fn(inhalt);
-          return inhalt;
+          content = fn(content);
+          return content;
         },
         getResourcePath: () => "",
       },
@@ -166,55 +166,55 @@ describe("StudyPane — Speichern", () => {
       eigenerApp,
       container as any,
       () => mergeSettings(undefined),
-      { notesFor: () => [{ file: datei }], mentionsFor: () => [] } as any,
+      { notesFor: () => [{ file: file }], mentionsFor: () => [] } as any,
       () => "Verstext",
       () => "Verstext",
-      medien,
+      media,
       async () => {},
     );
-    return { pane, datei, inhalt: () => inhalt };
+    return { pane, file, content: () => content };
   }
 
-  const meldungen = () => ((globalThis as any).__notices ?? []) as string[];
+  const notices = () => ((globalThis as any).__notices ?? []) as string[];
 
   it("schreibt eine geänderte Notiz", async () => {
     const v = bereichMitDatei("---\nverse: x\n---\n\nAlt.");
     (globalThis as any).__notices = [];
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
-    await (v.pane as any).editor.beginne(v.datei, "---\nverse: x\n---\n\nAlt.");
-    (v.pane as any).editor.entwurf = "---\nverse: x\n---\n\nNeu.";
-    await (v.pane as any).speichereEntwurf();
+    await (v.pane as any).editor.begin(v.file, "---\nverse: x\n---\n\nAlt.");
+    (v.pane as any).editor.draft = "---\nverse: x\n---\n\nNeu.";
+    await (v.pane as any).saveDraft();
 
-    expect(v.inhalt()).toContain("Neu.");
-    expect(v.pane.bearbeitetGerade()).toBe(false);
+    expect(v.content()).toContain("Neu.");
+    expect(v.pane.isEditing()).toBe(false);
   });
 
   it("verwirft einen geleerten Entwurf nicht stillschweigend", async () => {
     const v = bereichMitDatei("---\nverse: x\n---\n\nWichtiger Gedanke.");
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
-    await (v.pane as any).editor.beginne(v.datei, "---\nverse: x\n---\n\nWichtiger Gedanke.");
+    await (v.pane as any).editor.begin(v.file, "---\nverse: x\n---\n\nWichtiger Gedanke.");
     (globalThis as any).__notices = [];
-    (v.pane as any).editor.entwurf = "   ";
-    await (v.pane as any).speichereEntwurf();
+    (v.pane as any).editor.draft = "   ";
+    await (v.pane as any).saveDraft();
 
-    expect(v.inhalt(), "die Datei bleibt, wie sie war").toContain("Wichtiger Gedanke.");
-    expect(meldungen().join(" "), "und es wird gesagt").toContain("nicht geleert");
-    expect(v.pane.bearbeitetGerade(), "das Feld bleibt offen").toBe(true);
+    expect(v.content(), "die Datei bleibt, wie sie war").toContain("Wichtiger Gedanke.");
+    expect(notices().join(" "), "und es wird gesagt").toContain("nicht geleert");
+    expect(v.pane.isEditing(), "das Feld bleibt offen").toBe(true);
   });
 
   it("meldet einen Konflikt, statt die fremde Änderung zu überschreiben", async () => {
     const v = bereichMitDatei("---\nverse: x\n---\n\nAlt.");
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
-    await (v.pane as any).editor.beginne(v.datei, "---\nverse: x\n---\n\nAlt.");
+    await (v.pane as any).editor.begin(v.file, "---\nverse: x\n---\n\nAlt.");
     // Ein zweiter Tab oder die Synchronisation schreibt dazwischen.
-    await (v as any).pane.app.vault.process(v.datei, () => "---\nverse: x\n---\n\nVON AUSSEN.");
+    await (v as any).pane.app.vault.process(v.file, () => "---\nverse: x\n---\n\nVON AUSSEN.");
     (globalThis as any).__notices = [];
-    (v.pane as any).editor.entwurf = "---\nverse: x\n---\n\nMeins.";
-    await (v.pane as any).speichereEntwurf();
+    (v.pane as any).editor.draft = "---\nverse: x\n---\n\nMeins.";
+    await (v.pane as any).saveDraft();
 
-    expect(v.inhalt()).toContain("VON AUSSEN.");
-    expect(meldungen().join(" ")).toContain("anderswo geändert");
-    expect(v.pane.bearbeitetGerade(), "der Entwurf bleibt stehen").toBe(true);
+    expect(v.content()).toContain("VON AUSSEN.");
+    expect(notices().join(" ")).toContain("anderswo geändert");
+    expect(v.pane.isEditing(), "der Entwurf bleibt stehen").toBe(true);
   });
 });
 
@@ -231,17 +231,17 @@ describe("StudyPane — Erwähnungen", () => {
   /** Der Text, den der Renderer bekommen hat — oder null. */
   function gerendert(container: El): string | null {
     let treffer: string | null = null;
-    const gehe = (e: El) => {
+    const walk = (e: El) => {
       if (e.cls.includes("bsc-card-body") && e.cls.includes("markdown-rendered")) {
         treffer = e.children.map((k) => k.text).join("");
       }
-      e.children.forEach(gehe);
+      e.children.forEach(walk);
     };
-    gehe(container);
+    walk(container);
     return treffer;
   }
 
-  async function zeichne(mention: unknown, snippet: unknown): Promise<El> {
+  async function draw(mention: unknown, snippet: unknown): Promise<El> {
     const container = new El();
     const pane = new StudyPane(
       app,
@@ -255,7 +255,7 @@ describe("StudyPane — Erwähnungen", () => {
       } as any,
       () => "Verstext",
       () => "Verstext",
-      medien,
+      media,
       async () => {},
     );
     await pane.setVerse(BIBLE_BOOKS[0], 1, 1);
@@ -263,7 +263,7 @@ describe("StudyPane — Erwähnungen", () => {
   }
 
   it("reicht den Auszug an den Renderer, statt ihn als Text zu setzen", async () => {
-    const container = await zeichne(
+    const container = await draw(
       { matchText: "![[1. Mose 1#1-3]]", line: 4, form: "wikilink" },
       { text: "![[1. Mose 1#1-3]]", matchStart: 0, matchEnd: 18, truncatedBefore: false, truncatedAfter: false },
     );
@@ -271,7 +271,7 @@ describe("StudyPane — Erwähnungen", () => {
   });
 
   it("umschliesst eine Fliesstext-Fundstelle, bevor gerendert wird", async () => {
-    const container = await zeichne(
+    const container = await draw(
       { matchText: "1. Mose 1:1", line: 9, form: "plain" },
       { text: "Vorher 1. Mose 1:1 nachher", matchStart: 7, matchEnd: 18, truncatedBefore: false, truncatedAfter: false },
     );
@@ -281,7 +281,7 @@ describe("StudyPane — Erwähnungen", () => {
   });
 
   it("umschliesst einen Wiki-Link gerade nicht — sonst löst Obsidian ihn nicht auf", async () => {
-    const container = await zeichne(
+    const container = await draw(
       { matchText: "[[1. Mose 1#1]]", line: 1, form: "wikilink" },
       { text: "Siehe [[1. Mose 1#1]] dazu", matchStart: 6, matchEnd: 21, truncatedBefore: false, truncatedAfter: false },
     );
@@ -293,17 +293,17 @@ describe("StudyPane — Erwähnungen", () => {
 /*
  * Ein Ordner, der die Erwähnungen überdeckt.
  *
- * Die Einstellung „Ordner von der Erwähnungssuche ausnehmen" gab es längst;
+ * Die Einstellung „Ordner from der Erwähnungssuche ausnehmen" gab es längst;
  * sie ist ab Werk leer, und nichts sagte dem Nutzer, dass es sie gibt.
- * Nachgerechnet am echten Vault: von 9458 gefundenen Bibelstellen stammten
+ * Nachgerechnet am echten Vault: from 9458 gefundenen Bibelstellen stammten
  * 9356 aus einem OneNote-Import und 102 aus dem laufenden Studium — der
  * Studienbereich zeigte 99 % Rauschen.
  */
 describe("StudyPane — Hinweis auf einen überdeckenden Ordner", () => {
-  function erwaehnung(pfad: string) {
+  function erwaehnung(path: string) {
     return {
-      file: { path: pfad, basename: pfad.split("/").pop()!.replace(/\.md$/, "") },
-      quellpfad: pfad,
+      file: { path: path, basename: path.split("/").pop()!.replace(/\.md$/, "") },
+      quellpfad: path,
       mention: { matchText: "1Mo 49:14", line: 1 },
       snippet: { text: "…", matchStart: 0, matchEnd: 1, truncatedBefore: false, truncatedAfter: false },
     };
@@ -319,18 +319,18 @@ describe("StudyPane — Hinweis auf einen überdeckenden Ordner", () => {
       { notesFor: () => [], mentionsFor: () => pfade.map(erwaehnung) } as any,
       () => "Verstext",
       () => "Verstext",
-      medien,
-      async (ordner: string) => { ausgenommen.push(ordner); },
+      media,
+      async (folder: string) => { ausgenommen.push(folder); },
     );
     await pane.setVerse(BIBLE_BOOKS[0], 49, 14);
     return { container, ausgenommen };
   }
 
   /** Der Hinweiskasten, falls er gezeichnet wurde. */
-  function kasten(el: El): El | null {
+  function box(el: El): El | null {
     if (el.cls.includes("bsc-study-uebermacht")) return el;
     for (const kind of el.children) {
-      const treffer = kasten(kind);
+      const treffer = box(kind);
       if (treffer) return treffer;
     }
     return null;
@@ -341,7 +341,7 @@ describe("StudyPane — Hinweis auf einen überdeckenden Ordner", () => {
 
   it("nennt den Ordner und wie viel er stellt", async () => {
     const v = await bereichMit([...ausArchiv(18), ...ausNotizen(2)]);
-    const k = kasten(v.container);
+    const k = box(v.container);
     expect(k, "der Hinweis steht da").not.toBeNull();
     const text = k!.children.map((c) => c.text).join(" ");
     expect(text).toContain("18 von 20");
@@ -350,18 +350,18 @@ describe("StudyPane — Hinweis auf einen überdeckenden Ordner", () => {
 
   it("nimmt den Ordner aus, wenn der Knopf gedrückt wird", async () => {
     const v = await bereichMit([...ausArchiv(18), ...ausNotizen(2)]);
-    const knopf = kasten(v.container)!.children.find((c) => c.tag === "button")!;
-    (knopf.onclick as () => void)();
+    const button = box(v.container)!.children.find((c) => c.tag === "button")!;
+    (button.onclick as () => void)();
     expect(v.ausgenommen).toEqual(["_Archive"]);
   });
 
   it("schweigt, wenn sich die Erwähnungen verteilen", async () => {
     const v = await bereichMit([...ausArchiv(10), ...ausNotizen(10)]);
-    expect(kasten(v.container)).toBeNull();
+    expect(box(v.container)).toBeNull();
   });
 
   it("schweigt bei wenigen Erwähnungen", async () => {
     const v = await bereichMit(ausArchiv(4));
-    expect(kasten(v.container)).toBeNull();
+    expect(box(v.container)).toBeNull();
   });
 });

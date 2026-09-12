@@ -13,7 +13,7 @@ import {
 } from "../../src/core/pathResolver";
 import { BIBLE_BOOKS } from "../../src/data/bibleBooks";
 
-const buch = (nummer: number) => BIBLE_BOOKS[nummer - 1];
+const buch = (num: number) => BIBLE_BOOKS[num - 1];
 
 describe("chapterFileName", () => {
   it("hängt bei mehrkapitligen Büchern die Kapitelnummer an", () => {
@@ -70,22 +70,22 @@ describe("chapterPath", () => {
   });
 
   it("liefert Pfade in NFC", () => {
-    const pfad = chapterPath(buch(11), 8);
-    expect(pfad).toBe(pfad.normalize("NFC"));
-    expect(pfad).toContain("1. Könige");
+    const path = chapterPath(buch(11), 8);
+    expect(path).toBe(path.normalize("NFC"));
+    expect(path).toContain("1. Könige");
   });
 
   it("erzeugt für alle 66 Bücher einen Pfad", () => {
-    const fehler: string[] = [];
+    const error: string[] = [];
     for (const b of BIBLE_BOOKS) {
       try {
-        const pfad = chapterPath(b, 1);
-        if (!pfad.endsWith(".md")) fehler.push(`${b.name}: ${pfad}`);
+        const path = chapterPath(b, 1);
+        if (!path.endsWith(".md")) error.push(`${b.name}: ${path}`);
       } catch (e) {
-        fehler.push(`${b.name}: ${String(e)}`);
+        error.push(`${b.name}: ${String(e)}`);
       }
     }
-    expect(fehler).toEqual([]);
+    expect(error).toEqual([]);
   });
 });
 
@@ -211,9 +211,9 @@ describe("obersterOrdner", () => {
 });
 
 /*
- * Die Einstellung „Ordner von der Erwähnungssuche ausnehmen" ist die, die man
+ * Die Einstellung „Ordner from der Erwähnungssuche ausnehmen" ist die, die man
  * in einem gewachsenen Vault zuerst braucht — und ab Werk ist sie leer.
- * Nachgerechnet am echten Vault: von 9458 gefundenen Bibelstellen stammten
+ * Nachgerechnet am echten Vault: from 9458 gefundenen Bibelstellen stammten
  * 9356 aus einem OneNote-Import, 102 aus dem laufenden Studium. Der
  * Studienbereich zeigte 99 % Rauschen, und nichts sagte, dass es dafür einen
  * Schalter gibt.
@@ -225,7 +225,7 @@ describe("ueberdeckenderOrdner", () => {
 
   it("meldet den Ordner, der die Mehrheit stellt", () => {
     const treffer = ueberdeckenderOrdner([...ausArchiv(18), ...ausNotizen(2)]);
-    expect(treffer).toEqual({ ordner: "_Archive", davon: 18, gesamt: 20 });
+    expect(treffer).toEqual({ folder: "_Archive", davon: 18, total: 20 });
   });
 
   it("schweigt bei wenigen Fundstellen, auch wenn alle aus einem Ordner kommen", () => {
@@ -243,8 +243,8 @@ describe("ueberdeckenderOrdner", () => {
       "Vorlagen/a.md",
       "Vorlagen/b.md",
     ]);
-    expect(treffer?.ordner).toBe("_Archive");
-    expect(treffer?.gesamt).toBe(20);
+    expect(treffer?.folder).toBe("_Archive");
+    expect(treffer?.total).toBe(20);
   });
 
   it("übergeht Dateien an der Wurzel, statt sie zu einem Ordner zu zählen", () => {

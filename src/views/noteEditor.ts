@@ -1,8 +1,8 @@
 import { App, Notice, Scope, TFile, setIcon } from "obsidian";
 import { frontmatterLength } from "../core/snippetExtractor";
 import {
-  registriereEditorKuerzel,
-  behandleEditorTaste,
+  registerEditorShortcuts,
+  handleEditorKey,
   type NoteEditorHost,
 } from "./noteEditorKeymap";
 
@@ -24,17 +24,17 @@ import {
  *    der Ansicht. Lässt er sich nicht schreiben, bleibt das Feld offen — und
  *    wo es kein Feld mehr gibt, landet er als eigene Datei daneben.
  * 2. **Geschrieben wird nur auf der Grundlage, auf der er entstand.** Steht in
- *    der Datei inzwischen etwas anderes, wird nicht geschrieben.
+ *    der Datei inzwischen etwas anderes, wird nicht written.
  * 3. **Das Frontmatter gehört nicht in den Entwurf.** Es wird beim Öffnen
  *    abgetrennt und beim Schreiben wieder vorangestellt, damit ein `verse:`
  *    nicht versehentlich wegeditiert wird — daran hängt der ganze Index.
  */
 export class NoteEditor implements NoteEditorHost {
-  /** Pfad der Notiz, die gerade bearbeitet wird. */
-  private bearbeitet: string | null = null;
-  private entwurf = "";
+  /** Pfad der Notiz, die gerade editingPath wird. */
+  private editingPath: string | null = null;
+  private draft = "";
   /**
-   * Vorhandener YAML-Frontmatter der Datei, die bearbeitet wird.
+   * Vorhandener YAML-Frontmatter der Datei, die editingPath wird.
    * Wird beim Bearbeiten ausgeblendet und geschützt und beim Speichern
    * automatisch wieder vorangestellt.
    */
@@ -43,22 +43,22 @@ export class NoteEditor implements NoteEditorHost {
    * Der Dateiinhalt, auf dem der Entwurf aufsetzt.
    *
    * Bearbeitet wird die ganze Datei. Steht beim Speichern etwas anderes auf
-   * der Platte als hier, hat jemand anders geschrieben — ein zweiter Tab, die
+   * der Platte als hier, hat jemand anders written — ein zweiter Tab, die
    * Synchronisation, das Plugin selbst. Dann darf der Entwurf nicht einfach
    * darübergebügelt werden; das verlöre die fremde Änderung vollständig.
    */
-  private grundlage = "";
+  private baseline = "";
   /** Das aktive Bearbeitungsfeld, falls gerade eine Notiz editiert wird. */
-  private aktivesTextfeld: HTMLTextAreaElement | null = null;
+  private activeTextarea: HTMLTextAreaElement | null = null;
   /** Obsidian-Scope zur Bevorzugung der Editor-Kürzel. */
   private editorScope: Scope | null = null;
   /** Zuhörer am Fenster während der aktiven Bearbeitung. */
-  private fensterKeydown: ((ereignis: KeyboardEvent) => void) | null = null;
+  private windowKeydown: ((event: KeyboardEvent) => void) | null = null;
   /**
-   * The window `fensterKeydown` is attached to.
+   * The window `windowKeydown` is attached to.
    *
-   * Held on to rather than re-derived in `scopeAb` from `aktivesTextfeld`:
-   * `sichere()` clears the field via `leere()` and only then unregisters. The
+   * Held on to rather than re-derived in `detachScope` from `activeTextarea`:
+   * `save()` clears the field via `clear()` and only then unregisters. The
    * derivation therefore fell back to the global `window` — in a popped-out
    * window the listener was removed from the *main* window, where it never
    * hung, and stayed on the one where it did. Every verse change and every
@@ -68,74 +68,74 @@ export class NoteEditor implements NoteEditorHost {
 
   constructor(
     private readonly app: App,
-    /** Zeichnet den Studienbereich neu — nach Beginnen, Speichern, Verwerfen. */
-    private readonly neuZeichnen: () => Promise<void>,
+    /** Zeichnet den Studienbereich updated — nach Beginnen, Speichern, Verwerfen. */
+    private readonly redrawPane: () => Promise<void>,
   ) {}
 
   /** Welche Notiz gerade offen ist. */
-  get pfad(): string | null {
-    return this.bearbeitet;
+  get path(): string | null {
+    return this.editingPath;
   }
 
   /** Steht überhaupt ein Entwurf offen? */
-  istOffen(): boolean {
-    return this.bearbeitet !== null;
+  isOpen(): boolean {
+    return this.editingPath !== null;
   }
 
   /** Steht ein Entwurf offen *und* gibt es ein Feld dafür? */
-  istAktiv(): boolean {
-    return this.bearbeitet !== null && this.aktivesTextfeld !== null;
+  isActive(): boolean {
+    return this.editingPath !== null && this.activeTextarea !== null;
   }
 
   // ------------------------------------------------------------- Beginnen
 
-  async beginne(datei: TFile, inhalt: string): Promise<void> {
+  async begin(file: TFile, content: string): Promise<void> {
     // Konnte der vorige Entwurf nicht gesichert werden, wird er hier nicht
     // überschrieben — sonst kostet ein Klick auf den Stift der Nachbarkarte
     // genau den Text, den die Meldung gerade zu bewahren versprochen hat.
-    if (!(await this.sichere())) return;
-    this.bearbeitet = datei.path;
-    this.grundlage = inhalt;
+    if (!(await this.save())) return;
+    this.editingPath = file.path;
+    this.baseline = content;
 
-    const fmLang = frontmatterLength(inhalt);
+    const fmLang = frontmatterLength(content);
     if (fmLang > 0) {
-      this.frontmatter = inhalt.slice(0, fmLang);
-      this.entwurf = inhalt.slice(fmLang);
+      this.frontmatter = content.slice(0, fmLang);
+      this.draft = content.slice(fmLang);
     } else {
       this.frontmatter = "";
-      this.entwurf = inhalt;
+      this.draft = content;
     }
-    await this.neuZeichnen();
-    this.scopeAn();
+    await this.redrawPane();
+    this.attachScope();
   }
 
   // -------------------------------------------------------------- Zeichnen
 
   /** Speichern und Verwerfen in der Kopfzeile der Karte. */
-  zeichneKopfknoepfe(kopf: HTMLElement): void {
-    const speichern = kopf.createEl("button", {
+  drawHeaderButtons(header: HTMLElement): void {
+    const speichern = header.createEl("button", {
       cls: "bsc-card-act is-ok",
       attr: { "aria-label": "Speichern (⌘↵)" },
     });
     setIcon(speichern, "check");
-    speichern.onclick = () => void this.speichereEntwurf();
+    speichern.onclick = () => void this.saveDraft();
 
-    const verwerfen = kopf.createEl("button", {
+    const verwerfen = header.createEl("button", {
       cls: "bsc-card-act",
       attr: { "aria-label": "Verwerfen (Esc)" },
     });
     setIcon(verwerfen, "x");
-    verwerfen.onclick = () => void this.verwirfEntwurf();
+    verwerfen.onclick = () => void this.discardDraft();
   }
 
   /** Werkzeugleiste, Textfeld und Kürzelhinweis. */
-  zeichneFeld(eltern: HTMLElement): void {
-    const editorBox = eltern.createDiv({ cls: "bsc-card-editor" });
+  drawField(parent: HTMLElement): void {
+    const editorBox = parent.createDiv({ cls: "bsc-card-editor" });
 
     const toolbar = editorBox.createDiv({ cls: "bsc-card-edit-toolbar" });
     const formatGruppe = toolbar.createDiv({ cls: "bsc-card-edit-tools" });
 
-    const addTool = (label: string, icon: string, aktion: () => void) => {
+    const addTool = (label: string, icon: string, action: () => void) => {
       const btn = formatGruppe.createEl("button", {
         cls: "bsc-card-tool-btn",
         attr: { "aria-label": label, title: label, type: "button" },
@@ -148,15 +148,15 @@ export class NoteEditor implements NoteEditorHost {
       btn.onclick = (e: MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
-        aktion();
+        action();
       };
     };
 
-    addTool("Fett (**)", "bold", () => this.formatiereFett());
-    addTool("Kursiv (*)", "italic", () => this.formatiereKursiv());
-    addTool("Zitat (>)", "quote", () => this.formatiereZitat());
-    addTool("Aufzählung (-)", "list", () => this.formatiereListe());
-    addTool("Wikilink ([[)", "link", () => this.formatiereLink());
+    addTool("Fett (**)", "bold", () => this.formatBold());
+    addTool("Kursiv (*)", "italic", () => this.formatItalic());
+    addTool("Zitat (>)", "quote", () => this.formatQuote());
+    addTool("Aufzählung (-)", "list", () => this.formatList());
+    addTool("Wikilink ([[)", "link", () => this.formatLink());
 
     if (this.frontmatter) {
       const fmBadge = toolbar.createSpan({ cls: "bsc-card-fm-badge" });
@@ -165,24 +165,24 @@ export class NoteEditor implements NoteEditorHost {
       fmBadge.setAttribute("title", "YAML-Metadaten bleiben beim Bearbeiten intakt");
     }
 
-    const feld = editorBox.createEl("textarea", {
+    const field = editorBox.createEl("textarea", {
       cls: "bsc-card-edit",
       attr: { placeholder: "Notizinhalt eingeben…" },
     });
-    this.aktivesTextfeld = feld;
-    feld.value = this.entwurf;
-    feld.addEventListener("input", () => {
-      this.entwurf = feld.value;
-      feld.style.height = "auto";
-      feld.style.height = `${feld.scrollHeight}px`;
+    this.activeTextarea = field;
+    field.value = this.draft;
+    field.addEventListener("input", () => {
+      this.draft = field.value;
+      field.style.height = "auto";
+      field.style.height = `${field.scrollHeight}px`;
     });
-    feld.addEventListener("focus", () => this.scopeAn());
-    feld.addEventListener(
+    field.addEventListener("focus", () => this.attachScope());
+    field.addEventListener(
       "keydown",
-      (ereignis) => {
+      (event) => {
         // Dieselbe Liste wie in Scope und Fenster-Aufnahme. Greift keine
         // Taste, läuft das Ereignis unverändert weiter ins Textfeld.
-        behandleEditorTaste(ereignis, this, () => this.istAktiv());
+        handleEditorKey(event, this, () => this.isActive());
       },
       true,
     );
@@ -195,31 +195,31 @@ export class NoteEditor implements NoteEditorHost {
     hinweis.createSpan({ text: "⌘K Link" });
 
     window.setTimeout(() => {
-      feld.focus();
-      feld.setSelectionRange(feld.value.length, feld.value.length);
-      feld.style.height = "auto";
-      feld.style.height = `${feld.scrollHeight}px`;
+      field.focus();
+      field.setSelectionRange(field.value.length, field.value.length);
+      field.style.height = "auto";
+      field.style.height = `${field.scrollHeight}px`;
     }, 0);
   }
 
   // ----------------------------------------------------------------- Scope
 
-  private scopeAn(): void {
+  private attachScope(): void {
     if (this.editorScope) return;
 
-    const istImEditor = () => {
-      if (!this.istAktiv() || !this.aktivesTextfeld) return false;
-      const dok = this.aktivesTextfeld.ownerDocument;
-      const aktiv = dok?.activeElement;
+    const isInEditor = () => {
+      if (!this.isActive() || !this.activeTextarea) return false;
+      const dok = this.activeTextarea.ownerDocument;
+      const active = dok?.activeElement;
       return (
-        aktiv === this.aktivesTextfeld ||
-        this.aktivesTextfeld.contains(aktiv as Node) ||
-        (aktiv instanceof HTMLElement && aktiv.closest(".bsc-card-editor") !== null)
+        active === this.activeTextarea ||
+        this.activeTextarea.contains(active as Node) ||
+        (active instanceof HTMLElement && active.closest(".bsc-card-editor") !== null)
       );
     };
 
     const scope = new Scope(this.app.scope);
-    registriereEditorKuerzel(scope, () => this, istImEditor);
+    registerEditorShortcuts(scope, () => this, isInEditor);
 
     this.editorScope = scope;
     if (this.app.keymap && typeof this.app.keymap.pushScope === "function") {
@@ -234,150 +234,150 @@ export class NoteEditor implements NoteEditorHost {
      * bevor das Textfeld die Taste überhaupt sah.
      */
     const win =
-      this.aktivesTextfeld?.ownerDocument?.defaultView ??
+      this.activeTextarea?.ownerDocument?.defaultView ??
       (typeof window !== "undefined" ? window : null);
     if (win && typeof win.addEventListener === "function") {
-      this.fensterKeydown = (ereignis: KeyboardEvent) => {
-        behandleEditorTaste(ereignis, this, istImEditor);
+      this.windowKeydown = (event: KeyboardEvent) => {
+        handleEditorKey(event, this, isInEditor);
       };
       this.scopeWindow = win;
-      win.addEventListener("keydown", this.fensterKeydown, true);
+      win.addEventListener("keydown", this.windowKeydown, true);
     }
   }
 
   /** Meldet Scope und Fensterzuhörer wieder ab. */
-  scopeAb(): void {
+  detachScope(): void {
     if (this.editorScope) {
       if (this.app.keymap && typeof this.app.keymap.popScope === "function") {
         this.app.keymap.popScope(this.editorScope);
       }
       this.editorScope = null;
     }
-    if (this.fensterKeydown) {
+    if (this.windowKeydown) {
       // Exactly the window it hangs on — not whichever one is reachable now.
       const win = this.scopeWindow;
       if (win && typeof win.removeEventListener === "function") {
-        win.removeEventListener("keydown", this.fensterKeydown, true);
+        win.removeEventListener("keydown", this.windowKeydown, true);
       }
-      this.fensterKeydown = null;
+      this.windowKeydown = null;
       this.scopeWindow = null;
     }
   }
 
   // ---------------------------------------------------------- Formatierung
 
-  formatiereFett(): void {
-    this.wendeFormatierungAn((vorher, auswahl, nachher) => {
-      const t = auswahl || "Text";
+  formatBold(): void {
+    this.applyFormatting((before, selection, after) => {
+      const t = selection || "Text";
       return {
-        text: `${vorher}**${t}**${nachher}`,
-        cursorStart: vorher.length + 2,
-        cursorEnd: vorher.length + 2 + t.length,
+        text: `${before}**${t}**${after}`,
+        cursorStart: before.length + 2,
+        cursorEnd: before.length + 2 + t.length,
       };
     });
   }
 
-  formatiereKursiv(): void {
-    this.wendeFormatierungAn((vorher, auswahl, nachher) => {
-      const t = auswahl || "Text";
+  formatItalic(): void {
+    this.applyFormatting((before, selection, after) => {
+      const t = selection || "Text";
       return {
-        text: `${vorher}*${t}*${nachher}`,
-        cursorStart: vorher.length + 1,
-        cursorEnd: vorher.length + 1 + t.length,
+        text: `${before}*${t}*${after}`,
+        cursorStart: before.length + 1,
+        cursorEnd: before.length + 1 + t.length,
       };
     });
   }
 
-  formatiereZitat(): void {
-    this.wendeFormatierungAn((vorher, auswahl, nachher) => {
-      const t = auswahl || "Zitat";
-      const praefix = vorher.endsWith("\n") || vorher === "" ? "> " : "\n> ";
+  formatQuote(): void {
+    this.applyFormatting((before, selection, after) => {
+      const t = selection || "Zitat";
+      const praefix = before.endsWith("\n") || before === "" ? "> " : "\n> ";
       return {
-        text: `${vorher}${praefix}${t}${nachher}`,
-        cursorStart: vorher.length + praefix.length,
-        cursorEnd: vorher.length + praefix.length + t.length,
+        text: `${before}${praefix}${t}${after}`,
+        cursorStart: before.length + praefix.length,
+        cursorEnd: before.length + praefix.length + t.length,
       };
     });
   }
 
-  formatiereListe(): void {
-    this.wendeFormatierungAn((vorher, auswahl, nachher) => {
-      const t = auswahl || "Punkt";
-      const praefix = vorher.endsWith("\n") || vorher === "" ? "- " : "\n- ";
+  formatList(): void {
+    this.applyFormatting((before, selection, after) => {
+      const t = selection || "Punkt";
+      const praefix = before.endsWith("\n") || before === "" ? "- " : "\n- ";
       return {
-        text: `${vorher}${praefix}${t}${nachher}`,
-        cursorStart: vorher.length + praefix.length,
-        cursorEnd: vorher.length + praefix.length + t.length,
+        text: `${before}${praefix}${t}${after}`,
+        cursorStart: before.length + praefix.length,
+        cursorEnd: before.length + praefix.length + t.length,
       };
     });
   }
 
-  formatiereLink(): void {
-    this.wendeFormatierungAn((vorher, auswahl, nachher) => {
-      const t = auswahl || "Link";
+  formatLink(): void {
+    this.applyFormatting((before, selection, after) => {
+      const t = selection || "Link";
       return {
-        text: `${vorher}[[${t}]]${nachher}`,
-        cursorStart: vorher.length + 2,
-        cursorEnd: vorher.length + 2 + t.length,
+        text: `${before}[[${t}]]${after}`,
+        cursorStart: before.length + 2,
+        cursorEnd: before.length + 2 + t.length,
       };
     });
   }
 
   fuegeTabEin(): void {
-    this.wendeFormatierungAn((vorher, _auswahl, nachher) => ({
-      text: `${vorher}  ${nachher}`,
-      cursorStart: vorher.length + 2,
-      cursorEnd: vorher.length + 2,
+    this.applyFormatting((before, _auswahl, after) => ({
+      text: `${before}  ${after}`,
+      cursorStart: before.length + 2,
+      cursorEnd: before.length + 2,
     }));
   }
 
-  private wendeFormatierungAn(
-    umschliessen: (
-      vorher: string,
-      auswahl: string,
-      nachher: string,
+  private applyFormatting(
+    wrapSelection: (
+      before: string,
+      selection: string,
+      after: string,
     ) => { text: string; cursorStart: number; cursorEnd: number },
   ): void {
-    const feld = this.aktivesTextfeld;
-    if (!feld) return;
-    const start = feld.selectionStart ?? 0;
-    const end = feld.selectionEnd ?? 0;
-    const val = feld.value;
-    const vorher = val.slice(0, start);
-    const auswahl = val.slice(start, end);
-    const nachher = val.slice(end);
-    const res = umschliessen(vorher, auswahl, nachher);
-    feld.value = res.text;
-    this.entwurf = res.text;
-    feld.focus();
-    feld.setSelectionRange(res.cursorStart, res.cursorEnd);
-    feld.style.height = "auto";
-    feld.style.height = `${feld.scrollHeight}px`;
-    feld.dispatchEvent?.(new Event("input", { bubbles: true }));
+    const field = this.activeTextarea;
+    if (!field) return;
+    const start = field.selectionStart ?? 0;
+    const end = field.selectionEnd ?? 0;
+    const val = field.value;
+    const before = val.slice(0, start);
+    const selection = val.slice(start, end);
+    const after = val.slice(end);
+    const res = wrapSelection(before, selection, after);
+    field.value = res.text;
+    this.draft = res.text;
+    field.focus();
+    field.setSelectionRange(res.cursorStart, res.cursorEnd);
+    field.style.height = "auto";
+    field.style.height = `${field.scrollHeight}px`;
+    field.dispatchEvent?.(new Event("input", { bubbles: true }));
   }
 
   // -------------------------------------------------------- Speichern
 
-  async speichereEntwurf(): Promise<void> {
-    this.scopeAb();
-    const ok = await this.sichere();
-    if (ok) this.aktivesTextfeld = null;
-    await this.neuZeichnen();
+  async saveDraft(): Promise<void> {
+    this.detachScope();
+    const ok = await this.save();
+    if (ok) this.activeTextarea = null;
+    await this.redrawPane();
   }
 
-  async verwirfEntwurf(): Promise<void> {
-    this.scopeAb();
-    this.leere();
-    await this.neuZeichnen();
+  async discardDraft(): Promise<void> {
+    this.detachScope();
+    this.clear();
+    await this.redrawPane();
   }
 
   /** Setzt allen Entwurfszustand zurück. */
-  private leere(): void {
-    this.bearbeitet = null;
-    this.aktivesTextfeld = null;
-    this.entwurf = "";
+  private clear(): void {
+    this.editingPath = null;
+    this.activeTextarea = null;
+    this.draft = "";
     this.frontmatter = "";
-    this.grundlage = "";
+    this.baseline = "";
   }
 
   /**
@@ -386,10 +386,10 @@ export class NoteEditor implements NoteEditorHost {
    * Falls der Entwurf bereits ein Frontmatter enthält (z. B. in Tests), wird
    * dieses nicht doppelt vorangestellt.
    */
-  private vollerInhalt(entwurf: string): string {
-    if (!this.frontmatter) return entwurf;
-    if (entwurf.startsWith("---")) return entwurf;
-    return `${this.frontmatter}${entwurf}`;
+  private fullContent(draft: string): string {
+    if (!this.frontmatter) return draft;
+    if (draft.startsWith("---")) return draft;
+    return `${this.frontmatter}${draft}`;
   }
 
   /**
@@ -397,27 +397,27 @@ export class NoteEditor implements NoteEditorHost {
    *
    * Lesen, Vergleichen und Schreiben geschehen in einem `vault.process`, damit
    * zwischen Prüfung und Schreibvorgang nichts dazwischenkommt. Hat sich die
-   * Datei seit dem Öffnen des Feldes geändert, wird **nicht** geschrieben —
+   * Datei seit dem Öffnen des Feldes geändert, wird **nicht** written —
    * der Entwurf bleibt offen, damit der Nutzer entscheiden kann.
    */
-  async sichere(): Promise<boolean> {
-    if (!this.bearbeitet) return true;
-    const pfad = this.bearbeitet;
+  async save(): Promise<boolean> {
+    if (!this.editingPath) return true;
+    const path = this.editingPath;
 
-    const datei = this.app.vault.getAbstractFileByPath(pfad);
-    if (!(datei instanceof TFile)) {
-      this.leere();
-      this.scopeAb();
+    const file = this.app.vault.getAbstractFileByPath(path);
+    if (!(file instanceof TFile)) {
+      this.clear();
+      this.detachScope();
       return true;
     }
 
-    const entwurf = this.entwurf;
-    const grundlage = this.grundlage;
+    const draft = this.draft;
+    const baseline = this.baseline;
     let konflikt = false;
-    let geschrieben = false;
+    let written = false;
 
     /*
-     * Ein leerer Entwurf wird nicht geschrieben — aber er wird auch nicht
+     * Ein leerer Entwurf wird nicht written — aber er wird auch nicht
      * stillschweigend verworfen.
      *
      * Vorher passierte genau das: das Feld ging zu, die alte Fassung kam
@@ -425,39 +425,39 @@ export class NoteEditor implements NoteEditorHost {
      * hatte, sah seine Arbeit rückgängig gemacht, ohne zu erfahren, warum.
      * Jetzt bleibt das Feld offen und sagt, was zu tun ist.
      */
-    if (entwurf.trim() === "" && grundlage.trim() !== "") {
+    if (draft.trim() === "" && baseline.trim() !== "") {
       new Notice(
-        `${datei.basename} wurde nicht geleert. Eine Notiz hier ganz zu löschen ` +
+        `${file.basename} wurde nicht geleert. Eine Notiz hier ganz zu löschen ` +
           `ginge zu leicht von der Hand — dafür bitte die Datei selbst öffnen. ` +
           `Der Entwurf bleibt stehen.`,
       );
       return false;
     }
 
-    const vollerEntwurf = this.vollerInhalt(entwurf);
+    const vollerEntwurf = this.fullContent(draft);
 
-    await this.app.vault.process(datei, (aktuell) => {
-      if (aktuell !== grundlage) {
+    await this.app.vault.process(file, (current) => {
+      if (current !== baseline) {
         konflikt = true;
-        return aktuell;
+        return current;
       }
-      if (aktuell === vollerEntwurf) return aktuell;
-      geschrieben = true;
+      if (current === vollerEntwurf) return current;
+      written = true;
       return vollerEntwurf;
     });
 
     if (konflikt) {
       // Feld offen lassen — der Entwurf ist das Einzige, was der Nutzer noch hat.
       new Notice(
-        `${datei.basename} wurde inzwischen anderswo geändert. Nicht gespeichert — ` +
+        `${file.basename} wurde inzwischen anderswo geändert. Nicht gespeichert — ` +
           `Text sichern und die Bearbeitung neu beginnen.`,
       );
       return false;
     }
 
-    this.leere();
-    this.scopeAb();
-    if (geschrieben) new Notice(`Gespeichert: ${datei.basename}`);
+    this.clear();
+    this.detachScope();
+    if (written) new Notice(`Gespeichert: ${file.basename}`);
     return true;
   }
 
@@ -468,21 +468,21 @@ export class NoteEditor implements NoteEditorHost {
    * überschreibt, und liegt neben dem Original, damit er dort auftaucht, wo
    * der Nutzer ihn sucht.
    */
-  async rette(): Promise<void> {
-    this.scopeAb();
-    const pfad = this.bearbeitet;
-    const vollerEntwurf = this.vollerInhalt(this.entwurf);
-    this.leere();
-    if (!pfad || vollerEntwurf.trim() === "") return;
+  async rescue(): Promise<void> {
+    this.detachScope();
+    const path = this.editingPath;
+    const vollerEntwurf = this.fullContent(this.draft);
+    this.clear();
+    if (!path || vollerEntwurf.trim() === "") return;
 
     const stempel = new Date().toISOString().slice(0, 16).replace("T", "-").replace(":", "");
-    const ziel = `${pfad.replace(/\.md$/i, "")}.konflikt-${stempel}.md`;
+    const target = `${path.replace(/\.md$/i, "")}.konflikt-${stempel}.md`;
 
     try {
-      await this.app.vault.create(ziel, vollerEntwurf);
-      new Notice(`Nicht gespeicherter Entwurf abgelegt unter ${ziel}`, 12000);
-    } catch (fehler) {
-      new Notice(`Der Entwurf konnte nicht gerettet werden: ${String(fehler)}`, 12000);
+      await this.app.vault.create(target, vollerEntwurf);
+      new Notice(`Nicht gespeicherter Entwurf abgelegt unter ${target}`, 12000);
+    } catch (error) {
+      new Notice(`Der Entwurf konnte nicht gerettet werden: ${String(error)}`, 12000);
     }
   }
 }

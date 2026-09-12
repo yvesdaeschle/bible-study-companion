@@ -11,9 +11,9 @@ import {
 import { parseReference } from "../../src/core/referenceParser";
 import type { ScriptureRef } from "../../src/core/types";
 
-const ref = (eingabe: string): ScriptureRef => {
-  const gelesen = parseReference(eingabe);
-  if (!gelesen) throw new Error(`Testaufbau falsch: "${eingabe}" nicht lesbar`);
+const ref = (input: string): ScriptureRef => {
+  const gelesen = parseReference(input);
+  if (!gelesen) throw new Error(`Testaufbau falsch: "${input}" nicht lesbar`);
   return gelesen;
 };
 
@@ -60,10 +60,10 @@ describe("jwLibraryUrl", () => {
   });
 
   it("wechselt mit der Sprache nur das Symbol", () => {
-    const stelle = ref("1. Mose 1:10");
-    expect(jwLibraryUrl(stelle, "en")).toBe("jwlibrary:///finder?bible=01001010&wtlocale=E");
-    expect(jwLibraryUrl(stelle, "es")).toBe("jwlibrary:///finder?bible=01001010&wtlocale=S");
-    expect(jwLibraryUrl(stelle, "fr")).toBe("jwlibrary:///finder?bible=01001010&wtlocale=F");
+    const reference = ref("1. Mose 1:10");
+    expect(jwLibraryUrl(reference, "en")).toBe("jwlibrary:///finder?bible=01001010&wtlocale=E");
+    expect(jwLibraryUrl(reference, "es")).toBe("jwlibrary:///finder?bible=01001010&wtlocale=S");
+    expect(jwLibraryUrl(reference, "fr")).toBe("jwlibrary:///finder?bible=01001010&wtlocale=F");
   });
 
   it("benutzt Deutsch, wenn nichts angegeben ist", () => {
@@ -89,10 +89,10 @@ describe("wolUrl", () => {
   });
 
   it("wechselt mit der Sprache Basispfad und Kennung", () => {
-    const stelle = ref("1. Mose 1:10");
-    expect(wolUrl(stelle, "en")).toContain("/en/wol/b/r1/lp-e/");
-    expect(wolUrl(stelle, "es")).toContain("/es/wol/b/r4/lp-s/");
-    expect(wolUrl(stelle, "fr")).toContain("/fr/wol/b/r30/lp-f/");
+    const reference = ref("1. Mose 1:10");
+    expect(wolUrl(reference, "en")).toContain("/en/wol/b/r1/lp-e/");
+    expect(wolUrl(reference, "es")).toContain("/es/wol/b/r4/lp-s/");
+    expect(wolUrl(reference, "fr")).toContain("/fr/wol/b/r30/lp-f/");
   });
 
   it("ist eine gültige URL", () => {
@@ -129,7 +129,7 @@ describe("Sprachtabelle", () => {
  * Der Einstellungs-Tab zählte die ganze Matrix auf. Wer Englisch wählte, bekam
  * englische Links und das Kürzel „NWT" über einem Verstext, der weiterhin
  * deutsch aus den Kapiteldateien kam — die Übersetzung kann das Plugin nicht
- * liefern. README und PLAN sagen „aktiv ist eine"; die Oberfläche sagte etwas
+ * liefern. README und PLAN sagen „active ist eine"; die Oberfläche sagte etwas
  * anderes.
  */
 describe("aktiveSprachen", () => {

@@ -3,11 +3,11 @@ import type { ScriptureRef } from "../core/types";
 import type { BibleStudySettings } from "../core/settings";
 import { uniqueNoteFileName, noteTemplate } from "../core/noteNaming";
 import { pathVariants } from "../core/pathResolver";
-import { stelleOrdnerSicher } from "./vaultAccess";
+import { ensureFolder } from "./vaultAccess";
 import { translationLabel } from "../core/languageService";
 
 /**
- * Anlegen und Öffnen von Versnotizen.
+ * Anlegen und Öffnen from Versnotizen.
  *
  * Der Dateiname entsteht im Kern (noteNaming); hier geht es nur noch um
  * Ordner anlegen, schreiben und im Editor öffnen.
@@ -22,54 +22,54 @@ import { translationLabel } from "../core/languageService";
  */
 export async function createVerseNote(
   app: App,
-  einstellungen: BibleStudySettings,
+  settings: BibleStudySettings,
   ref: ScriptureRef,
-  verstext: string,
+  verseText: string,
   highlight?: string,
 ): Promise<TFile | null> {
   try {
-    await stelleOrdnerSicher(app, einstellungen.studyNotesFolder);
-  } catch (fehler) {
-    new Notice(String(fehler));
+    await ensureFolder(app, settings.studyNotesFolder);
+  } catch (error) {
+    new Notice(String(error));
     return null;
   }
 
-  const ordner = obsidianNormalizePath(einstellungen.studyNotesFolder);
+  const folder = obsidianNormalizePath(settings.studyNotesFolder);
   const dateiname = uniqueNoteFileName(
     ref,
-    highlight ?? verstext,
+    highlight ?? verseText,
     // Beide Unicode-Schreibweisen prüfen. Unter macOS steht ein Umlaut auf der
     // Platte zerlegt; ein Vergleich nur in NFC hielt „Sẹbulon …“ für frei,
     // `vault.create` scheiterte dann an der schon vorhandenen Datei, und die
     // Notiz entstand gar nicht.
     (name) =>
-      pathVariants(`${ordner}/${name}`).some(
+      pathVariants(`${folder}/${name}`).some(
         (variante) => app.vault.getAbstractFileByPath(variante) !== null,
       ),
-    einstellungen.noteTitleMaxLength,
+    settings.noteTitleMaxLength,
   );
 
-  const inhalt = noteTemplate(
+  const content = noteTemplate(
     ref,
-    verstext,
-    translationLabel(einstellungen.language),
+    verseText,
+    translationLabel(settings.language),
     highlight,
   );
 
   try {
-    const datei = await app.vault.create(`${ordner}/${dateiname}`, inhalt);
-    await oeffneNotiz(app, datei);
-    return datei;
-  } catch (fehler) {
-    new Notice(`Notiz konnte nicht angelegt werden: ${String(fehler)}`);
+    const file = await app.vault.create(`${folder}/${dateiname}`, content);
+    await openNote(app, file);
+    return file;
+  } catch (error) {
+    new Notice(`Notiz konnte nicht angelegt werden: ${String(error)}`);
     return null;
   }
 }
 
 /** Öffnet eine Notiz in einem Tab im Hauptbereich. */
-export async function oeffneNotiz(app: App, datei: TFile): Promise<void> {
+export async function openNote(app: App, file: TFile): Promise<void> {
   const leaf = app.workspace.getLeaf("tab");
-  await leaf.openFile(datei);
+  await leaf.openFile(file);
 }
 
 /**
@@ -77,7 +77,7 @@ export async function oeffneNotiz(app: App, datei: TFile): Promise<void> {
  *
  * Gedacht für „Zeile X anspringen“ auf einer Erwähnungskarte.
  */
-export async function oeffneBeiZeile(app: App, datei: TFile, zeile: number): Promise<void> {
+export async function oeffneBeiZeile(app: App, file: TFile, line: number): Promise<void> {
   const leaf = app.workspace.getLeaf("tab");
-  await leaf.openFile(datei, { eState: { line: Math.max(0, zeile - 1) } });
+  await leaf.openFile(file, { eState: { line: Math.max(0, line - 1) } });
 }

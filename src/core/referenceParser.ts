@@ -94,8 +94,8 @@ const REFERENZ =
  *
  * Ohne Obergrenze wurde jede Zahl als Vers genommen. Ein `[[1. Mose 1#1-500000]]`
  * — ein Tippfehler, eine Jahreszahl, eine aus einem Import übernommene
- * Bereichsangabe — liess `mentionKeys` eine halbe Million Schlüssel bauen und
- * ebenso viele Einträge in den Index legen. Das Kapitel wurde von jeher gegen
+ * Bereichsangabe — liess `mentionKeys` eine halbe Million Schlüssel build und
+ * ebenso viele Einträge in den Index legen. Das Kapitel wurde from jeher gegen
  * `book.chapters` geprüft; für den Vers fehlte die Entsprechung.
  */
 const MAX_VERS = 200;
@@ -108,15 +108,15 @@ const MAX_VERS = 200;
  * Betroffen ist auch `[[Judas#3-5]]` — genau die Form, die Obsidian selbst
  * schreibt, wenn man in `Judas.md` einen Bereich verlinkt.
  *
- * Bewusst ein eigener Ausdruck und keine Lockerung von `REFERENZ`: dort wäre
+ * Bewusst ein eigener Ausdruck und keine Lockerung from `REFERENZ`: dort wäre
  * „1. Mose 49-14“ plötzlich ein Kapitelbereich statt eines Tippfehlers. Hier
  * wird das Ergebnis verworfen, sobald das Buch mehr als ein Kapitel hat.
  */
 const EINKAPITEL_BEREICH =
   /^\s*((?:\d\s*\.?\s*)?[^\d]+?)\s*(\d+)\s*(?:[-–—]|,)\s*(\d+)\s*$/;
 
-function einkapitelBereich(eingabe: string): ScriptureRef | null {
-  const treffer = EINKAPITEL_BEREICH.exec(eingabe);
+function einkapitelBereich(input: string): ScriptureRef | null {
+  const treffer = EINKAPITEL_BEREICH.exec(input);
   if (!treffer) return null;
 
   const book = findBook(treffer[1].trim());
@@ -139,10 +139,10 @@ function einkapitelBereich(eingabe: string): ScriptureRef | null {
  * herauskommt — unbekanntes Buch, Kapitel ausserhalb des Buches, Versnummer
  * jenseits des Möglichen, leerer Text.
  */
-export function parseReference(eingabe: string): ScriptureRef | null {
-  if (!eingabe || !eingabe.trim()) return null;
+export function parseReference(input: string): ScriptureRef | null {
+  if (!input || !input.trim()) return null;
 
-  const eingedampft = eingabe.replace(/\s+/g, " ");
+  const eingedampft = input.replace(/\s+/g, " ");
 
   const treffer = REFERENZ.exec(eingedampft);
   if (!treffer) return einkapitelBereich(eingedampft);
@@ -201,21 +201,21 @@ export function parseReference(eingabe: string): ScriptureRef | null {
  * folgende Verse werden mit Komma aufgezählt ("49:14, 15"), grössere Spannen
  * mit Bindestrich ("1:1-3").
  */
-export function formatRef(ref: ScriptureRef, kurz = false): string {
-  const name = kurz ? ref.book.shortName : ref.book.name;
+export function formatRef(ref: ScriptureRef, short = false): string {
+  const name = short ? ref.book.shortName : ref.book.name;
 
   // Ein Buch mit einem Kapitel wird ohne Kapitelzahl zitiert: „Ob 5“, nicht
   // „Ob 1:5“. Vorher stand überall die 1 mit — im Kartentitel, im Anzeigetext
   // eines Links, in der Quellenangabe eines Zitats.
-  const stelle = ref.book.chapters === 1 ? "" : `${ref.chapter}:`;
+  const reference = ref.book.chapters === 1 ? "" : `${ref.chapter}:`;
   if (ref.startVerse === null) {
     return ref.book.chapters === 1 ? name : `${name} ${ref.chapter}`;
   }
 
-  const ende = ref.endVerse ?? ref.startVerse;
-  if (ende === ref.startVerse) return `${name} ${stelle}${ref.startVerse}`;
-  if (ende === ref.startVerse + 1) {
-    return `${name} ${stelle}${ref.startVerse}, ${ende}`;
+  const end = ref.endVerse ?? ref.startVerse;
+  if (end === ref.startVerse) return `${name} ${reference}${ref.startVerse}`;
+  if (end === ref.startVerse + 1) {
+    return `${name} ${reference}${ref.startVerse}, ${end}`;
   }
-  return `${name} ${stelle}${ref.startVerse}-${ende}`;
+  return `${name} ${reference}${ref.startVerse}-${end}`;
 }

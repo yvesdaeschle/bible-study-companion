@@ -34,36 +34,36 @@ export interface ScriptureEmbedVM {
 export function buildEmbedViewModel(
   ref: ScriptureRef,
   chapterMarkdown: string,
-  sprache: LanguageCode,
+  language: LanguageCode,
 ): ScriptureEmbedVM {
   const start = ref.startVerse ?? 1;
-  const ende = ref.endVerse ?? start;
+  const end = ref.endVerse ?? start;
 
   const kapitel = parseChapter(chapterMarkdown);
-  const gefunden = extractVerseRange(kapitel, start, ende);
+  const found = extractVerseRange(kapitel, start, end);
 
-  const vorhanden = new Set(gefunden.map((v) => v.number));
+  const existing = new Set(found.map((v) => v.number));
   const missing: number[] = [];
-  for (let n = start; n <= ende; n++) if (!vorhanden.has(n)) missing.push(n);
+  for (let n = start; n <= end; n++) if (!existing.has(n)) missing.push(n);
 
   // Die tatsächlich gefundene Spanne bestimmt die Überschrift: wurde am
   // Kapitelende gekappt, soll die Karte nicht mehr versprechen, als sie zeigt.
   const angezeigteStelle: ScriptureRef =
-    gefunden.length > 0
+    found.length > 0
       ? {
           ...ref,
-          startVerse: gefunden[0].number,
-          endVerse: gefunden[gefunden.length - 1].number,
+          startVerse: found[0].number,
+          endVerse: found[found.length - 1].number,
         }
       : ref;
 
   return {
     ref: angezeigteStelle,
     title: formatRef(angezeigteStelle),
-    translation: translationLabel(sprache),
-    jwLibrary: jwLibraryUrl(angezeigteStelle, sprache),
-    wol: wolUrl(angezeigteStelle, sprache),
-    verses: gefunden.map((v) => ({ number: v.number, text: plain(v.text) })),
+    translation: translationLabel(language),
+    jwLibrary: jwLibraryUrl(angezeigteStelle, language),
+    wol: wolUrl(angezeigteStelle, language),
+    verses: found.map((v) => ({ number: v.number, text: plain(v.text) })),
     missing,
   };
 }

@@ -1,24 +1,24 @@
 import { describe, it, expect } from "vitest";
 import {
   findScriptureEmbeds,
-  beruehrtAuswahl,
+  touchesSelection,
   alleinInDerZeile,
   zaunWechsel,
 } from "../../src/core/embedScanner";
 
 describe("findScriptureEmbeds", () => {
   it("findet einen Versbereich", () => {
-    const funde = findScriptureEmbeds("Davor\n\n![[1. Mose 49#14-15]]\n\nDanach");
-    expect(funde).toHaveLength(1);
-    expect(funde[0].ref.book.shortName).toBe("1Mo");
-    expect(funde[0].ref.startVerse).toBe(14);
-    expect(funde[0].ref.endVerse).toBe(15);
+    const hits = findScriptureEmbeds("Davor\n\n![[1. Mose 49#14-15]]\n\nDanach");
+    expect(hits).toHaveLength(1);
+    expect(hits[0].ref.book.shortName).toBe("1Mo");
+    expect(hits[0].ref.startVerse).toBe(14);
+    expect(hits[0].ref.endVerse).toBe(15);
   });
 
   it("liefert Positionen, die genau den Treffer umschliessen", () => {
     const text = "Text ![[Matthäus 24#14]] Text";
-    const [fund] = findScriptureEmbeds(text);
-    expect(text.slice(fund.from, fund.to)).toBe("![[Matthäus 24#14]]");
+    const [hit] = findScriptureEmbeds(text);
+    expect(text.slice(hit.from, hit.to)).toBe("![[Matthäus 24#14]]");
   });
 
   it("erkennt alle Schreibweisen", () => {
@@ -41,9 +41,9 @@ describe("findScriptureEmbeds", () => {
   });
 
   it("findet mehrere in derselben Zeile in Lesereihenfolge", () => {
-    const funde = findScriptureEmbeds("![[1Mo 1:1]] und ![[Off 21:3]]");
-    expect(funde.map((f) => f.ref.book.shortName)).toEqual(["1Mo", "Off"]);
-    expect(funde[0].from).toBeLessThan(funde[1].from);
+    const hits = findScriptureEmbeds("![[1Mo 1:1]] und ![[Off 21:3]]");
+    expect(hits.map((f) => f.ref.book.shortName)).toEqual(["1Mo", "Off"]);
+    expect(hits[0].from).toBeLessThan(hits[1].from);
   });
 
   it("läuft nicht über Zeilengrenzen", () => {
@@ -57,36 +57,36 @@ describe("findScriptureEmbeds", () => {
 
 describe("beruehrtAuswahl", () => {
   it("erkennt den Cursor mittendrin", () => {
-    expect(beruehrtAuswahl(10, 20, [{ from: 15, to: 15 }])).toBe(true);
+    expect(touchesSelection(10, 20, [{ from: 15, to: 15 }])).toBe(true);
   });
 
   it("erkennt den Cursor direkt davor und dahinter", () => {
-    expect(beruehrtAuswahl(10, 20, [{ from: 10, to: 10 }])).toBe(true);
-    expect(beruehrtAuswahl(10, 20, [{ from: 20, to: 20 }])).toBe(true);
+    expect(touchesSelection(10, 20, [{ from: 10, to: 10 }])).toBe(true);
+    expect(touchesSelection(10, 20, [{ from: 20, to: 20 }])).toBe(true);
   });
 
   it("lässt einen Cursor weiter weg gelten als unberührt", () => {
-    expect(beruehrtAuswahl(10, 20, [{ from: 30, to: 30 }])).toBe(false);
-    expect(beruehrtAuswahl(10, 20, [{ from: 0, to: 5 }])).toBe(false);
+    expect(touchesSelection(10, 20, [{ from: 30, to: 30 }])).toBe(false);
+    expect(touchesSelection(10, 20, [{ from: 0, to: 5 }])).toBe(false);
   });
 
   it("erkennt eine Auswahl, die den Bereich überspannt", () => {
-    expect(beruehrtAuswahl(10, 20, [{ from: 0, to: 100 }])).toBe(true);
+    expect(touchesSelection(10, 20, [{ from: 0, to: 100 }])).toBe(true);
   });
 
   it("prüft alle Auswahlen", () => {
-    expect(beruehrtAuswahl(10, 20, [{ from: 0, to: 1 }, { from: 12, to: 12 }])).toBe(true);
+    expect(touchesSelection(10, 20, [{ from: 0, to: 1 }, { from: 12, to: 12 }])).toBe(true);
   });
 
   it("gibt ohne Auswahl false", () => {
-    expect(beruehrtAuswahl(10, 20, [])).toBe(false);
+    expect(touchesSelection(10, 20, [])).toBe(false);
   });
 });
 
 describe("alleinInDerZeile", () => {
-  const nur = (zeile: string) => {
-    const funde = findScriptureEmbeds(zeile);
-    return funde.map((f) => alleinInDerZeile(zeile, f));
+  const nur = (line: string) => {
+    const hits = findScriptureEmbeds(line);
+    return hits.map((f) => alleinInDerZeile(line, f));
   };
 
   it("erkennt die Einbettung als einzigen Inhalt der Zeile", () => {
@@ -161,9 +161,9 @@ describe("findScriptureEmbeds — Codespannen in der Zeile", () => {
   });
 
   it("findet, was daneben steht", () => {
-    const funde = findScriptureEmbeds("`![[Ob#3]]` aber ![[1. Mose 49#14-15]] schon");
-    expect(funde).toHaveLength(1);
-    expect(funde[0].target).toBe("1. Mose 49#14-15");
+    const hits = findScriptureEmbeds("`![[Ob#3]]` aber ![[1. Mose 49#14-15]] schon");
+    expect(hits).toHaveLength(1);
+    expect(hits[0].target).toBe("1. Mose 49#14-15");
   });
 
   it("braucht ein Gegenstück — ein einzelner Backtick ist keine Spanne", () => {

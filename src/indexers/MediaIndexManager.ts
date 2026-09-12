@@ -22,21 +22,21 @@ import {
   type MediaKind,
 } from "../core/mediaIndex";
 import { parseReference, formatRef } from "../core/referenceParser";
-import { stelleOrdnerSicher, findFile } from "../obsidian/vaultAccess";
+import { ensureFolder, findFile } from "../obsidian/vaultAccess";
 import { verseKey } from "../core/mentionScanner";
 
 /**
- * Pflegt Resources/Bibel/Medien/medien-index.md.
+ * Pflegt Resources/Bibel/Medien/media-index.md.
  *
  * Die Zuordnung im Index steht als Text ("1Mo 49:14"). Beim Lesen wird jeder
  * Schlüssel durch den Referenz-Parser geschickt, damit auch "1. Mose 49:14"
- * oder "1. Mose 49,14" treffen — von Hand ergänzte Einträge sollen nicht
- * daran scheitern, dass sie anders geschrieben sind als unsere eigenen.
+ * oder "1. Mose 49,14" treffen — from Hand ergänzte Einträge sollen nicht
+ * daran scheitern, dass sie anders written sind als unsere eigenen.
  */
 
 export interface MediaHit extends MediaEntry {
   kind: MediaKind;
-  /** Aufgelöste Datei im Vault, falls vorhanden. */
+  /** Aufgelöste Datei im Vault, falls existing. */
   file: string;
   resolved: TFile | null;
   /** Woher der Eintrag stammt. */
@@ -49,7 +49,7 @@ export class MediaIndexManager {
 
   constructor(
     private readonly app: App,
-    private readonly einstellungen: () => BibleStudySettings,
+    private readonly settings: () => BibleStudySettings,
   ) {}
 
   /**
@@ -58,51 +58,51 @@ export class MediaIndexManager {
    * Zwischen `clear()` und dem Wiederbefüllen liegt ein `await`. Zwei Läufe,
    * die sich darin überschnitten, leerten beide und hängten dann beide an —
    * jeder Medieneintrag stand danach doppelt im Studienbereich. Ausgelöst hat
-   * das das Plugin selbst: `verknuepfe` lädt nach dem Schreiben neu, und der
+   * das das Plugin selbst: `linkMedium` lädt nach dem Schreiben updated, und der
    * eigene Schreibvorgang feuert zugleich `vault.on("modify")`.
    */
   private ladeLauf = 0;
 
   /**
-   * Liest die Indexdatei neu ein.
+   * Liest die Indexdatei updated ein.
    *
    * Gesammelt wird in einer eigenen Ablage und erst am Ende übernommen —
    * derselbe Weg, den `VaultVerseIndexer.buildAll` schon geht.
    */
   async reload(): Promise<void> {
-    if (this.abgemeldet) return;
-    const lauf = ++this.ladeLauf;
+    if (this.disposed) return;
+    const run = ++this.ladeLauf;
 
-    const datei = this.indexDatei();
-    if (!datei) {
-      if (lauf === this.ladeLauf) this.index = new Map();
+    const file = this.indexDatei();
+    if (!file) {
+      if (run === this.ladeLauf) this.index = new Map();
       return;
     }
 
-    const roh = this.lies(await this.app.vault.cachedRead(datei));
-    if (lauf !== this.ladeLauf || this.abgemeldet) return; // überholt
+    const raw = this.readFile(await this.app.vault.cachedRead(file));
+    if (run !== this.ladeLauf || this.disposed) return; // überholt
 
-    const neu = new Map<string, MediaEntry[]>();
-    for (const [schluessel, eintraege] of roh) {
+    const updated = new Map<string, MediaEntry[]>();
+    for (const [schluessel, eintraege] of raw) {
       const kanonisch = this.kanonisiere(schluessel);
       if (!kanonisch) continue;
-      neu.set(kanonisch, [...(neu.get(kanonisch) ?? []), ...eintraege]);
+      updated.set(kanonisch, [...(updated.get(kanonisch) ?? []), ...eintraege]);
     }
-    this.index = neu;
+    this.index = updated;
   }
 
   /**
    * Abgeschaltet — ein laufender Ladevorgang soll sein Ergebnis wegwerfen.
    *
    * `VaultVerseIndexer` hat das seit dem ersten Review; hier fehlte die
-   * Entsprechung, und `main.onunload` raeumte nur den einen von beiden ab.
+   * Entsprechung, und `main.onunload` raeumte nur den einen from beiden ab.
    * Folgenlos war das nur, solange diese Klasse nichts weiter festhält als
    * eine Map — die Asymmetrie lädt beim nächsten Zustand hier zum Fehler ein.
    */
-  private abgemeldet = false;
+  private disposed = false;
 
   dispose(): void {
-    this.abgemeldet = true;
+    this.disposed = true;
     // Weiterdrehen: ein laufender Durchgang erkennt daran, dass er überholt
     // wurde, und wirft an seiner nächsten Prüfstelle weg.
     this.ladeLauf++;
@@ -110,8 +110,8 @@ export class MediaIndexManager {
   }
 
   /** Ist diese Datei der Medien-Index? */
-  istIndexDatei(pfad: string): boolean {
-    return obsidianNormalizePath(pfad) === obsidianNormalizePath(this.einstellungen().mediaIndexPath);
+  istIndexDatei(path: string): boolean {
+    return obsidianNormalizePath(path) === obsidianNormalizePath(this.settings().mediaIndexPath);
   }
 
   /**
@@ -121,34 +121,34 @@ export class MediaIndexManager {
    * ein Umlaut auf der Platte zerlegt. Genau dafür gibt es `findFile`, und
    * `noteManager` benutzt `pathVariants` sogar für die Kollisionsprüfung; hier
    * stand die einzige direkte Abfrage. Mit der Vorgabe
-   * `Resources/Bibel/Medien/medien-index.md` war das folgenlos — es steht kein
+   * `Resources/Bibel/Medien/media-index.md` war das folgenlos — es steht kein
    * Umlaut darin. Verlegt der Nutzer den Index auf einen Pfad mit Umlaut, fand
-   * `indexDatei()` die vorhandene Datei nicht mehr, und `verknuepfe` lief in
+   * `indexDatei()` die vorhandene Datei nicht mehr, und `linkMedium` lief in
    * ein `vault.create` auf einen Pfad, den es schon gibt.
    */
   private indexDatei(): TFile | null {
-    return findFile(this.app, obsidianNormalizePath(this.einstellungen().mediaIndexPath));
+    return findFile(this.app, obsidianNormalizePath(this.settings().mediaIndexPath));
   }
 
   /** Wandelt einen beliebig geschriebenen Schlüssel in die kanonische Form. */
   private kanonisiere(schluessel: string): string | null {
-    const stelle = parseReference(schluessel);
-    if (!stelle || stelle.startVerse === null) return null;
-    return verseKey(stelle.book, stelle.chapter, stelle.startVerse);
+    const reference = parseReference(schluessel);
+    if (!reference || reference.startVerse === null) return null;
+    return verseKey(reference.book, reference.chapter, reference.startVerse);
   }
 
   /**
    * Meinen zwei geschriebene Schlüssel denselben Vers?
    *
-   * Der Kern kennt keine Buchnamen; diese Auskunft kommt von hier. Ohne sie
-   * legte ein `1Mo 49:14` einen zweiten Block neben ein von Hand notiertes
+   * Der Kern kennt keine Buchnamen; diese Auskunft kommt from hier. Ohne sie
+   * legte ein `1Mo 49:14` einen zweiten Block neben ein from Hand notiertes
    * `1. Mose 49,14` — beim Lesen fielen beide wieder zusammen, und die
    * Datei stand danach zweimal im Studienbereich.
    */
-  private readonly gleicherVers = (a: string, b: string): boolean => {
+  private readonly sameVerse = (a: string, b: string): boolean => {
     if (a === b) return true;
-    const links = this.kanonisiere(a);
-    return links !== null && links === this.kanonisiere(b);
+    const left = this.kanonisiere(a);
+    return left !== null && left === this.kanonisiere(b);
   };
 
   /**
@@ -163,7 +163,7 @@ export class MediaIndexManager {
    * bekannt", und die Gültigkeitsprüfung dort verhindert, dass darauf
    * aufgebaut wird.
    */
-  private lies(markdown: string): Map<string, MediaEntry[]> {
+  private readFile(markdown: string): Map<string, MediaEntry[]> {
     const yaml = frontmatterOf(markdown);
     if (yaml === null) return new Map();
     try {
@@ -176,10 +176,10 @@ export class MediaIndexManager {
   /** Medien eines Verses aus der Indexdatei. */
   forVerse(book: BibleBook, chapter: number, verse: number): MediaHit[] {
     const eintraege = this.index.get(verseKey(book, chapter, verse)) ?? [];
-    return eintraege.map((eintrag) => ({
-      ...eintrag,
-      kind: mediaKind(eintrag.file),
-      resolved: this.loeseAuf(eintrag.file),
+    return eintraege.map((entry) => ({
+      ...entry,
+      kind: mediaKind(entry.file),
+      resolved: this.loeseAuf(entry.file),
       source: "index" as const,
     }));
   }
@@ -200,22 +200,22 @@ export class MediaIndexManager {
    * Trägt eine Datei zu einem Vers ein.
    *
    * Legt Datei und Ordner an, falls nötig. Bestehende Einträge bleiben
-   * unangetastet — geschrieben wird durch Einfügen, nicht durch Neubau.
+   * unangetastet — written wird durch Einfügen, nicht durch Neubau.
    */
-  async verknuepfe(
+  async linkMedium(
     book: BibleBook,
     chapter: number,
     verse: number,
-    datei: TFile,
+    file: TFile,
     titel?: string,
   ): Promise<boolean> {
-    const einstellungen = this.einstellungen();
-    const pfad = obsidianNormalizePath(einstellungen.mediaIndexPath);
+    const settings = this.settings();
+    const path = obsidianNormalizePath(settings.mediaIndexPath);
 
     try {
-      await stelleOrdnerSicher(this.app, pfad.split("/").slice(0, -1).join("/"));
-    } catch (fehler) {
-      new Notice(String(fehler));
+      await ensureFolder(this.app, path.split("/").slice(0, -1).join("/"));
+    } catch (error) {
+      new Notice(String(error));
       return false;
     }
 
@@ -223,16 +223,16 @@ export class MediaIndexManager {
     if (!indexDatei) {
       // Gefangen, weil `create` an einer Datei scheitert, die es unter einer
       // anderen Schreibweise doch gibt — und weil ein geworfener Fehler hier
-      // ungefangen bis in den Klick auf „Datei hinzufügen" durchschlüge.
+      // ungefangen to in den Klick auf „Datei hinzufügen" durchschlüge.
       try {
-        indexDatei = await this.app.vault.create(pfad, emptyMediaIndex());
-      } catch (fehler) {
-        new Notice(`${pfad} konnte nicht angelegt werden: ${String(fehler)}`);
+        indexDatei = await this.app.vault.create(path, emptyMediaIndex());
+      } catch (error) {
+        new Notice(`${path} konnte nicht angelegt werden: ${String(error)}`);
         return false;
       }
     }
 
-    // Der Schlüssel wird in der kurzen, gut lesbaren Form geschrieben.
+    // Der Schlüssel wird in der kurzen, gut lesbaren Form written.
     const schluessel = formatRef(
       { book, chapter, startVerse: verse, endVerse: verse },
       true,
@@ -240,56 +240,56 @@ export class MediaIndexManager {
 
     // Lesen, Einfügen und Schreiben in einem Zug: zwischen einem `read` und
     // einem `modify` liegt ein `await`, und in dieser Lücke ginge eine
-    // Änderung von aussen verloren. Die Datei ist ausdrücklich zum Bearbeiten
-    // von Hand gedacht und kann offen in einem Tab liegen.
+    // Änderung from aussen verloren. Die Datei ist ausdrücklich zum Bearbeiten
+    // from Hand gedacht und kann offen in einem Tab liegen.
     type Ausgang = "geschrieben" | "vorhanden" | "unsicher";
     let zustand = "geschrieben" as Ausgang;
-    let grund = "";
+    let reason = "";
 
-    await this.app.vault.process(indexDatei, (vorher) => {
-      const bereitsDa = this.lies(vorher);
-      const nachher = addMediaEntry(
-        vorher,
+    await this.app.vault.process(indexDatei, (before) => {
+      const bereitsDa = this.readFile(before);
+      const after = addMediaEntry(
+        before,
         bereitsDa,
         schluessel,
-        datei.path,
-        titel ?? fallbackTitle(datei.path),
-        this.gleicherVers,
+        file.path,
+        titel ?? fallbackTitle(file.path),
+        this.sameVerse,
       );
 
-      if (nachher === vorher) {
+      if (after === before) {
         // Zwei Gründe können dahinterstecken: der Eintrag ist schon da, oder
         // der Einfüger hat sich vor einer Form gedrückt, die er nicht
         // beherrscht. Das muss unterschieden werden — sonst meldet das Plugin
-        // „bereits verknüpft“, wo in Wahrheit nichts geschrieben wurde.
-        if (hasMediaEntry(bereitsDa, schluessel, datei.path, this.gleicherVers)) {
+        // „bereits verknüpft“, wo in Wahrheit nichts written wurde.
+        if (hasMediaEntry(bereitsDa, schluessel, file.path, this.sameVerse)) {
           zustand = "vorhanden";
         } else {
           zustand = "unsicher";
-          grund = hatAngefangeneFrontmatter(vorher)
+          reason = hatAngefangeneFrontmatter(before)
             ? "Die Datei beginnt mit `---`, schliesst die Frontmatter aber nicht " +
               "wieder ab. Erst das fehlende `---` ergänzen."
-            : istFlussAbbildung(vorher)
+            : istFlussAbbildung(before)
               ? "Rechts von `media_attachments:` steht ein Wert in derselben Zeile. " +
                 "Darunter lässt sich nichts einrücken."
               : "Der Einfüger kommt mit dieser Form nicht zurecht — die Versschlüssel " +
                 "brauchen zwei bis vier Leerzeichen Einrückung.";
         }
-        return vorher;
+        return before;
       }
 
       // Der Einfüger arbeitet zeilenweise, damit Kommentare und eigene Felder
-      // erhalten bleiben. Der Preis: er kann an von Hand geschriebenen
+      // erhalten bleiben. Der Preis: er kann an from Hand geschriebenen
       // Sonderformen ungültiges YAML erzeugen. Lieber nichts schreiben als
       // die Frontmatter der Datei unlesbar machen.
-      const einwand = this.bleibtLesbar(vorher, nachher, schluessel, datei.path);
+      const einwand = this.bleibtLesbar(before, after, schluessel, file.path);
       if (einwand !== null) {
         zustand = "unsicher";
-        grund = einwand;
-        return vorher;
+        reason = einwand;
+        return before;
       }
 
-      return nachher;
+      return after;
     });
 
     if (zustand === "vorhanden") {
@@ -300,15 +300,15 @@ export class MediaIndexManager {
       // Der Grund gehört dazu. „Hat eine Form, die das Einfügen nicht
       // beherrscht" sagt dem Nutzer nicht, welche Zeile er ansehen soll.
       new Notice(
-        `${pfad} wurde nicht geändert.\n${grund}\n` +
-          `Bitte den Eintrag von Hand ergänzen:\n  "${schluessel}":\n    - file: "${datei.path}"`,
+        `${path} wurde nicht geändert.\n${reason}\n` +
+          `Bitte den Eintrag von Hand ergänzen:\n  "${schluessel}":\n    - file: "${file.path}"`,
         12000,
       );
       return false;
     }
 
     await this.reload();
-    new Notice(`${datei.basename} mit ${schluessel} verknüpft.`);
+    new Notice(`${file.basename} mit ${schluessel} verknüpft.`);
     return true;
   }
 
@@ -318,7 +318,7 @@ export class MediaIndexManager {
    * Die Mediendatei selbst wird nicht gelöscht, sondern lediglich
    * der Eintrag aus der Indexdatei entfernt.
    */
-  async entferne(
+  async remove(
     book: BibleBook,
     chapter: number,
     verse: number,
@@ -331,25 +331,25 @@ export class MediaIndexManager {
       { book, chapter, startVerse: verse, endVerse: verse },
       true,
     );
-    let geaendert = false;
+    let changedPaths = false;
 
-    await this.app.vault.process(indexDatei, (vorher) => {
-      const bereitsDa = this.lies(vorher);
-      const nachher = removeMediaEntry(
-        vorher,
+    await this.app.vault.process(indexDatei, (before) => {
+      const bereitsDa = this.readFile(before);
+      const after = removeMediaEntry(
+        before,
         bereitsDa,
         schluessel,
         dateiPfad,
-        this.gleicherVers,
+        this.sameVerse,
       );
 
-      if (nachher === vorher) return vorher;
+      if (after === before) return before;
 
-      geaendert = true;
-      return nachher;
+      changedPaths = true;
+      return after;
     });
 
-    if (geaendert) {
+    if (changedPaths) {
       await this.reload();
       return true;
     }
@@ -369,25 +369,25 @@ export class MediaIndexManager {
    *
    * 1. Die Frontmatter ist wieder gültiges YAML.
    * 2. Der neue Eintrag steht drin.
-   * 3. **Nichts von dem, was vorher dastand, ist verschwunden** — weder ein
+   * 3. **Nichts from dem, was before dastand, ist verschwunden** — weder ein
    *    Medieneintrag noch ein fremdes Frontmatter-Feld. Ohne das ginge eine
    *    Einfügung durch, die zwar lesbar ist und den neuen Eintrag enthält,
    *    aber daneben etwas ausgelöscht hat.
    */
   private bleibtLesbar(
-    vorher: string,
-    nachher: string,
+    before: string,
+    after: string,
     schluessel: string,
-    datei: string,
+    file: string,
   ): string | null {
-    const yaml = frontmatterOf(nachher);
+    const yaml = frontmatterOf(after);
     if (yaml === null) return "Die Datei hätte danach gar keine Frontmatter mehr.";
 
     let gelesen: unknown;
     try {
       gelesen = parseYaml(yaml);
-    } catch (fehler) {
-      const erste = String(fehler).split("\n")[0];
+    } catch (error) {
+      const erste = String(error).split("\n")[0];
       return `Die Frontmatter wäre danach kein gültiges YAML mehr: ${erste}`;
     }
     if (!gelesen || typeof gelesen !== "object" || Array.isArray(gelesen)) {
@@ -395,32 +395,32 @@ export class MediaIndexManager {
     }
 
     const danach = readMediaAttachments(gelesen);
-    if (!hasMediaEntry(danach, schluessel, datei, this.gleicherVers)) {
+    if (!hasMediaEntry(danach, schluessel, file, this.sameVerse)) {
       return "Der neue Eintrag stünde danach nicht im Index.";
     }
 
-    for (const [vorhandener, eintraege] of this.lies(vorher)) {
-      for (const eintrag of eintraege) {
-        if (!hasMediaEntry(danach, vorhandener, eintrag.file, this.gleicherVers)) {
-          return `Der vorhandene Eintrag ${eintrag.file} unter "${vorhandener}" wäre verschwunden.`;
+    for (const [vorhandener, eintraege] of this.readFile(before)) {
+      for (const entry of eintraege) {
+        if (!hasMediaEntry(danach, vorhandener, entry.file, this.sameVerse)) {
+          return `Der vorhandene Eintrag ${entry.file} unter "${vorhandener}" wäre verschwunden.`;
         }
       }
     }
 
-    const vorherYaml = frontmatterOf(vorher);
+    const vorherYaml = frontmatterOf(before);
     if (vorherYaml !== null) {
-      let alt: unknown;
+      let previous: unknown;
       try {
-        alt = parseYaml(vorherYaml);
+        previous = parseYaml(vorherYaml);
       } catch {
-        // War die Frontmatter schon vorher unlesbar, gibt es nichts zu bewahren.
+        // War die Frontmatter schon before unlesbar, gibt es nichts zu bewahren.
         return null;
       }
-      if (alt && typeof alt === "object" && !Array.isArray(alt)) {
+      if (previous && typeof previous === "object" && !Array.isArray(previous)) {
         const felderDanach = gelesen as Record<string, unknown>;
-        for (const feld of Object.keys(alt as Record<string, unknown>)) {
-          if (feld === "media_attachments") continue;
-          if (!(feld in felderDanach)) return `Das Frontmatter-Feld "${feld}" wäre verschwunden.`;
+        for (const field of Object.keys(previous as Record<string, unknown>)) {
+          if (field === "media_attachments") continue;
+          if (!(field in felderDanach)) return `Das Frontmatter-Feld "${field}" wäre verschwunden.`;
         }
       }
     }

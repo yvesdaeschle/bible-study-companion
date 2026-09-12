@@ -8,34 +8,34 @@ import { TFile } from "obsidian";
  * Nebenläufigkeit der Adapter.
  *
  * Diese Fälle liessen sich mit dem obsidianfreien Kern allein nicht prüfen —
- * sie entstehen erst daraus, *wann* die Adapter etwas tun. Jeder von ihnen
+ * sie entstehen erst daraus, *wann* die Adapter etwas tun. Jeder from ihnen
  * hat einmal echten Schaden angerichtet.
  */
 
 const PFAD = "Resources/Bibel/01 1. Mose/1. Mose 49.md";
 
 function vault(startInhalt: string, leseVerzoegerung = 5) {
-  let inhalt = startInhalt;
-  const datei = new TFile();
-  datei.path = PFAD;
+  let content = startInhalt;
+  const file = new TFile();
+  file.path = PFAD;
   return {
-    aktuell: () => inhalt,
+    current: () => content,
     app: {
       vault: {
-        getAbstractFileByPath: (p: string) => (p.normalize("NFC") === PFAD ? datei : null),
-        // Ein echter Lesevorgang liefert den Stand von dem Moment, in dem er beginnt.
-        read: () => { const stand = inhalt; return new Promise<string>((r) => setTimeout(() => r(stand), leseVerzoegerung)); },
-        modify: (_f: unknown, neu: string) => {
-          inhalt = neu;
+        getAbstractFileByPath: (p: string) => (p.normalize("NFC") === PFAD ? file : null),
+        // Ein echter Lesevorgang liefert den Stand from dem Moment, in dem er beginnt.
+        read: () => { const stand = content; return new Promise<string>((r) => setTimeout(() => r(stand), leseVerzoegerung)); },
+        modify: (_f: unknown, updated: string) => {
+          content = updated;
           return Promise.resolve();
         },
         // So verhält sich Obsidians vault.process: der Rückruf sieht den
         // aktuellen Stand, und zwischen Lesen und Schreiben kommt nichts dazwischen.
         process: async (_f: unknown, fn: (d: string) => string) => {
           await new Promise((r) => setTimeout(r, leseVerzoegerung));
-          const neu = fn(inhalt);
-          inhalt = neu;
-          return neu;
+          const updated = fn(content);
+          content = updated;
+          return updated;
         },
       },
     } as any,
@@ -50,7 +50,7 @@ const V14 = "Vers vierzehn.";
 describe("changeVerseHighlight — verlorene Änderung", () => {
   it("zwei Klicks kurz hintereinander: die erste Markierung verschwindet", async () => {
     const v = vault(start);
-    // Der Nutzer markiert Vers 14 gelb und sofort danach Vers 15 grün.
+    // Der Nutzer highlighted Vers 14 gelb und sofort danach Vers 15 grün.
     await Promise.all([
       changeVerseHighlight(v.app, BIBLE_BOOKS[0], 49, 14, "Resources/Bibel", "Vers vierzehn.", (t) =>
         highlightWholeVerse(t, "gelb"),
@@ -59,15 +59,15 @@ describe("changeVerseHighlight — verlorene Änderung", () => {
         highlightWholeVerse(t, "gruen"),
       ),
     ]);
-    console.log("Datei danach:\n" + v.aktuell());
-    expect(v.aktuell()).toContain("🟡");
-    expect(v.aktuell()).toContain("🟢");
+    console.log("Datei danach:\n" + v.current());
+    expect(v.current()).toContain("🟡");
+    expect(v.current()).toContain("🟢");
   });
 
   it("fremde Änderung zwischen Lesen und Schreiben wird überschrieben", async () => {
     const v = vault(start, 20);
     // Geändert wird Vers 15; Vers 14, um den es hier geht, bleibt wie er war.
-    const lauf = changeVerseHighlight(
+    const run = changeVerseHighlight(
       v.app,
       BIBLE_BOOKS[0],
       49,
@@ -79,9 +79,9 @@ describe("changeVerseHighlight — verlorene Änderung", () => {
     // Während der Lesevorgang läuft: Syncthing / ein offener Editor schreibt.
     await new Promise((r) => setTimeout(r, 5));
     await v.app.vault.modify(null, start.replace("Vers fuenfzehn.", "VON AUSSEN GEAENDERT"));
-    await lauf;
-    console.log("Datei danach:\n" + v.aktuell());
-    expect(v.aktuell()).toContain("VON AUSSEN GEAENDERT");
+    await run;
+    console.log("Datei danach:\n" + v.current());
+    expect(v.current()).toContain("VON AUSSEN GEAENDERT");
   });
 });
 
@@ -100,46 +100,46 @@ describe("changeVerseHighlight — veraltete Positionen", () => {
     v.app.vault.process(null, () => start.replace("Vers vierzehn.", "Und dann: Vers vierzehn."));
     await new Promise((r) => setTimeout(r, 10));
 
-    const erfolg = await changeVerseHighlight(
+    const success = await changeVerseHighlight(
       v.app, BIBLE_BOOKS[0], 49, 14, "Resources/Bibel", V14,
       (t) => applyHighlight(t, 5, 13, "rot"),
     );
 
-    expect(erfolg).toBe(false);
-    expect(v.aktuell(), "keine Markierung an fremdem Text").not.toContain("==");
-    expect(v.aktuell()).toContain("Und dann: Vers vierzehn.");
+    expect(success).toBe(false);
+    expect(v.current(), "keine Markierung an fremdem Text").not.toContain("==");
+    expect(v.current()).toContain("Und dann: Vers vierzehn.");
   });
 
   it("markiert nach wie vor, solange der Vers unverändert ist", async () => {
     const v = vault(start);
-    const erfolg = await changeVerseHighlight(
+    const success = await changeVerseHighlight(
       v.app, BIBLE_BOOKS[0], 49, 14, "Resources/Bibel", V14,
       (t) => applyHighlight(t, 5, 13, "rot"),
     );
-    expect(erfolg).toBe(true);
-    expect(v.aktuell()).toContain("Vers ==\u{1F534} vierzehn==.");
+    expect(success).toBe(true);
+    expect(v.current()).toContain("Vers ==\u{1F534} vierzehn==.");
   });
 
   it("entfernt die angeklickte Markierung — oder gar keine", async () => {
     // Gezeichnet: eine blaue Markierung, highlightIndex 0.
     const gezeichnet = "Ịssachar ist ein ==\u{1F535} Esel== mit starken Knochen.";
-    const datei = `# 1. Mose 49\n\n***\n\n###### 14\n${gezeichnet}\n`;
-    const v = vault(datei);
+    const file = `# 1. Mose 49\n\n***\n\n###### 14\n${gezeichnet}\n`;
+    const v = vault(file);
 
-    // Klick 1 markiert den Versanfang rot — jetzt ist „Esel“ Nummer 1, nicht 0.
+    // Klick 1 highlighted den Versanfang rot — jetzt ist „Esel“ Nummer 1, nicht 0.
     await changeVerseHighlight(
       v.app, BIBLE_BOOKS[0], 49, 14, "Resources/Bibel", gezeichnet,
       (t) => applyHighlight(t, 0, 8, "rot"),
     );
 
-    // Klick 2 kommt aus dem noch nicht neu gezeichneten DOM: hlIndex 0 = blau.
-    const erfolg = await changeVerseHighlight(
+    // Klick 2 kommt aus dem noch nicht updated gezeichneten DOM: hlIndex 0 = blau.
+    const success = await changeVerseHighlight(
       v.app, BIBLE_BOOKS[0], 49, 14, "Resources/Bibel", gezeichnet,
       (t) => removeHighlight(t, 0),
     );
 
-    expect(erfolg, "die veraltete Nummer wird abgelehnt").toBe(false);
-    expect(v.aktuell(), "die rote Markierung bleibt stehen").toContain("\u{1F534} Ịssachar");
-    expect(v.aktuell(), "die blaue bleibt ebenfalls stehen").toContain("\u{1F535} Esel");
+    expect(success, "die veraltete Nummer wird abgelehnt").toBe(false);
+    expect(v.current(), "die rote Markierung bleibt stehen").toContain("\u{1F534} Ịssachar");
+    expect(v.current(), "die blaue bleibt ebenfalls stehen").toContain("\u{1F535} Esel");
   });
 });

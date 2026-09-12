@@ -4,9 +4,9 @@ import { parseEmbedTarget } from "./embedParser";
 /**
  * Findet Bibel-Einbettungen in einem Dokumenttext.
  *
- * Gebraucht von der Live-Vorschau: dort gibt es kein gerendertes DOM, das man
+ * Gebraucht from der Live-Vorschau: dort gibt es kein gerendertes DOM, das man
  * nach `.internal-embed` absuchen könnte — der Editor arbeitet auf dem
- * Quelltext. Was gefunden wird, entscheidet weiterhin `embedParser`; hier geht
+ * Quelltext. Was found wird, entscheidet weiterhin `embedParser`; hier geht
  * es nur um die Stellen im Text.
  *
  * Bewusst im Kern und nicht im CodeMirror-Plugin: Das Erkennen ist eine
@@ -15,7 +15,7 @@ import { parseEmbedTarget } from "./embedParser";
 
 export interface EmbedFund {
   ref: ScriptureRef;
-  /** Index des `!` von `![[…]]`. */
+  /** Index des `!` from `![[…]]`. */
   from: number;
   /** Index hinter dem schliessenden `]]`. */
   to: number;
@@ -35,8 +35,8 @@ export interface EmbedFund {
  * gleiche Zeichen. Ein Zaun schliesst nur, wenn er aus demselben Zeichen
  * besteht, mindestens so lang ist und nichts weiter auf der Zeile steht.
  */
-export function zaunWechsel(zeilentext: string, offen: string | null): string | null {
-  const treffer = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(zeilentext);
+export function zaunWechsel(lineText: string, offen: string | null): string | null {
+  const treffer = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(lineText);
   if (!treffer) return offen;
 
   const zaun = treffer[1];
@@ -59,20 +59,20 @@ export function zaunWechsel(zeilentext: string, offen: string | null): string | 
  * Nach CommonMark öffnet ein Lauf von n Backticks eine Spanne, die der nächste
  * Lauf von *genau* n Backticks schliesst. Ohne Gegenstück ist es kein Code.
  */
-function codeSpannen(zeilentext: string): [number, number][] {
+function codeSpannen(lineText: string): [number, number][] {
   const laeufe: [number, number][] = [];
   const muster = /`+/g;
   let treffer: RegExpExecArray | null;
-  while ((treffer = muster.exec(zeilentext)) !== null) {
+  while ((treffer = muster.exec(lineText)) !== null) {
     laeufe.push([treffer.index, treffer[0].length]);
   }
 
   const spannen: [number, number][] = [];
   for (let i = 0; i < laeufe.length; i++) {
-    const [start, laenge] = laeufe[i];
+    const [start, len] = laeufe[i];
     for (let j = i + 1; j < laeufe.length; j++) {
-      if (laeufe[j][1] !== laenge) continue;
-      spannen.push([start, laeufe[j][0] + laenge]);
+      if (laeufe[j][1] !== len) continue;
+      spannen.push([start, laeufe[j][0] + len]);
       i = j;
       break;
     }
@@ -97,8 +97,8 @@ function codeSpannen(zeilentext: string): [number, number][] {
  * aufschreibt, wie die Syntax lautet.
  */
 export function findScriptureEmbeds(text: string): EmbedFund[] {
-  const funde: EmbedFund[] = [];
-  if (!text) return funde;
+  const hits: EmbedFund[] = [];
+  if (!text) return hits;
 
   const spannen = codeSpannen(text);
   const muster = /!\[\[([^\]\n]+)\]\]/g;
@@ -107,17 +107,17 @@ export function findScriptureEmbeds(text: string): EmbedFund[] {
   while ((treffer = muster.exec(text)) !== null) {
     const ref = parseEmbedTarget(treffer[1]);
     if (!ref) continue;
-    const von = treffer.index;
-    if (spannen.some(([a, b]) => von >= a && von < b)) continue;
-    funde.push({
+    const from = treffer.index;
+    if (spannen.some(([a, b]) => from >= a && from < b)) continue;
+    hits.push({
       ref,
-      from: von,
-      to: von + treffer[0].length,
+      from: from,
+      to: from + treffer[0].length,
       target: treffer[1],
     });
   }
 
-  return funde;
+  return hits;
 }
 
 /**
@@ -128,7 +128,7 @@ export function findScriptureEmbeds(text: string): EmbedFund[] {
  * unmittelbar davor oder dahinter zählt mit, damit man die Einbettung mit den
  * Pfeiltasten erreichen kann.
  */
-export function beruehrtAuswahl(
+export function touchesSelection(
   from: number,
   to: number,
   auswahlen: readonly { from: number; to: number }[],
@@ -141,9 +141,9 @@ export function beruehrtAuswahl(
  *
  * Davon hängt ab, ob die Karte als Block oder mitten im Absatz erscheint —
  * eine Entscheidung, keine Bewegung, und darum hier und nicht im
- * CodeMirror-Plugin. `fund.from` und `fund.to` sind Positionen *innerhalb*
+ * CodeMirror-Plugin. `hit.from` und `hit.to` sind Positionen *innerhalb*
  * dieser Zeile; eine Einbettung kann keine Zeile überspannen.
  */
-export function alleinInDerZeile(zeilentext: string, fund: EmbedFund): boolean {
-  return zeilentext.trim() === zeilentext.slice(fund.from, fund.to).trim();
+export function alleinInDerZeile(lineText: string, hit: EmbedFund): boolean {
+  return lineText.trim() === lineText.slice(hit.from, hit.to).trim();
 }

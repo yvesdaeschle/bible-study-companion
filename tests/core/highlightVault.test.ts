@@ -18,26 +18,26 @@ import { neueMarkierungsNummer, schonMarkiert } from "../__tests__/support/highl
  * prüfbar ist.
  *
  * Ohne Vault überspringt sich die Datei; ein anderer Ort geht über
- * VAULT_PATH=/pfad npm test.
+ * VAULT_PATH=/path npm test.
  */
 const VAULT = process.env.VAULT_PATH ?? "/Users/yves/Documents/Notes";
-const vorhanden = existsSync(join(VAULT, "Resources/Bibel"));
+const existing = existsSync(join(VAULT, "Resources/Bibel"));
 function lese(rel: string): string | null {
   for (const v of pathVariants(rel)) { const a = join(VAULT, v); if (existsSync(a)) return readFileSync(a, "utf8"); }
   return null;
 }
 
-describe.skipIf(!vorhanden)("Markieren/Entfernen über die ganze Bibel", () => {
+describe.skipIf(!existing)("Markieren/Entfernen über die ganze Bibel", () => {
   it("stellt jeden Vers zeichengenau wieder her", () => {
     let verse = 0, geprueft = 0, ganzeVerse = 0;
-    const fehler: string[] = [];
+    const error: string[] = [];
     const codecFehler: string[] = [];
 
     for (const b of BIBLE_BOOKS) {
       for (let k = 1; k <= b.chapters; k++) {
-        const inhalt = lese(chapterPath(b, k));
-        if (inhalt === null) { fehler.push(`${b.name} ${k}: Datei fehlt`); continue; }
-        const kap = parseChapter(inhalt);
+        const content = lese(chapterPath(b, k));
+        if (content === null) { error.push(`${b.name} ${k}: Datei fehlt`); continue; }
+        const kap = parseChapter(content);
         for (const v of kap.verses) {
           verse++;
           // 1) Codec-Roundtrip: parse -> serialize muss die Identität sein.
@@ -46,21 +46,21 @@ describe.skipIf(!vorhanden)("Markieren/Entfernen über die ganze Bibel", () => {
           // 2) Markieren und wieder entfernen an drei Stellen.
           const kt = plain(v.text);
           if (kt.length < 12) continue;
-          for (const [von, bis] of [[0, 8], [Math.floor(kt.length / 2), Math.floor(kt.length / 2) + 6], [kt.length - 8, kt.length]] as const) {
-            const gesetzt = applyHighlight(v.text, von, bis, "rot");
-            if (!gesetzt.ok) continue; // Ablehnung ist erlaubt
+          for (const [from, to] of [[0, 8], [Math.floor(kt.length / 2), Math.floor(kt.length / 2) + 6], [kt.length - 8, kt.length]] as const) {
+            const applied = applyHighlight(v.text, from, to, "rot");
+            if (!applied.ok) continue; // Ablehnung ist erlaubt
             geprueft++;
             // Nicht `0`: liegt im Vers schon eine Markierung vor der neuen,
             // trägt die neue eine höhere Nummer.
-            const nummer = neueMarkierungsNummer(v.text, von);
-            const zurueck = removeHighlight(gesetzt.markdown, nummer);
-            if (!zurueck.ok || zurueck.markdown !== v.text) {
-              if (fehler.length < 15) fehler.push(`${b.name} ${k}:${v.number} [${von}-${bis}] → ${JSON.stringify(gesetzt.markdown.slice(0, 90))}`);
+            const num = neueMarkierungsNummer(v.text, from);
+            const back = removeHighlight(applied.markdown, num);
+            if (!back.ok || back.markdown !== v.text) {
+              if (error.length < 15) error.push(`${b.name} ${k}:${v.number} [${from}-${to}] → ${JSON.stringify(applied.markdown.slice(0, 90))}`);
             }
             // 3) Und die Datei muss danach noch dieselben Verse haben.
-            const neu = replaceVerseText(inhalt, v.textStart, v.textEnd, gesetzt.markdown);
-            if (parseChapter(neu).verses.length !== kap.verses.length && fehler.length < 15) {
-              fehler.push(`${b.name} ${k}:${v.number}: Verszahl ändert sich beim Schreiben`);
+            const updated = replaceVerseText(content, v.textStart, v.textEnd, applied.markdown);
+            if (parseChapter(updated).verses.length !== kap.verses.length && error.length < 15) {
+              error.push(`${b.name} ${k}:${v.number}: Verszahl ändert sich beim Schreiben`);
             }
           }
           /*
@@ -81,9 +81,9 @@ describe.skipIf(!vorhanden)("Markieren/Entfernen über die ganze Bibel", () => {
             : highlightWholeVerse(v.text, "blau");
           if (ganz.ok) {
             ganzeVerse++;
-            const zurueck = removeHighlight(ganz.markdown, 0);
-            if ((!zurueck.ok || zurueck.markdown !== v.text) && fehler.length < 15) {
-              fehler.push(
+            const back = removeHighlight(ganz.markdown, 0);
+            if ((!back.ok || back.markdown !== v.text) && error.length < 15) {
+              error.push(
                 `${b.name} ${k}:${v.number}: ganzer Vers nicht zeichengenau wiederhergestellt`,
               );
             }
@@ -93,8 +93,8 @@ describe.skipIf(!vorhanden)("Markieren/Entfernen über die ganze Bibel", () => {
     }
     console.log(`Verse: ${verse} · geprüfte Markierungen: ${geprueft} · ganze Verse: ${ganzeVerse}`);
     console.log(`Codec-Roundtrip-Verletzungen: ${codecFehler.length}`, codecFehler.slice(0, 5));
-    console.log(`Fehler: ${fehler.length}`, fehler.slice(0, 10));
-    expect(fehler).toEqual([]);
+    console.log(`Fehler: ${error.length}`, error.slice(0, 10));
+    expect(error).toEqual([]);
     expect(codecFehler).toEqual([]);
   }, 120000);
 });

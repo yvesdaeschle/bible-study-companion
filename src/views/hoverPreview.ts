@@ -13,7 +13,7 @@ import type { App, Component } from "obsidian";
  * Studiennotiz verweist, ist im Vorbeigehen zu sehen, ohne den Leser zu
  * verlassen und ohne ein Tab zu öffnen.
  *
- * Eigene Vorschaufenster zu bauen wäre hier der falsche Weg: die von Obsidian
+ * Eigene Vorschaufenster zu build wäre hier der falsche Weg: die from Obsidian
  * folgt den Einstellungen des Nutzers (nur mit Strg, oder immer), kennt
  * Einbettungen und Überschriftenanker und wird gepflegt.
  */
@@ -25,24 +25,24 @@ export const HOVER_QUELLE = "bible-study-companion";
  * Meldet ein Schweben bei Obsidian an.
  *
  * `hoverParent` hält das offene Vorschaufenster fest, damit es verschwindet,
- * wenn die Karte neu gezeichnet wird. Defensiv geprüft, weil `trigger` in den
+ * wenn die Karte updated gezeichnet wird. Defensiv geprüft, weil `trigger` in den
  * Tests nicht nachgebildet ist — und weil eine fehlende Vorschau nie den
  * Aufbau des Studienbereichs verhindern darf.
  */
-function melde(
+function notifyListeners(
   app: App,
-  ereignis: MouseEvent,
-  ziel: HTMLElement,
+  event: MouseEvent,
+  target: HTMLElement,
   linktext: string,
   quellpfad: string,
   hoverParent: Component,
 ): void {
   if (typeof app.workspace?.trigger !== "function") return;
   app.workspace.trigger("hover-link", {
-    event: ereignis,
+    event: event,
     source: HOVER_QUELLE,
     hoverParent,
-    targetEl: ziel,
+    targetEl: target,
     linktext,
     sourcePath: quellpfad,
   });
@@ -52,26 +52,26 @@ function melde(
  * Hängt die Vorschau an einen ganzen Bereich — für gerenderten Notizinhalt.
  *
  * Ein einziger Zuhörer am Rahmen statt einer je Link: der Inhalt entsteht in
- * `MarkdownRenderer.render`, und wie viele Links darin stehen, weiss vorher
+ * `MarkdownRenderer.render`, und wie viele Links darin stehen, weiss before
  * niemand.
  */
 export function hoverVorschauImBereich(
   app: App,
-  bereich: HTMLElement,
+  area: HTMLElement,
   quellpfad: string,
   hoverParent: Component,
 ): void {
-  bereich.addEventListener("mouseover", (ereignis: MouseEvent) => {
-    const ziel = ereignis.target as HTMLElement | null;
-    const link = ziel?.closest<HTMLElement>("a.internal-link");
-    if (!link || !bereich.contains(link)) return;
+  area.addEventListener("mouseover", (event: MouseEvent) => {
+    const target = event.target as HTMLElement | null;
+    const link = target?.closest<HTMLElement>("a.internal-link");
+    if (!link || !area.contains(link)) return;
 
     // `data-href` trägt das Ziel, `href` nur den angezeigten Text — bei einem
     // Link mit Alias sind das zwei verschiedene Dinge.
     const linktext = link.getAttribute("data-href") ?? link.getAttribute("href");
     if (!linktext) return;
 
-    melde(app, ereignis, link, linktext, quellpfad, hoverParent);
+    notifyListeners(app, event, link, linktext, quellpfad, hoverParent);
   });
 }
 
@@ -89,7 +89,7 @@ export function hoverVorschauFuer(
   quellpfad: string,
   hoverParent: Component,
 ): void {
-  element.addEventListener("mouseover", (ereignis: MouseEvent) => {
-    melde(app, ereignis, element, linktext, quellpfad, hoverParent);
+  element.addEventListener("mouseover", (event: MouseEvent) => {
+    notifyListeners(app, event, element, linktext, quellpfad, hoverParent);
   });
 }

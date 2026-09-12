@@ -8,95 +8,95 @@ import type { MediaHit } from "../../src/indexers/MediaIndexManager";
 /**
  * Zwei Quellen laufen im Medienbereich zusammen — der Medien-Index und
  * Einbettungen, die schon in einer Versnotiz stehen. Das Zusammenführen und
- * Entdoppeln stand bisher mitten im Studienbereich und war von keinem Test
+ * Entdoppeln stand bisher mitten im Studienbereich und war from keinem Test
  * einzeln erreichbar; erst als eigene Klasse lässt es sich prüfen, ohne den
  * ganzen Bereich zu zeichnen.
  */
 
 const ZIEL = { book: BIBLE_BOOKS[0], chapter: 49, verse: 14 };
 
-function notiz(pfad: string): TFile {
+function note(path: string): TFile {
   const f = new TFile();
-  f.path = pfad;
-  f.basename = pfad.split("/").pop()!.replace(/\.md$/, "");
+  f.path = path;
+  f.basename = path.split("/").pop()!.replace(/\.md$/, "");
   return f;
 }
 
-function datei(pfad: string): TFile {
+function file(path: string): TFile {
   const f = new TFile();
-  f.path = pfad;
+  f.path = path;
   return f;
 }
 
-function bereich(notizInhalte: Record<string, string>, imIndex: MediaHit[] = []) {
+function area(notizInhalte: Record<string, string>, imIndex: MediaHit[] = []) {
   const app = {
     vault: { cachedRead: async (f: TFile) => notizInhalte[f.path] ?? "" },
   } as never;
 
-  const medien = {
+  const media = {
     forVerse: () => imIndex,
     // So löst Obsidian einen Verweis auf: der Dateiname genügt.
     loeseAuf: (verweis: string) =>
-      verweis.includes("fehlt") ? null : datei(`Resources/Files/${verweis.split("/").pop()}`),
+      verweis.includes("fehlt") ? null : file(`Resources/Files/${verweis.split("/").pop()}`),
   } as never;
 
-  return new StudyMedia(app, () => mergeSettings(undefined), medien, async () => {});
+  return new StudyMedia(app, () => mergeSettings(undefined), media, async () => {});
 }
 
-const ausIndex = (pfad: string): MediaHit => ({
-  file: pfad,
+const ausIndex = (path: string): MediaHit => ({
+  file: path,
   kind: "image",
-  resolved: datei(pfad),
+  resolved: file(path),
   source: "index",
 });
 
 describe("StudyMedia.sammle", () => {
   it("liefert die Einträge des Index unverändert", async () => {
-    const m = bereich({}, [ausIndex("Resources/Files/karte.png")]);
+    const m = area({}, [ausIndex("Resources/Files/karte.png")]);
 
     expect(await m.sammle(ZIEL)).toEqual([ausIndex("Resources/Files/karte.png")]);
   });
 
   it("liefert eine leere Liste, wenn der Index keine Einträge hat", async () => {
-    const m = bereich({}, []);
+    const m = area({}, []);
 
     expect(await m.sammle(ZIEL)).toEqual([]);
   });
 });
 
 /*
- * Eine Datei von aussen auf den Medienbereich ziehen.
+ * Eine Datei from aussen auf den Medienbereich ziehen.
  *
  * `holeInDenVault` schrieb mit `vault.createBinary` neben den Medien-Index —
- * ohne vorher `stelleOrdnerSicher` zu rufen. Auf einem frischen Vault, in dem
+ * ohne before `ensureFolder` zu rufen. Auf einem frischen Vault, in dem
  * `Resources/Bibel/Medien/` noch nicht existiert, war das *erste*
  * Ziehen-und-Ablegen ein Fehlschlag, und beim zweiten Versuch derselbe:
- * `holeInDenVault` läuft vor `verknuepfe`, das den Ordner angelegt hätte.
+ * `holeInDenVault` läuft vor `linkMedium`, das den Ordner created hätte.
  */
 describe("StudyMedia — eine Datei von aussen ablegen", () => {
   function baueApp(vorhandeneOrdner: string[]) {
-    const ordner = new Set(vorhandeneOrdner);
-    const angelegt = new Map<string, ArrayBuffer>();
+    const folder = new Set(vorhandeneOrdner);
+    const created = new Map<string, ArrayBuffer>();
     const app: any = {
       vault: {
         getAbstractFileByPath: (p: string) =>
-          ordner.has(p) ? Object.assign(new TFolder(), { path: p }) : null,
+          folder.has(p) ? Object.assign(new TFolder(), { path: p }) : null,
         createFolder: async (p: string) => {
-          ordner.add(p);
+          folder.add(p);
         },
         createBinary: async (p: string, d: ArrayBuffer) => {
-          const eltern = p.split("/").slice(0, -1).join("/");
-          if (eltern && !ordner.has(eltern)) throw new Error("Folder does not exist.");
-          angelegt.set(p, d);
+          const parent = p.split("/").slice(0, -1).join("/");
+          if (parent && !folder.has(parent)) throw new Error("Folder does not exist.");
+          created.set(p, d);
           return Object.assign(new TFile(), { path: p });
         },
       },
       metadataCache: { getFirstLinkpathDest: () => null },
     };
-    return { app, ordner, angelegt };
+    return { app, folder, created };
   }
 
-  function bereich(app: unknown) {
+  function area(app: unknown) {
     return new StudyMedia(
       app as never,
       () => mergeSettings(undefined),
@@ -105,7 +105,7 @@ describe("StudyMedia — eine Datei von aussen ablegen", () => {
     );
   }
 
-  const datei = () =>
+  const file = () =>
     ({
       name: "Gebiet Issachar.png",
       arrayBuffer: async () => new ArrayBuffer(4),
@@ -113,26 +113,26 @@ describe("StudyMedia — eine Datei von aussen ablegen", () => {
 
   it("legt den Ordner an, wenn es ihn noch nicht gibt", async () => {
     const v = baueApp([]);
-    const angelegt = await (bereich(v.app) as any).holeInDenVault(datei());
+    const created = await (area(v.app) as any).holeInDenVault(file());
 
-    expect(angelegt, "die Datei ist im Vault gelandet").not.toBeNull();
-    expect(v.ordner.has("Resources/Bibel/Medien")).toBe(true);
-    expect([...v.angelegt.keys()]).toEqual(["Resources/Bibel/Medien/Gebiet Issachar.png"]);
+    expect(created, "die Datei ist im Vault gelandet").not.toBeNull();
+    expect(v.folder.has("Resources/Bibel/Medien")).toBe(true);
+    expect([...v.created.keys()]).toEqual(["Resources/Bibel/Medien/Gebiet Issachar.png"]);
   });
 
   it("überschreibt Vorhandenes weiterhin nicht", async () => {
     const v = baueApp(["Resources/Bibel/Medien"]);
-    const b = bereich(v.app);
-    await (b as any).holeInDenVault(datei());
+    const b = area(v.app);
+    await (b as any).holeInDenVault(file());
     // Ab jetzt sieht der Vault die eben angelegte Datei — und die Ordner
     // weiterhin als Ordner.
     v.app.vault.getAbstractFileByPath = (p: string) => {
-      if (v.ordner.has(p)) return Object.assign(new TFolder(), { path: p });
-      return v.angelegt.has(p) ? Object.assign(new TFile(), { path: p }) : null;
+      if (v.folder.has(p)) return Object.assign(new TFolder(), { path: p });
+      return v.created.has(p) ? Object.assign(new TFile(), { path: p }) : null;
     };
-    await (b as any).holeInDenVault(datei());
+    await (b as any).holeInDenVault(file());
 
-    expect([...v.angelegt.keys()]).toEqual([
+    expect([...v.created.keys()]).toEqual([
       "Resources/Bibel/Medien/Gebiet Issachar.png",
       "Resources/Bibel/Medien/Gebiet Issachar (2).png",
     ]);

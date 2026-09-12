@@ -31,19 +31,19 @@ export interface LanguageConfig {
    * Verstext mit dem Kürzel „NWT" darüber und englische Links daneben.
    * Angeboten wird jetzt nur, was auch geliefert werden kann.
    */
-  aktiv: boolean;
+  active: boolean;
 }
 
 export const LANGUAGES: Record<LanguageCode, LanguageConfig> = {
-  de: { wtSymbol: "X", wolBase: "/de/wol/b/r10/lp-x/", bibleSymbol: "nwtsty", label: "Deutsch", translation: "NWÜ", aktiv: true },
-  en: { wtSymbol: "E", wolBase: "/en/wol/b/r1/lp-e/", bibleSymbol: "nwtsty", label: "English", translation: "NWT", aktiv: false },
-  es: { wtSymbol: "S", wolBase: "/es/wol/b/r4/lp-s/", bibleSymbol: "nwtsty", label: "Español", translation: "TNM", aktiv: false },
-  fr: { wtSymbol: "F", wolBase: "/fr/wol/b/r30/lp-f/", bibleSymbol: "nwtsty", label: "Français", translation: "TMN", aktiv: false },
+  de: { wtSymbol: "X", wolBase: "/de/wol/b/r10/lp-x/", bibleSymbol: "nwtsty", label: "Deutsch", translation: "NWÜ", active: true },
+  en: { wtSymbol: "E", wolBase: "/en/wol/b/r1/lp-e/", bibleSymbol: "nwtsty", label: "English", translation: "NWT", active: false },
+  es: { wtSymbol: "S", wolBase: "/es/wol/b/r4/lp-s/", bibleSymbol: "nwtsty", label: "Español", translation: "TNM", active: false },
+  fr: { wtSymbol: "F", wolBase: "/fr/wol/b/r30/lp-f/", bibleSymbol: "nwtsty", label: "Français", translation: "TMN", active: false },
 };
 
 /** Die Sprachen, für die es im Vault auch Bibeltext gibt. */
 export function aktiveSprachen(): LanguageCode[] {
-  return (Object.keys(LANGUAGES) as LanguageCode[]).filter((code) => LANGUAGES[code].aktiv);
+  return (Object.keys(LANGUAGES) as LanguageCode[]).filter((code) => LANGUAGES[code].active);
 }
 
 export const DEFAULT_LANGUAGE: LanguageCode = "de";
@@ -66,22 +66,22 @@ export function bibleCode(bookNumber: number, chapter: number, verse: number): s
  * Ein Versbereich wird als "vonCode-bisCode" übergeben; ein Einzelvers
  * bleibt ein einzelner Code.
  */
-export function jwLibraryUrl(ref: ScriptureRef, sprache: LanguageCode = DEFAULT_LANGUAGE): string {
-  const config = LANGUAGES[sprache];
+export function jwLibraryUrl(ref: ScriptureRef, language: LanguageCode = DEFAULT_LANGUAGE): string {
+  const config = LANGUAGES[language];
   const start = ref.startVerse ?? 1;
-  const ende = ref.endVerse ?? start;
+  const end = ref.endVerse ?? start;
 
-  const von = bibleCode(ref.book.number, ref.chapter, start);
-  const bereich = ende > start ? `${von}-${bibleCode(ref.book.number, ref.chapter, ende)}` : von;
+  const from = bibleCode(ref.book.number, ref.chapter, start);
+  const area = end > start ? `${from}-${bibleCode(ref.book.number, ref.chapter, end)}` : from;
 
-  return `jwlibrary:///finder?bible=${bereich}&wtlocale=${config.wtSymbol}`;
+  return `jwlibrary:///finder?bible=${area}&wtlocale=${config.wtSymbol}`;
 }
 
 /**
  * Link in die Watchtower Online Library, mit geöffnetem Studienbereich.
  */
-export function wolUrl(ref: ScriptureRef, sprache: LanguageCode = DEFAULT_LANGUAGE): string {
-  const config = LANGUAGES[sprache];
+export function wolUrl(ref: ScriptureRef, language: LanguageCode = DEFAULT_LANGUAGE): string {
+  const config = LANGUAGES[language];
   const vers = ref.startVerse ?? 1;
   return (
     `https://wol.jw.org${config.wolBase}${config.bibleSymbol}/${ref.book.number}/${ref.chapter}` +
@@ -90,6 +90,6 @@ export function wolUrl(ref: ScriptureRef, sprache: LanguageCode = DEFAULT_LANGUA
 }
 
 /** Kürzel der Übersetzung, z. B. "NWÜ". */
-export function translationLabel(sprache: LanguageCode = DEFAULT_LANGUAGE): string {
-  return LANGUAGES[sprache].translation;
+export function translationLabel(language: LanguageCode = DEFAULT_LANGUAGE): string {
+  return LANGUAGES[language].translation;
 }

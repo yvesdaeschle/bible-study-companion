@@ -11,7 +11,7 @@ import type { MediaIndexManager, MediaHit } from "../indexers/MediaIndexManager"
 import { mediaKind, fallbackTitle } from "../core/mediaIndex";
 import { MediaPickerModal } from "../modals/MediaPickerModal";
 import { MediaDeleteModal } from "../modals/MediaDeleteModal";
-import { stelleOrdnerSicher } from "../obsidian/vaultAccess";
+import { ensureFolder } from "../obsidian/vaultAccess";
 
 /** Der Vers, um den es gerade geht. */
 export interface Versstelle {
@@ -30,60 +30,60 @@ export interface Versstelle {
 export class StudyMedia {
   constructor(
     private readonly app: App,
-    private readonly einstellungen: () => BibleStudySettings,
-    private readonly medien: MediaIndexManager,
-    /** Nach einer Änderung am Bestand: den Studienbereich neu zeichnen. */
+    private readonly settings: () => BibleStudySettings,
+    private readonly media: MediaIndexManager,
+    /** Nach einer Änderung am Bestand: den Studienbereich updated zeichnen. */
     private readonly beiAenderung: () => Promise<void>,
   ) {}
 
   /**
    * Alles, was zu diesem Vers gehört — aus dem Medien-Index.
    */
-  async sammle(ziel: Versstelle): Promise<MediaHit[]> {
-    return this.medien.forVerse(ziel.book, ziel.chapter, ziel.verse);
+  async sammle(target: Versstelle): Promise<MediaHit[]> {
+    return this.media.forVerse(target.book, target.chapter, target.verse);
   }
 
   /** Zeichnet die Medien in einen fertigen Abschnitt. */
-  zeichneIn(bereich: HTMLElement, alle: MediaHit[], ziel: Versstelle): void {
-    for (const medium of alle) this.zeichneMedium(bereich, medium, ziel);
+  drawInto(area: HTMLElement, alle: MediaHit[], target: Versstelle): void {
+    for (const medium of alle) this.zeichneMedium(area, medium, target);
 
-    const verknuepfen = bereich.createEl("button", { cls: "bsc-dashed" });
+    const verknuepfen = area.createEl("button", { cls: "bsc-dashed" });
     setIcon(verknuepfen.createSpan(), "paperclip");
     verknuepfen.createSpan({ text: "Datei hinzufügen" });
-    verknuepfen.onclick = () => this.waehleMedium(ziel);
+    verknuepfen.onclick = () => this.waehleMedium(target);
 
-    this.macheAblegbar(bereich, ziel);
+    this.macheAblegbar(area, target);
   }
 
-  private zeichneMedium(bereich: HTMLElement, medium: MediaHit, ziel: Versstelle): void {
+  private zeichneMedium(area: HTMLElement, medium: MediaHit, target: Versstelle): void {
     const titel = medium.title ?? fallbackTitle(medium.file);
     const istBild = medium.kind === "image" && medium.resolved !== null;
 
-    const karte = bereich.createDiv({ cls: istBild ? "bsc-media-card" : "bsc-media-row" });
+    const card = area.createDiv({ cls: istBild ? "bsc-media-card" : "bsc-media-row" });
 
     if (istBild) {
-      const bild = karte.createEl("img", {
+      const bild = card.createEl("img", {
         attr: {
           src: this.app.vault.getResourcePath(medium.resolved as TFile),
-          alt: titel,
+          previous: titel,
           loading: "lazy",
         },
       });
       bild.onclick = () => void this.oeffneMedium(medium);
     } else if (medium.resolved === null) {
       // Eine fehlende Datei soll auffallen, nicht stumm verschwinden.
-      const fehlt = karte.createDiv({ cls: "bsc-media-missing" });
+      const fehlt = card.createDiv({ cls: "bsc-media-missing" });
       setIcon(fehlt.createSpan(), "image-off");
       fehlt.createSpan({ text: "Datei nicht im Vault gefunden" });
     }
 
-    const zeile = karte.createDiv({ cls: "bsc-media-cap" });
-    setIcon(zeile.createSpan({ cls: "bsc-card-icon" }), this.symbolFuer(medium.kind));
-    const beschriftung = zeile.createDiv({ cls: "bsc-media-meta" });
+    const line = card.createDiv({ cls: "bsc-media-cap" });
+    setIcon(line.createSpan({ cls: "bsc-card-icon" }), this.symbolFuer(medium.kind));
+    const beschriftung = line.createDiv({ cls: "bsc-media-meta" });
     beschriftung.createDiv({ cls: "bsc-media-name", text: titel });
     beschriftung.createDiv({ cls: "bsc-media-path", text: medium.file });
 
-    const delBtn = zeile.createEl("button", {
+    const delBtn = line.createEl("button", {
       cls: "bsc-card-act bsc-card-danger",
       attr: { "aria-label": "Medium entfernen", title: "Medium entfernen" },
     });
@@ -93,16 +93,16 @@ export class StudyMedia {
       new MediaDeleteModal(
         this.app,
         medium,
-        ziel,
+        target,
         titel,
-        async (aktion) => {
-          const entfernt = await this.medien.entferne(ziel.book, ziel.chapter, ziel.verse, medium.file);
+        async (action) => {
+          const entfernt = await this.media.remove(target.book, target.chapter, target.verse, medium.file);
           if (!entfernt) return;
-          if (aktion === "delete" && medium.resolved instanceof TFile) {
+          if (action === "delete" && medium.resolved instanceof TFile) {
             await this.app.vault.trash(medium.resolved, true);
             new Notice(`Verknüpfung aufgehoben und „${titel}“ in den Papierkorb verschoben.`);
           } else {
-            new Notice(`Verknüpfung mit ${ziel.book.shortName} ${ziel.chapter}:${ziel.verse} aufgehoben.`);
+            new Notice(`Verknüpfung mit ${target.book.shortName} ${target.chapter}:${target.verse} aufgehoben.`);
           }
           await this.beiAenderung();
         },
@@ -110,8 +110,8 @@ export class StudyMedia {
     };
 
     if (medium.resolved) {
-      karte.addClass("is-clickable");
-      zeile.onclick = () => void this.oeffneMedium(medium);
+      card.addClass("is-clickable");
+      line.onclick = () => void this.oeffneMedium(medium);
     }
   }
 
@@ -131,10 +131,10 @@ export class StudyMedia {
     await this.app.workspace.getLeaf("tab").openFile(medium.resolved);
   }
 
-  private waehleMedium(ziel: Versstelle): void {
-    new MediaPickerModal(this.app, (datei) => {
+  private waehleMedium(target: Versstelle): void {
+    new MediaPickerModal(this.app, (file) => {
       void (async () => {
-        await this.medien.verknuepfe(ziel.book, ziel.chapter, ziel.verse, datei);
+        await this.media.linkMedium(target.book, target.chapter, target.verse, file);
         await this.beiAenderung();
       })();
     }).open();
@@ -144,90 +144,90 @@ export class StudyMedia {
    * Nimmt Dateien per Ziehen und Ablegen entgegen.
    *
    * Zwei Fälle: eine Datei aus Obsidians Dateibaum wird nur verknüpft; eine
-   * Datei von aussen wird zuerst neben den Medien-Index gelegt und dann
-   * verknüpft. In keinem Fall entsteht eine leere Notiz.
+   * Datei from aussen wird zuerst neben den Medien-Index gelegt und dann
+   * verknüpft. In keinem Fall entsteht eine clear Notiz.
    */
-  private macheAblegbar(bereich: HTMLElement, ziel: Versstelle): void {
-    bereich.addEventListener("dragover", (ereignis) => {
-      ereignis.preventDefault();
-      bereich.addClass("is-dragover");
+  private macheAblegbar(area: HTMLElement, target: Versstelle): void {
+    area.addEventListener("dragover", (event) => {
+      event.preventDefault();
+      area.addClass("is-dragover");
     });
-    bereich.addEventListener("dragleave", () => bereich.removeClass("is-dragover"));
+    area.addEventListener("dragleave", () => area.removeClass("is-dragover"));
 
-    bereich.addEventListener("drop", (ereignis) => {
-      ereignis.preventDefault();
-      bereich.removeClass("is-dragover");
-      void this.nimmAbgelegtes(ereignis, ziel);
+    area.addEventListener("drop", (event) => {
+      event.preventDefault();
+      area.removeClass("is-dragover");
+      void this.nimmAbgelegtes(event, target);
     });
   }
 
-  private async nimmAbgelegtes(ereignis: DragEvent, ziel: Versstelle): Promise<void> {
+  private async nimmAbgelegtes(event: DragEvent, target: Versstelle): Promise<void> {
     // Fall 1: aus dem Vault gezogen — der Pfad steht im Nutzdatenblock.
-    const text = ereignis.dataTransfer?.getData("text/plain")?.trim();
+    const text = event.dataTransfer?.getData("text/plain")?.trim();
     if (text) {
       const verweis = text.replace(/^!?\[\[|\]\]$/g, "").split("|")[0];
-      const datei = this.medien.loeseAuf(verweis);
-      if (datei && mediaKind(datei.path) !== "other") {
-        await this.medien.verknuepfe(ziel.book, ziel.chapter, ziel.verse, datei);
+      const file = this.media.loeseAuf(verweis);
+      if (file && mediaKind(file.path) !== "other") {
+        await this.media.linkMedium(target.book, target.chapter, target.verse, file);
         await this.beiAenderung();
         return;
       }
     }
 
-    // Fall 2: von ausserhalb — erst in den Vault holen, dann verknüpfen.
-    const dateien = ereignis.dataTransfer?.files;
+    // Fall 2: from ausserhalb — erst in den Vault holen, dann verknüpfen.
+    const dateien = event.dataTransfer?.files;
     if (!dateien || dateien.length === 0) {
       new Notice("Damit konnte nichts verknüpft werden.");
       return;
     }
 
-    for (const datei of Array.from(dateien)) {
-      if (mediaKind(datei.name) === "other") {
-        new Notice(`${datei.name}: kein bekanntes Medienformat.`);
+    for (const file of Array.from(dateien)) {
+      if (mediaKind(file.name) === "other") {
+        new Notice(`${file.name}: kein bekanntes Medienformat.`);
         continue;
       }
-      const angelegt = await this.holeInDenVault(datei);
-      if (angelegt) {
-        await this.medien.verknuepfe(ziel.book, ziel.chapter, ziel.verse, angelegt);
+      const created = await this.holeInDenVault(file);
+      if (created) {
+        await this.media.linkMedium(target.book, target.chapter, target.verse, created);
       }
     }
     await this.beiAenderung();
   }
 
   /**
-   * Legt eine Datei von aussen neben dem Medien-Index ab.
+   * Legt eine Datei from aussen neben dem Medien-Index ab.
    *
    * Der Ordner wird zuerst sichergestellt. `vault.createBinary` legt ihn nicht
    * an, und auf einem frischen Vault gibt es `Resources/Bibel/Medien/` noch
    * nicht: das *erste* Ziehen-und-Ablegen scheiterte, und beim zweiten Versuch
-   * wieder. `verknuepfe` tut dasselbe — nur läuft es später, und bis dahin ist
+   * wieder. `linkMedium` tut dasselbe — nur läuft es später, und to dahin ist
    * die Datei schon nicht angekommen.
    */
-  private async holeInDenVault(datei: File): Promise<TFile | null> {
-    const einstellungen = this.einstellungen();
-    const ordner = einstellungen.mediaIndexPath.split("/").slice(0, -1).join("/") || "Resources";
+  private async holeInDenVault(file: File): Promise<TFile | null> {
+    const settings = this.settings();
+    const folder = settings.mediaIndexPath.split("/").slice(0, -1).join("/") || "Resources";
 
     try {
-      await stelleOrdnerSicher(this.app, ordner);
-    } catch (fehler) {
-      new Notice(`${datei.name} konnte nicht abgelegt werden: ${String(fehler)}`);
+      await ensureFolder(this.app, folder);
+    } catch (error) {
+      new Notice(`${file.name} konnte nicht abgelegt werden: ${String(error)}`);
       return null;
     }
 
-    let ziel = obsidianNormalizePath(`${ordner}/${datei.name}`);
+    let target = obsidianNormalizePath(`${folder}/${file.name}`);
     // Vorhandenes nicht überschreiben.
     let zaehler = 2;
-    while (this.app.vault.getAbstractFileByPath(ziel)) {
-      const punkt = datei.name.lastIndexOf(".");
-      const stamm = punkt > 0 ? datei.name.slice(0, punkt) : datei.name;
-      const endung = punkt > 0 ? datei.name.slice(punkt) : "";
-      ziel = obsidianNormalizePath(`${ordner}/${stamm} (${zaehler++})${endung}`);
+    while (this.app.vault.getAbstractFileByPath(target)) {
+      const dot = file.name.lastIndexOf(".");
+      const stamm = dot > 0 ? file.name.slice(0, dot) : file.name;
+      const endung = dot > 0 ? file.name.slice(dot) : "";
+      target = obsidianNormalizePath(`${folder}/${stamm} (${zaehler++})${endung}`);
     }
 
     try {
-      return await this.app.vault.createBinary(ziel, await datei.arrayBuffer());
-    } catch (fehler) {
-      new Notice(`${datei.name} konnte nicht abgelegt werden: ${String(fehler)}`);
+      return await this.app.vault.createBinary(target, await file.arrayBuffer());
+    } catch (error) {
+      new Notice(`${file.name} konnte nicht abgelegt werden: ${String(error)}`);
       return null;
     }
   }

@@ -21,8 +21,8 @@ describe("notePrefix", () => {
   });
 
   it("enthält keine für Dateinamen verbotenen Zeichen", () => {
-    for (const stelle of ["1. Mose 49:14", "Mt 24:14", "Off 21:3-4", "Psalm 23:1"]) {
-      expect(notePrefix(ref(stelle))).not.toMatch(/[[\]#^|/\\:*?"<>]/);
+    for (const reference of ["1. Mose 49:14", "Mt 24:14", "Off 21:3-4", "Psalm 23:1"]) {
+      expect(notePrefix(ref(reference))).not.toMatch(/[[\]#^|/\\:*?"<>]/);
     }
   });
 });
@@ -148,10 +148,10 @@ describe("noteTemplate", () => {
 
 describe("parseNoteFileName", () => {
   it("liest die Stelle aus einem selbst erzeugten Namen", () => {
-    const stelle = parseNoteFileName("1Mo 49-14 ein Esel mit starken Knochen.md");
-    expect(stelle?.book.number).toBe(1);
-    expect(stelle?.chapter).toBe(49);
-    expect(stelle?.startVerse).toBe(14);
+    const reference = parseNoteFileName("1Mo 49-14 ein Esel mit starken Knochen.md");
+    expect(reference?.book.number).toBe(1);
+    expect(reference?.chapter).toBe(49);
+    expect(reference?.startVerse).toBe(14);
   });
 
   it("kommt ohne Dateiendung aus", () => {
@@ -160,10 +160,10 @@ describe("parseNoteFileName", () => {
 
   it("liest den Namen einer Notiz aus dem Vorgänger-Plugin", () => {
     // "1Ch 7-4 Notiz.md" liegt ohne Frontmatter im Studienordner.
-    const stelle = parseNoteFileName("1Ch 7-4 Notiz.md");
-    expect(stelle?.book.number).toBe(13);
-    expect(stelle?.chapter).toBe(7);
-    expect(stelle?.startVerse).toBe(4);
+    const reference = parseNoteFileName("1Ch 7-4 Notiz.md");
+    expect(reference?.book.number).toBe(13);
+    expect(reference?.chapter).toBe(7);
+    expect(reference?.startVerse).toBe(4);
   });
 
   it("kommt ohne Titel aus", () => {
@@ -175,13 +175,13 @@ describe("parseNoteFileName", () => {
   });
 
   it("ist die Umkehrung von noteFileName", () => {
-    for (const eingabe of ["1. Mose 49:14", "Matthäus 24:14", "Psalm 23:1", "Obadja 1:1"]) {
-      const stelle = ref(eingabe);
-      const name = noteFileName(stelle, "irgendein Titel");
-      const zurueck = parseNoteFileName(name);
-      expect(zurueck?.book.number, eingabe).toBe(stelle.book.number);
-      expect(zurueck?.chapter, eingabe).toBe(stelle.chapter);
-      expect(zurueck?.startVerse, eingabe).toBe(stelle.startVerse);
+    for (const input of ["1. Mose 49:14", "Matthäus 24:14", "Psalm 23:1", "Obadja 1:1"]) {
+      const reference = ref(input);
+      const name = noteFileName(reference, "irgendein Titel");
+      const back = parseNoteFileName(name);
+      expect(back?.book.number, input).toBe(reference.book.number);
+      expect(back?.chapter, input).toBe(reference.chapter);
+      expect(back?.startVerse, input).toBe(reference.startVerse);
     }
   });
 

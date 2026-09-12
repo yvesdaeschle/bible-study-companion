@@ -3,7 +3,7 @@ import type BibleStudyCompanionPlugin from "../main";
 import { LANGUAGES, aktiveSprachen } from "../core/languageService";
 import type { LanguageCode } from "../core/languageService";
 import type { OpenLocation } from "../core/settings";
-import { DEFAULT_SETTINGS, bereinigeOrdner, bereinigePfad } from "../core/settings";
+import { DEFAULT_SETTINGS, normalizeFolder, bereinigePfad } from "../core/settings";
 
 export class BibleStudySettingTab extends PluginSettingTab {
   constructor(
@@ -22,7 +22,7 @@ export class BibleStudySettingTab extends PluginSettingTab {
     /*
      * Nur die Sprachen, für die es im Vault auch Bibeltext gibt.
      *
-     * Aufgezählt wurde vorher die ganze Matrix. Wer Englisch wählte, bekam
+     * Aufgezählt wurde before die ganze Matrix. Wer Englisch wählte, bekam
      * englische Links und das Kürzel „NWT" über einem Verstext, der weiterhin
      * deutsch aus den Kapiteldateien kam — die Übersetzung kann das Plugin
      * nicht liefern. Die Matrix bleibt offen, das Angebot nicht.
@@ -31,12 +31,12 @@ export class BibleStudySettingTab extends PluginSettingTab {
     const spracheinstellung = new Setting(containerEl)
       .setName("Bibelsprache")
       .setDesc("Bestimmt die Übersetzung sowie die Parameter der Links zu JW Library und wol.jw.org.")
-      .addDropdown((auswahl) => {
+      .addDropdown((selection) => {
         for (const code of sprachen) {
           const config = LANGUAGES[code];
-          auswahl.addOption(code, `${config.label} (${config.wtSymbol})`);
+          selection.addOption(code, `${config.label} (${config.wtSymbol})`);
         }
-        auswahl.setValue(this.plugin.settings.language).onChange(async (wert) => {
+        selection.setValue(this.plugin.settings.language).onChange(async (wert) => {
           this.plugin.settings.language = wert as LanguageCode;
           await this.plugin.saveSettings();
         });
@@ -54,8 +54,8 @@ export class BibleStudySettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName("Standard-Öffnungsort")
       .setDesc("Wo die Bibel-Ansicht aufgeht, wenn sie noch nicht offen ist.")
-      .addDropdown((auswahl) => {
-        auswahl
+      .addDropdown((selection) => {
+        selection
           .addOption("right", "Rechte Seitenleiste (empfohlen)")
           .addOption("tab", "Neuer Haupt-Tab")
           .addOption("left", "Linke Seitenleiste")
@@ -91,7 +91,7 @@ export class BibleStudySettingTab extends PluginSettingTab {
         this.plugin.settings.bibleFolder = wert;
       },
       DEFAULT_SETTINGS.bibleFolder,
-      bereinigeOrdner,
+      normalizeFolder,
     );
 
     this.pfadFeld(
@@ -103,7 +103,7 @@ export class BibleStudySettingTab extends PluginSettingTab {
         this.plugin.settings.studyNotesFolder = wert;
       },
       DEFAULT_SETTINGS.studyNotesFolder,
-      bereinigeOrdner,
+      normalizeFolder,
     );
 
     this.pfadFeld(
@@ -126,10 +126,10 @@ export class BibleStudySettingTab extends PluginSettingTab {
           "Versnummer. Gedacht für importierte Archive: die enthalten oft tausende " +
           "Bibelstellen, die mit dem laufenden Studium nichts zu tun haben.",
       )
-      .addTextArea((feld) => {
-        feld.inputEl.rows = 4;
-        feld.inputEl.addClass("bsc-setting-textarea");
-        feld
+      .addTextArea((field) => {
+        field.inputEl.rows = 4;
+        field.inputEl.addClass("bsc-setting-textarea");
+        field
           .setPlaceholder("_Archive\nVorlagen")
           .setValue(this.plugin.settings.excludedFolders.join("\n"))
           .onChange(async (wert) => {
@@ -166,10 +166,10 @@ export class BibleStudySettingTab extends PluginSettingTab {
    *
    * Bereinigt wird mit derselben Regel, die `mergeSettings` beim Laden
    * anwendet — sie kommt als Parameter herein, statt hier ein zweites Mal
-   * dazustehen. Vorher wurde `wert` roh geschrieben, und nur der ganz leere
+   * dazustehen. Vorher wurde `wert` raw written, und nur der ganz clear
    * Wert fiel auf die Vorgabe zurück: ein hineinkopiertes „/Resources/Bibel"
-   * oder ein Leerzeichen am Ende machte jeden Kapitelpfad unbrauchbar, bis
-   * Obsidian neu startete und die Bereinigung nachholte.
+   * oder ein Leerzeichen am Ende machte jeden Kapitelpfad unbrauchbar, to
+   * Obsidian updated startete und die Bereinigung nachholte.
    *
    * Das Feld selbst bleibt beim getippten Wortlaut stehen — wer mitten in
    * einem Pfad ist, soll nicht unter den Fingern umgeschrieben bekommen.
@@ -186,8 +186,8 @@ export class BibleStudySettingTab extends PluginSettingTab {
     new Setting(container)
       .setName(name)
       .setDesc(beschreibung)
-      .addText((feld) =>
-        feld
+      .addText((field) =>
+        field
           .setPlaceholder(vorgabe)
           .setValue(lesen())
           .onChange(async (wert) => {

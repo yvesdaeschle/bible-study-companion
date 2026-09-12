@@ -16,8 +16,8 @@ const editorLivePreviewField = StateField.define<boolean>({
 /**
  * Prüft das gebaute Artefakt, nicht den Quellcode.
  *
- * Obsidian lädt `main.js` als CommonJS und erwartet einen Default-Export, der
- * von `Plugin` erbt. Diese Bedingungen sieht man dem TypeScript nicht an — sie
+ * Obsidian lädt `main.js` als CommonJS und expected einen Default-Export, der
+ * from `Plugin` erbt. Diese Bedingungen sieht man dem TypeScript nicht an — sie
  * entstehen erst beim Bündeln und können durch eine Änderung an
  * esbuild.config.mjs oder package.json still brechen. Genau das ist in Phase 0
  * passiert: mit `"type": "module"` hielt Node die CJS-Ausgabe für ein
@@ -36,12 +36,12 @@ const gebaut = existsSync("dist/main.js");
 /** Jüngstes Änderungsdatum unterhalb eines Verzeichnisses, Tests ausgenommen. */
 function neuestesAenderungsdatum(verzeichnis: string): number {
   let neuestes = 0;
-  for (const eintrag of readdirSync(verzeichnis, { withFileTypes: true })) {
-    const pfad = join(verzeichnis, eintrag.name);
-    if (eintrag.isDirectory()) {
-      neuestes = Math.max(neuestes, neuestesAenderungsdatum(pfad));
-    } else if (eintrag.name.endsWith(".ts") && !eintrag.name.endsWith(".test.ts")) {
-      neuestes = Math.max(neuestes, statSync(pfad).mtimeMs);
+  for (const entry of readdirSync(verzeichnis, { withFileTypes: true })) {
+    const path = join(verzeichnis, entry.name);
+    if (entry.isDirectory()) {
+      neuestes = Math.max(neuestes, neuestesAenderungsdatum(path));
+    } else if (entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts")) {
+      neuestes = Math.max(neuestes, statSync(path).mtimeMs);
     }
   }
   return neuestes;
@@ -65,7 +65,7 @@ class Plugin {
   /**
    * Die Editor-Erweiterung wird aufgehoben, nicht weggeworfen.
    *
-   * Sie war hier einmal eine leere Attrappe — und genau die Erweiterung, die
+   * Sie war hier einmal eine clear Attrappe — und genau die Erweiterung, die
    * beim Einhängen eine Ausnahme warf, wurde dadurch nie eingehängt. Der Test
    * lud das Bundle, rief `onload()`, meldete grün, und in Obsidian brach die
    * Live-Vorschau bei jeder Notiz mit einer Scripture-Karte.
@@ -141,7 +141,7 @@ function ladeBundle() {
   );
 
   /*
-   * CodeMirror wird durchgereicht, nicht neu geladen.
+   * CodeMirror wird durchgereicht, nicht updated geladen.
    *
    * Das Bundle holt es über `require` (CommonJS), der Test über `import`
    * (ES-Modul) — das sind zwei verschiedene Kopien des Pakets, und damit auch
@@ -164,8 +164,8 @@ function ladeBundle() {
   try {
     delete require.cache[require.resolve("../../dist/main.js")];
     const modul = require("../../dist/main.js") as Record<string, unknown>;
-    const exportiert = (modul.default ?? modul) as new (...a: unknown[]) => unknown;
-    return { exportiert, angefragt };
+    const exported = (modul.default ?? modul) as new (...a: unknown[]) => unknown;
+    return { exported, angefragt };
   } finally {
     Module._load = original;
   }
@@ -186,14 +186,14 @@ function ladeBundle() {
  * nicht über das Muster.
  */
 function statischeNamen(): Set<string> {
-  const inhalt = readFileSync("dist/main.js", "utf8");
+  const content = readFileSync("dist/main.js", "utf8");
   const aliase = new Set<string>();
-  for (const treffer of inhalt.matchAll(/(?:var|const|let)\s+(\w+)\s*=\s*require\("obsidian"\)/g)) {
+  for (const treffer of content.matchAll(/(?:var|const|let)\s+(\w+)\s*=\s*require\("obsidian"\)/g)) {
     aliase.add(treffer[1]);
   }
 
   const namen = new Set<string>();
-  for (const treffer of inhalt.matchAll(/(\w+)\.(\w+)\b/g)) {
+  for (const treffer of content.matchAll(/(\w+)\.(\w+)\b/g)) {
     if (aliase.has(treffer[1])) namen.add(treffer[2]);
   }
   return namen;
@@ -211,13 +211,13 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
   });
 
   it("exportiert eine Klasse, die von Plugin erbt", () => {
-    const { exportiert } = ladeBundle();
-    expect(typeof exportiert).toBe("function");
-    expect(Object.getPrototypeOf(exportiert)).toBe(Plugin);
+    const { exported } = ladeBundle();
+    expect(typeof exported).toBe("function");
+    expect(Object.getPrototypeOf(exported)).toBe(Plugin);
   });
 
   it("lädt und entlädt ohne Fehler", async () => {
-    const { exportiert } = ladeBundle();
+    const { exported } = ladeBundle();
     // So wenig App wie nötig: was onload tatsächlich anfasst.
     const app = {
       vault: {
@@ -227,12 +227,12 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
       },
       workspace: {
         on: () => ({}),
-        onLayoutReady: (rueckruf: () => void) => rueckruf(),
+        onLayoutReady: (callback: () => void) => callback(),
         getLeavesOfType: () => [],
       },
       metadataCache: { getFileCache: () => null },
     };
-    const instanz = new exportiert(app, {}) as {
+    const instanz = new exported(app, {}) as {
       onload: () => Promise<void>;
       onunload: () => void;
     };
@@ -252,7 +252,7 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
      * Geprüft wird am gebauten Artefakt und ohne DOM: `EditorState` ist reine
      * Rechnung, erst `EditorView` braucht einen Browser.
      */
-    const { exportiert } = ladeBundle();
+    const { exported } = ladeBundle();
     const app = {
       vault: {
         on: () => ({}),
@@ -262,12 +262,12 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
       },
       workspace: {
         on: () => ({}),
-        onLayoutReady: (rueckruf: () => void) => rueckruf(),
+        onLayoutReady: (callback: () => void) => callback(),
         getLeavesOfType: () => [],
       },
       metadataCache: { getFileCache: () => null, getFirstLinkpathDest: () => null },
     };
-    const instanz = new exportiert(app, {}) as {
+    const instanz = new exported(app, {}) as {
       onload: () => Promise<void>;
       editorErweiterungen: unknown[];
     };
@@ -294,7 +294,7 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
 
   it("baut den Erwähnungsindex beim Start auf, nicht vorher", async () => {
     // getMarkdownFiles() liefert erst nach onLayoutReady den ganzen Vault.
-    const { exportiert } = ladeBundle();
+    const { exported } = ladeBundle();
     let indexLaeuftVorLayout = false;
     let layoutFertig = false;
 
@@ -309,36 +309,36 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
       },
       workspace: {
         on: () => ({}),
-        onLayoutReady: (rueckruf: () => void) => {
+        onLayoutReady: (callback: () => void) => {
           layoutFertig = true;
-          rueckruf();
+          callback();
         },
         getLeavesOfType: () => [],
       },
       metadataCache: { getFileCache: () => null },
     };
 
-    const instanz = new exportiert(app, {}) as { onload: () => Promise<void> };
+    const instanz = new exported(app, {}) as { onload: () => Promise<void> };
     await instanz.onload();
     expect(indexLaeuftVorLayout).toBe(false);
   });
 
   /*
-   * Welche Vault-Ereignisse den Medien-Index neu einlesen.
+   * Welche Vault-Ereignisse den Medien-Index updated einlesen.
    *
-   * Registriert war nur `modify`. Wer die Indexdatei von Hand anlegte, oder
+   * Registriert war nur `modify`. Wer die Indexdatei from Hand anlegte, oder
    * wer das Plugin auf einem zweiten Gerät installierte und die
    * Synchronisation die Datei erst *nach* `onLayoutReady` hereinbrachte, sah
-   * gar keine Medien, bis Obsidian neu startete; beim Löschen und Umbenennen
-   * blieb der alte Bestand stehen. Aufgefallen ist es nie, weil `verknuepfe`
-   * nach dem eigenen Anlegen selbst neu lädt — der Weg über das Ereignis wurde
+   * gar keine Medien, to Obsidian updated startete; beim Löschen und Umbenennen
+   * blieb der alte Bestand stehen. Aufgefallen ist es nie, weil `linkMedium`
+   * nach dem eigenen Anlegen selbst updated lädt — der Weg über das Ereignis wurde
    * beim Entwickeln nie betreten.
    *
    * Geprüft am Bundle, weil die Verdrahtung in `main.onload` sitzt und genau
    * die hier der Gegenstand ist.
    */
   it("hängt sich für den Medien-Index an alle vier Vault-Ereignisse", async () => {
-    const { exportiert } = ladeBundle();
+    const { exported } = ladeBundle();
     const angemeldet: string[] = [];
     const app = {
       vault: {
@@ -351,13 +351,13 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
       },
       workspace: {
         on: () => ({}),
-        onLayoutReady: (rueckruf: () => void) => rueckruf(),
+        onLayoutReady: (callback: () => void) => callback(),
         getLeavesOfType: () => [],
       },
       metadataCache: { getFileCache: () => null },
     };
 
-    const instanz = new exportiert(app, {}) as {
+    const instanz = new exported(app, {}) as {
       onload: () => Promise<void>;
       onunload: () => void;
     };
@@ -365,17 +365,17 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
 
     // Der Erwähnungsindex meldet dieselben vier an. Entscheidend ist, dass
     // jedes zweimal vorkommt — einmal für ihn, einmal für die Medien.
-    for (const ereignis of ["modify", "create", "delete", "rename"]) {
-      const wieOft = angemeldet.filter((e) => e === ereignis).length;
-      expect(wieOft, `${ereignis} — angemeldet: ${angemeldet.join(", ")}`).toBeGreaterThanOrEqual(2);
+    for (const event of ["modify", "create", "delete", "rename"]) {
+      const wieOft = angemeldet.filter((e) => e === event).length;
+      expect(wieOft, `${event} — angemeldet: ${angemeldet.join(", ")}`).toBeGreaterThanOrEqual(2);
     }
     instanz.onunload();
   });
 
   it("ist nicht älter als die Quellen", () => {
     // Alle anderen Prüfungen hier gelten dem gebauten Artefakt. Ist es
-    // veraltet, prüfen sie den Stand von gestern und melden trotzdem grün.
-    // `npm test` baut deshalb vorher; wer `vitest run` direkt aufruft, sieht
+    // veraltet, prüfen sie den Stand from gestern und melden trotzdem grün.
+    // `npm test` baut deshalb before; wer `vitest run` direkt aufruft, sieht
     // hier, dass er ein altes main.js prüft.
     const gebautAm = statSync("dist/main.js").mtimeMs;
     const juengsteQuelle = neuestesAenderungsdatum("src");
@@ -391,9 +391,9 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
 
   it("bündelt die eigene Fachlogik mit ein", () => {
     // Ohne die Bücherdaten wäre der Kern nicht verdrahtet.
-    const inhalt = readFileSync("dist/main.js", "utf8");
-    expect(inhalt).toContain("Offenbarung");
-    expect(inhalt).toContain("bible-reader-view");
+    const content = readFileSync("dist/main.js", "utf8");
+    expect(content).toContain("Offenbarung");
+    expect(content).toContain("bible-reader-view");
   });
 
   it("kommt mit den erwarteten Obsidian-Namen aus", () => {

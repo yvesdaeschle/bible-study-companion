@@ -4,7 +4,7 @@ import type { ScriptureRef } from "../core/types";
 import { parseEmbedTarget } from "../core/embedParser";
 import { buildEmbedViewModel } from "../core/embedViewModel";
 import { readChapter } from "../obsidian/vaultAccess";
-import { baueScriptureKarte, baueFehlendeKarte } from "./scriptureCard";
+import { buildScriptureCard, buildMissingCard } from "./scriptureCard";
 
 /**
  * Rendert `![[1. Mose 49#14-15]]` als Scripture-Karte — in der Leseansicht.
@@ -20,9 +20,9 @@ import { baueScriptureKarte, baueFehlendeKarte } from "./scriptureCard";
  */
 export function createTransclusionProcessor(
   app: App,
-  einstellungen: () => BibleStudySettings,
+  settings: () => BibleStudySettings,
   /** Springt im Bibelleser an die Stelle. */
-  imLeserOeffnen: (ref: ScriptureRef) => void,
+  openInReader: (ref: ScriptureRef) => void,
 ) {
   return (element: HTMLElement, kontext: MarkdownPostProcessorContext): void => {
     const einbettungen = Array.from(
@@ -30,11 +30,11 @@ export function createTransclusionProcessor(
     );
 
     for (const knoten of einbettungen) {
-      const ziel = knoten.getAttribute("src");
-      if (!ziel) continue;
+      const target = knoten.getAttribute("src");
+      if (!target) continue;
 
-      const stelle = parseEmbedTarget(ziel);
-      if (!stelle) continue; // keine Bibelstelle mit Vers — Obsidian macht weiter
+      const reference = parseEmbedTarget(target);
+      if (!reference) continue; // keine Bibelstelle mit Vers — Obsidian macht weiter
 
       // Sofort, noch vor jedem await: Obsidian geht die Nachbearbeiter durch
       // und lädt danach jede Einbettung, die noch nicht `is-loaded` trägt.
@@ -43,7 +43,7 @@ export function createTransclusionProcessor(
       knoten.addClass("is-loaded");
 
       kontext.addChild(
-        new ScriptureEmbedChild(app, knoten, stelle, einstellungen, imLeserOeffnen),
+        new ScriptureEmbedChild(app, knoten, reference, settings, openInReader),
       );
     }
   };
@@ -60,24 +60,24 @@ class ScriptureEmbedChild extends MarkdownRenderChild {
   constructor(
     private readonly app: App,
     container: HTMLElement,
-    private readonly stelle: ScriptureRef,
-    private readonly einstellungen: () => BibleStudySettings,
-    private readonly imLeserOeffnen: (ref: ScriptureRef) => void,
+    private readonly reference: ScriptureRef,
+    private readonly settings: () => BibleStudySettings,
+    private readonly openInReader: (ref: ScriptureRef) => void,
   ) {
     super(container);
   }
 
   override onload(): void {
-    void this.zeichne();
+    void this.draw();
   }
 
-  private async zeichne(): Promise<void> {
-    const einstellungen = this.einstellungen();
+  private async draw(): Promise<void> {
+    const settings = this.settings();
     const markdown = await readChapter(
       this.app,
-      this.stelle.book,
-      this.stelle.chapter,
-      einstellungen.bibleFolder,
+      this.reference.book,
+      this.reference.chapter,
+      settings.bibleFolder,
     );
 
     // Obsidians eigene Einbettungshülle wird stumm geschaltet, nicht entfernt:
@@ -86,14 +86,14 @@ class ScriptureEmbedChild extends MarkdownRenderChild {
     this.containerEl.empty();
 
     if (markdown === null) {
-      baueFehlendeKarte(this.containerEl, this.stelle, einstellungen);
+      buildMissingCard(this.containerEl, this.reference, settings);
       return;
     }
 
-    baueScriptureKarte(
+    buildScriptureCard(
       this.containerEl,
-      buildEmbedViewModel(this.stelle, markdown, einstellungen.language),
-      { imLeserOeffnen: this.imLeserOeffnen },
+      buildEmbedViewModel(this.reference, markdown, settings.language),
+      { openInReader: this.openInReader },
     );
   }
 }

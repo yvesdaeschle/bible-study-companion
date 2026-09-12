@@ -3,8 +3,8 @@ import { parseReference, findBook, formatRef, normalizeBookKey } from "../../src
 import type { ScriptureRef } from "../../src/core/types";
 
 /** Kompakte Darstellung für Vergleiche: "Buchnummer|Kapitel|Start|Ende". */
-function kurz(eingabe: string): string | null {
-  const ref = parseReference(eingabe);
+function short(input: string): string | null {
+  const ref = parseReference(input);
   return ref ? `${ref.book.number}|${ref.chapter}|${ref.startVerse}|${ref.endVerse}` : null;
 }
 
@@ -75,12 +75,12 @@ describe("findBook", () => {
   });
 
   it("erreicht jedes der 66 Bücher über jeden seiner Aliase", () => {
-    const fehler: string[] = [];
+    const error: string[] = [];
     for (const buch of [...Array(66)].map((_, i) => i + 1)) {
       void buch;
     }
     // Vollständige Prüfung liegt in bibleBooks.test.ts; hier nur Stichproben.
-    for (const [alias, nummer] of [
+    for (const [alias, num] of [
       ["1.mo", 1],
       ["dtn", 5],
       ["rth", 8],
@@ -94,33 +94,33 @@ describe("findBook", () => {
       ["phlm", 57],
       ["jas", 59],
     ] as [string, number][]) {
-      if (findBook(alias)?.number !== nummer) fehler.push(`${alias} → erwartet ${nummer}`);
+      if (findBook(alias)?.number !== num) error.push(`${alias} → erwartet ${num}`);
     }
-    expect(fehler).toEqual([]);
+    expect(error).toEqual([]);
   });
 });
 
 describe("parseReference — Grundformen", () => {
   it("liest volle Namen", () => {
-    expect(kurz("1. Mose 1:1")).toBe("1|1|1|1");
-    expect(kurz("Matthäus 24:14")).toBe("40|24|14|14");
-    expect(kurz("Offenbarung 21:3")).toBe("66|21|3|3");
+    expect(short("1. Mose 1:1")).toBe("1|1|1|1");
+    expect(short("Matthäus 24:14")).toBe("40|24|14|14");
+    expect(short("Offenbarung 21:3")).toBe("66|21|3|3");
   });
 
   it("liest Kürzel und Aliase", () => {
-    expect(kurz("1mo 1:1")).toBe("1|1|1|1");
-    expect(kurz("1.mo 1:1")).toBe("1|1|1|1");
-    expect(kurz("gen 1:1")).toBe("1|1|1|1");
-    expect(kurz("Genesis 1:1")).toBe("1|1|1|1");
-    expect(kurz("mt 24:14")).toBe("40|24|14|14");
-    expect(kurz("apg 1:8")).toBe("44|1|8|8");
+    expect(short("1mo 1:1")).toBe("1|1|1|1");
+    expect(short("1.mo 1:1")).toBe("1|1|1|1");
+    expect(short("gen 1:1")).toBe("1|1|1|1");
+    expect(short("Genesis 1:1")).toBe("1|1|1|1");
+    expect(short("mt 24:14")).toBe("40|24|14|14");
+    expect(short("apg 1:8")).toBe("44|1|8|8");
   });
 
   it("liest Umlautvarianten", () => {
-    expect(kurz("1. Könige 8:27")).toBe("11|8|27|27");
-    expect(kurz("1koenige 8:27")).toBe("11|8|27|27");
-    expect(kurz("matthaeus 24:14")).toBe("40|24|14|14");
-    expect(kurz("Sprüche 3:5")).toBe("20|3|5|5");
+    expect(short("1. Könige 8:27")).toBe("11|8|27|27");
+    expect(short("1koenige 8:27")).toBe("11|8|27|27");
+    expect(short("matthaeus 24:14")).toBe("40|24|14|14");
+    expect(short("Sprüche 3:5")).toBe("20|3|5|5");
   });
 
   it("liest ein ganzes Kapitel ohne Vers", () => {
@@ -132,68 +132,68 @@ describe("parseReference — Grundformen", () => {
   });
 
   it("liest Bücher mit Leerzeichen im Namen", () => {
-    expect(kurz("Hohes Lied 2:1")).toBe("22|2|1|1");
+    expect(short("Hohes Lied 2:1")).toBe("22|2|1|1");
   });
 
   it("liest Bücher mit nur einem Kapitel", () => {
-    expect(kurz("Obadja 1:1")).toBe("31|1|1|1");
-    expect(kurz("Judas 1:3")).toBe("65|1|3|3");
-    expect(kurz("3. Johannes 1:4")).toBe("64|1|4|4");
+    expect(short("Obadja 1:1")).toBe("31|1|1|1");
+    expect(short("Judas 1:3")).toBe("65|1|3|3");
+    expect(short("3. Johannes 1:4")).toBe("64|1|4|4");
   });
 });
 
 describe("parseReference — Trennzeichen", () => {
   it("akzeptiert den Doppelpunkt", () => {
-    expect(kurz("1Mo 49:14")).toBe("1|49|14|14");
+    expect(short("1Mo 49:14")).toBe("1|49|14|14");
   });
 
   it("akzeptiert das deutsche Komma zwischen Kapitel und Vers", () => {
-    expect(kurz("1. Mose 49,14")).toBe("1|49|14|14");
+    expect(short("1. Mose 49,14")).toBe("1|49|14|14");
   });
 
   it("akzeptiert Obsidians Raute", () => {
-    expect(kurz("1. Mose 49#14")).toBe("1|49|14|14");
+    expect(short("1. Mose 49#14")).toBe("1|49|14|14");
   });
 
   it("akzeptiert den Punkt", () => {
-    expect(kurz("1Mo 49.14")).toBe("1|49|14|14");
+    expect(short("1Mo 49.14")).toBe("1|49|14|14");
   });
 
   it("kommt ohne Leerzeichen aus", () => {
-    expect(kurz("1Mo49:14")).toBe("1|49|14|14");
+    expect(short("1Mo49:14")).toBe("1|49|14|14");
   });
 
   it("verträgt überzähligen Leerraum", () => {
-    expect(kurz("  1mo   49 : 14  ")).toBe("1|49|14|14");
-    expect(kurz("\t1. Mose\t1:1\n")).toBe("1|1|1|1");
+    expect(short("  1mo   49 : 14  ")).toBe("1|49|14|14");
+    expect(short("\t1. Mose\t1:1\n")).toBe("1|1|1|1");
   });
 });
 
 describe("parseReference — Versbereiche", () => {
   it("liest Bereiche mit Bindestrich", () => {
-    expect(kurz("1Mo 49:14-15")).toBe("1|49|14|15");
-    expect(kurz("1. Mose 1:1-3")).toBe("1|1|1|3");
-    expect(kurz("Off 21:3-4")).toBe("66|21|3|4");
+    expect(short("1Mo 49:14-15")).toBe("1|49|14|15");
+    expect(short("1. Mose 1:1-3")).toBe("1|1|1|3");
+    expect(short("Off 21:3-4")).toBe("66|21|3|4");
   });
 
   it("liest Bereiche mit Halbgeviert- und Geviertstrich", () => {
-    expect(kurz("1Mo 49:14–15")).toBe("1|49|14|15");
-    expect(kurz("1Mo 49:14—15")).toBe("1|49|14|15");
+    expect(short("1Mo 49:14–15")).toBe("1|49|14|15");
+    expect(short("1Mo 49:14—15")).toBe("1|49|14|15");
   });
 
   it("liest die Wachtturm-Schreibweise mit Komma", () => {
     // "Offenbarung 21:3, 4" steht so in den Publikationen.
-    expect(kurz("Offenbarung 21:3, 4")).toBe("66|21|3|4");
-    expect(kurz("1Mo 49:14, 15")).toBe("1|49|14|15");
+    expect(short("Offenbarung 21:3, 4")).toBe("66|21|3|4");
+    expect(short("1Mo 49:14, 15")).toBe("1|49|14|15");
   });
 
   it("liest die rein deutsche Schreibweise mit zwei Kommas", () => {
-    expect(kurz("1. Mose 49,14,15")).toBe("1|49|14|15");
+    expect(short("1. Mose 49,14,15")).toBe("1|49|14|15");
   });
 
   it("dreht verdrehte Bereiche nicht um, sondern kürzt sie", () => {
     // Tippfehler soll nicht scheitern, aber auch nichts erfinden.
-    expect(kurz("1Mo 49:15-14")).toBe("1|49|15|15");
+    expect(short("1Mo 49:15-14")).toBe("1|49|15|15");
   });
 
   it("macht aus einem Einzelvers keinen Bereich", () => {
@@ -221,8 +221,8 @@ describe("parseReference — Ablehnung", () => {
   });
 
   it("nimmt das jeweils letzte gültige Kapitel an", () => {
-    expect(kurz("1. Mose 50:26")).toBe("1|50|26|26");
-    expect(kurz("Psalm 150:6")).toBe("19|150|6|6");
+    expect(short("1. Mose 50:26")).toBe("1|50|26|26");
+    expect(short("Psalm 150:6")).toBe("19|150|6|6");
   });
 
   it("lehnt Kapitel null und negative Zahlen ab", () => {
@@ -241,9 +241,9 @@ describe("parseReference — Ablehnung", () => {
 });
 
 describe("formatRef", () => {
-  const ref = (kapitel: number, start: number | null, ende: number | null): ScriptureRef => {
+  const ref = (kapitel: number, start: number | null, end: number | null): ScriptureRef => {
     const gelesen = parseReference("1. Mose 1")!;
-    return { book: gelesen.book, chapter: kapitel, startVerse: start, endVerse: ende };
+    return { book: gelesen.book, chapter: kapitel, startVerse: start, endVerse: end };
   };
 
   it("schreibt Einzelverse", () => {
@@ -265,19 +265,19 @@ describe("formatRef", () => {
   });
 
   it("ist mit parseReference wechselseitig verträglich", () => {
-    for (const eingabe of ["1. Mose 49:14", "1. Mose 49:14, 15", "1. Mose 1:1-3", "1. Mose 49"]) {
-      const gelesen = parseReference(eingabe);
+    for (const input of ["1. Mose 49:14", "1. Mose 49:14, 15", "1. Mose 1:1-3", "1. Mose 49"]) {
+      const gelesen = parseReference(input);
       expect(gelesen).not.toBeNull();
-      expect(formatRef(gelesen!)).toBe(eingabe);
+      expect(formatRef(gelesen!)).toBe(input);
     }
   });
 });
 
 /*
- * Das Kapitel wurde von jeher gegen `book.chapters` geprüft — für den Vers
+ * Das Kapitel wurde from jeher gegen `book.chapters` geprüft — für den Vers
  * fehlte die Entsprechung. Ein `[[1. Mose 1#1-500000]]` (ein Tippfehler, eine
  * Jahreszahl, eine aus einem Import übernommene Bereichsangabe) liess
- * `mentionKeys` eine halbe Million Schlüssel bauen und ebenso viele Einträge in
+ * `mentionKeys` eine halbe Million Schlüssel build und ebenso viele Einträge in
  * den Index legen.
  */
 describe("Versnummern haben eine Obergrenze", () => {

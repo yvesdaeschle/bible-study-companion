@@ -35,9 +35,9 @@ const indexer: any = {
   mentionsFor: () => [],
   onUpdate: () => () => {},
 };
-const medien: any = { forVerse: () => [], loeseAuf: () => null };
+const media: any = { forVerse: () => [], loeseAuf: () => null };
 
-function beruehrung(x: number, y: number) {
+function touch(x: number, y: number) {
   return { clientX: x, clientY: y };
 }
 
@@ -47,7 +47,7 @@ async function baueAnsicht() {
     leaf,
     () => mergeSettings(undefined),
     indexer,
-    medien,
+    media,
     async () => {},
   );
   (view as any).app = app;
@@ -58,12 +58,12 @@ async function baueAnsicht() {
 /** Spielt eine vollständige Wischgeste ab. */
 async function wische(
   view: BibleReaderView,
-  von: { x: number; y: number },
-  bis: { x: number; y: number },
+  from: { x: number; y: number },
+  to: { x: number; y: number },
 ) {
   const v = view as any;
-  v.feuereDomEreignis("touchstart", { touches: [beruehrung(von.x, von.y)] });
-  v.feuereDomEreignis("touchend", { changedTouches: [beruehrung(bis.x, bis.y)] });
+  v.feuereDomEreignis("touchstart", { touches: [touch(from.x, from.y)] });
+  v.feuereDomEreignis("touchend", { changedTouches: [touch(to.x, to.y)] });
   // gotoPosition ist asynchron.
   await new Promise((r) => setTimeout(r, 0));
 }
@@ -138,9 +138,9 @@ describe("BibleReaderView — Wischgesten", () => {
     await view.gotoPosition(MOSE, 5, null);
     const v = view as any;
     v.feuereDomEreignis("touchstart", {
-      touches: [beruehrung(300, 400), beruehrung(200, 400)],
+      touches: [touch(300, 400), touch(200, 400)],
     });
-    v.feuereDomEreignis("touchend", { changedTouches: [beruehrung(160, 400)] });
+    v.feuereDomEreignis("touchend", { changedTouches: [touch(160, 400)] });
     await new Promise((r) => setTimeout(r, 0));
     expect(v.chapter).toBe(5);
   });
@@ -149,9 +149,9 @@ describe("BibleReaderView — Wischgesten", () => {
     const view = await baueAnsicht();
     await view.gotoPosition(MOSE, 5, null);
     const v = view as any;
-    v.feuereDomEreignis("touchstart", { touches: [beruehrung(300, 400)] });
+    v.feuereDomEreignis("touchstart", { touches: [touch(300, 400)] });
     v.feuereDomEreignis("touchcancel", {});
-    v.feuereDomEreignis("touchend", { changedTouches: [beruehrung(160, 400)] });
+    v.feuereDomEreignis("touchend", { changedTouches: [touch(160, 400)] });
     await new Promise((r) => setTimeout(r, 0));
     expect(v.chapter).toBe(5);
   });

@@ -7,7 +7,7 @@ import { HIGHLIGHT_COLORS } from "../core/types";
  *
  * Bewusst eine einzige Leiste für alle drei Fälle: In der JW Library ist
  * immer höchstens ein Menü offen, und ein gemeinsamer Bauplan hält Aussehen
- * und Verhalten von Vers-, Auswahl- und Markierungsmenü zwangsläufig gleich.
+ * und Verhalten from Vers-, Auswahl- und Markierungsmenü zwangsläufig gleich.
  */
 
 /*
@@ -60,7 +60,7 @@ export function isPopoverOpen(): boolean {
  * Passt die Leiste nicht darüber, klappt sie darunter; am Bildschirmrand
  * rutscht sie hinein, statt abgeschnitten zu werden.
  *
- * `dokument` ist das Dokument, zu dem der Anker gehört — nicht zwangsläufig
+ * `doc` ist das Dokument, zu dem der Anker gehört — nicht zwangsläufig
  * das der Hauptansicht. Obsidian lässt sich in ein eigenes Fenster
  * ausklappen; hing das Menü fest an `document.body`, erschien es dann im
  * Hauptfenster, während geklickt wurde. Auch die Koordinaten stammen aus
@@ -68,94 +68,94 @@ export function isPopoverOpen(): boolean {
  */
 export function showPopover(
   eintraege: PopoverEntry[],
-  anker: DOMRect,
-  dokument: Document,
+  anchor: DOMRect,
+  doc: Document,
 ): void {
   hidePopover();
 
-  const leiste = dokument.body.createDiv({ cls: "bsc-popover" });
+  const leiste = doc.body.createDiv({ cls: "bsc-popover" });
   offenesPopover = leiste;
 
-  for (const eintrag of eintraege) {
-    if (eintrag.kind === "divider") {
+  for (const entry of eintraege) {
+    if (entry.kind === "divider") {
       leiste.createDiv({ cls: "bsc-popover-divider" });
       continue;
     }
 
-    if (eintrag.kind === "colors") {
-      for (const farbe of HIGHLIGHT_COLORS) {
-        const punkt = leiste.createEl("button", {
+    if (entry.kind === "colors") {
+      for (const color of HIGHLIGHT_COLORS) {
+        const dot = leiste.createEl("button", {
           cls: "bsc-popover-dot",
-          attr: { "data-color": farbe, "aria-label": FARBNAMEN[farbe] },
+          attr: { "data-color": color, "aria-label": FARBNAMEN[color] },
         });
-        if (eintrag.active === farbe) punkt.addClass("is-active");
-        punkt.onclick = (ereignis) => {
-          ereignis.stopPropagation();
+        if (entry.active === color) dot.addClass("is-active");
+        dot.onclick = (event) => {
+          event.stopPropagation();
           hidePopover();
-          eintrag.run(farbe);
+          entry.run(color);
         };
       }
       continue;
     }
 
-    const knopf = leiste.createEl("button", {
+    const button = leiste.createEl("button", {
       cls: "bsc-popover-btn",
-      attr: { "aria-label": eintrag.label },
+      attr: { "aria-label": entry.label },
     });
-    if (eintrag.danger) knopf.addClass("is-danger");
-    setIcon(knopf, eintrag.icon);
-    knopf.onclick = (ereignis) => {
-      ereignis.stopPropagation();
+    if (entry.danger) button.addClass("is-danger");
+    setIcon(button, entry.icon);
+    button.onclick = (event) => {
+      event.stopPropagation();
       hidePopover();
-      eintrag.run();
+      entry.run();
     };
   }
 
-  positioniere(leiste, anker, dokument);
+  positioniere(leiste, anchor, doc);
 
   // Ein Klick woanders, Escape oder Scrollen schliesst das Menü.
-  const beiKlick = (ereignis: MouseEvent | TouchEvent) => {
-    if (!leiste.contains(ereignis.target as Node)) hidePopover();
+  const beiKlick = (event: MouseEvent | TouchEvent) => {
+    if (!leiste.contains(event.target as Node)) hidePopover();
   };
-  const beiTaste = (ereignis: KeyboardEvent) => {
-    if (ereignis.key === "Escape") hidePopover();
+  const beiTaste = (event: KeyboardEvent) => {
+    if (event.key === "Escape") hidePopover();
   };
   const beiScroll = () => hidePopover();
 
   // Zuhören im Fenster des Ankers, nicht im Hauptfenster: dort geschieht der
   // Klick, der das Menü wieder schliessen soll.
-  const fenster = dokument.defaultView ?? window;
+  const win = doc.defaultView ?? window;
 
   // Erst im nächsten Zyklus lauschen, sonst schliesst der Klick, der das
   // Menü geöffnet hat, es sofort wieder.
-  const angemeldet = fenster.setTimeout(() => {
-    dokument.addEventListener("mousedown", beiKlick, true);
+  const angemeldet = win.setTimeout(() => {
+    doc.addEventListener("mousedown", beiKlick, true);
     // Auf dem Telefon kommt der Tipp als Berührung; ein Mausereignis daraus
     // bekommt die Seite erst spät oder gar nicht.
-    dokument.addEventListener("touchstart", beiKlick, true);
-    dokument.addEventListener("keydown", beiTaste, true);
-    fenster.addEventListener("scroll", beiScroll, true);
+    doc.addEventListener("touchstart", beiKlick, true);
+    doc.addEventListener("keydown", beiTaste, true);
+    win.addEventListener("scroll", beiScroll, true);
   }, 0);
 
   aufraeumen = () => {
-    fenster.clearTimeout(angemeldet);
-    dokument.removeEventListener("mousedown", beiKlick, true);
-    dokument.removeEventListener("touchstart", beiKlick, true);
-    dokument.removeEventListener("keydown", beiTaste, true);
-    fenster.removeEventListener("scroll", beiScroll, true);
+    win.clearTimeout(angemeldet);
+    doc.removeEventListener("mousedown", beiKlick, true);
+    doc.removeEventListener("touchstart", beiKlick, true);
+    doc.removeEventListener("keydown", beiTaste, true);
+    win.removeEventListener("scroll", beiScroll, true);
   };
 }
 
-function positioniere(leiste: HTMLElement, anker: DOMRect, dokument: Document): void {
-  const masse = leiste.getBoundingClientRect();
-  const rand = 8;
-  const breite = dokument.defaultView?.innerWidth ?? window.innerWidth;
+function positioniere(leiste: HTMLElement, anchor: DOMRect, doc: Document): void {
+  const rect = leiste.getBoundingClientRect();
+  const margin = 8;
+  const width = doc.defaultView?.innerWidth ?? window.innerWidth;
 
-  let links = anker.left + anker.width / 2 - masse.width / 2;
-  links = Math.max(rand, Math.min(links, breite - masse.width - rand));
+  let left = anchor.left + anchor.width / 2 - rect.width / 2;
+  left = Math.max(margin, Math.min(left, width - rect.width - margin));
 
-  let oben = anker.top - masse.height - 9;
-  if (oben < rand) oben = anker.bottom + 9;
+  let top = anchor.top - rect.height - 9;
+  if (top < margin) top = anchor.bottom + 9;
 
   /*
    * Downwards was never checked.
@@ -170,9 +170,9 @@ function positioniere(leiste: HTMLElement, anker: DOMRect, dokument: Document): 
    * the bar is taller than the window, the top edge wins: from there it is at
    * least reachable.
    */
-  const hoehe = dokument.defaultView?.innerHeight ?? window.innerHeight;
-  if (hoehe > 0) oben = Math.max(rand, Math.min(oben, hoehe - masse.height - rand));
+  const height = doc.defaultView?.innerHeight ?? window.innerHeight;
+  if (height > 0) top = Math.max(margin, Math.min(top, height - rect.height - margin));
 
-  leiste.style.left = `${Math.round(links)}px`;
-  leiste.style.top = `${Math.round(oben)}px`;
+  leiste.style.left = `${Math.round(left)}px`;
+  leiste.style.top = `${Math.round(top)}px`;
 }

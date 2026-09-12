@@ -22,10 +22,10 @@ const KERN_VERZEICHNISSE = ["src/core", "src/data"];
 /** Findet Obsidian-Importe, die zur Laufzeit bestehen bleiben. */
 export function findeLaufzeitImporte(quelltext: string): string[] {
   const treffer: string[] = [];
-  const zeilen = quelltext.split("\n");
+  const lines = quelltext.split("\n");
 
-  zeilen.forEach((zeile, i) => {
-    const ohneKommentar = zeile.replace(/\/\/.*$/, "");
+  lines.forEach((line, i) => {
+    const ohneKommentar = line.replace(/\/\/.*$/, "");
     const nenntObsidian =
       /\bfrom\s*["']obsidian["']/.test(ohneKommentar) ||
       /\brequire\s*\(\s*["']obsidian["']\s*\)/.test(ohneKommentar) ||
@@ -36,7 +36,7 @@ export function findeLaufzeitImporte(quelltext: string): string[] {
     // Reine Typimporte sind unschädlich, sie verschwinden beim Übersetzen.
     if (/^\s*import\s+type\b/.test(ohneKommentar)) return;
 
-    treffer.push(`Zeile ${i + 1}: ${zeile.trim()}`);
+    treffer.push(`Zeile ${i + 1}: ${line.trim()}`);
   });
 
   return treffer;
@@ -46,10 +46,10 @@ export function findeLaufzeitImporte(quelltext: string): string[] {
 function sammleDateien(verzeichnis: string): string[] {
   if (!existsSync(verzeichnis)) return [];
   const ergebnis: string[] = [];
-  for (const eintrag of readdirSync(verzeichnis, { withFileTypes: true })) {
-    const pfad = join(verzeichnis, eintrag.name);
-    if (eintrag.isDirectory()) ergebnis.push(...sammleDateien(pfad));
-    else if (eintrag.name.endsWith(".ts")) ergebnis.push(pfad);
+  for (const entry of readdirSync(verzeichnis, { withFileTypes: true })) {
+    const path = join(verzeichnis, entry.name);
+    if (entry.isDirectory()) ergebnis.push(...sammleDateien(path));
+    else if (entry.name.endsWith(".ts")) ergebnis.push(path);
   }
   return ergebnis;
 }
@@ -91,9 +91,9 @@ describe("Erkennung von Obsidian-Importen", () => {
 describe("src/core bleibt frei von Obsidian", () => {
   it("importiert Obsidian in keiner Kerndatei", () => {
     const verstoesse = KERN_VERZEICHNISSE.flatMap(sammleDateien)
-      .map((datei) => ({ datei, treffer: findeLaufzeitImporte(readFileSync(datei, "utf8")) }))
+      .map((file) => ({ file, treffer: findeLaufzeitImporte(readFileSync(file, "utf8")) }))
       .filter(({ treffer }) => treffer.length > 0)
-      .map(({ datei, treffer }) => `${datei}\n    ${treffer.join("\n    ")}`);
+      .map(({ file, treffer }) => `${file}\n    ${treffer.join("\n    ")}`);
 
     expect(
       verstoesse,

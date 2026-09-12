@@ -12,10 +12,10 @@ import { readChapter } from "../obsidian/vaultAccess";
 type Aktion = "open" | "link" | "quote" | "embed";
 
 /**
- * Bibelstelle suchen, ansehen, einfügen — von überall im Vault.
+ * Bibelstelle suchen, ansehen, einfügen — from überall im Vault.
  *
  * Der Editor, in den eingefügt wird, wird beim Öffnen gemerkt. Sobald das
- * Modal den Fokus hat, ist keine Notiz mehr „aktiv“; ohne diese Notiz wüsste
+ * Modal den Fokus hat, ist keine Notiz mehr „active“; ohne diese Notiz wüsste
  * das Modal beim Klick nicht mehr, wohin der Text soll.
  */
 export class QuickInsertModal extends Modal {
@@ -23,14 +23,14 @@ export class QuickInsertModal extends Modal {
   private statusEl!: HTMLElement;
   private vorschauEl!: HTMLElement;
 
-  private stelle: ScriptureRef | null = null;
+  private reference: ScriptureRef | null = null;
   private verse: { number: number; text: string }[] = [];
   private ladeLauf = 0;
   /**
    * Das gerade laufende `lese()`.
    *
-   * `lese()` setzt `this.stelle` synchron, `this.verse` erst nach dem
-   * Dateizugriff. `fuehreAus` prüfte nur `this.stelle` — wer die vorbelegte
+   * `lese()` setzt `this.reference` synchron, `this.verse` erst nach dem
+   * Dateizugriff. `execute` prüfte nur `this.reference` — wer die vorbelegte
    * Stelle bestätigte, bevor die Kapiteldatei gelesen war, bekam einen
    * Zitatblock ohne Verstext, ohne Meldung. Ausgerechnet der schnellste Weg
    * (Stelle markieren, Kürzel, bestätigen) ist der gefährdete, und für den ist
@@ -38,13 +38,13 @@ export class QuickInsertModal extends Modal {
    */
   private laden: Promise<void> = Promise.resolve();
 
-  /** Der Editor, der beim Öffnen aktiv war. */
+  /** Der Editor, der beim Öffnen active war. */
   private readonly zielAnsicht: MarkdownView | null;
 
   constructor(
     app: App,
-    private readonly einstellungen: () => BibleStudySettings,
-    private readonly imLeserOeffnen: (ref: ScriptureRef) => void,
+    private readonly settings: () => BibleStudySettings,
+    private readonly openInReader: (ref: ScriptureRef) => void,
     /** Vorbelegung, z. B. aus der Auswahl im Editor. */
     private readonly vorbelegung = "",
   ) {
@@ -72,7 +72,7 @@ export class QuickInsertModal extends Modal {
     this.baueKnoepfe(contentEl.createDiv({ cls: "bsc-quick-actions" }));
 
     this.eingabeEl.addEventListener("input", () => void this.starteLesen());
-    this.eingabeEl.addEventListener("keydown", (ereignis) => this.beiTaste(ereignis));
+    this.eingabeEl.addEventListener("keydown", (event) => this.beiTaste(event));
 
     this.eingabeEl.value = this.vorbelegung;
     void this.starteLesen();
@@ -98,59 +98,59 @@ export class QuickInsertModal extends Modal {
       ["embed", "zap", "Als Einbettung einfügen", hatEditor ? `${meta}↵` : "", false],
     ];
 
-    for (const [aktion, symbol, beschriftung, kuerzel, betont] of knoepfe) {
-      const knopf = leiste.createEl("button", { cls: "bsc-quick-action" });
-      if (betont) knopf.addClass("is-primary");
-      if (!hatEditor && aktion !== "open") {
-        knopf.addClass("is-disabled");
-        knopf.setAttribute("title", "Keine Notiz offen zum Einfügen");
+    for (const [action, symbol, beschriftung, kuerzel, betont] of knoepfe) {
+      const button = leiste.createEl("button", { cls: "bsc-quick-action" });
+      if (betont) button.addClass("is-primary");
+      if (!hatEditor && action !== "open") {
+        button.addClass("is-disabled");
+        button.setAttribute("title", "Keine Notiz offen zum Einfügen");
       }
-      setIcon(knopf.createSpan(), symbol);
-      knopf.createSpan({ text: beschriftung });
+      setIcon(button.createSpan(), symbol);
+      button.createSpan({ text: beschriftung });
       if (kuerzel) {
-        knopf.createSpan({ cls: "bsc-quick-key", text: kuerzel });
+        button.createSpan({ cls: "bsc-quick-key", text: kuerzel });
       }
-      knopf.onclick = () => void this.fuehreAus(aktion);
+      button.onclick = () => void this.execute(action);
     }
   }
 
-  private beiTaste(ereignis: KeyboardEvent): void {
-    const meta = ereignis.metaKey || ereignis.ctrlKey;
+  private beiTaste(event: KeyboardEvent): void {
+    const meta = event.metaKey || event.ctrlKey;
 
-    if (meta && ereignis.key.toLowerCase() === "g") {
-      ereignis.preventDefault();
-      void this.fuehreAus("open");
+    if (meta && event.key.toLowerCase() === "g") {
+      event.preventDefault();
+      void this.execute("open");
       return;
     }
-    if (ereignis.key !== "Enter") return;
+    if (event.key !== "Enter") return;
 
-    ereignis.preventDefault();
+    event.preventDefault();
     const hatEditor = this.zielAnsicht?.editor != null;
-    if (meta) void this.fuehreAus("embed");
-    else if (ereignis.shiftKey) void this.fuehreAus("quote");
-    else void this.fuehreAus(hatEditor ? "link" : "open");
+    if (meta) void this.execute("embed");
+    else if (event.shiftKey) void this.execute("quote");
+    else void this.execute(hatEditor ? "link" : "open");
   }
 
   // ------------------------------------------------------------------- Lesen
 
-  /** Startet einen Lesevorgang und merkt ihn sich, damit `fuehreAus` warten kann. */
+  /** Startet einen Lesevorgang und merkt ihn sich, damit `execute` warten kann. */
   private starteLesen(): Promise<void> {
     this.laden = this.lese();
     return this.laden;
   }
 
   private async lese(): Promise<void> {
-    const eingabe = this.eingabeEl.value;
-    this.stelle = parseReference(eingabe);
+    const input = this.eingabeEl.value;
+    this.reference = parseReference(input);
     this.verse = [];
 
     // Ein späterer Tastendruck darf ein früheres Laden überholen.
-    const lauf = ++this.ladeLauf;
+    const run = ++this.ladeLauf;
 
     this.statusEl.empty();
     this.vorschauEl.empty();
 
-    if (!eingabe.trim()) {
+    if (!input.trim()) {
       this.statusEl.createSpan({
         cls: "bsc-quick-hint",
         text: "Bibelstelle eingeben — Kurznamen, Aliase und Bereiche werden erkannt.",
@@ -159,30 +159,30 @@ export class QuickInsertModal extends Modal {
       return;
     }
 
-    if (!this.stelle) {
+    if (!this.reference) {
       this.statusEl.createSpan({ cls: "bsc-quick-bad", text: "✕ nicht erkannt" });
       this.vorschauEl.createDiv({
         cls: "bsc-quick-none",
-        text: `„${eingabe}“ ist keine gültige Bibelstelle.`,
+        text: `„${input}“ ist keine gültige Bibelstelle.`,
       });
       return;
     }
 
-    const einstellungen = this.einstellungen();
-    const pfad = chapterPath(this.stelle.book, this.stelle.chapter, einstellungen.bibleFolder);
+    const settings = this.settings();
+    const path = chapterPath(this.reference.book, this.reference.chapter, settings.bibleFolder);
 
-    this.statusEl.createSpan({ cls: "bsc-quick-ok", text: `✓ ${formatRef(this.stelle)}` });
-    this.statusEl.createEl("code", { text: `Buch ${this.stelle.book.number}` });
-    this.statusEl.createEl("code", { text: this.stelle.book.shortName });
-    this.statusEl.createEl("code", { text: pfad });
+    this.statusEl.createSpan({ cls: "bsc-quick-ok", text: `✓ ${formatRef(this.reference)}` });
+    this.statusEl.createEl("code", { text: `Buch ${this.reference.book.number}` });
+    this.statusEl.createEl("code", { text: this.reference.book.shortName });
+    this.statusEl.createEl("code", { text: path });
 
     const markdown = await readChapter(
       this.app,
-      this.stelle.book,
-      this.stelle.chapter,
-      einstellungen.bibleFolder,
+      this.reference.book,
+      this.reference.chapter,
+      settings.bibleFolder,
     );
-    if (lauf !== this.ladeLauf) return;
+    if (run !== this.ladeLauf) return;
 
     if (markdown === null) {
       this.vorschauEl.createDiv({
@@ -193,9 +193,9 @@ export class QuickInsertModal extends Modal {
     }
 
     const kapitel = parseChapter(markdown);
-    const start = this.stelle.startVerse ?? 1;
-    const ende = this.stelle.endVerse ?? start;
-    this.verse = extractVerseRange(kapitel, start, ende).map((v) => ({
+    const start = this.reference.startVerse ?? 1;
+    const end = this.reference.endVerse ?? start;
+    this.verse = extractVerseRange(kapitel, start, end).map((v) => ({
       number: v.number,
       text: plain(v.text),
     }));
@@ -203,7 +203,7 @@ export class QuickInsertModal extends Modal {
     if (this.verse.length === 0) {
       this.vorschauEl.createDiv({
         cls: "bsc-quick-none",
-        text: `Vers ${start} steht nicht in ${this.stelle.book.name} ${this.stelle.chapter}.`,
+        text: `Vers ${start} steht nicht in ${this.reference.book.name} ${this.reference.chapter}.`,
       });
       return;
     }
@@ -216,20 +216,20 @@ export class QuickInsertModal extends Modal {
 
   // ---------------------------------------------------------------- Ausführen
 
-  private async fuehreAus(aktion: Aktion): Promise<void> {
+  private async execute(action: Aktion): Promise<void> {
     // Erst zu Ende lesen. Der Verstext des Zitats hängt daran, und ein
     // Tastendruck kommt schneller als eine kalte Datei.
     await this.laden;
 
-    if (!this.stelle) {
+    if (!this.reference) {
       new Notice("Bitte zuerst eine gültige Bibelstelle eingeben.");
       return;
     }
-    const stelle = this.stelle;
+    const reference = this.reference;
 
-    if (aktion === "open") {
+    if (action === "open") {
       this.close();
-      this.imLeserOeffnen(stelle);
+      this.openInReader(reference);
       return;
     }
 
@@ -240,20 +240,20 @@ export class QuickInsertModal extends Modal {
     }
 
     let text: string;
-    if (aktion === "link") text = buildLink(stelle);
-    else if (aktion === "embed") text = buildEmbed(stelle);
+    if (action === "link") text = buildLink(reference);
+    else if (action === "embed") text = buildEmbed(reference);
     else {
       // Link und Einbettung brauchen nur die Stelle; das Zitat braucht den
       // Wortlaut. Steht der nicht zur Verfügung, wäre ein leerer Zitatblock
       // die falsche Antwort — der Status daneben sagt schon, woran es liegt.
       if (this.verse.length === 0) {
         new Notice(
-          `Der Verstext zu ${formatRef(stelle)} konnte nicht gelesen werden — ` +
+          `Der Verstext zu ${formatRef(reference)} konnte nicht gelesen werden — ` +
             `kein Zitat eingefügt.`,
         );
         return;
       }
-      text = buildQuote(stelle, this.verse, translationLabel(this.einstellungen().language));
+      text = buildQuote(reference, this.verse, translationLabel(this.settings().language));
     }
 
     this.close();

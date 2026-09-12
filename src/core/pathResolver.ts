@@ -19,8 +19,8 @@ import type { BibleBook } from "./types";
 export const DEFAULT_BIBLE_FOLDER = "Resources/Bibel";
 
 /** Vereinheitlicht einen Pfad für den Vergleich (NFC). */
-export function normalizePath(pfad: string): string {
-  return pfad.normalize("NFC");
+export function normalizePath(path: string): string {
+  return path.normalize("NFC");
 }
 
 /**
@@ -29,9 +29,9 @@ export function normalizePath(pfad: string): string {
  * Gedacht für Adapter: erst NFC versuchen, dann NFD — je nachdem, wie
  * Obsidian den Eintrag indiziert hat.
  */
-export function pathVariants(pfad: string): string[] {
-  const nfc = pfad.normalize("NFC");
-  const nfd = pfad.normalize("NFD");
+export function pathVariants(path: string): string[] {
+  const nfc = path.normalize("NFC");
+  const nfd = path.normalize("NFD");
   return nfc === nfd ? [nfc] : [nfc, nfd];
 }
 
@@ -59,7 +59,7 @@ export function chapterFileName(book: BibleBook, chapter: number): string {
  *
  * Diese Funktion ist der Grund, dass es überhaupt eine gibt: Der Sonderfall
  * war in `chapterFileName` behoben, aber `insertBuilders` und `noteNaming`
- * bauten `${book.name} ${chapter}` weiterhin von Hand zusammen. Fünf Bücher
+ * bauten `${book.name} ${chapter}` weiterhin from Hand zusammen. Fünf Bücher
  * bekamen dadurch Links, Einbettungsanker und Frontmatter-Verweise auf
  * Dateien, die es nicht gibt. Wer einen Anker braucht, holt ihn hier.
  *
@@ -93,15 +93,15 @@ export function bookOverviewPath(
 /**
  * Prüft, ob ein Pfad innerhalb des Bibelordners liegt.
  *
- * Wird gebraucht, um Bibeldateien von der Erwähnungssuche auszunehmen —
+ * Wird gebraucht, um Bibeldateien from der Erwähnungssuche auszunehmen —
  * sonst zitiert sich jeder Vers selbst.
  */
 export function isInsideBibleFolder(
-  pfad: string,
+  path: string,
   bibleFolder: string = DEFAULT_BIBLE_FOLDER,
 ): boolean {
   const basis = normalizePath(bibleFolder.replace(/\/+$/, ""));
-  return normalizePath(pfad).startsWith(`${basis}/`);
+  return normalizePath(path).startsWith(`${basis}/`);
 }
 
 function assertChapterInRange(book: BibleBook, chapter: number): void {
@@ -124,12 +124,12 @@ function assertChapterInRange(book: BibleBook, chapter: number): void {
  * Leerraum bestehender Eintrag wird übergangen, sonst fiele der ganze Vault
  * weg.
  */
-export function isInsideExcludedFolder(pfad: string, ausgeschlossen: string[]): boolean {
-  const ziel = normalizePath(pfad);
-  for (const roh of ausgeschlossen) {
-    const ordner = normalizePath(roh.trim().replace(/^\/+/, "").replace(/\/+$/, ""));
-    if (!ordner) continue;
-    if (ziel === ordner || ziel.startsWith(`${ordner}/`)) return true;
+export function isInsideExcludedFolder(path: string, ausgeschlossen: string[]): boolean {
+  const target = normalizePath(path);
+  for (const raw of ausgeschlossen) {
+    const folder = normalizePath(raw.trim().replace(/^\/+/, "").replace(/\/+$/, ""));
+    if (!folder) continue;
+    if (target === folder || target.startsWith(`${folder}/`)) return true;
   }
   return false;
 }
@@ -137,26 +137,26 @@ export function isInsideExcludedFolder(pfad: string, ausgeschlossen: string[]): 
 /**
  * Der oberste Ordner eines Pfades, oder `null` für eine Datei an der Wurzel.
  */
-export function obersterOrdner(pfad: string): string | null {
-  const teile = normalizePath(pfad).split("/");
-  return teile.length > 1 && teile[0] !== "" ? teile[0] : null;
+export function obersterOrdner(path: string): string | null {
+  const parts = normalizePath(path).split("/");
+  return parts.length > 1 && parts[0] !== "" ? parts[0] : null;
 }
 
 export interface Uebermacht {
   /** Der oberste Ordner, aus dem die Mehrheit stammt. */
-  ordner: string;
+  folder: string;
   /** Wie viele Fundstellen aus ihm kommen. */
   davon: number;
   /** Wie viele es insgesamt sind. */
-  gesamt: number;
+  total: number;
 }
 
 /**
  * Überdeckt ein einzelner Ordner die Erwähnungen zu einem Vers?
  *
- * Die Einstellung „Ordner von der Erwähnungssuche ausnehmen" ist die, die man
+ * Die Einstellung „Ordner from der Erwähnungssuche ausnehmen" ist die, die man
  * in einem gewachsenen Vault zuerst braucht — und ab Werk ist sie leer.
- * Nachgerechnet an einem echten Vault: von 9458 gefundenen Bibelstellen
+ * Nachgerechnet an einem echten Vault: from 9458 gefundenen Bibelstellen
  * stammten 9356 aus einem einzigen OneNote-Import, 102 aus dem laufenden
  * Studium. Der Studienbereich zeigte also 99 % Rauschen, und nichts im
  * Programm sagte, dass es dafür einen Schalter gibt.
@@ -173,15 +173,15 @@ export function ueberdeckenderOrdner(
   if (pfade.length < mindestens) return null;
 
   const gezaehlt = new Map<string, number>();
-  for (const pfad of pfade) {
-    const ordner = obersterOrdner(pfad);
-    if (ordner) gezaehlt.set(ordner, (gezaehlt.get(ordner) ?? 0) + 1);
+  for (const path of pfade) {
+    const folder = obersterOrdner(path);
+    if (folder) gezaehlt.set(folder, (gezaehlt.get(folder) ?? 0) + 1);
   }
 
   let bester: Uebermacht | null = null;
-  for (const [ordner, davon] of gezaehlt) {
+  for (const [folder, davon] of gezaehlt) {
     if (davon <= (bester?.davon ?? 0)) continue;
-    bester = { ordner, davon, gesamt: pfade.length };
+    bester = { folder, davon, total: pfade.length };
   }
 
   return bester && bester.davon > pfade.length * anteil ? bester : null;

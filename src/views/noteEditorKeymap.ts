@@ -11,7 +11,7 @@ import type { Modifier, Scope } from "obsidian";
  * steht.
  *
  * Die vier Stellen bleiben. Sie sind nicht aus Versehen entstanden: Obsidian
- * fing `Mod+B`, `Mod+K` und `Tab` vorher global ab, und welche der Schichten
+ * fing `Mod+B`, `Mod+K` und `Tab` before global ab, und welche der Schichten
  * das am Ende verhindert, lässt sich nur in Obsidian selbst feststellen, nicht
  * hier. Was hier zusammenläuft, ist die Frage *welche Taste was tut* — sie
  * wird jetzt einmal beantwortet statt viermal.
@@ -24,11 +24,11 @@ import type { Modifier, Scope } from "obsidian";
 
 /** Was der Editor können muss, damit die Kürzel etwas zu tun haben. */
 export interface NoteEditorHost {
-  speichereEntwurf(): Promise<void>;
-  verwirfEntwurf(): Promise<void>;
-  formatiereFett(): void;
-  formatiereKursiv(): void;
-  formatiereLink(): void;
+  saveDraft(): Promise<void>;
+  discardDraft(): Promise<void>;
+  formatBold(): void;
+  formatItalic(): void;
+  formatLink(): void;
   fuegeTabEin(): void;
 }
 
@@ -38,81 +38,81 @@ interface Kuerzel {
   /** Tastenbezeichnungen für `Scope.register` — Gross und klein einzeln. */
   scopeTasten: string[];
   /** Trifft dieses rohe Tastaturereignis das Kürzel? */
-  passt(ereignis: KeyboardEvent): boolean;
-  fuehreAus(host: NoteEditorHost): void;
+  fits(event: KeyboardEvent): boolean;
+  execute(host: NoteEditorHost): void;
 }
 
 /** Die Befehlstaste auf dem Mac, Strg überall sonst. */
-function mod(ereignis: KeyboardEvent): boolean {
-  return ereignis.metaKey || ereignis.ctrlKey;
+function mod(event: KeyboardEvent): boolean {
+  return event.metaKey || event.ctrlKey;
 }
 
-/** Ein Buchstabenkürzel, unabhängig von Layout und Gross-/Kleinschreibung. */
-function buchstabe(ereignis: KeyboardEvent, klein: string, code: string): boolean {
-  return mod(ereignis) && ((ereignis.key ?? "").toLowerCase() === klein || ereignis.code === code);
+/** Ein Buchstabenkürzel, unabhängig from Layout und Gross-/Kleinschreibung. */
+function buchstabe(event: KeyboardEvent, klein: string, code: string): boolean {
+  return mod(event) && ((event.key ?? "").toLowerCase() === klein || event.code === code);
 }
 
 export const EDITOR_KUERZEL: Kuerzel[] = [
   {
     scopeMod: ["Mod"],
     scopeTasten: ["Enter"],
-    passt: (e) =>
+    fits: (e) =>
       mod(e) && (e.key === "Enter" || e.code === "Enter" || e.code === "NumpadEnter"),
-    fuehreAus: (host) => void host.speichereEntwurf(),
+    execute: (host) => void host.saveDraft(),
   },
   {
     scopeMod: [],
     scopeTasten: ["Escape"],
-    passt: (e) => e.key === "Escape" || e.code === "Escape",
-    fuehreAus: (host) => void host.verwirfEntwurf(),
+    fits: (e) => e.key === "Escape" || e.code === "Escape",
+    execute: (host) => void host.discardDraft(),
   },
   {
     scopeMod: ["Mod"],
     scopeTasten: ["b", "B"],
-    passt: (e) => buchstabe(e, "b", "KeyB"),
-    fuehreAus: (host) => host.formatiereFett(),
+    fits: (e) => buchstabe(e, "b", "KeyB"),
+    execute: (host) => host.formatBold(),
   },
   {
     scopeMod: ["Mod"],
     scopeTasten: ["i", "I"],
-    passt: (e) => buchstabe(e, "i", "KeyI"),
-    fuehreAus: (host) => host.formatiereKursiv(),
+    fits: (e) => buchstabe(e, "i", "KeyI"),
+    execute: (host) => host.formatItalic(),
   },
   {
     scopeMod: ["Mod"],
     scopeTasten: ["k", "K"],
-    passt: (e) => buchstabe(e, "k", "KeyK"),
-    fuehreAus: (host) => host.formatiereLink(),
+    fits: (e) => buchstabe(e, "k", "KeyK"),
+    execute: (host) => host.formatLink(),
   },
   {
     scopeMod: [],
     scopeTasten: ["Tab"],
-    passt: (e) => e.key === "Tab" || e.code === "Tab",
-    fuehreAus: (host) => host.fuegeTabEin(),
+    fits: (e) => e.key === "Tab" || e.code === "Tab",
+    execute: (host) => host.fuegeTabEin(),
   },
 ];
 
 /**
  * Hängt die Kürzel in eine Obsidian-Scope.
  *
- * `host` wird bei jedem Anschlag neu erfragt: die Bibel-Ansicht baut ihre
+ * `host` wird bei jedem Anschlag updated erfragt: die Bibel-Ansicht baut ihre
  * Scope im Konstruktor auf, den Studienbereich gibt es zu dem Zeitpunkt noch
- * nicht. `aktiv` entscheidet, ob das Kürzel überhaupt greift — steht kein
+ * nicht. `active` entscheidet, ob das Kürzel überhaupt greift — steht kein
  * Entwurf offen, gibt der Rückruf `undefined` zurück und Obsidian reicht die
  * Taste an seine eigenen Befehle weiter.
  */
-export function registriereEditorKuerzel(
+export function registerEditorShortcuts(
   scope: Scope,
   host: () => NoteEditorHost | null,
-  aktiv: () => boolean,
+  active: () => boolean,
 ): void {
   for (const kuerzel of EDITOR_KUERZEL) {
     for (const taste of kuerzel.scopeTasten) {
-      scope.register(kuerzel.scopeMod, taste, (ereignis: KeyboardEvent) => {
-        const ziel = host();
-        if (!ziel || !aktiv()) return;
-        ereignis.preventDefault();
-        kuerzel.fuehreAus(ziel);
+      scope.register(kuerzel.scopeMod, taste, (event: KeyboardEvent) => {
+        const target = host();
+        if (!target || !active()) return;
+        event.preventDefault();
+        kuerzel.execute(target);
         return false;
       });
     }
@@ -127,20 +127,20 @@ export function registriereEditorKuerzel(
  * fängt eine der anderen drei Schichten dasselbe Kürzel ein zweites Mal ab und
  * der Text wird doppelt formatiert.
  */
-export function behandleEditorTaste(
-  ereignis: KeyboardEvent,
+export function handleEditorKey(
+  event: KeyboardEvent,
   host: NoteEditorHost | null,
-  aktiv: () => boolean,
+  active: () => boolean,
 ): boolean {
-  if (ereignis.defaultPrevented) return false;
-  if (!host || !aktiv()) return false;
+  if (event.defaultPrevented) return false;
+  if (!host || !active()) return false;
 
-  const kuerzel = EDITOR_KUERZEL.find((k) => k.passt(ereignis));
+  const kuerzel = EDITOR_KUERZEL.find((k) => k.fits(event));
   if (!kuerzel) return false;
 
-  ereignis.preventDefault();
-  ereignis.stopPropagation();
-  ereignis.stopImmediatePropagation();
-  kuerzel.fuehreAus(host);
+  event.preventDefault();
+  event.stopPropagation();
+  event.stopImmediatePropagation();
+  kuerzel.execute(host);
   return true;
 }

@@ -11,7 +11,7 @@ import { BIBLE_BOOKS } from "../../src/data/bibleBooks";
  *
  * Der Kern kennt keine Buchnamen — ob zwei geschriebene Schlüssel denselben
  * Vers meinen, weiss nur der Adapter. Genau an dieser Naht sassen zwei stille
- * Fehler, und beide zeigten sich erst hier: der eine liess einen von Hand
+ * Fehler, und beide zeigten sich erst hier: der eine liess einen from Hand
  * gesetzten Eintrag unsichtbar werden, der andere legte einen zweiten
  * Schlüsselblock für denselben Vers an. In beiden Fällen stand die Datei
  * danach doppelt im Studienbereich.
@@ -21,53 +21,53 @@ const INDEXPFAD = "Resources/Bibel/Medien/medien-index.md";
 const MOSE = BIBLE_BOOKS[0];
 
 function fakeVault(start: string) {
-  let inhalt = start;
+  let content = start;
   const index = new TFile();
   index.path = INDEXPFAD;
-  const ordner = new TFolder();
+  const folder = new TFolder();
 
   return {
-    inhalt: () => inhalt,
+    content: () => content,
     app: {
       vault: {
         getAbstractFileByPath: (p: string) => {
           if (p === INDEXPFAD) return index;
-          if (p === "Resources/Bibel/Medien") return ordner;
+          if (p === "Resources/Bibel/Medien") return folder;
           return null;
         },
-        cachedRead: async () => inhalt,
+        cachedRead: async () => content,
         process: async (_f: unknown, fn: (d: string) => string) => {
-          inhalt = fn(inhalt);
-          return inhalt;
+          content = fn(content);
+          return content;
         },
         create: async () => index,
-        createFolder: async () => ordner,
+        createFolder: async () => folder,
       },
       metadataCache: { getFirstLinkpathDest: () => null },
     } as never,
   };
 }
 
-function medium(pfad: string): TFile {
+function medium(path: string): TFile {
   const f = new TFile();
-  f.path = pfad;
-  f.basename = pfad.split("/").pop()!.replace(/\.[^.]+$/, "");
+  f.path = path;
+  f.basename = path.split("/").pop()!.replace(/\.[^.]+$/, "");
   return f;
 }
 
-function alsYaml(markdown: string): Record<string, never> {
+function asYaml(markdown: string): Record<string, never> {
   const yaml = frontmatterOf(markdown);
   expect(yaml, "keine Frontmatter mehr").not.toBeNull();
   return yamlLoad(yaml as string) as Record<string, never>;
 }
 
-const einstellungen = () => mergeSettings(undefined);
+const settings = () => mergeSettings(undefined);
 
 beforeEach(() => {
   (globalThis as never as { __notices?: unknown[] }).__notices = [];
 });
 
-const meldungen = () => ((globalThis as never as { __notices?: unknown[] }).__notices ?? []) as string[];
+const notices = () => ((globalThis as never as { __notices?: unknown[] }).__notices ?? []) as string[];
 
 describe("MediaIndexManager.verknuepfe — von Hand geschriebene Indexdatei", () => {
   it("trägt eine Datei nicht zweimal ein, wenn title vor file steht", async () => {
@@ -82,14 +82,14 @@ describe("MediaIndexManager.verknuepfe — von Hand geschriebene Indexdatei", ()
         "",
       ].join("\n"),
     );
-    const medien = new MediaIndexManager(v.app, einstellungen);
-    await medien.reload();
+    const media = new MediaIndexManager(v.app, settings);
+    await media.reload();
 
-    const erfolg = await medien.verknuepfe(MOSE, 49, 14, medium("Resources/Files/karte.png"));
+    const success = await media.linkMedium(MOSE, 49, 14, medium("Resources/Files/karte.png"));
 
-    expect(erfolg, "nichts zu tun").toBe(false);
-    expect(meldungen().join(" ")).toContain("bereits verknüpft");
-    expect(medien.forVerse(MOSE, 49, 14)).toHaveLength(1);
+    expect(success, "nichts zu tun").toBe(false);
+    expect(notices().join(" ")).toContain("bereits verknüpft");
+    expect(media.forVerse(MOSE, 49, 14)).toHaveLength(1);
   });
 
   it("hängt an einen Schlüssel in Langform an, statt einen zweiten anzulegen", async () => {
@@ -103,18 +103,18 @@ describe("MediaIndexManager.verknuepfe — von Hand geschriebene Indexdatei", ()
         "",
       ].join("\n"),
     );
-    const medien = new MediaIndexManager(v.app, einstellungen);
-    await medien.reload();
+    const media = new MediaIndexManager(v.app, settings);
+    await media.reload();
 
-    const erfolg = await medien.verknuepfe(MOSE, 49, 14, medium("Resources/Files/zweite.png"));
+    const success = await media.linkMedium(MOSE, 49, 14, medium("Resources/Files/zweite.png"));
 
-    expect(erfolg).toBe(true);
-    const block = alsYaml(v.inhalt()).media_attachments as unknown as Record<string, unknown[]>;
+    expect(success).toBe(true);
+    const block = asYaml(v.content()).media_attachments as unknown as Record<string, unknown[]>;
     expect(Object.keys(block), "kein zweiter Schlüssel für denselben Vers").toEqual([
       "1. Mose 49:14",
     ]);
     expect(block["1. Mose 49:14"]).toHaveLength(2);
-    expect(medien.forVerse(MOSE, 49, 14)).toHaveLength(2);
+    expect(media.forVerse(MOSE, 49, 14)).toHaveLength(2);
   });
 
   it("erkennt eine schon verknüpfte Datei auch unter der deutschen Kommaform", async () => {
@@ -128,13 +128,13 @@ describe("MediaIndexManager.verknuepfe — von Hand geschriebene Indexdatei", ()
         "",
       ].join("\n"),
     );
-    const medien = new MediaIndexManager(v.app, einstellungen);
-    await medien.reload();
+    const media = new MediaIndexManager(v.app, settings);
+    await media.reload();
 
-    await medien.verknuepfe(MOSE, 49, 14, medium("Resources/Files/karte.png"));
+    await media.linkMedium(MOSE, 49, 14, medium("Resources/Files/karte.png"));
 
-    expect(v.inhalt(), "unverändert").not.toContain("1Mo 49:14");
-    expect(medien.forVerse(MOSE, 49, 14)).toHaveLength(1);
+    expect(v.content(), "unverändert").not.toContain("1Mo 49:14");
+    expect(media.forVerse(MOSE, 49, 14)).toHaveLength(1);
   });
 
   it("legt einen neuen Schlüssel an, wenn der Vers noch nicht vorkommt", async () => {
@@ -148,12 +148,12 @@ describe("MediaIndexManager.verknuepfe — von Hand geschriebene Indexdatei", ()
         "",
       ].join("\n"),
     );
-    const medien = new MediaIndexManager(v.app, einstellungen);
-    await medien.reload();
+    const media = new MediaIndexManager(v.app, settings);
+    await media.reload();
 
-    expect(await medien.verknuepfe(MOSE, 49, 14, medium("Resources/Files/karte.png"))).toBe(true);
+    expect(await media.linkMedium(MOSE, 49, 14, medium("Resources/Files/karte.png"))).toBe(true);
 
-    const block = alsYaml(v.inhalt()).media_attachments as unknown as Record<string, unknown[]>;
+    const block = asYaml(v.content()).media_attachments as unknown as Record<string, unknown[]>;
     expect(Object.keys(block).sort()).toEqual(["1Mo 49:14", "Mt 24:14"]);
   });
 });
@@ -163,18 +163,18 @@ describe("MediaIndexManager.verknuepfe — das Netz", () => {
     // Tabulatoren als Einrückung: der zeilenweise Einfüger übernimmt sie, und
     // YAML verbietet sie. Lieber ein fehlender Eintrag als eine Frontmatter,
     // die keiner mehr lesen kann.
-    const roh = ["---", "media_attachments:", '\t"1Mo 49:14":', '\t\t- file: "a.png"', "---", ""].join(
+    const raw = ["---", "media_attachments:", '\t"1Mo 49:14":', '\t\t- file: "a.png"', "---", ""].join(
       "\n",
     );
-    const v = fakeVault(roh);
-    const medien = new MediaIndexManager(v.app, einstellungen);
+    const v = fakeVault(raw);
+    const media = new MediaIndexManager(v.app, settings);
 
-    const erfolg = await medien.verknuepfe(MOSE, 49, 14, medium("Resources/Files/karte.png"));
+    const success = await media.linkMedium(MOSE, 49, 14, medium("Resources/Files/karte.png"));
 
-    expect(erfolg).toBe(false);
-    expect(v.inhalt(), "die Datei bleibt, wie sie war").toBe(roh);
-    expect(meldungen().join(" "), "der Grund gehört in die Meldung").toContain("gültiges YAML");
-    expect(meldungen().join(" "), "und was der Nutzer stattdessen tun kann").toContain(
+    expect(success).toBe(false);
+    expect(v.content(), "die Datei bleibt, wie sie war").toBe(raw);
+    expect(notices().join(" "), "der Grund gehört in die Meldung").toContain("gültiges YAML");
+    expect(notices().join(" "), "und was der Nutzer stattdessen tun kann").toContain(
       '- file: "Resources/Files/karte.png"',
     );
   });
@@ -196,26 +196,26 @@ describe("MediaIndexManager.verknuepfe — das Netz", () => {
         "Eigener Text.",
       ].join("\n"),
     );
-    const medien = new MediaIndexManager(v.app, einstellungen);
-    await medien.reload();
+    const media = new MediaIndexManager(v.app, settings);
+    await media.reload();
 
-    expect(await medien.verknuepfe(MOSE, 49, 14, medium("Resources/Files/karte.png"))).toBe(true);
+    expect(await media.linkMedium(MOSE, 49, 14, medium("Resources/Files/karte.png"))).toBe(true);
 
-    const gelesen = alsYaml(v.inhalt()) as unknown as Record<string, unknown>;
+    const gelesen = asYaml(v.content()) as unknown as Record<string, unknown>;
     expect(gelesen.tags).toEqual(["bibel"]);
     expect(gelesen.autor).toBe("Yves");
-    expect(v.inhalt()).toContain("# Karten zu 1. Mose");
-    expect(v.inhalt()).toContain("Eigener Text.");
+    expect(v.content()).toContain("# Karten zu 1. Mose");
+    expect(v.content()).toContain("Eigener Text.");
   });
 
   it("nimmt eine nicht-leere Fluss-Abbildung gar nicht erst an", async () => {
-    const roh = ['---', 'media_attachments: { "Mt 24:14": [] }', "---", ""].join("\n");
-    const v = fakeVault(roh);
-    const medien = new MediaIndexManager(v.app, einstellungen);
+    const raw = ['---', 'media_attachments: { "Mt 24:14": [] }', "---", ""].join("\n");
+    const v = fakeVault(raw);
+    const media = new MediaIndexManager(v.app, settings);
 
-    expect(await medien.verknuepfe(MOSE, 49, 14, medium("Resources/Files/karte.png"))).toBe(false);
-    expect(v.inhalt()).toBe(roh);
-    expect(meldungen().join(" ")).toContain("in derselben Zeile");
+    expect(await media.linkMedium(MOSE, 49, 14, medium("Resources/Files/karte.png"))).toBe(false);
+    expect(v.content()).toBe(raw);
+    expect(notices().join(" ")).toContain("in derselben Zeile");
   });
 
   /*
@@ -223,7 +223,7 @@ describe("MediaIndexManager.verknuepfe — das Netz", () => {
    * Wer daraufhin nach `{…}` sucht, findet nichts und weiss nicht weiter.
    */
   it("nennt bei einem Anker denselben, jetzt zutreffenden Grund", async () => {
-    const roh = [
+    const raw = [
       "---",
       "gemeinsam: &g",
       '  - file: "a.png"',
@@ -231,22 +231,22 @@ describe("MediaIndexManager.verknuepfe — das Netz", () => {
       "---",
       "",
     ].join("\n");
-    const v = fakeVault(roh);
-    const medien = new MediaIndexManager(v.app, einstellungen);
+    const v = fakeVault(raw);
+    const media = new MediaIndexManager(v.app, settings);
 
-    expect(await medien.verknuepfe(MOSE, 49, 14, medium("Resources/Files/karte.png"))).toBe(false);
-    expect(v.inhalt()).toBe(roh);
-    expect(meldungen().join(" ")).toContain("in derselben Zeile");
-    expect(meldungen().join(" ")).not.toContain("{…}");
+    expect(await media.linkMedium(MOSE, 49, 14, medium("Resources/Files/karte.png"))).toBe(false);
+    expect(v.content()).toBe(raw);
+    expect(notices().join(" ")).toContain("in derselben Zeile");
+    expect(notices().join(" ")).not.toContain("{…}");
   });
 
   it("schreibt nicht, wenn dabei ein fremdes Frontmatter-Feld verschwände", async () => {
-    // Kein Weg dorthin über den Einfüger von heute — die Prüfung ist das Netz
-    // für morgen. Sie war vorher blind dafür: geprüft wurde nur, ob der neue
+    // Kein Weg dorthin über den Einfüger from heute — die Prüfung ist das Netz
+    // für morgen. Sie war before blind dafür: geprüft wurde nur, ob der neue
     // Eintrag dasteht, nicht ob die alten noch da sind.
     const v = fakeVault('---\ntags: [x]\nmedia_attachments:\n---\n');
-    const medien = new MediaIndexManager(v.app, einstellungen);
-    const kaputt = medien as unknown as {
+    const media = new MediaIndexManager(v.app, settings);
+    const kaputt = media as unknown as {
       bleibtLesbar(a: string, b: string, c: string, d: string): string | null;
     };
 
@@ -262,8 +262,8 @@ describe("MediaIndexManager.verknuepfe — das Netz", () => {
 
   it("schreibt nicht, wenn dabei ein vorhandener Medieneintrag verschwände", async () => {
     const v = fakeVault("---\nmedia_attachments:\n---\n");
-    const medien = new MediaIndexManager(v.app, einstellungen);
-    const kaputt = medien as unknown as {
+    const media = new MediaIndexManager(v.app, settings);
+    const kaputt = media as unknown as {
       bleibtLesbar(a: string, b: string, c: string, d: string): string | null;
     };
 
@@ -281,13 +281,13 @@ describe("MediaIndexManager.verknuepfe — das Netz", () => {
 /*
  * Eine angefangene Frontmatter ist kein „noch keine Frontmatter".
  *
- * `teile` unterscheidet die beiden nicht — für sie ist eine Datei, die mit
+ * `parts` unterscheidet die beiden nicht — für sie ist eine Datei, die mit
  * `---` beginnt und den Abschluss vermissen lässt, schlicht ohne Frontmatter.
  * Der Einfüger setzte daraufhin eine ganze neue davor, und die angefangene
  * rutschte samt ihrer Einträge in den Rumpf. Verloren war nichts, aber der
  * Index sah die Einträge nicht mehr und hätte dieselbe Datei ein zweites Mal
- * eingetragen. `bleibtLesbar` konnte das nicht auffangen: es hat vorher nichts
- * gelesen und deshalb nichts zu bewahren gefunden.
+ * eingetragen. `bleibtLesbar` konnte das nicht auffangen: es hat before nichts
+ * gelesen und deshalb nichts zu bewahren found.
  */
 describe("MediaIndexManager.verknuepfe — angefangene Frontmatter", () => {
   const kaputt = `---
@@ -301,10 +301,10 @@ media_attachments:
     const m = new MediaIndexManager(v.app, () => mergeSettings(undefined));
     await m.reload();
 
-    const ok = await m.verknuepfe(MOSE, 49, 14, medium("Resources/Files/neu.png"));
+    const ok = await m.linkMedium(MOSE, 49, 14, medium("Resources/Files/neu.png"));
 
     expect(ok).toBe(false);
-    expect(v.inhalt()).toBe(kaputt);
+    expect(v.content()).toBe(kaputt);
   });
 
   it("sagt, welche Zeile fehlt", async () => {
@@ -312,10 +312,10 @@ media_attachments:
     const v = fakeVault(kaputt);
     const m = new MediaIndexManager(v.app, () => mergeSettings(undefined));
     await m.reload();
-    await m.verknuepfe(MOSE, 49, 14, medium("Resources/Files/neu.png"));
+    await m.linkMedium(MOSE, 49, 14, medium("Resources/Files/neu.png"));
 
-    const meldungen = ((globalThis as any).__notices as string[]).join("\n");
-    expect(meldungen).toContain("schliesst die Frontmatter aber nicht");
+    const notices = ((globalThis as any).__notices as string[]).join("\n");
+    expect(notices).toContain("schliesst die Frontmatter aber nicht");
   });
 
   it("eine Datei ganz ohne Frontmatter bekommt weiterhin eine", async () => {
@@ -323,9 +323,9 @@ media_attachments:
     const m = new MediaIndexManager(v.app, () => mergeSettings(undefined));
     await m.reload();
 
-    expect(await m.verknuepfe(MOSE, 49, 14, medium("Resources/Files/neu.png"))).toBe(true);
-    expect(alsYaml(v.inhalt())).toHaveProperty("media_attachments");
-    expect(v.inhalt()).toContain("Nur Text, kein YAML.");
+    expect(await m.linkMedium(MOSE, 49, 14, medium("Resources/Files/neu.png"))).toBe(true);
+    expect(asYaml(v.content())).toHaveProperty("media_attachments");
+    expect(v.content()).toContain("Nur Text, kein YAML.");
   });
 });
 
@@ -337,9 +337,9 @@ media_attachments:
  * und `noteManager` benutzt `pathVariants` sogar für die Kollisionsprüfung —
  * `MediaIndexManager` war der einzige Adapter mit einer direkten Abfrage.
  *
- * Mit der Vorgabe `Resources/Bibel/Medien/medien-index.md` fiel das nicht auf:
+ * Mit der Vorgabe `Resources/Bibel/Medien/media-index.md` fiel das nicht auf:
  * kein Umlaut darin. Verlegt der Nutzer den Index — die Einstellung lädt dazu
- * ein —, fand `indexDatei()` die vorhandene Datei nicht und `verknuepfe` lief
+ * ein —, fand `indexDatei()` die vorhandene Datei nicht und `linkMedium` lief
  * in ein ungefangenes `vault.create` auf einen Pfad, den es schon gibt.
  */
 describe("MediaIndexManager — zerlegte Schreibweise im Indexpfad", () => {
@@ -347,20 +347,20 @@ describe("MediaIndexManager — zerlegte Schreibweise im Indexpfad", () => {
   const NFD = NFC.normalize("NFD");
 
   /** Ein Vault, der den Pfad nur zerlegt kennt — so legt macOS ihn ab. */
-  function vaultMitNfdDatei(inhalt: string) {
-    let gespeichert = inhalt;
-    const angelegt: string[] = [];
-    const datei: any = Object.assign(new TFile(), { path: NFD, basename: "medien-übersicht" });
+  function vaultMitNfdDatei(content: string) {
+    let gespeichert = content;
+    const created: string[] = [];
+    const file: any = Object.assign(new TFile(), { path: NFD, basename: "medien-übersicht" });
     const app: any = {
       vault: {
         getAbstractFileByPath: (p: string) => {
-          if (p === NFD) return datei;
+          if (p === NFD) return file;
           if (p === "Resources/Bibel/Medien") return Object.assign(new TFolder(), { path: p });
           return null;
         },
         createFolder: async () => {},
         create: async (p: string) => {
-          angelegt.push(p);
+          created.push(p);
           throw new Error("File already exists.");
         },
         cachedRead: async () => gespeichert,
@@ -368,27 +368,27 @@ describe("MediaIndexManager — zerlegte Schreibweise im Indexpfad", () => {
       },
       metadataCache: { getFirstLinkpathDest: () => null },
     };
-    return { app, angelegt, inhalt: () => gespeichert };
+    return { app, created, content: () => gespeichert };
   }
 
-  const einstellungen = () => ({ ...mergeSettings(undefined), mediaIndexPath: NFC });
+  const settings = () => ({ ...mergeSettings(undefined), mediaIndexPath: NFC });
 
   it("findet die zerlegt abgelegte Datei und schreibt in sie hinein", async () => {
     const v = vaultMitNfdDatei('---\nmedia_attachments:\n  "1Mo 49:14":\n    - file: "a.png"\n---\n');
-    const m = new MediaIndexManager(v.app, einstellungen);
+    const m = new MediaIndexManager(v.app, settings);
 
-    const datei: any = Object.assign(new TFile(), { path: "b.png", basename: "b" });
-    const erfolg = await m.verknuepfe(BIBLE_BOOKS[0], 49, 15, datei);
+    const file: any = Object.assign(new TFile(), { path: "b.png", basename: "b" });
+    const success = await m.linkMedium(BIBLE_BOOKS[0], 49, 15, file);
 
-    expect(v.angelegt, "keine zweite Indexdatei angelegt").toEqual([]);
-    expect(erfolg).toBe(true);
-    expect(v.inhalt()).toContain("b.png");
-    expect(v.inhalt(), "der vorhandene Eintrag bleibt").toContain("a.png");
+    expect(v.created, "keine zweite Indexdatei angelegt").toEqual([]);
+    expect(success).toBe(true);
+    expect(v.content()).toContain("b.png");
+    expect(v.content(), "der vorhandene Eintrag bleibt").toContain("a.png");
   });
 
   it("liest sie auch über reload() ein", async () => {
     const v = vaultMitNfdDatei('---\nmedia_attachments:\n  "1Mo 49:14":\n    - file: "a.png"\n---\n');
-    const m = new MediaIndexManager(v.app, einstellungen);
+    const m = new MediaIndexManager(v.app, settings);
     await m.reload();
 
     expect(m.forVerse(BIBLE_BOOKS[0], 49, 14)).toHaveLength(1);
@@ -408,11 +408,11 @@ describe("MediaIndexManager — zerlegte Schreibweise im Indexpfad", () => {
       },
       metadataCache: { getFirstLinkpathDest: () => null },
     };
-    const m = new MediaIndexManager(app, einstellungen);
+    const m = new MediaIndexManager(app, settings);
     (globalThis as any).__notices = [];
 
-    const datei: any = Object.assign(new TFile(), { path: "b.png", basename: "b" });
-    await expect(m.verknuepfe(BIBLE_BOOKS[0], 49, 15, datei)).resolves.toBe(false);
+    const file: any = Object.assign(new TFile(), { path: "b.png", basename: "b" });
+    await expect(m.linkMedium(BIBLE_BOOKS[0], 49, 15, file)).resolves.toBe(false);
     expect(((globalThis as any).__notices ?? []).join(" ")).toContain("konnte nicht angelegt werden");
   });
 });

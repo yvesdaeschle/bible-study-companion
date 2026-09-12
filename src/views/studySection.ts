@@ -12,17 +12,17 @@ import { setIcon } from "obsidian";
  * Karten hinein und kümmert sich nicht um Kopfzeile und Aufklappen.
  */
 export function abschnitt(
-  eltern: HTMLElement,
+  parent: HTMLElement,
   beschriftung: string,
-  anzahl: number,
+  count: number,
 ): HTMLElement {
-  const bereich = eltern.createDiv({ cls: "bsc-section" });
-  const kopf = bereich.createEl("button", { cls: "bsc-section-head" });
-  setIcon(kopf.createSpan({ cls: "bsc-section-chevron" }), "chevron-down");
-  kopf.createSpan({ text: beschriftung });
-  kopf.createSpan({ cls: "bsc-section-count", text: String(anzahl) });
+  const area = parent.createDiv({ cls: "bsc-section" });
+  const header = area.createEl("button", { cls: "bsc-section-head" });
+  setIcon(header.createSpan({ cls: "bsc-section-chevron" }), "chevron-down");
+  header.createSpan({ text: beschriftung });
+  header.createSpan({ cls: "bsc-section-count", text: String(count) });
 
-  const koerper = bereich.createDiv({ cls: "bsc-section-body" });
-  kopf.onclick = () => bereich.toggleClass("is-collapsed", !bereich.hasClass("is-collapsed"));
-  return koerper;
+  const body = area.createDiv({ cls: "bsc-section-body" });
+  header.onclick = () => area.toggleClass("is-collapsed", !area.hasClass("is-collapsed"));
+  return body;
 }

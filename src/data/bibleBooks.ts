@@ -231,9 +231,9 @@ export const BIBLE_BOOKS: BibleBook[] = [
 /**
  * Look up by canonical number (1–66).
  *
- * Three places used to index the array directly — `BIBLE_BOOKS[nummer]` when
- * paging forward, `BIBLE_BOOKS[nummer - 2]` when paging back,
- * `BIBLE_BOOKS[nummer - 1]` when restoring the view. All three assume the
+ * Three places used to index the array directly — `BIBLE_BOOKS[num]` when
+ * paging forward, `BIBLE_BOOKS[num - 2]` when paging back,
+ * `BIBLE_BOOKS[num - 1]` when restoring the view. All three assume the
  * array order matches the numbering exactly. That holds today, and the header
  * of this file explicitly invites adjusting it. Move a line while doing so and
  * you get no error, just the wrong book.
@@ -241,7 +241,7 @@ export const BIBLE_BOOKS: BibleBook[] = [
  * Searching by `.number` costs nothing across 66 entries and retires the
  * assumption.
  */
-export function bookByNumber(nummer: number): BibleBook | null {
-  if (!Number.isInteger(nummer) || nummer < 1 || nummer > 66) return null;
-  return BIBLE_BOOKS.find((buch) => buch.number === nummer) ?? null;
+export function bookByNumber(num: number): BibleBook | null {
+  if (!Number.isInteger(num) || num < 1 || num > 66) return null;
+  return BIBLE_BOOKS.find((buch) => buch.number === num) ?? null;
 }

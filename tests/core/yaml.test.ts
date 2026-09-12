@@ -1,22 +1,22 @@
 import { describe, it, expect } from "vitest";
 import { load as yamlLoad } from "js-yaml";
-import { zitiere, entkleide } from "../../src/core/yaml";
+import { zitiere, strip } from "../../src/core/yaml";
 
 /**
- * An zwei Stellen schreibt das Plugin YAML von Hand — Medien-Index und
+ * An zwei Stellen schreibt das Plugin YAML from Hand — Medien-Index und
  * Versnotiz. Beide hatten die Regel einmal unvollständig: der Medien-Index
  * liess beim Zurücklesen den Rückstrich stehen, die Versnotiz maskierte nur
  * das Anführungszeichen.
  *
  * Geprüft wird deshalb gegen einen echten YAML-Leser, nicht gegen
- * `entkleide` allein — sonst bestätigten sich nur zwei Hälften derselben
+ * `strip` allein — sonst bestätigten sich nur zwei Hälften derselben
  * Fehlvorstellung.
  */
-function alsYaml(wert: string): unknown {
+function asYaml(wert: string): unknown {
   return yamlLoad(`w: ${zitiere(wert)}\n`) as { w: unknown };
 }
 
-const durchYaml = (wert: string) => (alsYaml(wert) as { w: unknown }).w;
+const durchYaml = (wert: string) => (asYaml(wert) as { w: unknown }).w;
 
 describe("zitiere", () => {
   const faelle: [string, string][] = [
@@ -41,7 +41,7 @@ describe("zitiere", () => {
     });
 
     it(`ist die Umkehrung von entkleide: ${name}`, () => {
-      expect(entkleide(zitiere(wert))).toBe(wert);
+      expect(strip(zitiere(wert))).toBe(wert);
     });
   }
 
@@ -52,18 +52,18 @@ describe("zitiere", () => {
 
 describe("entkleide", () => {
   it("lässt einen Wert ohne Anführungszeichen stehen", () => {
-    expect(entkleide("  abc  ")).toBe("abc");
+    expect(strip("  abc  ")).toBe("abc");
   });
 
   it("versteht einfache Anführungszeichen nach YAML-Regeln", () => {
     // Einfach zitiert kennt YAML keine Rückstrich-Maskierung; `''` ist das
     // Anführungszeichen, und ein Rückstrich bleibt ein Rückstrich.
-    expect(entkleide("'a''b'")).toBe("a'b");
-    expect(entkleide("'C:\\Pfad'")).toBe("C:\\Pfad");
+    expect(strip("'a''b'")).toBe("a'b");
+    expect(strip("'C:\\Pfad'")).toBe("C:\\Pfad");
   });
 
   it("stört sich nicht an einem einzelnen Anführungszeichen", () => {
-    expect(entkleide('"')).toBe('"');
-    expect(entkleide("'")).toBe("'");
+    expect(strip('"')).toBe('"');
+    expect(strip("'")).toBe("'");
   });
 });

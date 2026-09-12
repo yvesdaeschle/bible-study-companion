@@ -26,7 +26,7 @@ export interface BibleStudySettings {
   /** Höchstlänge des Titelteils einer Versnotiz, ohne Bibelstellen-Präfix. */
   noteTitleMaxLength: number;
   /**
-   * Ordner, die von der Erwähnungssuche ausgenommen bleiben.
+   * Ordner, die from der Erwähnungssuche ausgenommen bleiben.
    *
    * Ein importiertes Archiv kann den Studienbereich sonst überdecken — dort
    * stehen tausende Bibelstellen, die mit dem laufenden Studium nichts zu tun
@@ -57,24 +57,24 @@ const OPEN_LOCATIONS: OpenLocation[] = ["right", "tab", "left"];
  * Entfernt führende und abschliessende Schrägstriche und Leerraum.
  *
  * Exportiert, weil der Einstellungs-Tab dieselbe Regel braucht. Er schrieb den
- * Wert vorher roh in die Einstellungen und liess erst den nächsten Start
- * bereinigen: ein hineinkopiertes „/Resources/Bibel" machte bis dahin jeden
+ * Wert before raw in die Einstellungen und liess erst den nächsten Start
+ * bereinigen: ein hineinkopiertes „/Resources/Bibel" machte to dahin jeden
  * Kapitelpfad unbrauchbar, und `isInsideBibleFolder` fiel gleich mit um, sodass
- * die 1251 Kapiteldateien durch die Erwähnungssuche liefen. Ein Neustart von
+ * die 1251 Kapiteldateien durch die Erwähnungssuche liefen. Ein Neustart from
  * Obsidian reparierte es lautlos — und machte den Fehler dadurch noch schwerer
  * zu greifen.
  */
-export function bereinigeOrdner(wert: unknown, ersatz: string): string {
+export function normalizeFolder(wert: unknown, ersatz: string): string {
   if (typeof wert !== "string") return ersatz;
-  const sauber = wert.trim().replace(/^\/+/, "").replace(/\/+$/, "");
-  return sauber === "" ? ersatz : sauber;
+  const clean = wert.trim().replace(/^\/+/, "").replace(/\/+$/, "");
+  return clean === "" ? ersatz : clean;
 }
 
-/** Wie `bereinigeOrdner`, aber die Endung bleibt — gedacht für eine Datei. */
+/** Wie `normalizeFolder`, aber die Endung bleibt — gedacht für eine Datei. */
 export function bereinigePfad(wert: unknown, ersatz: string): string {
   if (typeof wert !== "string") return ersatz;
-  const sauber = wert.trim().replace(/^\/+/, "");
-  return sauber === "" ? ersatz : sauber;
+  const clean = wert.trim().replace(/^\/+/, "");
+  return clean === "" ? ersatz : clean;
 }
 
 /**
@@ -84,45 +84,45 @@ export function bereinigePfad(wert: unknown, ersatz: string): string {
  * die Ansicht später mit einem undefinierten Pfad scheitern zu lassen.
  */
 export function mergeSettings(gespeichert: unknown): BibleStudySettings {
-  const roh = (gespeichert ?? {}) as Partial<Record<keyof BibleStudySettings, unknown>>;
+  const raw = (gespeichert ?? {}) as Partial<Record<keyof BibleStudySettings, unknown>>;
 
-  const sprache =
-    typeof roh.language === "string" && roh.language in LANGUAGES
-      ? (roh.language as LanguageCode)
+  const language =
+    typeof raw.language === "string" && raw.language in LANGUAGES
+      ? (raw.language as LanguageCode)
       : DEFAULT_SETTINGS.language;
 
   const ort =
-    typeof roh.defaultOpenLocation === "string" &&
-    OPEN_LOCATIONS.includes(roh.defaultOpenLocation as OpenLocation)
-      ? (roh.defaultOpenLocation as OpenLocation)
+    typeof raw.defaultOpenLocation === "string" &&
+    OPEN_LOCATIONS.includes(raw.defaultOpenLocation as OpenLocation)
+      ? (raw.defaultOpenLocation as OpenLocation)
       : DEFAULT_SETTINGS.defaultOpenLocation;
 
-  const laenge =
-    typeof roh.noteTitleMaxLength === "number" &&
-    Number.isFinite(roh.noteTitleMaxLength) &&
-    roh.noteTitleMaxLength >= 10 &&
-    roh.noteTitleMaxLength <= 200
-      ? Math.floor(roh.noteTitleMaxLength)
+  const len =
+    typeof raw.noteTitleMaxLength === "number" &&
+    Number.isFinite(raw.noteTitleMaxLength) &&
+    raw.noteTitleMaxLength >= 10 &&
+    raw.noteTitleMaxLength <= 200
+      ? Math.floor(raw.noteTitleMaxLength)
       : DEFAULT_SETTINGS.noteTitleMaxLength;
 
-  const ordnerListe = Array.isArray(roh.excludedFolders)
-    ? roh.excludedFolders
+  const ordnerListe = Array.isArray(raw.excludedFolders)
+    ? raw.excludedFolders
         .filter((e): e is string => typeof e === "string")
         .map((e) => e.trim().replace(/^\/+/, "").replace(/\/+$/, ""))
         .filter((e) => e !== "")
     : DEFAULT_SETTINGS.excludedFolders;
 
   return {
-    language: sprache,
-    bibleFolder: bereinigeOrdner(roh.bibleFolder, DEFAULT_SETTINGS.bibleFolder),
-    studyNotesFolder: bereinigeOrdner(roh.studyNotesFolder, DEFAULT_SETTINGS.studyNotesFolder),
-    mediaIndexPath: bereinigePfad(roh.mediaIndexPath, DEFAULT_SETTINGS.mediaIndexPath),
+    language: language,
+    bibleFolder: normalizeFolder(raw.bibleFolder, DEFAULT_SETTINGS.bibleFolder),
+    studyNotesFolder: normalizeFolder(raw.studyNotesFolder, DEFAULT_SETTINGS.studyNotesFolder),
+    mediaIndexPath: bereinigePfad(raw.mediaIndexPath, DEFAULT_SETTINGS.mediaIndexPath),
     defaultOpenLocation: ort,
-    noteTitleMaxLength: laenge,
+    noteTitleMaxLength: len,
     excludedFolders: ordnerListe,
     openLinksInBibleView:
-      typeof roh.openLinksInBibleView === "boolean"
-        ? roh.openLinksInBibleView
+      typeof raw.openLinksInBibleView === "boolean"
+        ? raw.openLinksInBibleView
         : DEFAULT_SETTINGS.openLinksInBibleView,
   };
 }

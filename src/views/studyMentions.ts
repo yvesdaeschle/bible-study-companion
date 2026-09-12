@@ -3,7 +3,7 @@ import { markiereFundstelle } from "../core/snippetExtractor";
 import { linkZiel } from "../core/mentionScanner";
 import { ueberdeckenderOrdner } from "../core/pathResolver";
 import type { MentionHit } from "../indexers/VaultVerseIndexer";
-import { oeffneNotiz, oeffneBeiZeile } from "../obsidian/noteManager";
+import { openNote, oeffneBeiZeile } from "../obsidian/noteManager";
 import { hoverVorschauImBereich, hoverVorschauFuer } from "./hoverPreview";
 import { abschnitt } from "./studySection";
 
@@ -19,33 +19,33 @@ import { abschnitt } from "./studySection";
 export class MentionList {
   constructor(
     private readonly app: App,
-    /** Nimmt einen Ordner von der Erwähnungssuche aus. */
-    private readonly ordnerAusnehmen: (ordner: string) => Promise<void>,
+    /** Nimmt einen Ordner from der Erwähnungssuche aus. */
+    private readonly excludeFolder: (folder: string) => Promise<void>,
   ) {}
 
-  async zeichne(
-    eltern: HTMLElement,
-    traeger: Component,
+  async draw(
+    parent: HTMLElement,
+    host: Component,
     erwaehnungen: MentionHit[],
   ): Promise<void> {
-    const bereich = abschnitt(eltern, "Erwähnungen im Vault", erwaehnungen.length);
+    const area = abschnitt(parent, "Erwähnungen im Vault", erwaehnungen.length);
 
     if (erwaehnungen.length === 0) {
-      bereich.createDiv({
+      area.createDiv({
         cls: "bsc-study-hint",
         text: "Keine weiteren Notizen zitieren diesen Vers.",
       });
       return;
     }
 
-    this.zeigeUebermacht(bereich, erwaehnungen);
+    this.zeigeUebermacht(area, erwaehnungen);
 
     for (const treffer of erwaehnungen) {
-      const karte = bereich.createDiv({ cls: "bsc-card" });
+      const card = area.createDiv({ cls: "bsc-card" });
 
-      const kopf = karte.createDiv({ cls: "bsc-card-head" });
-      setIcon(kopf.createSpan({ cls: "bsc-card-icon" }), "file-text");
-      const titel = kopf.createSpan({
+      const header = card.createDiv({ cls: "bsc-card-head" });
+      setIcon(header.createSpan({ cls: "bsc-card-icon" }), "file-text");
+      const titel = header.createSpan({
         cls: "bsc-card-title is-clickable",
         text: treffer.file.basename,
         attr: { title: `${treffer.file.path} (Zeile ${treffer.mention.line} anspringen)` },
@@ -54,25 +54,25 @@ export class MentionList {
         e.stopPropagation();
         void oeffneBeiZeile(this.app, treffer.file, treffer.mention.line);
       };
-      hoverVorschauFuer(this.app, titel, treffer.file.path, treffer.file.path, traeger);
+      hoverVorschauFuer(this.app, titel, treffer.file.path, treffer.file.path, host);
 
-      kopf.createSpan({
+      header.createSpan({
         cls: "bsc-verse-badge",
         text: `Z. ${treffer.mention.line}`,
         attr: { title: `Zeile ${treffer.mention.line}` },
       });
 
-      const tab = kopf.createEl("button", {
+      const tab = header.createEl("button", {
         cls: "bsc-card-act",
         attr: { "aria-label": "In neuem Tab öffnen", title: "In neuem Tab öffnen" },
       });
       setIcon(tab, "external-link");
       tab.onclick = (e: MouseEvent) => {
         e.stopPropagation();
-        void oeffneNotiz(this.app, treffer.file);
+        void openNote(this.app, treffer.file);
       };
 
-      await this.zeichneAuszug(karte, traeger, treffer);
+      await this.zeichneAuszug(card, host, treffer);
     }
   }
 
@@ -88,34 +88,34 @@ export class MentionList {
    * Sie überleben es nicht — also geschieht die Hervorhebung auf beiden Seiten
    * des Renderns, je nach Form der Fundstelle:
    *
-   *   Fliesstext  Die Markierung wandert *vorher* in den Quelltext. Eine
+   *   Fliesstext  Die Markierung wandert *before* in den Quelltext. Eine
    *               Bibelstelle wie `1Mo 49:14` enthält nichts, was Markdown
    *               deuten könnte, ein `<span>` darum ist unschädlich.
    *   Wiki-Link   Umschlossen würde Obsidian ihn nicht mehr auflösen. Er wird
-   *               *nachher* am fertigen `<a>` erkannt, über sein Ziel.
+   *               *after* am fertigen `<a>` erkannt, über sein Ziel.
    *
    * Die Auslassungspunkte stehen als Klasse am Rahmen und nicht im Text: ein
    * „… “ vor einem Aufzählungsstrich oder einer Überschrift machte aus dem
    * Absatz etwas anderes.
    */
   private async zeichneAuszug(
-    karte: HTMLElement,
-    traeger: Component,
+    card: HTMLElement,
+    host: Component,
     treffer: MentionHit,
   ): Promise<void> {
-    const koerper = karte.createDiv({ cls: "bsc-card-body markdown-rendered" });
+    const body = card.createDiv({ cls: "bsc-card-body markdown-rendered" });
     const { text, matchStart, matchEnd, truncatedBefore, truncatedAfter } = treffer.snippet;
 
-    if (truncatedBefore) koerper.addClass("is-cut-before");
-    if (truncatedAfter) koerper.addClass("is-cut-after");
+    if (truncatedBefore) body.addClass("is-cut-before");
+    if (truncatedAfter) body.addClass("is-cut-after");
 
-    const ziel = linkZiel(treffer.mention.matchText);
-    const quelle = ziel === null ? markiereFundstelle(text, matchStart, matchEnd) : text;
+    const target = linkZiel(treffer.mention.matchText);
+    const source = target === null ? markiereFundstelle(text, matchStart, matchEnd) : text;
 
-    await MarkdownRenderer.render(this.app, quelle, koerper, treffer.file.path, traeger);
-    hoverVorschauImBereich(this.app, koerper, treffer.file.path, traeger);
+    await MarkdownRenderer.render(this.app, source, body, treffer.file.path, host);
+    hoverVorschauImBereich(this.app, body, treffer.file.path, host);
 
-    if (ziel !== null) this.hebeLinkHervor(koerper, ziel);
+    if (target !== null) this.hebeLinkHervor(body, target);
   }
 
   /**
@@ -123,30 +123,30 @@ export class MentionList {
    * ihn auszunehmen.
    *
    * Die Einstellung dafür gab es längst; sie ist ab Werk leer, und nichts sagte
-   * dem Nutzer, dass es sie gibt. Nachgerechnet an einem echten Vault: von 9458
+   * dem Nutzer, dass es sie gibt. Nachgerechnet an einem echten Vault: from 9458
    * gefundenen Bibelstellen stammten 9356 aus einem einzigen OneNote-Import und
    * 102 aus dem laufenden Studium. Der Studienbereich zeigte 99 % Rauschen.
    *
    * Der Hinweis erscheint nur, wo tatsächlich etwas überdeckt ist — ein
    * Hinweis, der immer kommt, wird weggeklickt und hilft dann nicht mehr.
    */
-  private zeigeUebermacht(bereich: HTMLElement, erwaehnungen: MentionHit[]): void {
+  private zeigeUebermacht(area: HTMLElement, erwaehnungen: MentionHit[]): void {
     const treffer = ueberdeckenderOrdner(erwaehnungen.map((e) => e.file.path));
     if (!treffer) return;
 
-    const kasten = bereich.createDiv({ cls: "bsc-study-uebermacht" });
-    setIcon(kasten.createSpan({ cls: "bsc-card-icon" }), "filter");
-    kasten.createSpan({
+    const box = area.createDiv({ cls: "bsc-study-uebermacht" });
+    setIcon(box.createSpan({ cls: "bsc-card-icon" }), "filter");
+    box.createSpan({
       text:
-        `${treffer.davon} von ${treffer.gesamt} Erwähnungen stehen in „${treffer.ordner}“. ` +
+        `${treffer.davon} von ${treffer.total} Erwähnungen stehen in „${treffer.folder}“. ` +
         `Ein importiertes Archiv überdeckt das laufende Studium leicht.`,
     });
 
-    const knopf = kasten.createEl("button", { cls: "bsc-chip" });
-    knopf.createSpan({ text: `„${treffer.ordner}“ ausnehmen` });
-    knopf.onclick = () => {
-      knopf.setAttribute("disabled", "true");
-      void this.ordnerAusnehmen(treffer.ordner);
+    const button = box.createEl("button", { cls: "bsc-chip" });
+    button.createSpan({ text: `„${treffer.folder}“ ausnehmen` });
+    button.onclick = () => {
+      button.setAttribute("disabled", "true");
+      void this.excludeFolder(treffer.folder);
     };
   }
 
@@ -155,13 +155,13 @@ export class MentionList {
    *
    * Obsidian schreibt das Linkziel unverändert nach `data-href`; verglichen
    * wird also gegen genau das, was zwischen den Klammern stand. Steht dieselbe
-   * Stelle im Absatz mehrmals, werden alle markiert — das ist richtiger, als
+   * Stelle im Absatz mehrmals, werden alle highlighted — das ist richtiger, als
    * eine davon zu erraten.
    */
-  private hebeLinkHervor(koerper: HTMLElement, ziel: string): void {
-    for (const link of Array.from(koerper.querySelectorAll?.("a") ?? [])) {
-      const gefunden = link.getAttribute("data-href") ?? link.getAttribute("href") ?? "";
-      if (gefunden.trim() === ziel) link.addClass("bsc-mention");
+  private hebeLinkHervor(body: HTMLElement, target: string): void {
+    for (const link of Array.from(body.querySelectorAll?.("a") ?? [])) {
+      const found = link.getAttribute("data-href") ?? link.getAttribute("href") ?? "";
+      if (found.trim() === target) link.addClass("bsc-mention");
     }
   }
 }

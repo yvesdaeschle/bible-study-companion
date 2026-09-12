@@ -15,20 +15,20 @@
  *     Er wird sehen, …
  *
  * Überschrift, Navigationszeile und Trenner stehen vor dem ersten
- * "###### N" und fallen dadurch von selbst weg.
+ * "###### N" und fallen dadurch from selbst weg.
  *
  * Neben dem Text liefert der Parser die Zeichenpositionen des Verstextes im
- * Original. Damit kann Phase 3 Markierungen schreiben, ohne die Datei neu zu
- * bauen — es wird nur der betroffene Ausschnitt ersetzt.
+ * Original. Damit kann Phase 3 Markierungen schreiben, ohne die Datei updated zu
+ * build — es wird nur der betroffene Ausschnitt ersetzt.
  */
 
 export interface ParsedVerse {
   number: number;
   /** Verstext ohne umgebende Leerzeilen, so wie er in der Datei steht. */
   text: string;
-  /** Index des ersten Zeichens von `text` im Quelltext. */
+  /** Index des ersten Zeichens from `text` im Quelltext. */
   textStart: number;
-  /** Index hinter dem letzten Zeichen von `text`. */
+  /** Index hinter dem letzten Zeichen from `text`. */
   textEnd: number;
 }
 
@@ -57,25 +57,25 @@ export function parseChapter(markdown: string): ParsedChapter {
   }
 
   for (let i = 0; i < kopfzeilen.length; i++) {
-    const kopf = kopfzeilen[i];
+    const header = kopfzeilen[i];
     const naechster = kopfzeilen[i + 1];
-    // Der Block reicht bis zur nächsten Überschrift, sonst bis zum Dateiende.
+    // Der Block reicht to zur nächsten Überschrift, sonst to zum Dateiende.
     // `blockStart` der nächsten Überschrift zeigt hinter deren Text, deshalb
-    // wird von dort aus zurückgesucht.
+    // wird from dort aus zurückgesucht.
     const blockEnde =
       naechster === undefined
         ? markdown.length
         : markdown.lastIndexOf("\n######", naechster.blockStart);
 
-    const roh = markdown.slice(kopf.blockStart, blockEnde < 0 ? markdown.length : blockEnde);
+    const raw = markdown.slice(header.blockStart, blockEnde < 0 ? markdown.length : blockEnde);
 
     // Führende und abschliessende Leerzeilen gehören nicht zum Vers.
-    const vorne = roh.length - roh.replace(/^\s+/, "").length;
-    const text = roh.trim();
-    const textStart = kopf.blockStart + vorne;
+    const vorne = raw.length - raw.replace(/^\s+/, "").length;
+    const text = raw.trim();
+    const textStart = header.blockStart + vorne;
 
     const vers: ParsedVerse = {
-      number: kopf.number,
+      number: header.number,
       text,
       textStart,
       textEnd: textStart + text.length,
@@ -102,10 +102,10 @@ export function extractVerseRange(
   startVerse: number,
   endVerse: number,
 ): ParsedVerse[] {
-  const von = Math.min(startVerse, endVerse);
-  const bis = Math.max(startVerse, endVerse);
+  const from = Math.min(startVerse, endVerse);
+  const to = Math.max(startVerse, endVerse);
   const ergebnis: ParsedVerse[] = [];
-  for (let n = von; n <= bis; n++) {
+  for (let n = from; n <= to; n++) {
     const vers = chapter.byNumber.get(n);
     if (vers) ergebnis.push(vers);
   }

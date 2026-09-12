@@ -2,7 +2,7 @@ import type { HighlightColor, HighlightSegment } from "./types";
 import { parse, serialize, plain } from "./highlightCodec";
 
 /**
- * Setzen, Umfärben und Entfernen von Markierungen.
+ * Setzen, Umfärben und Entfernen from Markierungen.
  *
  * Alles hier arbeitet auf Zeichenketten: der Verstext geht hinein, der neue
  * Verstext kommt heraus. Kein DOM, keine Datei, kein Obsidian. Das ist
@@ -28,21 +28,21 @@ interface SegmentSpan {
 }
 
 function spans(verseMarkdown: string): SegmentSpan[] {
-  const segmente = parse(verseMarkdown);
+  const segments = parse(verseMarkdown);
   const ergebnis: SegmentSpan[] = [];
   let position = 0;
   let markierungen = 0;
 
-  segmente.forEach((segment, index) => {
-    const laenge = segment.text.length;
+  segments.forEach((segment, index) => {
+    const len = segment.text.length;
     ergebnis.push({
       segment,
       index,
       highlightIndex: segment.color ? markierungen++ : -1,
       start: position,
-      end: position + laenge,
+      end: position + len,
     });
-    position += laenge;
+    position += len;
   });
 
   return ergebnis;
@@ -67,22 +67,22 @@ export function applyHighlight(
 ): OpResult {
   const klartext = plain(verseMarkdown);
 
-  let von = Math.max(0, Math.min(start, end));
-  let bis = Math.min(klartext.length, Math.max(start, end));
+  let from = Math.max(0, Math.min(start, end));
+  let to = Math.min(klartext.length, Math.max(start, end));
 
-  while (von < bis && /\s/.test(klartext[von])) von++;
-  while (bis > von && /\s/.test(klartext[bis - 1])) bis--;
+  while (from < to && /\s/.test(klartext[from])) from++;
+  while (to > from && /\s/.test(klartext[to - 1])) to--;
 
-  if (von >= bis) return { ok: false, reason: "Die Auswahl ist leer." };
+  if (from >= to) return { ok: false, reason: "Die Auswahl ist leer." };
 
   const abschnitte = spans(verseMarkdown);
-  const beginn = abschnitte.find((a) => von >= a.start && von < a.end);
+  const beginn = abschnitte.find((a) => from >= a.start && from < a.end);
   if (!beginn) return { ok: false, reason: "Die Auswahl liegt ausserhalb des Verses." };
 
   if (beginn.segment.color) {
     return { ok: false, reason: "Dieser Abschnitt ist bereits markiert." };
   }
-  if (bis > beginn.end) {
+  if (to > beginn.end) {
     return {
       ok: false,
       reason: "Die Auswahl reicht über eine bestehende Markierung hinaus.",
@@ -90,21 +90,21 @@ export function applyHighlight(
   }
 
   const text = beginn.segment.text;
-  const relativVon = von - beginn.start;
-  const relativBis = bis - beginn.start;
+  const relativVon = from - beginn.start;
+  const relativBis = to - beginn.start;
 
-  const neu: HighlightSegment[] = [];
+  const updated: HighlightSegment[] = [];
   for (const abschnitt of abschnitte) {
     if (abschnitt.index !== beginn.index) {
-      neu.push(abschnitt.segment);
+      updated.push(abschnitt.segment);
       continue;
     }
-    if (relativVon > 0) neu.push({ text: text.slice(0, relativVon) });
-    neu.push({ text: text.slice(relativVon, relativBis), color });
-    if (relativBis < text.length) neu.push({ text: text.slice(relativBis) });
+    if (relativVon > 0) updated.push({ text: text.slice(0, relativVon) });
+    updated.push({ text: text.slice(relativVon, relativBis), color });
+    if (relativBis < text.length) updated.push({ text: text.slice(relativBis) });
   }
 
-  return { ok: true, markdown: serialize(neu) };
+  return { ok: true, markdown: serialize(updated) };
 }
 
 /** Markiert den ganzen Vers. Bestehende Markierungen werden dabei ersetzt. */
@@ -126,13 +126,13 @@ export function recolorHighlight(
   color: HighlightColor,
 ): OpResult {
   const abschnitte = spans(verseMarkdown);
-  const ziel = abschnitte.find((a) => a.highlightIndex === highlightIndex);
-  if (!ziel) return { ok: false, reason: "Diese Markierung gibt es nicht mehr." };
+  const target = abschnitte.find((a) => a.highlightIndex === highlightIndex);
+  if (!target) return { ok: false, reason: "Diese Markierung gibt es nicht mehr." };
 
-  const neu = abschnitte.map((a) =>
-    a.index === ziel.index ? { text: a.segment.text, color } : a.segment,
+  const updated = abschnitte.map((a) =>
+    a.index === target.index ? { text: a.segment.text, color } : a.segment,
   );
-  return { ok: true, markdown: serialize(neu) };
+  return { ok: true, markdown: serialize(updated) };
 }
 
 /**
@@ -144,11 +144,11 @@ export function recolorHighlight(
  */
 export function removeHighlight(verseMarkdown: string, highlightIndex: number): OpResult {
   const abschnitte = spans(verseMarkdown);
-  const ziel = abschnitte.find((a) => a.highlightIndex === highlightIndex);
-  if (!ziel) return { ok: false, reason: "Diese Markierung gibt es nicht mehr." };
+  const target = abschnitte.find((a) => a.highlightIndex === highlightIndex);
+  if (!target) return { ok: false, reason: "Diese Markierung gibt es nicht mehr." };
 
-  const neu = abschnitte.map((a) => (a.index === ziel.index ? { text: a.segment.text } : a.segment));
-  return { ok: true, markdown: serialize(neu) };
+  const updated = abschnitte.map((a) => (a.index === target.index ? { text: a.segment.text } : a.segment));
+  return { ok: true, markdown: serialize(updated) };
 }
 
 /** Entfernt alle Markierungen eines Verses. */
@@ -159,7 +159,7 @@ export function removeAllHighlights(verseMarkdown: string): OpResult {
 /**
  * Wendet eine Änderung nur an, wenn der Vers noch der ist, auf den sie sich bezieht.
  *
- * Jede Operation hier oben hängt an etwas, das *ausserhalb* des Verstextes
+ * Jede Operation hier top hängt an etwas, das *ausserhalb* des Verstextes
  * festgelegt wurde: `applyHighlight` an zwei Klartextpositionen aus der
  * gezeichneten Ansicht, `recolorHighlight` und `removeHighlight` an der
  * laufenden Nummer einer Markierung. Beides gilt nur für genau den Wortlaut,
@@ -176,7 +176,7 @@ export function removeAllHighlights(verseMarkdown: string): OpResult {
  *     ohne Prüfung: Dann sagte Jakob: ==🔴 Iss==achar ist ein Esel …
  *
  * Deshalb reist der erwartete Wortlaut mit und wird unmittelbar vor dem
- * Schreiben verglichen. Lieber nichts schreiben und neu zeichnen als an der
+ * Schreiben verglichen. Lieber nichts schreiben und updated zeichnen als an der
  * falschen Stelle in eine Bibeldatei greifen.
  */
 export function applyToVerse(
@@ -197,8 +197,8 @@ export function applyToVerse(
 
 /** Klartext einer bestimmten Markierung — Grundlage für Notiztitel. */
 export function highlightText(verseMarkdown: string, highlightIndex: number): string | null {
-  const ziel = spans(verseMarkdown).find((a) => a.highlightIndex === highlightIndex);
-  return ziel ? ziel.segment.text : null;
+  const target = spans(verseMarkdown).find((a) => a.highlightIndex === highlightIndex);
+  return target ? target.segment.text : null;
 }
 
 /** Anzahl der Markierungen im Vers. */
@@ -211,7 +211,7 @@ export function countHighlights(verseMarkdown: string): number {
  *
  * Es wird ausschliesslich der Bereich zwischen den beiden Positionen getauscht.
  * Überschrift, Navigationszeile und alle anderen Verse bleiben Zeichen für
- * Zeichen unangetastet — die Datei wird nicht neu gebaut.
+ * Zeichen unangetastet — die Datei wird nicht updated gebaut.
  */
 export function replaceVerseText(
   chapterMarkdown: string,

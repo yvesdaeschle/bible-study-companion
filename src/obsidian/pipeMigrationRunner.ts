@@ -5,10 +5,10 @@ import { isInsideBibleFolder } from "../core/pathResolver";
 /**
  * Der Vault-weite Durchlauf für „Bibelstellen mit Pipe-Aliasen versehen“.
  *
- * Zwei Dinge unterscheiden ihn von der Fassung, die vorher in main.ts stand,
+ * Zwei Dinge unterscheiden ihn from der Fassung, die before in main.ts stand,
  * und beide sind der Grund, dass es diese Datei gibt.
  *
- * 1. **Geprüft wird aus dem Zwischenspeicher, nicht von der Platte.** Vorher
+ * 1. **Geprüft wird aus dem Zwischenspeicher, nicht from der Platte.** Vorher
  *    stand hier `vault.read` — ein echter Lesevorgang für *jede* Notiz des
  *    Vaults, bevor die Rückfrage überhaupt auf dem Schirm war. Bei einigen
  *    tausend Notizen steht Obsidian dabei. `cachedRead` ist genau für diesen
@@ -19,7 +19,7 @@ import { isInsideBibleFolder } from "../core/pathResolver";
  *    gehalten und nach dem Bestätigen mit `vault.modify` hinausgeschrieben.
  *    Zwischen der Frage und dem Klick liegt beliebig viel Zeit — die
  *    Synchronisation, ein zweites Fenster, der Nutzer selbst. Was in dieser
- *    Lücke in eine Notiz geschrieben wurde, war danach weg, ohne Meldung.
+ *    Lücke in eine Notiz written wurde, war danach weg, ohne Meldung.
  *
  *    Deshalb wandert nur der *Pfad* durch die Rückfrage. Gerechnet wird noch
  *    einmal, drinnen in `vault.process`, auf dem Wortlaut, der dann wirklich
@@ -32,25 +32,25 @@ import { isInsideBibleFolder } from "../core/pathResolver";
  */
 
 export interface MigrationFund {
-  pfad: string;
-  /** Wie viele Links beim Prüfen gefunden wurden — nur für die Rückfrage. */
+  path: string;
+  /** Wie viele Links beim Prüfen found wurden — nur für die Rückfrage. */
   ersetzungen: number;
 }
 
 export interface MigrationScan {
   betroffen: MigrationFund[];
   /** Summe über alle Dateien, Stand der Prüfung. */
-  gesamt: number;
+  total: number;
 }
 
 export interface MigrationResult {
   /** Tatsächlich geschriebene Ersetzungen. */
-  geschrieben: number;
-  /** Dateien, in denen etwas geschrieben wurde. */
+  written: number;
+  /** Dateien, in denen etwas written wurde. */
   dateien: number;
   /**
    * Dateien, die übersprungen wurden: gelöscht, inzwischen schon formatiert
-   * oder von aussen geändert. Der Nutzer erfährt davon — stillschweigend
+   * oder from aussen geändert. Der Nutzer erfährt davon — stillschweigend
    * weniger zu tun als angekündigt wäre schlimmer als der Hinweis.
    */
   uebersprungen: string[];
@@ -60,7 +60,7 @@ export interface MigrationResult {
  * Sucht Notizen mit Bibelstellen-Links ohne Pipe-Alias.
  *
  * Der Bibelordner bleibt aussen vor: dessen Navigationszeilen sind bewusst
- * ohne Alias gesetzt, und sie sollen es bleiben.
+ * ohne Alias applied, und sie sollen es bleiben.
  */
 export async function scanVaultForPipes(
   app: App,
@@ -68,22 +68,22 @@ export async function scanVaultForPipes(
 ): Promise<MigrationScan> {
   const dateien = app.vault
     .getMarkdownFiles()
-    .filter((datei) => !isInsideBibleFolder(datei.path, bibleFolder));
+    .filter((file) => !isInsideBibleFolder(file.path, bibleFolder));
 
   const betroffen: MigrationFund[] = [];
-  let gesamt = 0;
+  let total = 0;
 
-  for (const datei of dateien) {
+  for (const file of dateien) {
     // cachedRead: hier wird nur geschaut. Gelesen wird gleich noch einmal,
     // dann verbindlich, in applyPipeMigration.
-    const inhalt = await app.vault.cachedRead(datei);
-    const { replacements } = addPipesToMarkdown(inhalt);
+    const content = await app.vault.cachedRead(file);
+    const { replacements } = addPipesToMarkdown(content);
     if (replacements === 0) continue;
-    betroffen.push({ pfad: datei.path, ersetzungen: replacements });
-    gesamt += replacements;
+    betroffen.push({ path: file.path, ersetzungen: replacements });
+    total += replacements;
   }
 
-  return { betroffen, gesamt };
+  return { betroffen, total };
 }
 
 /**
@@ -98,36 +98,36 @@ export async function applyPipeMigration(
   app: App,
   scan: MigrationScan,
 ): Promise<MigrationResult> {
-  let geschrieben = 0;
+  let written = 0;
   let dateien = 0;
   const uebersprungen: string[] = [];
 
-  for (const fund of scan.betroffen) {
-    const datei = app.vault.getAbstractFileByPath(fund.pfad);
-    if (!(datei instanceof TFile)) {
+  for (const hit of scan.betroffen) {
+    const file = app.vault.getAbstractFileByPath(hit.path);
+    if (!(file instanceof TFile)) {
       // Zwischen Prüfung und Bestätigung gelöscht oder umbenannt.
-      uebersprungen.push(fund.pfad);
+      uebersprungen.push(hit.path);
       continue;
     }
 
     let ersetzungen = 0;
-    await app.vault.process(datei, (aktuell) => {
+    await app.vault.process(file, (current) => {
       // Neu gerechnet, auf dem Wortlaut, der jetzt in der Datei steht.
-      const { updated, replacements } = addPipesToMarkdown(aktuell);
+      const { updated, replacements } = addPipesToMarkdown(current);
       ersetzungen = replacements;
-      if (replacements === 0) return aktuell;
+      if (replacements === 0) return current;
       return updated;
     });
 
     if (ersetzungen === 0) {
-      // Inzwischen von anderer Seite formatiert oder der Link ist fort.
-      uebersprungen.push(fund.pfad);
+      // Inzwischen from anderer Seite formatiert oder der Link ist fort.
+      uebersprungen.push(hit.path);
       continue;
     }
 
-    geschrieben += ersetzungen;
+    written += ersetzungen;
     dateien++;
   }
 
-  return { geschrieben, dateien, uebersprungen };
+  return { written, dateien, uebersprungen };
 }

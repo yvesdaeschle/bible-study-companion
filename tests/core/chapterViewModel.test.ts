@@ -88,10 +88,10 @@ describe("Positionen zum Zurückschreiben", () => {
   it("zeigen im Quelltext auf den unveränderten Verstext", () => {
     const vm = buildChapterViewModel(buch(1), 49, KAPITEL);
     for (const v of vm.verses) {
-      const ausschnitt = KAPITEL.slice(v.textStart, v.textEnd);
+      const excerpt = KAPITEL.slice(v.textStart, v.textEnd);
       // Der Ausschnitt trägt noch die Auszeichnung, der reine Text nicht.
-      expect(ausschnitt.length).toBeGreaterThanOrEqual(v.plainText.length);
-      expect(ausschnitt).toContain(v.segments[0].text);
+      expect(excerpt.length).toBeGreaterThanOrEqual(v.plainText.length);
+      expect(excerpt).toContain(v.segments[0].text);
     }
   });
 });
@@ -136,13 +136,13 @@ describe("Positionen der Segmente", () => {
 
   it("schliessen lückenlos aneinander an", () => {
     for (const v of vm.verses) {
-      let erwartet = 0;
+      let expected = 0;
       for (const s of v.segments) {
-        expect(s.plainStart).toBe(erwartet);
+        expect(s.plainStart).toBe(expected);
         expect(s.plainEnd - s.plainStart).toBe(s.text.length);
-        erwartet = s.plainEnd;
+        expected = s.plainEnd;
       }
-      expect(erwartet).toBe(v.plainText.length);
+      expect(expected).toBe(v.plainText.length);
     }
   });
 

@@ -46,7 +46,7 @@ export interface MentionHit extends Herkunft {
 
 export interface VerseNoteHit extends Herkunft {
   file: TFile;
-  /** Wortlaut der Markierung aus dem Frontmatter, falls vorhanden. */
+  /** Wortlaut der Markierung aus dem Frontmatter, falls existing. */
   highlight?: string;
 }
 
@@ -56,9 +56,9 @@ export class VaultVerseIndexer {
   /** Versschlüssel → eigene Versnotizen. */
   private notes = new Map<string, VerseNoteHit[]>();
   /** Datei → Versschlüssel, damit eine Änderung gezielt aufräumen kann. */
-  private dateiSchluessel = new Map<string, string[]>();
+  private fileKeys = new Map<string, string[]>();
 
-  private wartend: number | null = null;
+  private pendingTimer: number | null = null;
   /**
    * Laufende Nummer des Gesamtaufbaus.
    *
@@ -68,8 +68,8 @@ export class VaultVerseIndexer {
    * sondern trugen beide ein: jede Erwaehnung stand danach doppelt im Index,
    * das Abzeichen neben der Versnummer zeigte 4 statt 2.
    */
-  private aufbauLauf = 0;
-  private geaendert = new Set<string>();
+  private buildRun = 0;
+  private changedPaths = new Set<string>();
   /**
    * Zuhörer für Index-Änderungen.
    *
@@ -77,21 +77,21 @@ export class VaultVerseIndexer {
    * öffnen — etwa in der Seitenleiste und in einem Tab. Mit nur einem Platz
    * bekäme davon jeweils nur die zuletzt geöffnete etwas mit.
    */
-  private zuhoerer = new Set<() => void>();
+  private listeners = new Set<() => void>();
 
   constructor(
     private readonly app: App,
-    private readonly einstellungen: () => BibleStudySettings,
+    private readonly settings: () => BibleStudySettings,
   ) {}
 
   /** Meldet einen Zuhörer an; die Rückgabe meldet ihn wieder ab. */
-  onUpdate(rueckruf: () => void): () => void {
-    this.zuhoerer.add(rueckruf);
-    return () => this.zuhoerer.delete(rueckruf);
+  onUpdate(callback: () => void): () => void {
+    this.listeners.add(callback);
+    return () => this.listeners.delete(callback);
   }
 
-  private melde(): void {
-    for (const rueckruf of this.zuhoerer) rueckruf();
+  private notifyListeners(): void {
+    for (const callback of this.listeners) callback();
   }
 
   /**
@@ -101,16 +101,16 @@ export class VaultVerseIndexer {
    * Aufbau abbrechbar: startet währenddessen ein neuerer Lauf, verwirft der
    * ältere sein Ergebnis, statt es dazuzumischen.
    *
-   * Gereiht wie `arbeiteAb`, und aus demselben Grund. Beide waren gegen sich
+   * Gereiht wie `processQueue`, und aus demselben Grund. Beide waren gegen sich
    * selbst geschützt und gegeneinander nicht: `buildAll` sammelt in eigene
    * Maps und übernimmt sie am Ende, und alles, was ein entprellter Durchgang
-   * inzwischen in die *laufenden* Maps geschrieben hatte, war danach weg. Eine
+   * inzwischen in die *laufenden* Maps written hatte, war danach weg. Eine
    * während des Neuaufbaus gelöschte Notiz kam als Erwähnung zurück, eine
-   * geänderte verlor ihre Änderung — bis die Datei erneut angefasst wurde.
+   * geänderte verlor ihre Änderung — to die Datei erneut angefasst wurde.
    */
   async buildAll(): Promise<void> {
-    this.reihe = this.reihe.then(() => this.baueAlles()).catch(() => undefined);
-    await this.reihe;
+    this.queue = this.queue.then(() => this.buildEverything()).catch(() => undefined);
+    await this.queue;
   }
 
   /**
@@ -121,66 +121,66 @@ export class VaultVerseIndexer {
    * Was dabei anfällt, muss der Neuaufbau nachziehen — sein eigener Stand ist
    * an der Stelle älter.
    */
-  private waehrendAufbau: string[] = [];
-  private aufbauLaeuft = false;
+  private changedDuringBuild: string[] = [];
+  private buildRunning = false;
 
-  private async baueAlles(): Promise<void> {
-    if (this.abgemeldet) return;
-    const lauf = ++this.aufbauLauf;
-    this.aufbauLaeuft = true;
-    this.waehrendAufbau = [];
+  private async buildEverything(): Promise<void> {
+    if (this.disposed) return;
+    const run = ++this.buildRun;
+    this.buildRunning = true;
+    this.changedDuringBuild = [];
 
     const mentions = new Map<string, MentionHit[]>();
     const notes = new Map<string, VerseNoteHit[]>();
-    const dateiSchluessel = new Map<string, string[]>();
+    const fileKeys = new Map<string, string[]>();
 
-    // Der Vault wird in Häppchen abgearbeitet, damit die Oberfläche zwischen
+    // Der Vault wird in Häppchen settled, damit die Oberfläche zwischen
     // den Blöcken atmen kann — bei einigen tausend Notizen ist das spürbar.
     const dateien = this.app.vault.getMarkdownFiles();
     for (let i = 0; i < dateien.length; i++) {
-      await this.indiziereIn(dateien[i], mentions, notes, dateiSchluessel);
+      await this.indexFileInto(dateien[i], mentions, notes, fileKeys);
       if (i % 50 === 49) {
         await new Promise((weiter) => window.setTimeout(weiter, 0));
-        if (lauf !== this.aufbauLauf) return; // überholt
+        if (run !== this.buildRun) return; // überholt
       }
     }
-    if (lauf !== this.aufbauLauf || this.abgemeldet) return;
+    if (run !== this.buildRun || this.disposed) return;
 
     this.mentions = mentions;
     this.notes = notes;
-    this.dateiSchluessel = dateiSchluessel;
-    this.aufbauLaeuft = false;
+    this.fileKeys = fileKeys;
+    this.buildRunning = false;
 
     // Was während des Aufbaus hereinkam, steht in seinem Ergebnis noch nicht.
-    for (const pfad of this.waehrendAufbau) {
-      const datei = this.app.vault.getAbstractFileByPath(pfad);
-      this.entferne(pfad);
-      if (datei instanceof TFile && datei.extension === "md") await this.indiziere(datei);
+    for (const path of this.changedDuringBuild) {
+      const file = this.app.vault.getAbstractFileByPath(path);
+      this.remove(path);
+      if (file instanceof TFile && file.extension === "md") await this.indexFile(file);
     }
-    this.waehrendAufbau = [];
-    this.melde();
+    this.changedDuringBuild = [];
+    this.notifyListeners();
   }
 
   /** Hängt sich an die Vault-Ereignisse. Rückgabe für registerEvent(). */
   events(): EventRef[] {
     return [
-      this.app.vault.on("modify", (datei) => {
-        if (datei instanceof TFile) this.vormerken(datei.path);
+      this.app.vault.on("modify", (file) => {
+        if (file instanceof TFile) this.enqueue(file.path);
       }),
-      this.app.vault.on("create", (datei) => {
-        if (datei instanceof TFile) this.vormerken(datei.path);
+      this.app.vault.on("create", (file) => {
+        if (file instanceof TFile) this.enqueue(file.path);
       }),
-      this.app.vault.on("delete", (datei) => {
-        if (datei instanceof TFile) {
-          this.entferne(datei.path);
-          this.merkeFuerAufbau(datei.path);
-          this.melde();
+      this.app.vault.on("delete", (file) => {
+        if (file instanceof TFile) {
+          this.remove(file.path);
+          this.rememberForBuild(file.path);
+          this.notifyListeners();
         }
       }),
-      this.app.vault.on("rename", (datei, alterPfad) => {
-        this.entferne(alterPfad);
-        this.merkeFuerAufbau(alterPfad);
-        if (datei instanceof TFile) this.vormerken(datei.path);
+      this.app.vault.on("rename", (file, alterPfad) => {
+        this.remove(alterPfad);
+        this.rememberForBuild(alterPfad);
+        if (file instanceof TFile) this.enqueue(file.path);
       }),
     ];
   }
@@ -193,20 +193,20 @@ export class VaultVerseIndexer {
    * danach noch seine Maps. Beim Neuladen des Plugins lief dieser Durchgang
    * neben dem des frischen Exemplars weiter.
    */
-  private abgemeldet = false;
+  private disposed = false;
 
   dispose(): void {
-    this.abgemeldet = true;
+    this.disposed = true;
     // Beide Zähler weiterdrehen: laufende Durchgänge erkennen daran, dass sie
     // überholt wurden, und brechen an ihrer nächsten Prüfstelle ab.
-    this.aufbauLauf++;
-    if (this.wartend !== null) window.clearTimeout(this.wartend);
-    this.wartend = null;
-    this.seitWann = null;
-    this.geaendert.clear();
-    this.waehrendAufbau = [];
-    this.aufbauLaeuft = false;
-    this.zuhoerer.clear();
+    this.buildRun++;
+    if (this.pendingTimer !== null) window.clearTimeout(this.pendingTimer);
+    this.pendingTimer = null;
+    this.batchStartedAt = null;
+    this.changedPaths.clear();
+    this.changedDuringBuild = [];
+    this.buildRunning = false;
+    this.listeners.clear();
   }
 
   /**
@@ -216,40 +216,40 @@ export class VaultVerseIndexer {
    * der Index bei jedem Anschlag mit.
    */
   /** Hält einen Pfad fest, damit ein laufender Gesamtaufbau ihn nachzieht. */
-  private merkeFuerAufbau(pfad: string): void {
-    if (this.aufbauLaeuft) this.waehrendAufbau.push(pfad);
+  private rememberForBuild(path: string): void {
+    if (this.buildRunning) this.changedDuringBuild.push(path);
   }
 
-  private vormerken(pfad: string): void {
-    if (this.abgemeldet) return;
-    this.geaendert.add(pfad);
-    this.merkeFuerAufbau(pfad);
+  private enqueue(path: string): void {
+    if (this.disposed) return;
+    this.changedPaths.add(path);
+    this.rememberForBuild(path);
     // Obergrenze: Zieht eine Synchronisation hunderte Dateien mit weniger als
     // 600 ms Abstand herein, setzte sich der Zähler immer wieder zurück und
-    // feuerte bis zum Ende des Sturms gar nicht — der Index bliebe alt.
-    if (this.seitWann === null) this.seitWann = Date.now();
-    if (Date.now() - this.seitWann >= 5000) {
-      if (this.wartend !== null) window.clearTimeout(this.wartend);
-      this.wartend = null;
-      this.plane();
+    // feuerte to zum Ende des Sturms gar nicht — der Index bliebe previous.
+    if (this.batchStartedAt === null) this.batchStartedAt = Date.now();
+    if (Date.now() - this.batchStartedAt >= 5000) {
+      if (this.pendingTimer !== null) window.clearTimeout(this.pendingTimer);
+      this.pendingTimer = null;
+      this.schedule();
       return;
     }
 
-    if (this.wartend !== null) window.clearTimeout(this.wartend);
-    this.wartend = window.setTimeout(() => this.plane(), 600);
+    if (this.pendingTimer !== null) window.clearTimeout(this.pendingTimer);
+    this.pendingTimer = window.setTimeout(() => this.schedule(), 600);
   }
 
   /** Wann die aktuelle Sammelphase begonnen hat. */
-  private seitWann: number | null = null;
+  private batchStartedAt: number | null = null;
 
   /**
-   * Was gerade abgearbeitet wird — Durchgänge laufen nacheinander, nie parallel.
+   * Was gerade settled wird — Durchgänge laufen nacheinander, nie parallel.
    *
    * `buildAll` und `MediaIndexManager.reload` haben je eine Laufnummer, weil
-   * zwei überlappende Läufe dort jede Erwähnung verdoppelten. `arbeiteAb` hatte
+   * zwei überlappende Läufe dort jede Erwähnung verdoppelten. `processQueue` hatte
    * keine, und es hat dasselbe Problem: es entfernt eine Datei aus dem Index
    * und trägt sie nach einem `await` wieder ein. Setzt ein zweiter Durchgang
-   * dazwischen auf, findet dessen `entferne` nichts mehr zum Aufräumen — beide
+   * dazwischen auf, findet dessen `remove` nichts mehr zum Aufräumen — beide
    * tragen ein, und das Abzeichen neben der Versnummer zeigt 2 statt 1.
    *
    * Eine Laufnummer würde hier nur *einen* der beiden Durchgänge verwerfen und
@@ -257,133 +257,133 @@ export class VaultVerseIndexer {
    * beginnt, wenn der erste fertig ist, und nimmt mit, was inzwischen
    * aufgelaufen ist.
    */
-  private reihe: Promise<void> = Promise.resolve();
+  private queue: Promise<void> = Promise.resolve();
 
-  private plane(): void {
-    if (this.abgemeldet) return;
-    this.reihe = this.reihe.then(() => this.arbeiteAb()).catch(() => undefined);
+  private schedule(): void {
+    if (this.disposed) return;
+    this.queue = this.queue.then(() => this.processQueue()).catch(() => undefined);
   }
 
-  /** Nur für Tests: wartet, bis die gereihten Durchgänge durch sind. */
-  async abgearbeitet(): Promise<void> {
-    await this.reihe;
+  /** Nur für Tests: wartet, to die gereihten Durchgänge durch sind. */
+  async settled(): Promise<void> {
+    await this.queue;
   }
 
-  private async arbeiteAb(): Promise<void> {
-    if (this.abgemeldet) return;
-    this.wartend = null;
-    this.seitWann = null;
-    const pfade = [...this.geaendert];
-    this.geaendert.clear();
+  private async processQueue(): Promise<void> {
+    if (this.disposed) return;
+    this.pendingTimer = null;
+    this.batchStartedAt = null;
+    const pfade = [...this.changedPaths];
+    this.changedPaths.clear();
 
-    for (const pfad of pfade) {
-      const datei = this.app.vault.getAbstractFileByPath(pfad);
-      this.entferne(pfad);
-      if (datei instanceof TFile && datei.extension === "md") {
-        await this.indiziere(datei);
+    for (const path of pfade) {
+      const file = this.app.vault.getAbstractFileByPath(path);
+      this.remove(path);
+      if (file instanceof TFile && file.extension === "md") {
+        await this.indexFile(file);
       }
-      if (this.abgemeldet) return;
+      if (this.disposed) return;
     }
-    this.melde();
+    this.notifyListeners();
   }
 
-  private entferne(pfad: string): void {
-    const schluessel = this.dateiSchluessel.get(pfad);
+  private remove(path: string): void {
+    const schluessel = this.fileKeys.get(path);
     if (!schluessel) return;
 
     for (const s of schluessel) {
       const erwaehnungen = this.mentions.get(s);
       if (erwaehnungen) {
-        const uebrig = erwaehnungen.filter((e) => e.quellpfad !== pfad);
+        const uebrig = erwaehnungen.filter((e) => e.quellpfad !== path);
         if (uebrig.length) this.mentions.set(s, uebrig);
         else this.mentions.delete(s);
       }
       const notizen = this.notes.get(s);
       if (notizen) {
-        const uebrig = notizen.filter((n) => n.quellpfad !== pfad);
+        const uebrig = notizen.filter((n) => n.quellpfad !== path);
         if (uebrig.length) this.notes.set(s, uebrig);
         else this.notes.delete(s);
       }
     }
-    this.dateiSchluessel.delete(pfad);
+    this.fileKeys.delete(path);
   }
 
-  private async indiziere(datei: TFile): Promise<void> {
-    await this.indiziereIn(datei, this.mentions, this.notes, this.dateiSchluessel);
+  private async indexFile(file: TFile): Promise<void> {
+    await this.indexFileInto(file, this.mentions, this.notes, this.fileKeys);
   }
 
   /**
    * Trägt eine Datei in die angegebenen Ablagen ein.
    *
-   * Die Ablagen kommen von aussen, damit `buildAll` in eigene Maps sammeln
+   * Die Ablagen kommen from aussen, damit `buildAll` in eigene Maps sammeln
    * kann, ohne den laufenden Index anzufassen.
    */
-  private async indiziereIn(
-    datei: TFile,
+  private async indexFileInto(
+    file: TFile,
     mentions: Map<string, MentionHit[]>,
     notes: Map<string, VerseNoteHit[]>,
-    dateiSchluessel: Map<string, string[]>,
+    fileKeys: Map<string, string[]>,
   ): Promise<void> {
-    const einstellungen = this.einstellungen();
-    if (isInsideBibleFolder(datei.path, einstellungen.bibleFolder)) return;
-    if (isInsideExcludedFolder(datei.path, einstellungen.excludedFolders)) return;
+    const settings = this.settings();
+    if (isInsideBibleFolder(file.path, settings.bibleFolder)) return;
+    if (isInsideExcludedFolder(file.path, settings.excludedFolders)) return;
 
     const schluessel: string[] = [];
 
     // Eigene Versnotiz? Erkennbar am Frontmatter-Feld `verse`.
-    const notizSchluessel = this.versnotizSchluessel(datei);
+    const notizSchluessel = this.verseNoteKey(file);
     if (notizSchluessel) {
-      const kopfdaten = this.app.metadataCache.getFileCache(datei)?.frontmatter;
-      const eintrag: VerseNoteHit = { file: datei, quellpfad: datei.path };
+      const kopfdaten = this.app.metadataCache.getFileCache(file)?.frontmatter;
+      const entry: VerseNoteHit = { file: file, quellpfad: file.path };
       const markierung = kopfdaten?.highlight;
-      if (typeof markierung === "string" && markierung) eintrag.highlight = markierung;
+      if (typeof markierung === "string" && markierung) entry.highlight = markierung;
 
-      const liste = notes.get(notizSchluessel) ?? [];
-      liste.push(eintrag);
-      notes.set(notizSchluessel, liste);
+      const list = notes.get(notizSchluessel) ?? [];
+      list.push(entry);
+      notes.set(notizSchluessel, list);
       schluessel.push(notizSchluessel);
     }
 
     // Erwähnungen im Fliesstext und in Wiki-Links.
-    const inhalt = await this.app.vault.cachedRead(datei);
+    const content = await this.app.vault.cachedRead(file);
     // Fundstellen im Frontmatter werden übergangen: der Studienbereich zeigt
     // den Absatz um die Stelle herum, und das Frontmatter zeigt er nicht.
-    for (const erwaehnung of findMentions(inhalt, { skipFrontmatter: true })) {
-      const auszug = extractSnippet(inhalt, erwaehnung.offset, erwaehnung.matchText.length);
+    for (const erwaehnung of findMentions(content, { skipFrontmatter: true })) {
+      const snippet = extractSnippet(content, erwaehnung.offset, erwaehnung.matchText.length);
       for (const s of mentionKeys(erwaehnung)) {
         // Die Versnotiz selbst soll nicht auch als Erwähnung auftauchen.
         if (s === notizSchluessel) continue;
-        const liste = mentions.get(s) ?? [];
-        liste.push({ file: datei, quellpfad: datei.path, mention: erwaehnung, snippet: auszug });
-        mentions.set(s, liste);
+        const list = mentions.get(s) ?? [];
+        list.push({ file: file, quellpfad: file.path, mention: erwaehnung, snippet: snippet });
+        mentions.set(s, list);
         schluessel.push(s);
       }
     }
 
-    if (schluessel.length) dateiSchluessel.set(datei.path, schluessel);
+    if (schluessel.length) fileKeys.set(file.path, schluessel);
   }
 
   /** Liest aus dem Frontmatter, auf welchen Vers eine Notiz sich bezieht. */
-  private versnotizSchluessel(datei: TFile): string | null {
-    const ordner = normalizePath(this.einstellungen().studyNotesFolder);
-    if (!normalizePath(datei.path).startsWith(`${ordner}/`)) return null;
+  private verseNoteKey(file: TFile): string | null {
+    const folder = normalizePath(this.settings().studyNotesFolder);
+    if (!normalizePath(file.path).startsWith(`${folder}/`)) return null;
 
-    const kopfdaten = this.app.metadataCache.getFileCache(datei)?.frontmatter;
-    const feld = kopfdaten?.verse;
+    const kopfdaten = this.app.metadataCache.getFileCache(file)?.frontmatter;
+    const field = kopfdaten?.verse;
 
-    if (typeof feld === "string") {
+    if (typeof field === "string") {
       // Das Feld enthält einen Wiki-Link: [[1. Mose 49#14|1Mo 49:14]]
-      const ziel = /\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/.exec(feld)?.[1] ?? feld;
-      const stelle = parseReference(ziel);
-      if (stelle?.startVerse != null) {
-        return verseKey(stelle.book, stelle.chapter, stelle.startVerse);
+      const target = /\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/.exec(field)?.[1] ?? field;
+      const reference = parseReference(target);
+      if (reference?.startVerse != null) {
+        return verseKey(reference.book, reference.chapter, reference.startVerse);
       }
     }
 
     // Kein oder unbrauchbares Frontmatter: der Dateiname trägt die Stelle
-    // ebenfalls. Das rettet von Hand angelegte Notizen und solche aus einem
+    // ebenfalls. Das rettet from Hand angelegte Notizen und solche aus einem
     // Vorgänger-Plugin, statt sie als blosse Erwähnung abzutun.
-    const ausName = parseNoteFileName(datei.basename);
+    const ausName = parseNoteFileName(file.basename);
     if (ausName?.startVerse != null) {
       return verseKey(ausName.book, ausName.chapter, ausName.startVerse);
     }

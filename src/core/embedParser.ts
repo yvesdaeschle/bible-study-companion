@@ -15,26 +15,26 @@ import { parseReference } from "./referenceParser";
  *
  * Bewusst nicht erkannt wird eine Einbettung ohne Versangabe. `![[1. Mose 49]]`
  * meint das ganze Kapitel — das soll Obsidian weiterhin selbst einbetten,
- * statt eine Karte mit fünfzig Versen zu bauen.
+ * statt eine Karte mit fünfzig Versen zu build.
  */
 
 /**
  * Liest das Ziel einer Einbettung.
  *
- * `ziel` ist der Text zwischen den Klammern, also ohne `![[` und `]]`.
+ * `target` ist der Text zwischen den Klammern, also ohne `![[` und `]]`.
  * Ein Anzeigetext hinter dem senkrechten Strich wird abgeschnitten.
  */
-export function parseEmbedTarget(ziel: string): ScriptureRef | null {
-  if (!ziel) return null;
+export function parseEmbedTarget(target: string): ScriptureRef | null {
+  if (!target) return null;
 
-  const ohneAlias = ziel.split("|")[0].trim();
+  const ohneAlias = target.split("|")[0].trim();
   if (!ohneAlias) return null;
 
-  const stelle = parseReference(ohneAlias);
+  const reference = parseReference(ohneAlias);
   // Ohne Versangabe bleibt es bei Obsidians eigener Einbettung.
-  if (!stelle || stelle.startVerse === null) return null;
+  if (!reference || reference.startVerse === null) return null;
 
-  return stelle;
+  return reference;
 }
 
 /** Wie viele Verse deckt die Einbettung ab? */

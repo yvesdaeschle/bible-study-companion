@@ -24,16 +24,16 @@ function md(ergebnis: OpResult): string {
 }
 
 /** Klartext-Position eines Ausschnitts. */
-function bereich(text: string, ausschnitt: string): [number, number] {
-  const start = text.indexOf(ausschnitt);
-  if (start < 0) throw new Error(`"${ausschnitt}" nicht gefunden`);
-  return [start, start + ausschnitt.length];
+function area(text: string, excerpt: string): [number, number] {
+  const start = text.indexOf(excerpt);
+  if (start < 0) throw new Error(`"${excerpt}" nicht gefunden`);
+  return [start, start + excerpt.length];
 }
 
 describe("applyHighlight", () => {
   it("markiert einen Ausschnitt", () => {
-    const [von, bis] = bereich(VERS, "ein Esel mit starken Knochen");
-    expect(md(applyHighlight(VERS, von, bis, "rot"))).toBe(
+    const [from, to] = area(VERS, "ein Esel mit starken Knochen");
+    expect(md(applyHighlight(VERS, from, to, "rot"))).toBe(
       "Ịssachar ist ==🔴 ein Esel mit starken Knochen==, der sich zwischen den beiden Satteltaschen hinlegt.",
     );
   });
@@ -55,36 +55,36 @@ describe("applyHighlight", () => {
 
   it("schneidet Leerraum an den Rändern ab", () => {
     // Beim Ziehen mit der Maus rutscht regelmässig ein Leerzeichen mit hinein.
-    const [von, bis] = bereich(VERS, "ein Esel");
-    const ergebnis = md(applyHighlight(VERS, von - 1, bis + 1, "gruen"));
+    const [from, to] = area(VERS, "ein Esel");
+    const ergebnis = md(applyHighlight(VERS, from - 1, to + 1, "gruen"));
     expect(ergebnis).toContain("==🟢 ein Esel==");
     expect(ergebnis).not.toContain("==🟢  ein");
     expect(ergebnis).not.toContain("Esel ==");
   });
 
   it("verändert den Wortlaut nicht", () => {
-    const [von, bis] = bereich(VERS, "starken Knochen");
-    expect(plain(md(applyHighlight(VERS, von, bis, "orange")))).toBe(VERS);
+    const [from, to] = area(VERS, "starken Knochen");
+    expect(plain(md(applyHighlight(VERS, from, to, "orange")))).toBe(VERS);
   });
 
   it("dreht verdrehte Grenzen um", () => {
-    const [von, bis] = bereich(VERS, "ein Esel");
-    expect(md(applyHighlight(VERS, bis, von, "rot"))).toBe(md(applyHighlight(VERS, von, bis, "rot")));
+    const [from, to] = area(VERS, "ein Esel");
+    expect(md(applyHighlight(VERS, to, from, "rot"))).toBe(md(applyHighlight(VERS, from, to, "rot")));
   });
 
   it("beherrscht alle sechs Farben", () => {
-    const [von, bis] = bereich(VERS, "ein Esel");
-    for (const farbe of HIGHLIGHT_COLORS) {
-      const ergebnis = md(applyHighlight(VERS, von, bis, farbe));
+    const [from, to] = area(VERS, "ein Esel");
+    for (const color of HIGHLIGHT_COLORS) {
+      const ergebnis = md(applyHighlight(VERS, from, to, color));
       expect(plain(ergebnis)).toBe(VERS);
       expect(countHighlights(ergebnis)).toBe(1);
     }
   });
 
   it("setzt eine zweite Markierung neben eine bestehende", () => {
-    const erste = md(applyHighlight(VERS, ...bereich(VERS, "ein Esel"), "rot"));
-    const [von, bis] = bereich(VERS, "Satteltaschen");
-    const zweite = md(applyHighlight(erste, von, bis, "blau"));
+    const erste = md(applyHighlight(VERS, ...area(VERS, "ein Esel"), "rot"));
+    const [from, to] = area(VERS, "Satteltaschen");
+    const zweite = md(applyHighlight(erste, from, to, "blau"));
     expect(countHighlights(zweite)).toBe(2);
     expect(plain(zweite)).toBe(VERS);
   });
@@ -101,16 +101,16 @@ describe("applyHighlight", () => {
   });
 
   it("lehnt eine Auswahl innerhalb einer bestehenden Markierung ab", () => {
-    const markiert = md(applyHighlight(VERS, ...bereich(VERS, "ein Esel mit starken Knochen"), "rot"));
-    const ergebnis = applyHighlight(markiert, ...bereich(VERS, "Esel"), "blau");
+    const highlighted = md(applyHighlight(VERS, ...area(VERS, "ein Esel mit starken Knochen"), "rot"));
+    const ergebnis = applyHighlight(highlighted, ...area(VERS, "Esel"), "blau");
     expect(ergebnis.ok).toBe(false);
     if (!ergebnis.ok) expect(ergebnis.reason).toMatch(/bereits markiert/i);
   });
 
   it("lehnt eine Auswahl ab, die über eine Markierung hinausreicht", () => {
     // Verschachtelte == wären im Markdown nicht mehr eindeutig lesbar.
-    const markiert = md(applyHighlight(VERS, ...bereich(VERS, "ein Esel"), "rot"));
-    const ergebnis = applyHighlight(markiert, ...bereich(VERS, "ist ein Esel mit"), "blau");
+    const highlighted = md(applyHighlight(VERS, ...area(VERS, "ein Esel"), "rot"));
+    const ergebnis = applyHighlight(highlighted, ...area(VERS, "ist ein Esel mit"), "blau");
     expect(ergebnis.ok).toBe(false);
     if (!ergebnis.ok) expect(ergebnis.reason).toMatch(/hinaus/i);
   });
@@ -126,11 +126,11 @@ describe("highlightWholeVerse", () => {
   });
 
   it("ersetzt bestehende Markierungen, statt zu verschachteln", () => {
-    const vorher = md(applyHighlight(VERS, ...bereich(VERS, "ein Esel"), "rot"));
-    const nachher = md(highlightWholeVerse(vorher, "blau"));
-    expect(countHighlights(nachher)).toBe(1);
-    expect(plain(nachher)).toBe(VERS);
-    expect(nachher).not.toContain("🔴");
+    const before = md(applyHighlight(VERS, ...area(VERS, "ein Esel"), "rot"));
+    const after = md(highlightWholeVerse(before, "blau"));
+    expect(countHighlights(after)).toBe(1);
+    expect(plain(after)).toBe(VERS);
+    expect(after).not.toContain("🔴");
   });
 
   it("lehnt einen leeren Vers ab", () => {
@@ -139,7 +139,7 @@ describe("highlightWholeVerse", () => {
 });
 
 describe("recolorHighlight", () => {
-  const einfach = md(applyHighlight(VERS, ...bereich(VERS, "ein Esel"), "rot"));
+  const einfach = md(applyHighlight(VERS, ...area(VERS, "ein Esel"), "rot"));
 
   it("wechselt die Farbe", () => {
     expect(md(recolorHighlight(einfach, 0, "blau"))).toContain("==🔵 ein Esel==");
@@ -150,15 +150,15 @@ describe("recolorHighlight", () => {
   });
 
   it("trifft bei mehreren Markierungen die richtige", () => {
-    const zwei = md(applyHighlight(einfach, ...bereich(VERS, "Satteltaschen"), "gelb"));
-    const geaendert = md(recolorHighlight(zwei, 1, "lila"));
-    expect(geaendert).toContain("==🔴 ein Esel==");
-    expect(geaendert).toContain("==🟣 Satteltaschen==");
+    const zwei = md(applyHighlight(einfach, ...area(VERS, "Satteltaschen"), "gelb"));
+    const changedPaths = md(recolorHighlight(zwei, 1, "lila"));
+    expect(changedPaths).toContain("==🔴 ein Esel==");
+    expect(changedPaths).toContain("==🟣 Satteltaschen==");
   });
 
   it("gibt einer Markierung ohne Emoji nun eine ausdrückliche Farbe", () => {
     // Von Hand gesetztes ==…== bleibt beim Lesen unverändert, aber wenn der
-    // Nutzer ausdrücklich eine Farbe wählt, wird sie auch geschrieben.
+    // Nutzer ausdrücklich eine Farbe wählt, wird sie auch written.
     const vonHand = "A ==von Hand== B";
     expect(md(recolorHighlight(vonHand, 0, "orange"))).toBe("A ==🟠 von Hand== B");
   });
@@ -171,13 +171,13 @@ describe("recolorHighlight", () => {
 
 describe("removeHighlight", () => {
   it("stellt den Vers zeichengenau wieder her", () => {
-    const markiert = md(applyHighlight(VERS, ...bereich(VERS, "ein Esel"), "rot"));
-    expect(md(removeHighlight(markiert, 0))).toBe(VERS);
+    const highlighted = md(applyHighlight(VERS, ...area(VERS, "ein Esel"), "rot"));
+    expect(md(removeHighlight(highlighted, 0))).toBe(VERS);
   });
 
   it("entfernt nur die gewählte Markierung", () => {
-    const eins = md(applyHighlight(VERS, ...bereich(VERS, "ein Esel"), "rot"));
-    const zwei = md(applyHighlight(eins, ...bereich(VERS, "Satteltaschen"), "blau"));
+    const eins = md(applyHighlight(VERS, ...area(VERS, "ein Esel"), "rot"));
+    const zwei = md(applyHighlight(eins, ...area(VERS, "Satteltaschen"), "blau"));
     const uebrig = md(removeHighlight(zwei, 0));
     expect(uebrig).not.toContain("🔴");
     expect(uebrig).toContain("==🔵 Satteltaschen==");
@@ -195,8 +195,8 @@ describe("removeHighlight", () => {
   it("räumt mit removeAllHighlights alles ab", () => {
     const zwei = md(
       applyHighlight(
-        md(applyHighlight(VERS, ...bereich(VERS, "ein Esel"), "rot")),
-        ...bereich(VERS, "Satteltaschen"),
+        md(applyHighlight(VERS, ...area(VERS, "ein Esel"), "rot")),
+        ...area(VERS, "Satteltaschen"),
         "blau",
       ),
     );
@@ -207,42 +207,42 @@ describe("removeHighlight", () => {
 describe("Setzen und Entfernen heben sich auf", () => {
   it("stellt jeden Ausschnitt des Verses wieder her", () => {
     // Über viele Ausschnitte hinweg: markieren, entfernen, Original zurück.
-    const fehler: string[] = [];
-    for (let von = 0; von < VERS.length - 4; von += 3) {
-      const bis = Math.min(von + 12, VERS.length);
-      const gesetzt = applyHighlight(VERS, von, bis, "rot");
-      if (!gesetzt.ok) continue; // Auswahl war nur Leerraum
-      const zurueck = removeHighlight(gesetzt.markdown, 0);
-      if (!zurueck.ok || zurueck.markdown !== VERS) {
-        fehler.push(`${von}–${bis}: ${zurueck.ok ? zurueck.markdown : zurueck.reason}`);
+    const error: string[] = [];
+    for (let from = 0; from < VERS.length - 4; from += 3) {
+      const to = Math.min(from + 12, VERS.length);
+      const applied = applyHighlight(VERS, from, to, "rot");
+      if (!applied.ok) continue; // Auswahl war nur Leerraum
+      const back = removeHighlight(applied.markdown, 0);
+      if (!back.ok || back.markdown !== VERS) {
+        error.push(`${from}–${to}: ${back.ok ? back.markdown : back.reason}`);
       }
     }
-    expect(fehler).toEqual([]);
+    expect(error).toEqual([]);
   });
 
   it("erhält Sonderzeichen der Neuen-Welt-Übersetzung", () => {
     const mitZeichen = "Sẹbulon wird am Meeresufer wohnen, wo die Schiffe vor Anker liegen.";
-    const [von, bis] = bereich(mitZeichen, "Sẹbulon");
-    const gesetzt = md(applyHighlight(mitZeichen, von, bis, "gruen"));
-    expect(gesetzt).toContain("==🟢 Sẹbulon==");
-    expect(md(removeHighlight(gesetzt, 0))).toBe(mitZeichen);
+    const [from, to] = area(mitZeichen, "Sẹbulon");
+    const applied = md(applyHighlight(mitZeichen, from, to, "gruen"));
+    expect(applied).toContain("==🟢 Sẹbulon==");
+    expect(md(removeHighlight(applied, 0))).toBe(mitZeichen);
   });
 
   it("überlebt einen Farbwechsel unbeschadet", () => {
-    let aktuell = md(applyHighlight(VERS, ...bereich(VERS, "ein Esel"), "rot"));
-    for (const farbe of HIGHLIGHT_COLORS) {
-      aktuell = md(recolorHighlight(aktuell, 0, farbe));
-      expect(plain(aktuell)).toBe(VERS);
+    let current = md(applyHighlight(VERS, ...area(VERS, "ein Esel"), "rot"));
+    for (const color of HIGHLIGHT_COLORS) {
+      current = md(recolorHighlight(current, 0, color));
+      expect(plain(current)).toBe(VERS);
     }
-    expect(md(removeHighlight(aktuell, 0))).toBe(VERS);
+    expect(md(removeHighlight(current, 0))).toBe(VERS);
   });
 });
 
 describe("highlightText und countHighlights", () => {
   it("liefert den Wortlaut einer Markierung", () => {
-    const markiert = md(applyHighlight(VERS, ...bereich(VERS, "ein Esel"), "rot"));
-    expect(highlightText(markiert, 0)).toBe("ein Esel");
-    expect(highlightText(markiert, 1)).toBeNull();
+    const highlighted = md(applyHighlight(VERS, ...area(VERS, "ein Esel"), "rot"));
+    expect(highlightText(highlighted, 0)).toBe("ein Esel");
+    expect(highlightText(highlighted, 1)).toBeNull();
   });
 
   it("zählt richtig", () => {
@@ -266,31 +266,31 @@ ${VERS}
 Er wird sehen, dass der Ruheort gut ist.
 `;
   const start = KAPITEL.indexOf(VERS);
-  const ende = start + VERS.length;
+  const end = start + VERS.length;
 
   it("tauscht genau den Verstext", () => {
-    const neu = replaceVerseText(KAPITEL, start, ende, "ERSETZT");
-    expect(neu).toContain("###### 14\nERSETZT");
+    const updated = replaceVerseText(KAPITEL, start, end, "ERSETZT");
+    expect(updated).toContain("###### 14\nERSETZT");
   });
 
   it("lässt alles andere Zeichen für Zeichen unangetastet", () => {
-    const neu = replaceVerseText(KAPITEL, start, ende, "ERSETZT");
-    expect(neu.slice(0, start)).toBe(KAPITEL.slice(0, start));
-    expect(neu.slice(start + "ERSETZT".length)).toBe(KAPITEL.slice(ende));
+    const updated = replaceVerseText(KAPITEL, start, end, "ERSETZT");
+    expect(updated.slice(0, start)).toBe(KAPITEL.slice(0, start));
+    expect(updated.slice(start + "ERSETZT".length)).toBe(KAPITEL.slice(end));
   });
 
   it("erhält Überschrift, Navigationszeile und Nachbarvers", () => {
-    const neu = replaceVerseText(KAPITEL, start, ende, "ERSETZT");
-    expect(neu).toContain("# 1. Mose 49");
-    expect(neu).toContain("[[1. Mose 48]] | [[1. Mose]] | [[1. Mose 50]]");
-    expect(neu).toContain("***");
-    expect(neu).toContain("Er wird sehen, dass der Ruheort gut ist.");
+    const updated = replaceVerseText(KAPITEL, start, end, "ERSETZT");
+    expect(updated).toContain("# 1. Mose 49");
+    expect(updated).toContain("[[1. Mose 48]] | [[1. Mose]] | [[1. Mose 50]]");
+    expect(updated).toContain("***");
+    expect(updated).toContain("Er wird sehen, dass der Ruheort gut ist.");
   });
 
   it("ändert nur die Länge um die Differenz", () => {
-    const eingefuegt = md(applyHighlight(VERS, ...bereich(VERS, "ein Esel"), "rot"));
-    const neu = replaceVerseText(KAPITEL, start, ende, eingefuegt);
-    expect(neu.length - KAPITEL.length).toBe(eingefuegt.length - VERS.length);
+    const inserted = md(applyHighlight(VERS, ...area(VERS, "ein Esel"), "rot"));
+    const updated = replaceVerseText(KAPITEL, start, end, inserted);
+    expect(updated.length - KAPITEL.length).toBe(inserted.length - VERS.length);
   });
 
   it("wehrt unmögliche Bereiche ab", () => {
@@ -305,7 +305,7 @@ describe("applyToVerse", () => {
 
   it("lässt die Änderung durch, solange der Vers derselbe ist", () => {
     const ergebnis = applyToVerse(GEZEICHNET, GEZEICHNET, (t) =>
-      applyHighlight(t, ...bereich(t, "ein Esel"), "rot"),
+      applyHighlight(t, ...area(t, "ein Esel"), "rot"),
     );
     expect(ergebnis.ok).toBe(true);
     expect(md(ergebnis)).toContain("==\u{1F534} ein Esel==");
@@ -313,7 +313,7 @@ describe("applyToVerse", () => {
 
   it("lehnt ab, sobald in der Datei ein anderer Wortlaut steht", () => {
     const inzwischen = "Dann sagte Jakob: Ịssachar ist ein Esel mit starken Knochen.";
-    // Dieselben Zahlen wie oben — sie zeigen jetzt auf „Iss“ statt auf „ein Esel“.
+    // Dieselben Zahlen wie top — sie zeigen jetzt auf „Iss“ statt auf „ein Esel“.
     const ergebnis = applyToVerse(GEZEICHNET, inzwischen, (t) => applyHighlight(t, 17, 25, "rot"));
     expect(ergebnis.ok).toBe(false);
     expect(ergebnis.ok === false && ergebnis.reason).toContain("geändert");

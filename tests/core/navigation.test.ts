@@ -6,27 +6,27 @@ const buch = (nr: number) => BIBLE_BOOKS[nr - 1];
 
 describe("nextChapter", () => {
   it("blättert innerhalb eines Buches weiter", () => {
-    const ziel = nextChapter(buch(1), 1);
-    expect(ziel?.book.number).toBe(1);
-    expect(ziel?.chapter).toBe(2);
+    const target = nextChapter(buch(1), 1);
+    expect(target?.book.number).toBe(1);
+    expect(target?.chapter).toBe(2);
   });
 
   it("springt am Buchende ins nächste Buch", () => {
-    const ziel = nextChapter(buch(1), 50); // 1. Mose hat 50
-    expect(ziel?.book.name).toBe("2. Mose");
-    expect(ziel?.chapter).toBe(1);
+    const target = nextChapter(buch(1), 50); // 1. Mose hat 50
+    expect(target?.book.name).toBe("2. Mose");
+    expect(target?.chapter).toBe(1);
   });
 
   it("springt auch über die Schriftengrenze", () => {
-    const ziel = nextChapter(buch(39), 4); // Maleachi 4
-    expect(ziel?.book.name).toBe("Matthäus");
-    expect(ziel?.chapter).toBe(1);
+    const target = nextChapter(buch(39), 4); // Maleachi 4
+    expect(target?.book.name).toBe("Matthäus");
+    expect(target?.chapter).toBe(1);
   });
 
   it("springt von einem Einkapitel-Buch weiter", () => {
-    const ziel = nextChapter(buch(31), 1); // Obadja
-    expect(ziel?.book.name).toBe("Jona");
-    expect(ziel?.chapter).toBe(1);
+    const target = nextChapter(buch(31), 1); // Obadja
+    expect(target?.book.name).toBe("Jona");
+    expect(target?.chapter).toBe(1);
   });
 
   it("endet nach Offenbarung 22", () => {
@@ -36,21 +36,21 @@ describe("nextChapter", () => {
 
 describe("previousChapter", () => {
   it("blättert innerhalb eines Buches zurück", () => {
-    const ziel = previousChapter(buch(1), 2);
-    expect(ziel?.book.number).toBe(1);
-    expect(ziel?.chapter).toBe(1);
+    const target = previousChapter(buch(1), 2);
+    expect(target?.book.number).toBe(1);
+    expect(target?.chapter).toBe(1);
   });
 
   it("springt am Buchanfang ins letzte Kapitel des Vorgängers", () => {
-    const ziel = previousChapter(buch(2), 1); // 2. Mose 1
-    expect(ziel?.book.name).toBe("1. Mose");
-    expect(ziel?.chapter).toBe(50);
+    const target = previousChapter(buch(2), 1); // 2. Mose 1
+    expect(target?.book.name).toBe("1. Mose");
+    expect(target?.chapter).toBe(50);
   });
 
   it("springt über die Schriftengrenze zurück", () => {
-    const ziel = previousChapter(buch(40), 1); // Matthäus 1
-    expect(ziel?.book.name).toBe("Maleachi");
-    expect(ziel?.chapter).toBe(4);
+    const target = previousChapter(buch(40), 1); // Matthäus 1
+    expect(target?.book.name).toBe("Maleachi");
+    expect(target?.chapter).toBe(4);
   });
 
   it("endet vor 1. Mose 1", () => {
@@ -64,9 +64,9 @@ describe("Vor und zurück heben sich auf", () => {
       for (const kapitel of [1, b.chapters]) {
         const vor = nextChapter(b, kapitel);
         if (!vor) continue;
-        const zurueck = previousChapter(vor.book, vor.chapter);
-        expect(zurueck?.book.number, `${b.name} ${kapitel}`).toBe(b.number);
-        expect(zurueck?.chapter, `${b.name} ${kapitel}`).toBe(kapitel);
+        const back = previousChapter(vor.book, vor.chapter);
+        expect(back?.book.number, `${b.name} ${kapitel}`).toBe(b.number);
+        expect(back?.chapter, `${b.name} ${kapitel}`).toBe(kapitel);
       }
     }
   });
@@ -106,14 +106,14 @@ describe("absoluteChapterIndex", () => {
 
   it("wächst mit jedem Schritt um genau eins", () => {
     let position = { book: buch(1), chapter: 1 };
-    let vorher = absoluteChapterIndex(position.book, position.chapter);
+    let before = absoluteChapterIndex(position.book, position.chapter);
     for (let i = 0; i < 200; i++) {
       const naechstes = nextChapter(position.book, position.chapter);
       if (!naechstes) break;
       position = naechstes;
       const jetzt = absoluteChapterIndex(position.book, position.chapter);
-      expect(jetzt).toBe(vorher + 1);
-      vorher = jetzt;
+      expect(jetzt).toBe(before + 1);
+      before = jetzt;
     }
   });
 });

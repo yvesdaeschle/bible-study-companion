@@ -3,7 +3,7 @@ import { BIBLE_BOOKS, bookByNumber } from "../../src/data/bibleBooks";
 import { findBook, normalizeBookKey } from "../../src/core/referenceParser";
 
 /**
- * Diese Datei darf jederzeit von Hand angepasst werden — genau deshalb steht
+ * Diese Datei darf jederzeit from Hand angepasst werden — genau deshalb steht
  * hier ein Netz darunter. Ein Tippfehler in einem Alias oder eine doppelt
  * vergebene Abkürzung fällt sonst erst beim Suchen auf.
  */
@@ -47,8 +47,8 @@ describe("Eindeutigkeit", () => {
   });
 
   it("vergibt jeden Kurznamen nur einmal", () => {
-    const kurz = BIBLE_BOOKS.map((b) => b.shortName);
-    expect(new Set(kurz).size).toBe(66);
+    const short = BIBLE_BOOKS.map((b) => b.shortName);
+    expect(new Set(short).size).toBe(66);
   });
 
   it("vergibt kein Alias an zwei Bücher", () => {
@@ -58,9 +58,9 @@ describe("Eindeutigkeit", () => {
     for (const b of BIBLE_BOOKS) {
       for (const alias of b.abbreviations) {
         const key = normalizeBookKey(alias);
-        const vorher = gesehen.get(key);
-        if (vorher && vorher !== b.name) {
-          kollisionen.push(`"${alias}" gehört zu ${vorher} und zu ${b.name}`);
+        const before = gesehen.get(key);
+        if (before && before !== b.name) {
+          kollisionen.push(`"${alias}" gehört zu ${before} und zu ${b.name}`);
         }
         gesehen.set(key, b.name);
       }
@@ -93,30 +93,30 @@ describe("Eindeutigkeit", () => {
 
 describe("Auffindbarkeit", () => {
   it("findet jedes Buch über seinen vollen Namen", () => {
-    const fehler = BIBLE_BOOKS.filter((b) => findBook(b.name)?.number !== b.number).map(
+    const error = BIBLE_BOOKS.filter((b) => findBook(b.name)?.number !== b.number).map(
       (b) => b.name,
     );
-    expect(fehler).toEqual([]);
+    expect(error).toEqual([]);
   });
 
   it("findet jedes Buch über seinen Kurznamen", () => {
-    const fehler = BIBLE_BOOKS.filter((b) => findBook(b.shortName)?.number !== b.number).map(
+    const error = BIBLE_BOOKS.filter((b) => findBook(b.shortName)?.number !== b.number).map(
       (b) => `${b.name} (${b.shortName})`,
     );
-    expect(fehler).toEqual([]);
+    expect(error).toEqual([]);
   });
 
   it("findet jedes Buch über jedes seiner Aliase", () => {
-    const fehler: string[] = [];
+    const error: string[] = [];
     for (const b of BIBLE_BOOKS) {
       for (const alias of b.abbreviations) {
         const treffer = findBook(alias);
         if (treffer?.number !== b.number) {
-          fehler.push(`"${alias}" → ${treffer?.name ?? "nichts"}, erwartet ${b.name}`);
+          error.push(`"${alias}" → ${treffer?.name ?? "nichts"}, erwartet ${b.name}`);
         }
       }
     }
-    expect(fehler).toEqual([]);
+    expect(error).toEqual([]);
   });
 });
 
@@ -155,7 +155,7 @@ describe("bookByNumber", () => {
   });
 
   it("deckt sich mit der Reihenfolge im Feld", () => {
-    // Die Annahme, die vorher an drei Stellen im Programm stand.
+    // Die Annahme, die before an drei Stellen im Programm stand.
     for (const buch of BIBLE_BOOKS) {
       expect(bookByNumber(buch.number)).toBe(buch);
     }

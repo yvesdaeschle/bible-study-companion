@@ -51,11 +51,11 @@ describe("scanChapter", () => {
 
 describe("mergeStats", () => {
   it("summiert mehrere Kapitel", () => {
-    const gesamt = mergeStats([scanChapter(KAPITEL), scanChapter(KAPITEL)]);
-    expect(gesamt.total).toBe(6);
-    expect(gesamt.byColor.rot).toBe(2);
-    expect(gesamt.legacy).toBe(2);
-    expect(gesamt.markedVerses).toBe(4);
+    const total = mergeStats([scanChapter(KAPITEL), scanChapter(KAPITEL)]);
+    expect(total.total).toBe(6);
+    expect(total.byColor.rot).toBe(2);
+    expect(total.legacy).toBe(2);
+    expect(total.markedVerses).toBe(4);
   });
 
   it("gibt bei leerer Liste Nullen zurück", () => {

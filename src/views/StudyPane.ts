@@ -11,7 +11,7 @@ import { formatRef } from "../core/referenceParser";
 import { noteBodyPreview } from "../core/snippetExtractor";
 import { parse as parseHighlights } from "../core/highlightCodec";
 import type { VaultVerseIndexer, VerseNoteHit } from "../indexers/VaultVerseIndexer";
-import { createVerseNote, oeffneNotiz } from "../obsidian/noteManager";
+import { createVerseNote, openNote } from "../obsidian/noteManager";
 import type { MediaIndexManager } from "../indexers/MediaIndexManager";
 import { StudyMedia } from "./StudyMedia";
 import { MentionList } from "./studyMentions";
@@ -42,13 +42,13 @@ export class StudyPane extends Component {
   /**
    * Laufende Nummer des Zeichenvorgangs.
    *
-   * `zeichne` leert den Strom und haengt danach an — dazwischen liegen mehrere
+   * `draw` leert den Strom und haengt danach an — dazwischen liegen mehrere
    * `await` (ein Lesevorgang je Notiz). Zwei Ausloeser dicht hintereinander,
    * etwa ein Versklick und der Rueckruf des Indexers, verschraenkten sich:
    * beide leerten, beide haengten an, und der Bereich zeigte jeden Abschnitt
    * doppelt.
    */
-  private zeichenLauf = 0;
+  private drawRun = 0;
   /**
    * Lebenszyklus der gerenderten Notizvorschauen.
    *
@@ -61,7 +61,7 @@ export class StudyPane extends Component {
   /**
    * Das offene Vorschaufenster.
    *
-   * Obsidian verlangt dieses Feld von jedem, der `hover-link` auslöst: es legt
+   * Obsidian verlangt dieses Feld from jedem, der `hover-link` auslöst: es legt
    * das Fenster hier ab und räumt es darüber wieder weg.
    */
   hoverPopover: unknown = null;
@@ -69,20 +69,20 @@ export class StudyPane extends Component {
   constructor(
     private readonly app: App,
     container: HTMLElement,
-    private readonly einstellungen: () => BibleStudySettings,
+    private readonly settings: () => BibleStudySettings,
     private readonly indexer: VaultVerseIndexer,
     /** Liefert den Verstext ohne Auszeichnung, für neue Notizen. */
     private readonly verstextGeben: (verse: number) => string | null,
     /** Liefert den rohen Verstext mit Auszeichnung, für die Kartenfarbe. */
     private readonly rohtextGeben: (verse: number) => string | null,
-    medien: MediaIndexManager,
-    /** Nimmt einen Ordner von der Erwähnungssuche aus — gereicht an MentionList. */
-    ordnerAusnehmen: (ordner: string) => Promise<void>,
+    media: MediaIndexManager,
+    /** Nimmt einen Ordner from der Erwähnungssuche aus — gereicht an MentionList. */
+    excludeFolder: (folder: string) => Promise<void>,
   ) {
     super();
-    this.medienBereich = new StudyMedia(app, einstellungen, medien, () => this.zeichne());
-    this.erwaehnungsListe = new MentionList(app, ordnerAusnehmen);
-    this.editor = new NoteEditor(app, () => this.zeichne());
+    this.medienBereich = new StudyMedia(app, settings, media, () => this.draw());
+    this.erwaehnungsListe = new MentionList(app, excludeFolder);
+    this.editor = new NoteEditor(app, () => this.draw());
     this.wurzelEl = container.createDiv({ cls: "bsc-study" });
     this.baueGeruest();
   }
@@ -97,9 +97,9 @@ export class StudyPane extends Component {
   private readonly editor: NoteEditor;
 
   private baueGeruest(): void {
-    const kopf = this.wurzelEl.createDiv({ cls: "bsc-study-head" });
-    setIcon(kopf.createSpan({ cls: "bsc-study-icon" }), "book-open");
-    const beschriftung = kopf.createDiv({ cls: "bsc-study-labels" });
+    const header = this.wurzelEl.createDiv({ cls: "bsc-study-head" });
+    setIcon(header.createSpan({ cls: "bsc-study-icon" }), "book-open");
+    const beschriftung = header.createDiv({ cls: "bsc-study-labels" });
     beschriftung.createDiv({ cls: "bsc-study-kicker", text: "Persönliches Studium" });
     this.titelEl = beschriftung.createDiv({
       cls: "bsc-study-ref",
@@ -115,44 +115,44 @@ export class StudyPane extends Component {
    * Konnte ein offener Entwurf nicht gesichert werden, bleibt der Bereich, wo
    * er ist. Vorher wurde trotzdem gewechselt: das Feld verschwand mitsamt dem
    * Entwurf vom Schirm — sichtbar nur wieder, wenn man zufällig auf denselben
-   * Vers zurückkam —, und `refresh()` stieg von da an immer aus, weil
-   * `bearbeitet` gesetzt blieb. Die Meldung sagte „der Entwurf bleibt stehen“,
+   * Vers zurückkam —, und `refresh()` stieg from da an immer aus, weil
+   * `editingPath` applied blieb. Die Meldung sagte „der Entwurf bleibt stehen“,
    * und genau das stimmte dann nicht mehr.
    */
   async setVerse(book: BibleBook, chapter: number, verse: number | null): Promise<void> {
     const wechsel = this.book?.number !== book.number || this.chapter !== chapter || this.verse !== verse;
-    if (wechsel && !(await this.editor.sichere())) {
-      await this.zeichne();
+    if (wechsel && !(await this.editor.save())) {
+      await this.draw();
       return;
     }
 
     this.book = book;
     this.chapter = chapter;
     this.verse = verse;
-    await this.zeichne();
+    await this.draw();
   }
 
   /**
-   * Ein Neuaufbau, der noch aussteht, weil gerade bearbeitet wurde.
+   * Ein Neuaufbau, der noch aussteht, weil gerade editingPath wurde.
    *
    * Der Indexer meldet sich nach *jeder* Änderung im Vault — eine
-   * Synchronisation im Hintergrund genügt. Wurde daraufhin neu gezeichnet,
-   * entstand die Textarea neu: der Entwurf überlebte, aber der Cursor sprang
+   * Synchronisation im Hintergrund genügt. Wurde daraufhin updated gezeichnet,
+   * entstand die Textarea updated: der Entwurf überlebte, aber der Cursor sprang
    * ans Ende und der Bereich scrollte weg. Unter den Händen des Nutzers wird
    * nicht umgebaut; nachgeholt wird, sobald das Feld zu ist.
    */
   private nachholen = false;
 
-  /** Zeichnet neu, ohne den Vers zu wechseln. */
+  /** Zeichnet updated, ohne den Vers zu wechseln. */
   async refresh(): Promise<void> {
-    if (this.editor.istOffen()) {
+    if (this.editor.isOpen()) {
       this.nachholen = true;
       return;
     }
-    await this.zeichne();
+    await this.draw();
   }
 
-  private stelle(): ScriptureRef | null {
+  private reference(): ScriptureRef | null {
     if (!this.book || this.verse === null) return null;
     return {
       book: this.book,
@@ -162,14 +162,14 @@ export class StudyPane extends Component {
     };
   }
 
-  private async zeichne(): Promise<void> {
-    const lauf = ++this.zeichenLauf;
+  private async draw(): Promise<void> {
+    const run = ++this.drawRun;
     this.nachholen = false;
-    const stelle = this.stelle();
-    this.titelEl.setText(stelle ? formatRef(stelle) : "Kein Vers ausgewählt");
+    const reference = this.reference();
+    this.titelEl.setText(reference ? formatRef(reference) : "Kein Vers ausgewählt");
     this.stromEl.empty();
 
-    if (!stelle || !this.book || this.verse === null) {
+    if (!reference || !this.book || this.verse === null) {
       this.stromEl.createDiv({
         cls: "bsc-study-empty",
         text: "Einen Vers anklicken, um Notizen und Erwähnungen zu sehen.",
@@ -184,105 +184,105 @@ export class StudyPane extends Component {
     // Zwischen den Lesevorgängen kann ein neuerer Zeichenvorgang starten; der
     // ältere darf dann nichts mehr anhängen.
     const bau = createDiv();
-    const traeger = new Component();
-    this.addChild(traeger);
+    const host = new Component();
+    this.addChild(host);
 
     const verwerfen = () => {
-      this.removeChild(traeger);
+      this.removeChild(host);
     };
 
-    await this.zeichneNotizen(bau, traeger, notizen, stelle);
-    if (lauf !== this.zeichenLauf) return verwerfen();
-    await this.erwaehnungsListe.zeichne(bau, traeger, erwaehnungen);
-    if (lauf !== this.zeichenLauf) return verwerfen();
+    await this.zeichneNotizen(bau, host, notizen, reference);
+    if (run !== this.drawRun) return verwerfen();
+    await this.erwaehnungsListe.draw(bau, host, erwaehnungen);
+    if (run !== this.drawRun) return verwerfen();
     await this.zeichneMedien(bau);
-    if (lauf !== this.zeichenLauf) return verwerfen();
+    if (run !== this.drawRun) return verwerfen();
 
     if (this.renderTraeger) this.removeChild(this.renderTraeger);
-    this.renderTraeger = traeger;
+    this.renderTraeger = host;
     this.stromEl.replaceChildren(...Array.from(bau.childNodes));
   }
 
   // ------------------------------------------------------------- Versnotizen
 
   private async zeichneNotizen(
-    eltern: HTMLElement,
-    traeger: Component,
+    parent: HTMLElement,
+    host: Component,
     notizen: VerseNoteHit[],
-    stelle: ScriptureRef,
+    reference: ScriptureRef,
   ): Promise<void> {
-    const bereich = abschnitt(eltern, "Notizen zum Vers", notizen.length);
+    const area = abschnitt(parent, "Notizen zum Vers", notizen.length);
 
-    for (const notiz of notizen) {
-      await this.zeichneNotizkarte(bereich, traeger, notiz);
+    for (const note of notizen) {
+      await this.zeichneNotizkarte(area, host, note);
     }
 
-    const anlegen = bereich.createEl("button", { cls: "bsc-dashed" });
+    const anlegen = area.createEl("button", { cls: "bsc-dashed" });
     setIcon(anlegen.createSpan(), "plus");
     anlegen.createSpan({ text: "Notiz erstellen" });
-    anlegen.onclick = () => void this.legeNotizAn(stelle);
+    anlegen.onclick = () => void this.createNote(reference);
   }
 
   private async zeichneNotizkarte(
-    bereich: HTMLElement,
-    traeger: Component,
-    notiz: VerseNoteHit,
+    area: HTMLElement,
+    host: Component,
+    note: VerseNoteHit,
   ): Promise<void> {
-    const inhalt = await this.app.vault.cachedRead(notiz.file);
-    const wirdBearbeitet = this.editor.pfad === notiz.file.path;
+    const content = await this.app.vault.cachedRead(note.file);
+    const wirdBearbeitet = this.editor.path === note.file.path;
 
-    const karte = bereich.createDiv({ cls: "bsc-card" });
-    if (wirdBearbeitet) karte.addClass("is-editing");
+    const card = area.createDiv({ cls: "bsc-card" });
+    if (wirdBearbeitet) card.addClass("is-editing");
 
     // Die Kartenfarbe wird nicht gespeichert, sondern jedes Mal aus dem
     // Bibeltext ermittelt — so folgt sie einem Farbwechsel sofort.
-    const farbe = this.farbeDerMarkierung(notiz.highlight);
-    if (farbe) karte.dataset.color = farbe;
+    const color = this.farbeDerMarkierung(note.highlight);
+    if (color) card.dataset.color = color;
 
-    const kopf = karte.createDiv({ cls: "bsc-card-head" });
-    setIcon(kopf.createSpan({ cls: "bsc-card-icon" }), "notebook-pen");
-    const titel = kopf.createSpan({
+    const header = card.createDiv({ cls: "bsc-card-head" });
+    setIcon(header.createSpan({ cls: "bsc-card-icon" }), "notebook-pen");
+    const titel = header.createSpan({
       cls: "bsc-card-title is-clickable",
-      text: notiz.file.basename,
-      attr: { title: `${notiz.file.path} (Klick zum Öffnen)` },
+      text: note.file.basename,
+      attr: { title: `${note.file.path} (Klick zum Öffnen)` },
     });
     titel.onclick = (e: MouseEvent) => {
       e.stopPropagation();
-      void oeffneNotiz(this.app, notiz.file);
+      void openNote(this.app, note.file);
     };
-    hoverVorschauFuer(this.app, titel, notiz.file.path, notiz.file.path, traeger);
+    hoverVorschauFuer(this.app, titel, note.file.path, note.file.path, host);
 
     if (wirdBearbeitet) {
-      this.editor.zeichneKopfknoepfe(kopf);
+      this.editor.drawHeaderButtons(header);
     } else {
-      const toggle = kopf.createEl("button", {
+      const toggle = header.createEl("button", {
         cls: "bsc-card-act bsc-card-chevron",
         attr: { "aria-label": "Notiz einklappen", title: "Notiz einklappen" },
       });
       setIcon(toggle, "chevron-down");
       toggle.onclick = (e: MouseEvent) => {
         e.stopPropagation();
-        karte.toggleClass("is-collapsed", !karte.hasClass("is-collapsed"));
-        const eingeklappt = karte.hasClass("is-collapsed");
+        card.toggleClass("is-collapsed", !card.hasClass("is-collapsed"));
+        const eingeklappt = card.hasClass("is-collapsed");
         toggle.setAttribute("aria-label", eingeklappt ? "Notiz ausklappen" : "Notiz einklappen");
         toggle.setAttribute("title", eingeklappt ? "Notiz ausklappen" : "Notiz einklappen");
       };
 
-      const bearbeiten = kopf.createEl("button", {
+      const bearbeiten = header.createEl("button", {
         cls: "bsc-card-act",
         attr: { "aria-label": "Hier bearbeiten" },
       });
       setIcon(bearbeiten, "pencil");
-      bearbeiten.onclick = () => void this.editor.beginne(notiz.file, inhalt);
+      bearbeiten.onclick = () => void this.editor.begin(note.file, content);
 
-      const oeffnen = kopf.createEl("button", {
+      const oeffnen = header.createEl("button", {
         cls: "bsc-card-act",
         attr: { "aria-label": "In Obsidian öffnen" },
       });
       setIcon(oeffnen, "external-link");
-      oeffnen.onclick = () => void oeffneNotiz(this.app, notiz.file);
+      oeffnen.onclick = () => void openNote(this.app, note.file);
 
-      const loeschen = kopf.createEl("button", {
+      const loeschen = header.createEl("button", {
         cls: "bsc-card-act bsc-card-danger",
         attr: { "aria-label": "Notiz löschen", title: "Notiz in den Papierkorb verschieben" },
       });
@@ -293,48 +293,48 @@ export class StudyPane extends Component {
           this.app,
           {
             titel: "Notiz löschen",
-            text: `Möchtest du „${notiz.file.basename}“ wirklich in den Papierkorb verschieben?`,
+            text: `Möchtest du „${note.file.basename}“ wirklich in den Papierkorb verschieben?`,
             bestaetigen: "In den Papierkorb",
             gefaehrlich: true,
           },
           () => {
             void (async () => {
-              await this.app.vault.trash(notiz.file, true);
-              new Notice(`„${notiz.file.basename}“ in den Papierkorb verschoben.`);
+              await this.app.vault.trash(note.file, true);
+              new Notice(`„${note.file.basename}“ in den Papierkorb verschoben.`);
             })();
           },
         ).open();
       };
     }
 
-    const inhaltEl = karte.createDiv({ cls: "bsc-card-content" });
+    const bodyEl = card.createDiv({ cls: "bsc-card-content" });
 
-    if (notiz.highlight) {
-      inhaltEl.createEl("blockquote", { cls: "bsc-card-quote", text: notiz.highlight });
+    if (note.highlight) {
+      bodyEl.createEl("blockquote", { cls: "bsc-card-quote", text: note.highlight });
     }
 
     if (wirdBearbeitet) {
-      this.editor.zeichneFeld(inhaltEl);
+      this.editor.drawField(bodyEl);
     } else {
-      const vorschau = noteBodyPreview(inhalt);
+      const vorschau = noteBodyPreview(content);
       if (!vorschau) {
-        inhaltEl.createDiv({ cls: "bsc-card-body is-empty", text: "Noch nichts geschrieben." });
+        bodyEl.createDiv({ cls: "bsc-card-body is-empty", text: "Noch nichts geschrieben." });
         return;
       }
-      // Gerendert statt als Rohtext gesetzt: sonst stehen **Sternchen**,
+      // Gerendert statt als Rohtext applied: sonst stehen **Sternchen**,
       // [[Klammern]] und Aufzählungsstriche wörtlich in der Karte.
-      const koerper = inhaltEl.createDiv({ cls: "bsc-card-body markdown-rendered" });
-      await MarkdownRenderer.render(this.app, vorschau, koerper, notiz.file.path, traeger);
-      hoverVorschauImBereich(this.app, koerper, notiz.file.path, traeger);
+      const body = bodyEl.createDiv({ cls: "bsc-card-body markdown-rendered" });
+      await MarkdownRenderer.render(this.app, vorschau, body, note.file.path, host);
+      hoverVorschauImBereich(this.app, body, note.file.path, host);
     }
   }
 
   /** Sucht die Farbe der Markierung im aktuellen Bibeltext. */
   private farbeDerMarkierung(markierung?: string): HighlightColor | null {
     if (!markierung || this.verse === null) return null;
-    const roh = this.rohtextGeben(this.verse);
-    if (!roh) return null;
-    const treffer = parseHighlights(roh).find((s) => s.color && s.text === markierung);
+    const raw = this.rohtextGeben(this.verse);
+    if (!raw) return null;
+    const treffer = parseHighlights(raw).find((s) => s.color && s.text === markierung);
     return treffer?.color ?? null;
   }
 
@@ -361,29 +361,29 @@ export class StudyPane extends Component {
   }
 
 
-  private async legeNotizAn(stelle: ScriptureRef): Promise<void> {
-    const verstext = this.verstextGeben(stelle.startVerse ?? 1);
-    if (!verstext) {
+  private async createNote(reference: ScriptureRef): Promise<void> {
+    const verseText = this.verstextGeben(reference.startVerse ?? 1);
+    if (!verseText) {
       new Notice("Der Verstext konnte nicht gelesen werden.");
       return;
     }
-    await createVerseNote(this.app, this.einstellungen(), stelle, verstext);
+    await createVerseNote(this.app, this.settings(), reference, verseText);
   }
 
   // ----------------------------------------------------------------- Medien
 
   /**
-   * Medien zum Vers — gebaut von `StudyMedia`.
+   * Medien zum Vers — gebaut from `StudyMedia`.
    *
    * Gesammelt wird zuerst, gezeichnet danach: die Zahl im Abschnittskopf
    * steht erst fest, wenn beide Quellen zusammengelaufen sind.
    */
-  private async zeichneMedien(eltern: HTMLElement): Promise<void> {
+  private async zeichneMedien(parent: HTMLElement): Promise<void> {
     if (!this.book || this.verse === null) return;
-    const ziel = { book: this.book, chapter: this.chapter, verse: this.verse };
+    const target = { book: this.book, chapter: this.chapter, verse: this.verse };
 
-    const alle = await this.medienBereich.sammle(ziel);
-    this.medienBereich.zeichneIn(abschnitt(eltern, "Medien zum Vers", alle.length), alle, ziel);
+    const alle = await this.medienBereich.sammle(target);
+    this.medienBereich.drawInto(abschnitt(parent, "Medien zum Vers", alle.length), alle, target);
   }
 
 
@@ -398,9 +398,9 @@ export class StudyPane extends Component {
    * überschreiben.
    */
   async dispose(): Promise<void> {
-    this.editor.scopeAb();
-    if (await this.editor.sichere()) return;
-    await this.editor.rette();
+    this.editor.detachScope();
+    if (await this.editor.save()) return;
+    await this.editor.rescue();
   }
 
 
@@ -412,33 +412,33 @@ export class StudyPane extends Component {
    * sie kennen —, und er reicht durch.
    */
 
-  istEditorAktiv(): boolean {
-    return this.editor.istAktiv();
+  isEditorActive(): boolean {
+    return this.editor.isActive();
   }
 
-  /** Steht ein Bearbeitungsfeld offen? Nur für Prüfungen von aussen. */
-  bearbeitetGerade(): boolean {
-    return this.editor.istOffen();
+  /** Steht ein Bearbeitungsfeld offen? Nur für Prüfungen from aussen. */
+  isEditing(): boolean {
+    return this.editor.isOpen();
   }
 
-  async speichereEntwurf(): Promise<void> {
-    await this.editor.speichereEntwurf();
+  async saveDraft(): Promise<void> {
+    await this.editor.saveDraft();
   }
 
-  async verwirfEntwurf(): Promise<void> {
-    await this.editor.verwirfEntwurf();
+  async discardDraft(): Promise<void> {
+    await this.editor.discardDraft();
   }
 
-  formatiereFett(): void {
-    this.editor.formatiereFett();
+  formatBold(): void {
+    this.editor.formatBold();
   }
 
-  formatiereKursiv(): void {
-    this.editor.formatiereKursiv();
+  formatItalic(): void {
+    this.editor.formatItalic();
   }
 
-  formatiereLink(): void {
-    this.editor.formatiereLink();
+  formatLink(): void {
+    this.editor.formatLink();
   }
 
   fuegeTabEin(): void {

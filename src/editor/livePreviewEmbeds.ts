@@ -5,13 +5,13 @@ import type { BibleStudySettings } from "../core/settings";
 import type { ScriptureRef } from "../core/types";
 import {
   findScriptureEmbeds,
-  beruehrtAuswahl,
+  touchesSelection,
   alleinInDerZeile,
   zaunWechsel,
 } from "../core/embedScanner";
 import { buildEmbedViewModel } from "../core/embedViewModel";
 import { readChapter } from "../obsidian/vaultAccess";
-import { baueScriptureKarte, baueFehlendeKarte } from "../render/scriptureCard";
+import { buildScriptureCard, buildMissingCard } from "../render/scriptureCard";
 
 /**
  * Scripture-Karten in der Live-Vorschau.
@@ -28,7 +28,7 @@ import { baueScriptureKarte, baueFehlendeKarte } from "../render/scriptureCard";
  *
  * **Warum ein StateField und kein ViewPlugin.** Eine Einbettung, die allein
  * in ihrer Zeile steht, wird durch eine Karte auf Blockebene ersetzt — und
- * Block-Dekorationen ändern die Höhe von Zeilen. CodeMirror nimmt sie deshalb
+ * Block-Dekorationen ändern die Höhe from Zeilen. CodeMirror nimmt sie deshalb
  * ausschliesslich aus einem StateField entgegen und wirft, sobald sie aus
  * einem ViewPlugin kommen:
  *
@@ -42,23 +42,23 @@ import { baueScriptureKarte, baueFehlendeKarte } from "../render/scriptureCard";
  * ganze Dokument. Gerechnet wird deshalb zeilenweise über `iterLines` statt
  * über eine Zeichenkette des gesamten Textes, und nur dann, wenn sich
  * wirklich etwas geändert hat. Nebenbei fällt damit ein zweiter Fehler weg:
- * eine Einbettung genau auf der Grenze zweier Sichtbereiche wurde vorher
+ * eine Einbettung genau auf der Grenze zweier Sichtbereiche wurde before
  * übersehen.
  *
  * Der Adapter bleibt dünn: *welche* Einbettung übernommen wird, entscheidet
  * `core/embedScanner`, *was* auf der Karte steht `core/embedViewModel`, und
- * gebaut wird sie von `render/scriptureCard` — derselben Funktion, die auch
+ * gebaut wird sie from `render/scriptureCard` — derselben Funktion, die auch
  * der Nachbearbeiter benutzt.
  */
 export function createLivePreviewEmbeds(
   app: App,
-  einstellungen: () => BibleStudySettings,
-  imLeserOeffnen: (ref: ScriptureRef) => void,
+  settings: () => BibleStudySettings,
+  openInReader: (ref: ScriptureRef) => void,
 ): Extension {
   class ScriptureWidget extends WidgetType {
     constructor(
       private readonly ref: ScriptureRef,
-      private readonly quelle: string,
+      private readonly source: string,
       /** Steht die Einbettung allein in ihrer Zeile? */
       private readonly alsBlock: boolean,
     ) {
@@ -69,10 +69,10 @@ export function createLivePreviewEmbeds(
      * Zwei Widgets gelten als gleich, wenn sie dieselbe Stelle zeigen.
      *
      * Ohne das baute CodeMirror bei jedem Tastendruck im Dokument alle Karten
-     * neu auf — samt neuem Lesevorgang und sichtbarem Flackern.
+     * updated auf — samt neuem Lesevorgang und sichtbarem Flackern.
      */
     override eq(anderer: ScriptureWidget): boolean {
-      return anderer.quelle === this.quelle && anderer.alsBlock === this.alsBlock;
+      return anderer.source === this.source && anderer.alsBlock === this.alsBlock;
     }
 
     override toDOM(): HTMLElement {
@@ -88,18 +88,18 @@ export function createLivePreviewEmbeds(
     }
 
     private async fuelle(huelle: HTMLElement): Promise<void> {
-      const konfig = einstellungen();
+      const konfig = settings();
       const markdown = await readChapter(app, this.ref.book, this.ref.chapter, konfig.bibleFolder);
       huelle.empty();
 
       if (markdown === null) {
-        baueFehlendeKarte(huelle, this.ref, konfig);
+        buildMissingCard(huelle, this.ref, konfig);
         return;
       }
-      baueScriptureKarte(
+      buildScriptureCard(
         huelle,
         buildEmbedViewModel(this.ref, markdown, konfig.language),
-        { imLeserOeffnen },
+        { openInReader },
       );
     }
 
@@ -122,34 +122,34 @@ export function createLivePreviewEmbeds(
     // Zustand muss also durch die Schleife mitwandern.
     let zaun: string | null = null;
 
-    for (const zeilentext of state.doc.iterLines()) {
+    for (const lineText of state.doc.iterLines()) {
       const zaunVorher = zaun;
-      zaun = zaunWechsel(zeilentext, zaun);
+      zaun = zaunWechsel(lineText, zaun);
       // Die Zaunzeilen selbst und alles dazwischen bleiben Quelltext.
       if (zaunVorher !== null || zaun !== null) {
-        zeilenAnfang += zeilentext.length + 1;
+        zeilenAnfang += lineText.length + 1;
         continue;
       }
 
-      for (const fund of findScriptureEmbeds(zeilentext)) {
-        const von = zeilenAnfang + fund.from;
-        const bis = zeilenAnfang + fund.to;
+      for (const hit of findScriptureEmbeds(lineText)) {
+        const from = zeilenAnfang + hit.from;
+        const to = zeilenAnfang + hit.to;
 
         // Steht der Cursor darin, zeigt die Live-Vorschau den Quelltext —
         // sonst liesse sich die Einbettung nicht mehr bearbeiten.
-        if (beruehrtAuswahl(von, bis, auswahlen)) continue;
+        if (touchesSelection(from, to, auswahlen)) continue;
 
-        const alsBlock = alleinInDerZeile(zeilentext, fund);
+        const alsBlock = alleinInDerZeile(lineText, hit);
         builder.add(
-          alsBlock ? zeilenAnfang : von,
-          alsBlock ? zeilenAnfang + zeilentext.length : bis,
+          alsBlock ? zeilenAnfang : from,
+          alsBlock ? zeilenAnfang + lineText.length : to,
           Decoration.replace({
-            widget: new ScriptureWidget(fund.ref, fund.target, alsBlock),
+            widget: new ScriptureWidget(hit.ref, hit.target, alsBlock),
             block: alsBlock,
           }),
         );
       }
-      zeilenAnfang += zeilentext.length + 1;
+      zeilenAnfang += lineText.length + 1;
     }
 
     return builder.finish();
@@ -157,17 +157,17 @@ export function createLivePreviewEmbeds(
 
   return StateField.define<DecorationSet>({
     create: (state) => baueDekorationen(state),
-    update(alt, tr) {
+    update(previous, tr) {
       // Ohne Änderung am Text, an der Auswahl oder am Ansichtsmodus bleibt
       // alles, wie es ist — sonst liefe der Aufbau bei jeder Kleinigkeit.
       const modusGewechselt =
         tr.state.field(editorLivePreviewField, false) !==
         tr.startState.field(editorLivePreviewField, false);
       if (!tr.docChanged && !modusGewechselt && tr.startState.selection.eq(tr.state.selection)) {
-        return alt;
+        return previous;
       }
       return baueDekorationen(tr.state);
     },
-    provide: (feld) => EditorView.decorations.from(feld),
+    provide: (field) => EditorView.decorations.from(field),
   });
 }

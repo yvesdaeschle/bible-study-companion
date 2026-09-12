@@ -13,7 +13,7 @@ import { parseEmbedTarget } from "../../src/core/embedParser";
  * `PLAN.md` führt die Einkapitel-Bücher als eine der vier Fallen aus dem
  * Prototyp, und behoben war sie in `chapterFileName`: die Datei heisst
  * `Obadja.md`, nicht `Obadja 1.md`. Vier weitere Stellen wussten davon nichts
- * und bauten `${book.name} ${chapter}` weiterhin von Hand zusammen:
+ * und bauten `${book.name} ${chapter}` weiterhin from Hand zusammen:
  *
  *   buildLink        →  [[Obadja 1#5|…]]   toter Link, die Datei heisst anders
  *   noteTemplate     →  verse: "[[Obadja 1#5|…]]"          derselbe tote Link
@@ -25,7 +25,7 @@ import { parseEmbedTarget } from "../../src/core/embedParser";
  * fand die Datei nicht.
  *
  * Deshalb steht das hier zusammen und nicht verteilt: es ist eine Eigenschaft
- * der fünf Bücher, keine von fünf Funktionen. Wer eine sechste Stelle baut,
+ * der fünf Bücher, keine from fünf Funktionen. Wer eine sechste Stelle baut,
  * die einen Anker braucht, soll hier landen.
  */
 
@@ -100,7 +100,7 @@ describe("Einkapitel-Bücher", () => {
   });
 
   it("bleiben in der ausgeschriebenen Form lesbar", () => {
-    // Alte Notizen, alte Medien-Schlüssel, von Hand Getipptes.
+    // Alte Notizen, alte Medien-Schlüssel, from Hand Getipptes.
     expect(parseReference("Judas 1:5")).toMatchObject({ chapter: 1, startVerse: 5 });
     expect(parseReference("Obadja 1:1")).toMatchObject({ chapter: 1, startVerse: 1 });
     // Ein zweites Kapitel gibt es trotzdem nicht.
@@ -112,14 +112,14 @@ describe("Einkapitel-Bücher", () => {
   });
 
   it("behalten einen Dateinamen, der sich zurücklesen lässt", () => {
-    // Der Dateiname folgt nicht der Zitierweise: `parseNoteFileName` erwartet
+    // Der Dateiname folgt nicht der Zitierweise: `parseNoteFileName` expected
     // "Buch Kapitel-Vers", und ein "Ob 5" wäre danach nicht mehr zuzuordnen.
     for (const b of EINKAPITEL) {
       const name = noteFileName(ref(b, 5), "ein Gedanke");
       expect(name, b.name).toBe(`${b.shortName} 1-5 ein Gedanke.md`);
-      const zurueck = parseNoteFileName(name);
-      expect(zurueck?.book.number, b.name).toBe(b.number);
-      expect(zurueck?.startVerse, b.name).toBe(5);
+      const back = parseNoteFileName(name);
+      expect(back?.book.number, b.name).toBe(b.number);
+      expect(back?.startVerse, b.name).toBe(5);
     }
   });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { mergeSettings, DEFAULT_SETTINGS, bereinigeOrdner, bereinigePfad } from "../../src/core/settings";
+import { mergeSettings, DEFAULT_SETTINGS, normalizeFolder, bereinigePfad } from "../../src/core/settings";
 import { chapterPath, isInsideBibleFolder } from "../../src/core/pathResolver";
 import { BIBLE_BOOKS } from "../../src/data/bibleBooks";
 
@@ -39,8 +39,8 @@ describe("mergeSettings", () => {
 
   it("ergänzt fehlende Felder einer älteren Konfiguration", () => {
     // Nach einem Update darf eine alte Konfiguration keine Lücke hinterlassen.
-    const alt = { bibleFolder: "Bibel" };
-    const ergebnis = mergeSettings(alt);
+    const previous = { bibleFolder: "Bibel" };
+    const ergebnis = mergeSettings(previous);
     expect(ergebnis.bibleFolder).toBe("Bibel");
     expect(ergebnis.studyNotesFolder).toBe(DEFAULT_SETTINGS.studyNotesFolder);
     expect(Object.keys(ergebnis).sort()).toEqual(Object.keys(DEFAULT_SETTINGS).sort());
@@ -94,9 +94,9 @@ describe("mergeSettings", () => {
   });
 
   it("verändert die Vorgaben nicht", () => {
-    const vorher = JSON.stringify(DEFAULT_SETTINGS);
+    const before = JSON.stringify(DEFAULT_SETTINGS);
     mergeSettings({ bibleFolder: "Anders" });
-    expect(JSON.stringify(DEFAULT_SETTINGS)).toBe(vorher);
+    expect(JSON.stringify(DEFAULT_SETTINGS)).toBe(before);
   });
 });
 
@@ -129,28 +129,28 @@ describe("excludedFolders", () => {
 /*
  * Dieselbe Regel für das Eingabefeld.
  *
- * `SettingsTab.pfadFeld` schrieb `wert` roh in die Einstellungen und liess erst
+ * `SettingsTab.pfadFeld` schrieb `wert` raw in die Einstellungen und liess erst
  * den nächsten Start bereinigen. Bis dahin arbeitete die Ansicht mit dem, was
  * dastand: ein hineinkopiertes „/Resources/Bibel" oder ein Leerzeichen am Ende
  * machte jeden Kapitelpfad unbrauchbar, `isInsideBibleFolder` fiel gleich mit
- * um — und ein Neustart von Obsidian reparierte es lautlos.
+ * um — und ein Neustart from Obsidian reparierte es lautlos.
  */
 describe("bereinigeOrdner und bereinigePfad — die Regel, die auch das Feld benutzt", () => {
   it("nimmt einen führenden Schrägstrich weg", () => {
-    expect(bereinigeOrdner("/Resources/Bibel", "V")).toBe("Resources/Bibel");
+    expect(normalizeFolder("/Resources/Bibel", "V")).toBe("Resources/Bibel");
   });
 
   it("nimmt Leerraum an beiden Enden weg", () => {
-    expect(bereinigeOrdner("  Resources/Bibel  ", "V")).toBe("Resources/Bibel");
+    expect(normalizeFolder("  Resources/Bibel  ", "V")).toBe("Resources/Bibel");
   });
 
   it("nimmt einen abschliessenden Schrägstrich weg", () => {
-    expect(bereinigeOrdner("Resources/Bibel/", "V")).toBe("Resources/Bibel");
+    expect(normalizeFolder("Resources/Bibel/", "V")).toBe("Resources/Bibel");
   });
 
   it("fällt bei leerer Eingabe auf die Vorgabe zurück", () => {
-    expect(bereinigeOrdner("   ", "Resources/Bibel")).toBe("Resources/Bibel");
-    expect(bereinigeOrdner("///", "Resources/Bibel")).toBe("Resources/Bibel");
+    expect(normalizeFolder("   ", "Resources/Bibel")).toBe("Resources/Bibel");
+    expect(normalizeFolder("///", "Resources/Bibel")).toBe("Resources/Bibel");
   });
 
   it("lässt bei einer Datei die Endung stehen", () => {
@@ -160,14 +160,14 @@ describe("bereinigeOrdner und bereinigePfad — die Regel, die auch das Feld ben
   });
 
   it("liefert für jeden bereinigten Wert einen brauchbaren Kapitelpfad", () => {
-    for (const roh of ["/Resources/Bibel", " Resources/Bibel", "Resources/Bibel "]) {
-      const sauber = bereinigeOrdner(roh, DEFAULT_SETTINGS.bibleFolder);
-      expect(chapterPath(BIBLE_BOOKS[0], 49, sauber), roh).toBe(
+    for (const raw of ["/Resources/Bibel", " Resources/Bibel", "Resources/Bibel "]) {
+      const clean = normalizeFolder(raw, DEFAULT_SETTINGS.bibleFolder);
+      expect(chapterPath(BIBLE_BOOKS[0], 49, clean), raw).toBe(
         "Resources/Bibel/01 1. Mose/1. Mose 49.md",
       );
       expect(
-        isInsideBibleFolder("Resources/Bibel/01 1. Mose/1. Mose 49.md", sauber),
-        roh,
+        isInsideBibleFolder("Resources/Bibel/01 1. Mose/1. Mose 49.md", clean),
+        raw,
       ).toBe(true);
     }
   });

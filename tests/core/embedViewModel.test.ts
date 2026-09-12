@@ -17,14 +17,14 @@ Sẹbulon wird am Meeresufer wohnen.
 Er wird sehen, dass der Ruheort gut ist.
 `;
 
-const vm = (ziel: string, kapitel = KAPITEL) =>
-  buildEmbedViewModel(parseEmbedTarget(ziel)!, kapitel, "de");
+const vm = (target: string, kapitel = KAPITEL) =>
+  buildEmbedViewModel(parseEmbedTarget(target)!, kapitel, "de");
 
 describe("buildEmbedViewModel", () => {
   it("holt einen Einzelvers", () => {
-    const modell = vm("1. Mose 49#14");
-    expect(modell.verses).toHaveLength(1);
-    expect(modell.verses[0].number).toBe(14);
+    const model = vm("1. Mose 49#14");
+    expect(model.verses).toHaveLength(1);
+    expect(model.verses[0].number).toBe(14);
   });
 
   it("holt einen Bereich in Lesereihenfolge", () => {
@@ -50,31 +50,31 @@ describe("buildEmbedViewModel", () => {
   });
 
   it("baut beide externen Links", () => {
-    const modell = vm("1. Mose 49#14-15");
-    expect(modell.jwLibrary).toBe("jwlibrary:///finder?bible=01049014-01049015&wtlocale=X");
-    expect(modell.wol).toContain("/de/wol/b/r10/lp-x/nwtsty/1/49");
-    expect(modell.wol).toContain("&v=1:49:14");
+    const model = vm("1. Mose 49#14-15");
+    expect(model.jwLibrary).toBe("jwlibrary:///finder?bible=01049014-01049015&wtlocale=X");
+    expect(model.wol).toContain("/de/wol/b/r10/lp-x/nwtsty/1/49");
+    expect(model.wol).toContain("&v=1:49:14");
   });
 
   it("kappt am Kapitelende und verspricht nicht mehr, als es zeigt", () => {
-    const modell = vm("1. Mose 49#14-99");
-    expect(modell.verses.map((v) => v.number)).toEqual([14, 15]);
-    expect(modell.title).toBe("1. Mose 49:14, 15");
-    expect(modell.missing.length).toBeGreaterThan(0);
+    const model = vm("1. Mose 49#14-99");
+    expect(model.verses.map((v) => v.number)).toEqual([14, 15]);
+    expect(model.title).toBe("1. Mose 49:14, 15");
+    expect(model.missing.length).toBeGreaterThan(0);
   });
 
   it("meldet fehlende Verse", () => {
     const mitLuecke = "###### 1\nEins.\n\n###### 3\nDrei.\n";
-    const modell = vm("1. Mose 1#1-3", mitLuecke);
-    expect(modell.verses.map((v) => v.number)).toEqual([1, 3]);
-    expect(modell.missing).toEqual([2]);
+    const model = vm("1. Mose 1#1-3", mitLuecke);
+    expect(model.verses.map((v) => v.number)).toEqual([1, 3]);
+    expect(model.missing).toEqual([2]);
   });
 
   it("gibt bei leerem Kapitel nichts zurück, ohne zu scheitern", () => {
-    const modell = vm("1. Mose 49#14", "");
-    expect(modell.verses).toEqual([]);
-    expect(modell.missing).toEqual([14]);
-    expect(modell.title).toBe("1. Mose 49:14");
+    const model = vm("1. Mose 49#14", "");
+    expect(model.verses).toEqual([]);
+    expect(model.missing).toEqual([14]);
+    expect(model.title).toBe("1. Mose 49:14");
   });
 
   it("nimmt Überschrift und Navigationszeile nicht als Vers", () => {

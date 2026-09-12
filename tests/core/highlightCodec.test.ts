@@ -32,50 +32,50 @@ describe("Farbemoji", () => {
   });
 
   it("besteht aus je einem Zeichen, nicht aus halben Surrogaten", () => {
-    for (const farbe of HIGHLIGHT_COLORS) {
-      expect([...COLOR_EMOJI[farbe]]).toHaveLength(1);
+    for (const color of HIGHLIGHT_COLORS) {
+      expect([...COLOR_EMOJI[color]]).toHaveLength(1);
     }
   });
 });
 
 describe("parse", () => {
   it("gibt reinen Text unverändert als ein Segment zurück", () => {
-    const segmente = parse(VERS_14);
-    expect(segmente).toHaveLength(1);
-    expect(segmente[0].text).toBe(VERS_14);
-    expect(segmente[0].color).toBeUndefined();
+    const segments = parse(VERS_14);
+    expect(segments).toHaveLength(1);
+    expect(segments[0].text).toBe(VERS_14);
+    expect(segments[0].color).toBeUndefined();
   });
 
   it("trennt Text vor, in und nach der Markierung", () => {
-    const segmente = parse("Ịssachar ist ==🔴 ein Esel mit starken Knochen==, der sich …");
-    expect(segmente).toHaveLength(3);
-    expect(segmente[0]).toEqual({ text: "Ịssachar ist " });
-    expect(segmente[1]).toEqual({ text: "ein Esel mit starken Knochen", color: "rot" });
-    expect(segmente[2]).toEqual({ text: ", der sich …" });
+    const segments = parse("Ịssachar ist ==🔴 ein Esel mit starken Knochen==, der sich …");
+    expect(segments).toHaveLength(3);
+    expect(segments[0]).toEqual({ text: "Ịssachar ist " });
+    expect(segments[1]).toEqual({ text: "ein Esel mit starken Knochen", color: "rot" });
+    expect(segments[2]).toEqual({ text: ", der sich …" });
   });
 
   it("erkennt alle sechs Farben", () => {
-    for (const farbe of HIGHLIGHT_COLORS) {
-      const segmente = parse(`a ==${COLOR_EMOJI[farbe]} b== c`);
-      expect(segmente[1].color).toBe(farbe);
-      expect(segmente[1].text).toBe("b");
+    for (const color of HIGHLIGHT_COLORS) {
+      const segments = parse(`a ==${COLOR_EMOJI[color]} b== c`);
+      expect(segments[1].color).toBe(color);
+      expect(segments[1].text).toBe("b");
     }
   });
 
   it("liest mehrere Markierungen im selben Vers", () => {
-    const segmente = parse("a ==🔴 rot== b ==🔵 blau== c");
-    const markiert = segmente.filter((s) => s.color);
-    expect(markiert).toHaveLength(2);
-    expect(markiert[0]).toMatchObject({ text: "rot", color: "rot" });
-    expect(markiert[1]).toMatchObject({ text: "blau", color: "blau" });
+    const segments = parse("a ==🔴 rot== b ==🔵 blau== c");
+    const highlighted = segments.filter((s) => s.color);
+    expect(highlighted).toHaveLength(2);
+    expect(highlighted[0]).toMatchObject({ text: "rot", color: "rot" });
+    expect(highlighted[1]).toMatchObject({ text: "blau", color: "blau" });
   });
 
   it("behandelt eine Markierung ohne Emoji als vorgefunden, nicht als gelb gesetzt", () => {
-    // Im Vault stehen von Hand gesetzte ==…== ohne Farbe. Sie bekommen eine
+    // Im Vault stehen from Hand gesetzte ==…== ohne Farbe. Sie bekommen eine
     // Anzeigefarbe, behalten aber die Kennzeichnung, dass keine im Text steht.
-    const segmente = parse("a ==ohne Emoji== b");
-    expect(segmente[1].color).toBe(FALLBACK_COLOR);
-    expect(segmente[1].implicitColor).toBe(true);
+    const segments = parse("a ==ohne Emoji== b");
+    expect(segments[1].color).toBe(FALLBACK_COLOR);
+    expect(segments[1].implicitColor).toBe(true);
   });
 
   it("verträgt Leerraum zwischen Emoji und Text", () => {
@@ -88,15 +88,15 @@ describe("parse", () => {
   });
 
   it("lässt ein einzelnes = unberührt", () => {
-    const segmente = parse("2 = 1 + 1");
-    expect(segmente).toHaveLength(1);
-    expect(segmente[0].color).toBeUndefined();
+    const segments = parse("2 = 1 + 1");
+    expect(segments).toHaveLength(1);
+    expect(segments[0].color).toBeUndefined();
   });
 
   it("lässt eine unabgeschlossene Markierung als Text stehen", () => {
-    const segmente = parse("a ==offen ohne Ende");
-    expect(segmente).toHaveLength(1);
-    expect(segmente[0].text).toBe("a ==offen ohne Ende");
+    const segments = parse("a ==offen ohne Ende");
+    expect(segments).toHaveLength(1);
+    expect(segments[0].text).toBe("a ==offen ohne Ende");
   });
 });
 
@@ -113,8 +113,8 @@ describe("serialize", () => {
   });
 
   it("überlebt den Hin- und Rückweg zeichengenau", () => {
-    for (const farbe of HIGHLIGHT_COLORS) {
-      const original = `Ịssachar ist ==${COLOR_EMOJI[farbe]} ein Esel== hier.`;
+    for (const color of HIGHLIGHT_COLORS) {
+      const original = `Ịssachar ist ==${COLOR_EMOJI[color]} ein Esel== hier.`;
       expect(serialize(parse(original))).toBe(original);
     }
   });
@@ -122,10 +122,10 @@ describe("serialize", () => {
   it("zerstört das Emoji nicht", () => {
     // Ohne u-Flag bräche hier das Surrogatpaar auseinander.
     const original = "A ==🔴 B== C";
-    const zurueck = serialize(parse(original));
-    expect(zurueck).toBe(original);
-    expect(zurueck).toContain("🔴");
-    expect(zurueck).not.toContain("\ud83d\ud83d");
+    const back = serialize(parse(original));
+    expect(back).toBe(original);
+    expect(back).toContain("🔴");
+    expect(back).not.toContain("\ud83d\ud83d");
   });
 
   it("überlebt den Rückweg bei mehreren Markierungen", () => {
@@ -166,10 +166,10 @@ describe("wrap und hasHighlight", () => {
   });
 
   it("ist mit parse verträglich", () => {
-    for (const farbe of HIGHLIGHT_COLORS) {
-      const segmente = parse(wrap("Probe", farbe));
-      expect(segmente).toHaveLength(1);
-      expect(segmente[0]).toEqual({ text: "Probe", color: farbe });
+    for (const color of HIGHLIGHT_COLORS) {
+      const segments = parse(wrap("Probe", color));
+      expect(segments).toHaveLength(1);
+      expect(segments[0]).toEqual({ text: "Probe", color: color });
     }
   });
 

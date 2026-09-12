@@ -11,7 +11,7 @@ import type { HighlightColor, ScriptureRef } from "../../src/core/types";
 
 /**
  * Über diese drei Menüs läuft der gesamte Schreibpfad des Plugins — und sie
- * waren, solange sie mitten in `BibleReaderView` standen, von keinem Test
+ * waren, solange sie mitten in `BibleReaderView` standen, from keinem Test
  * angesehen worden. Was ein Menü anbietet, in welcher Reihenfolge und was
  * beim Kopieren herauskommt, ist eine Entscheidung; hier steht sie.
  */
@@ -32,30 +32,30 @@ function farbeintrag(eintraege: PopoverEntry[]) {
   return treffer;
 }
 
-function knopf(eintraege: PopoverEntry[], label: string) {
+function button(eintraege: PopoverEntry[], label: string) {
   const treffer = eintraege.find((e) => e.kind === "icon" && e.label === label);
   if (!treffer || treffer.kind !== "icon") throw new Error(`kein Knopf „${label}“`);
   return treffer;
 }
 
 describe("versMenue — Klick auf die Versnummer", () => {
-  function bauen(protokoll: string[] = []) {
+  function build(log: string[] = []) {
     return {
-      protokoll,
+      log,
       eintraege: versMenue({
-        stelle: STELLE,
-        sprache: "de",
-        notizAnlegen: () => protokoll.push("notiz"),
-        mediumAnhaengen: () => protokoll.push("medium"),
-        oeffneExtern: (url) => protokoll.push(`extern:${url}`),
-        kopiere: (text, meldung) => protokoll.push(`kopiere:${text}|${meldung}`),
-        faerbeVers: (farbe) => protokoll.push(`vers:${farbe}`),
+        reference: STELLE,
+        language: "de",
+        notizAnlegen: () => log.push("notiz"),
+        mediumAnhaengen: () => log.push("medium"),
+        openExternal: (url) => log.push(`extern:${url}`),
+        copyToClipboard: (text, meldung) => log.push(`kopiere:${text}|${meldung}`),
+        faerbeVers: (color) => log.push(`vers:${color}`),
       }),
     };
   }
 
   it("bietet die fünf Aktionen und danach die Farben", () => {
-    expect(aufbau(bauen().eintraege)).toEqual([
+    expect(aufbau(build().eintraege)).toEqual([
       "Notiz zum Vers",
       "Datei oder Bild anhängen",
       "In JW Library öffnen",
@@ -67,69 +67,69 @@ describe("versMenue — Klick auf die Versnummer", () => {
   });
 
   it("kopiert denselben Link, den auch das Quick-Insert-Modal einfügt", () => {
-    const { protokoll, eintraege } = bauen();
-    knopf(eintraege, "Link kopieren").run();
+    const { log, eintraege } = build();
+    button(eintraege, "Link kopieren").run();
 
-    expect(protokoll[0]).toBe(
+    expect(log[0]).toBe(
       "kopiere:[[1. Mose 49#14|1Mo 49:14]]|Kopiert: [[1. Mose 49#14|1Mo 49:14]]",
     );
   });
 
   it("baut die beiden externen Verweise aus der Stelle", () => {
-    const { protokoll, eintraege } = bauen();
-    knopf(eintraege, "In JW Library öffnen").run();
-    knopf(eintraege, "Auf wol.jw.org öffnen").run();
+    const { log, eintraege } = build();
+    button(eintraege, "In JW Library öffnen").run();
+    button(eintraege, "Auf wol.jw.org öffnen").run();
 
-    expect(protokoll[0]).toBe("extern:jwlibrary:///finder?bible=01049014&wtlocale=X");
-    expect(protokoll[1]).toContain("wol.jw.org");
-    expect(protokoll[1]).toContain("#study=discover&v=1:49:14");
+    expect(log[0]).toBe("extern:jwlibrary:///finder?bible=01049014&wtlocale=X");
+    expect(log[1]).toContain("wol.jw.org");
+    expect(log[1]).toContain("#study=discover&v=1:49:14");
   });
 
   it("folgt der eingestellten Sprache", () => {
-    const protokoll: string[] = [];
+    const log: string[] = [];
     const eintraege = versMenue({
-      stelle: STELLE,
-      sprache: "en",
+      reference: STELLE,
+      language: "en",
       notizAnlegen: () => {},
       mediumAnhaengen: () => {},
-      oeffneExtern: (url) => protokoll.push(url),
-      kopiere: () => {},
+      openExternal: (url) => log.push(url),
+      copyToClipboard: () => {},
       faerbeVers: () => {},
     });
-    knopf(eintraege, "In JW Library öffnen").run();
+    button(eintraege, "In JW Library öffnen").run();
 
-    expect(protokoll[0]).toContain("wtlocale=E");
+    expect(log[0]).toContain("wtlocale=E");
   });
 
   it("markiert ohne vorgewählte Farbe — der Vers hat noch keine", () => {
-    expect(farbeintrag(bauen().eintraege).active).toBeUndefined();
+    expect(farbeintrag(build().eintraege).active).toBeUndefined();
   });
 
   it("reicht die gewählte Farbe weiter", () => {
-    const { protokoll, eintraege } = bauen();
+    const { log, eintraege } = build();
     farbeintrag(eintraege).run("gruen");
-    expect(protokoll).toEqual(["vers:gruen"]);
+    expect(log).toEqual(["vers:gruen"]);
   });
 });
 
 describe("auswahlMenue — Text im Vers ausgewählt", () => {
-  function bauen(auswahl = "ein Esel mit starken Knochen") {
-    const protokoll: string[] = [];
+  function build(selection = "ein Esel mit starken Knochen") {
+    const log: string[] = [];
     return {
-      protokoll,
+      log,
       eintraege: auswahlMenue({
-        stelle: STELLE,
-        sprache: "de",
-        auswahl,
-        faerbeAuswahl: (farbe) => protokoll.push(`auswahl:${farbe}`),
-        notizAusAuswahl: () => protokoll.push("notiz"),
-        kopiere: (text, meldung) => protokoll.push(`kopiere:${text}|${meldung}`),
+        reference: STELLE,
+        language: "de",
+        selection,
+        faerbeAuswahl: (color) => log.push(`auswahl:${color}`),
+        notizAusAuswahl: () => log.push("notiz"),
+        copyToClipboard: (text, meldung) => log.push(`kopiere:${text}|${meldung}`),
       }),
     };
   }
 
   it("stellt die Farben voran — das ist, was man mit einer Auswahl will", () => {
-    expect(aufbau(bauen().eintraege)).toEqual([
+    expect(aufbau(build().eintraege)).toEqual([
       "[Farben]",
       "—",
       "Notiz aus Auswahl",
@@ -138,35 +138,35 @@ describe("auswahlMenue — Text im Vers ausgewählt", () => {
   });
 
   it("kopiert den Ausschnitt mit Quellenangabe und Übersetzungskürzel", () => {
-    const { protokoll, eintraege } = bauen();
-    knopf(eintraege, "Mit Quellenangabe kopieren").run();
+    const { log, eintraege } = build();
+    button(eintraege, "Mit Quellenangabe kopieren").run();
 
-    expect(protokoll[0]).toBe(
+    expect(log[0]).toBe(
       "kopiere:„ein Esel mit starken Knochen“ — 1. Mose 49:14 (NWÜ)|Mit Quellenangabe kopiert.",
     );
   });
 
   it("markiert nichts vor, denn die Auswahl trägt noch keine Farbe", () => {
-    expect(farbeintrag(bauen().eintraege).active).toBeUndefined();
+    expect(farbeintrag(build().eintraege).active).toBeUndefined();
   });
 });
 
 describe("markierungsMenue — Klick auf eine bestehende Markierung", () => {
-  function bauen(aktuell: HighlightColor = "blau") {
-    const protokoll: string[] = [];
+  function build(current: HighlightColor = "blau") {
+    const log: string[] = [];
     return {
-      protokoll,
+      log,
       eintraege: markierungsMenue({
-        aktuelleFarbe: aktuell,
-        faerbeMarkierung: (farbe) => protokoll.push(`faerbe:${farbe}`),
-        notizZurMarkierung: () => protokoll.push("notiz"),
-        entferneMarkierung: () => protokoll.push("entferne"),
+        aktuelleFarbe: current,
+        faerbeMarkierung: (color) => log.push(`faerbe:${color}`),
+        notizZurMarkierung: () => log.push("notiz"),
+        entferneMarkierung: () => log.push("entferne"),
       }),
     };
   }
 
   it("zeigt Farben, Notiz und Entfernen", () => {
-    expect(aufbau(bauen().eintraege)).toEqual([
+    expect(aufbau(build().eintraege)).toEqual([
       "[Farben]",
       "—",
       "Notiz zur Markierung",
@@ -175,25 +175,25 @@ describe("markierungsMenue — Klick auf eine bestehende Markierung", () => {
   });
 
   it("hebt die Farbe hervor, die die Markierung gerade hat", () => {
-    expect(farbeintrag(bauen("lila").eintraege).active).toBe("lila");
+    expect(farbeintrag(build("lila").eintraege).active).toBe("lila");
   });
 
   it("kennzeichnet das Entfernen als gefährlich", () => {
-    expect(knopf(bauen().eintraege, "Markierung entfernen").danger).toBe(true);
-    expect(knopf(bauen().eintraege, "Notiz zur Markierung").danger).toBeUndefined();
+    expect(button(build().eintraege, "Markierung entfernen").danger).toBe(true);
+    expect(button(build().eintraege, "Notiz zur Markierung").danger).toBeUndefined();
   });
 
   it("schreibt nicht, wenn dieselbe Farbe noch einmal gewählt wird", () => {
     // Ein Schreibvorgang ohne Änderung wäre einer zu viel in einer Bibeldatei.
-    const { protokoll, eintraege } = bauen("blau");
+    const { log, eintraege } = build("blau");
     farbeintrag(eintraege).run("blau");
-    expect(protokoll).toEqual([]);
+    expect(log).toEqual([]);
   });
 
   it("schreibt bei jeder anderen Farbe", () => {
-    const { protokoll, eintraege } = bauen("blau");
+    const { log, eintraege } = build("blau");
     farbeintrag(eintraege).run("rot");
-    expect(protokoll).toEqual(["faerbe:rot"]);
+    expect(log).toEqual(["faerbe:rot"]);
   });
 });
 
@@ -203,8 +203,8 @@ describe("zitatMitQuelle", () => {
   });
 
   it("schreibt einen Bereich in der Schreibweise der Publikationen aus", () => {
-    const bereich: ScriptureRef = { book: MOSE, chapter: 49, startVerse: 14, endVerse: 15 };
-    expect(zitatMitQuelle("x", bereich, "de")).toContain("1. Mose 49:14, 15");
+    const area: ScriptureRef = { book: MOSE, chapter: 49, startVerse: 14, endVerse: 15 };
+    expect(zitatMitQuelle("x", area, "de")).toContain("1. Mose 49:14, 15");
   });
 
   it("folgt der Sprache", () => {

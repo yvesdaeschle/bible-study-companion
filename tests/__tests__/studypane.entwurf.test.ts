@@ -16,7 +16,7 @@ import { TFile } from "obsidian";
  *   1. Das Feld verschwand vom Schirm. Der Entwurf stand nur noch im
  *      Speicher, sichtbar erst wieder, wenn man zufällig auf denselben Vers
  *      zurückkam.
- *   2. `refresh()` stieg von da an *immer* aus, weil `bearbeitet` gesetzt
+ *   2. `refresh()` stieg from da an *immer* aus, weil `editingPath` applied
  *      blieb — der Studienbereich zog nie mehr nach.
  *   3. `dispose()` verlor ihn endgültig: die Ansicht schliesst, das Objekt
  *      fällt weg.
@@ -27,18 +27,18 @@ import { TFile } from "obsidian";
 const PFAD = "Notes/Bibelstudium/1Mo 49-14 Esel.md";
 
 function baue(startInhalt: string) {
-  let inhalt = startInhalt;
-  const angelegt = new Map<string, string>();
-  const datei: any = Object.assign(new TFile(), { path: PFAD, basename: "1Mo 49-14 Esel" });
+  let content = startInhalt;
+  const created = new Map<string, string>();
+  const file: any = Object.assign(new TFile(), { path: PFAD, basename: "1Mo 49-14 Esel" });
 
   const app: any = {
     vault: {
-      cachedRead: async () => inhalt,
-      getAbstractFileByPath: (p: string) => (p === datei.path ? datei : null),
-      process: async (_f: unknown, fn: (d: string) => string) => (inhalt = fn(inhalt)),
+      cachedRead: async () => content,
+      getAbstractFileByPath: (p: string) => (p === file.path ? file : null),
+      process: async (_f: unknown, fn: (d: string) => string) => (content = fn(content)),
       create: async (p: string, d: string) => {
-        if (angelegt.has(p)) throw new Error("File already exists.");
-        angelegt.set(p, d);
+        if (created.has(p)) throw new Error("File already exists.");
+        created.set(p, d);
         return Object.assign(new TFile(), { path: p });
       },
       getResourcePath: () => "",
@@ -53,7 +53,7 @@ function baue(startInhalt: string) {
     () => mergeSettings(undefined),
     // Die Notiz hängt an Vers 14 — an Vers 15 gibt es sie nicht.
     {
-      notesFor: (_b: unknown, _k: number, v: number) => (v === 14 ? [{ file: datei }] : []),
+      notesFor: (_b: unknown, _k: number, v: number) => (v === 14 ? [{ file: file }] : []),
       mentionsFor: () => [],
     } as any,
     () => "Verstext",
@@ -62,7 +62,7 @@ function baue(startInhalt: string) {
     async () => {},
   );
 
-  return { pane, datei, container, app, angelegt, inhalt: () => inhalt };
+  return { pane, file, container, app, created, content: () => content };
 }
 
 /** Steht im gezeichneten Baum irgendwo ein <textarea>? */
@@ -70,15 +70,15 @@ function hatFeld(el: El): boolean {
   return el.tag === "textarea" || el.children.some(hatFeld);
 }
 
-async function mitKonflikt(v: ReturnType<typeof baue>, entwurf: string) {
+async function mitKonflikt(v: ReturnType<typeof baue>, draft: string) {
   await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
-  await (v.pane as any).editor.beginne(v.datei, "---\nverse: x\n---\n\nAlt.");
-  (v.pane as any).editor.entwurf = entwurf;
+  await (v.pane as any).editor.begin(v.file, "---\nverse: x\n---\n\nAlt.");
+  (v.pane as any).editor.draft = draft;
   // Ein zweiter Tab oder die Synchronisation schreibt dazwischen.
-  await v.app.vault.process(v.datei, () => "---\nverse: x\n---\n\nVON AUSSEN.");
+  await v.app.vault.process(v.file, () => "---\nverse: x\n---\n\nVON AUSSEN.");
 }
 
-const meldungen = () => ((globalThis as any).__notices ?? []).join(" ") as string;
+const notices = () => ((globalThis as any).__notices ?? []).join(" ") as string;
 
 describe("StudyPane — Verswechsel mit einem Entwurf, der nicht gespeichert werden kann", () => {
   beforeEach(() => { (globalThis as any).__notices = []; });
@@ -90,22 +90,22 @@ describe("StudyPane — Verswechsel mit einem Entwurf, der nicht gespeichert wer
 
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 15);
 
-    expect(meldungen()).toContain("anderswo geändert");
+    expect(notices()).toContain("anderswo geändert");
     expect(hatFeld(v.container), "der Entwurf ist noch zu sehen").toBe(true);
-    expect(v.inhalt(), "die fremde Änderung bleibt unangetastet").toContain("VON AUSSEN.");
+    expect(v.content(), "die fremde Änderung bleibt unangetastet").toContain("VON AUSSEN.");
   });
 
   it("dasselbe für ein leergeräumtes Feld", async () => {
     const v = baue("---\nverse: x\n---\n\nWichtiger Gedanke.");
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
-    await (v.pane as any).editor.beginne(v.datei, "---\nverse: x\n---\n\nWichtiger Gedanke.");
-    (v.pane as any).editor.entwurf = "   ";
+    await (v.pane as any).editor.begin(v.file, "---\nverse: x\n---\n\nWichtiger Gedanke.");
+    (v.pane as any).editor.draft = "   ";
 
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 15);
 
-    expect(meldungen()).toContain("nicht geleert");
+    expect(notices()).toContain("nicht geleert");
     expect(hatFeld(v.container)).toBe(true);
-    expect(v.inhalt()).toContain("Wichtiger Gedanke.");
+    expect(v.content()).toContain("Wichtiger Gedanke.");
   });
 
   /*
@@ -122,10 +122,10 @@ describe("StudyPane — Verswechsel mit einem Entwurf, der nicht gespeichert wer
 
     await v.pane.refresh();
     expect(v.pane.hatAusstehendenNeuaufbau(), "aufgeschoben, solange das Feld offen ist").toBe(true);
-    expect(v.pane.bearbeitetGerade()).toBe(true);
+    expect(v.pane.isEditing()).toBe(true);
 
-    await (v.pane as any).verwirfEntwurf();
-    expect(v.pane.bearbeitetGerade(), "das Feld liess sich schliessen").toBe(false);
+    await (v.pane as any).discardDraft();
+    expect(v.pane.isEditing(), "das Feld liess sich schliessen").toBe(false);
     expect(v.pane.hatAusstehendenNeuaufbau(), "und der Neuaufbau ist nachgeholt").toBe(false);
   });
 
@@ -137,10 +137,10 @@ describe("StudyPane — Verswechsel mit einem Entwurf, der nicht gespeichert wer
       path: "Notes/Bibelstudium/1Mo 49-14 Zweite.md",
       basename: "1Mo 49-14 Zweite",
     });
-    await (v.pane as any).editor.beginne(andere, "Etwas anderes.");
+    await (v.pane as any).editor.begin(andere, "Etwas anderes.");
 
-    expect((v.pane as any).editor.entwurf).toContain("halbe Stunde");
-    expect((v.pane as any).editor.pfad).toBe(PFAD);
+    expect((v.pane as any).editor.draft).toContain("halbe Stunde");
+    expect((v.pane as any).editor.path).toBe(PFAD);
   });
 });
 
@@ -153,25 +153,25 @@ describe("StudyPane — Schliessen mit einem Entwurf, der nicht gespeichert werd
 
     await v.pane.dispose();
 
-    const gerettet = [...v.angelegt.entries()];
+    const gerettet = [...v.created.entries()];
     expect(gerettet, "genau eine Rettungsdatei").toHaveLength(1);
-    const [pfad, inhalt] = gerettet[0];
-    expect(pfad).toMatch(/^Notes\/Bibelstudium\/1Mo 49-14 Esel\.konflikt-[\d-]+\.md$/);
-    expect(inhalt).toContain("halbe Stunde");
-    expect(meldungen()).toContain("abgelegt unter");
-    expect(v.inhalt(), "das Original bleibt, wie es war").toContain("VON AUSSEN.");
+    const [path, content] = gerettet[0];
+    expect(path).toMatch(/^Notes\/Bibelstudium\/1Mo 49-14 Esel\.konflikt-[\d-]+\.md$/);
+    expect(content).toContain("halbe Stunde");
+    expect(notices()).toContain("abgelegt unter");
+    expect(v.content(), "das Original bleibt, wie es war").toContain("VON AUSSEN.");
   });
 
   it("legt nichts an, wenn ganz normal gespeichert werden konnte", async () => {
     const v = baue("---\nverse: x\n---\n\nAlt.");
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
-    await (v.pane as any).editor.beginne(v.datei, "---\nverse: x\n---\n\nAlt.");
-    (v.pane as any).editor.entwurf = "---\nverse: x\n---\n\nNeu.";
+    await (v.pane as any).editor.begin(v.file, "---\nverse: x\n---\n\nAlt.");
+    (v.pane as any).editor.draft = "---\nverse: x\n---\n\nNeu.";
 
     await v.pane.dispose();
 
-    expect(v.angelegt.size).toBe(0);
-    expect(v.inhalt()).toContain("Neu.");
+    expect(v.created.size).toBe(0);
+    expect(v.content()).toContain("Neu.");
   });
 });
 
@@ -181,33 +181,33 @@ describe("StudyPane — Frontmatter-Schutz beim Bearbeiten", () => {
     const v = baue(start);
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
 
-    await (v.pane as any).editor.beginne(v.datei, start);
+    await (v.pane as any).editor.begin(v.file, start);
 
     // Im Editor/Entwurf steht nur der Body, kein Frontmatter
-    expect((v.pane as any).editor.entwurf).toBe("\nNotizentwurf.");
+    expect((v.pane as any).editor.draft).toBe("\nNotizentwurf.");
     expect((v.pane as any).editor.frontmatter).toBe("---\nverse: \"[[1Mo 49#14|1Mo 49:14]]\"\nhighlight: Ein Esel\n---\n");
 
     // Nutzer ändert den Text im Editor
-    (v.pane as any).editor.entwurf = "Aktualisierter Notizentwurf mit **fett**.";
-    await (v.pane as any).speichereEntwurf();
+    (v.pane as any).editor.draft = "Aktualisierter Notizentwurf mit **fett**.";
+    await (v.pane as any).saveDraft();
 
     // In der Datei steht wieder das vollständige Frontmatter + der neue Inhalt
-    expect(v.inhalt()).toBe("---\nverse: \"[[1Mo 49#14|1Mo 49:14]]\"\nhighlight: Ein Esel\n---\nAktualisierter Notizentwurf mit **fett**.");
+    expect(v.content()).toBe("---\nverse: \"[[1Mo 49#14|1Mo 49:14]]\"\nhighlight: Ein Esel\n---\nAktualisierter Notizentwurf mit **fett**.");
   });
 
   it("funktioniert unverändert auch bei Notizen ohne Frontmatter", async () => {
     const v = baue("Einfacher Text ohne YAML.");
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
 
-    await (v.pane as any).editor.beginne(v.datei, "Einfacher Text ohne YAML.");
+    await (v.pane as any).editor.begin(v.file, "Einfacher Text ohne YAML.");
 
-    expect((v.pane as any).editor.entwurf).toBe("Einfacher Text ohne YAML.");
+    expect((v.pane as any).editor.draft).toBe("Einfacher Text ohne YAML.");
     expect((v.pane as any).editor.frontmatter).toBe("");
 
-    (v.pane as any).editor.entwurf = "Neuer einfacher Text.";
-    await (v.pane as any).speichereEntwurf();
+    (v.pane as any).editor.draft = "Neuer einfacher Text.";
+    await (v.pane as any).saveDraft();
 
-    expect(v.inhalt()).toBe("Neuer einfacher Text.");
+    expect(v.content()).toBe("Neuer einfacher Text.");
   });
 });
 
@@ -215,48 +215,48 @@ describe("StudyPane — Editor-Tastenkürzel & Formatierung", () => {
   it("meldet korrekten Zustand über istEditorAktiv", async () => {
     const v = baue("Inhalt.");
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
-    expect(v.pane.istEditorAktiv()).toBe(false);
+    expect(v.pane.isEditorActive()).toBe(false);
 
-    await (v.pane as any).editor.beginne(v.datei, "Inhalt.");
-    expect(v.pane.istEditorAktiv()).toBe(true);
+    await (v.pane as any).editor.begin(v.file, "Inhalt.");
+    expect(v.pane.isEditorActive()).toBe(true);
 
-    await v.pane.verwirfEntwurf();
-    expect(v.pane.istEditorAktiv()).toBe(false);
+    await v.pane.discardDraft();
+    expect(v.pane.isEditorActive()).toBe(false);
   });
 
   it("formatiert Fett, Kursiv, Link, Zitat, Liste und Tab", async () => {
     const v = baue("Hallo Welt");
     await v.pane.setVerse(BIBLE_BOOKS[0], 49, 14);
-    await (v.pane as any).editor.beginne(v.datei, "Hallo Welt");
+    await (v.pane as any).editor.begin(v.file, "Hallo Welt");
 
-    const feld = (v.pane as any).editor.aktivesTextfeld as El;
-    expect(feld).toBeDefined();
+    const field = (v.pane as any).editor.activeTextarea as El;
+    expect(field).toBeDefined();
 
-    // Markiere "Welt" (Index 6 bis 10)
-    feld.selectionStart = 6;
-    feld.selectionEnd = 10;
+    // Markiere "Welt" (Index 6 to 10)
+    field.selectionStart = 6;
+    field.selectionEnd = 10;
 
     // Fett
-    v.pane.formatiereFett();
-    expect(feld.value).toBe("Hallo **Welt**");
+    v.pane.formatBold();
+    expect(field.value).toBe("Hallo **Welt**");
 
-    // Kursiv auf "Hallo" (Index 0 bis 5)
-    feld.selectionStart = 0;
-    feld.selectionEnd = 5;
-    v.pane.formatiereKursiv();
-    expect(feld.value).toBe("*Hallo* **Welt**");
+    // Kursiv auf "Hallo" (Index 0 to 5)
+    field.selectionStart = 0;
+    field.selectionEnd = 5;
+    v.pane.formatItalic();
+    expect(field.value).toBe("*Hallo* **Welt**");
 
     // Wikilink
-    feld.selectionStart = 8;
-    feld.selectionEnd = 16; // "**Welt**"
-    v.pane.formatiereLink();
-    expect(feld.value).toBe("*Hallo* [[**Welt**]]");
+    field.selectionStart = 8;
+    field.selectionEnd = 16; // "**Welt**"
+    v.pane.formatLink();
+    expect(field.value).toBe("*Hallo* [[**Welt**]]");
 
     // Tab
-    feld.selectionStart = 0;
-    feld.selectionEnd = 0;
+    field.selectionStart = 0;
+    field.selectionEnd = 0;
     v.pane.fuegeTabEin();
-    expect(feld.value).toBe("  *Hallo* [[**Welt**]]");
+    expect(field.value).toBe("  *Hallo* [[**Welt**]]");
   });
 });
 

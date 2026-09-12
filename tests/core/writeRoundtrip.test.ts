@@ -31,13 +31,13 @@ const QUELLE = (() => {
 })();
 
 let arbeitsordner: string;
-let kopie: string;
+let copy: string;
 
 beforeAll(() => {
   if (!QUELLE) return;
   arbeitsordner = mkdtempSync(join(tmpdir(), "bsc-test-"));
-  kopie = join(arbeitsordner, "1. Mose 49.md");
-  writeFileSync(kopie, readFileSync(QUELLE, "utf8"), "utf8");
+  copy = join(arbeitsordner, "1. Mose 49.md");
+  writeFileSync(copy, readFileSync(QUELLE, "utf8"), "utf8");
 });
 
 afterAll(() => {
@@ -46,25 +46,25 @@ afterAll(() => {
 
 describe.skipIf(!QUELLE)("Schreiben und Zurücklesen über die Platte", () => {
   it("arbeitet auf einer Kopie, nicht am Original", () => {
-    expect(kopie).not.toBe(QUELLE);
-    expect(kopie).toContain("bsc-test-");
+    expect(copy).not.toBe(QUELLE);
+    expect(copy).toContain("bsc-test-");
   });
 
   it("überlebt Markieren, Schreiben, Lesen und Entfernen", () => {
-    const original = readFileSync(kopie, "utf8");
+    const original = readFileSync(copy, "utf8");
     const vers = parseChapter(original).byNumber.get(14)!;
     const wortlaut = vers.text;
 
     // markieren und schreiben
-    const gesetzt = applyHighlight(wortlaut, 13, 41, "rot");
-    expect(gesetzt.ok).toBe(true);
-    if (!gesetzt.ok) return;
-    writeFileSync(kopie, replaceVerseText(original, vers.textStart, vers.textEnd, gesetzt.markdown), "utf8");
+    const applied = applyHighlight(wortlaut, 13, 41, "rot");
+    expect(applied.ok).toBe(true);
+    if (!applied.ok) return;
+    writeFileSync(copy, replaceVerseText(original, vers.textStart, vers.textEnd, applied.markdown), "utf8");
 
     // zurücklesen
-    const gelesen = readFileSync(kopie, "utf8");
+    const gelesen = readFileSync(copy, "utf8");
     const wieder = parseChapter(gelesen).byNumber.get(14)!;
-    expect(wieder.text).toBe(gesetzt.markdown);
+    expect(wieder.text).toBe(applied.markdown);
     expect(wieder.text).toContain(COLOR_EMOJI.rot);
     expect(plain(wieder.text)).toBe(wortlaut);
 
@@ -72,44 +72,44 @@ describe.skipIf(!QUELLE)("Schreiben und Zurücklesen über die Platte", () => {
     const entfernt = removeHighlight(wieder.text, 0);
     expect(entfernt.ok).toBe(true);
     if (!entfernt.ok) return;
-    writeFileSync(kopie, replaceVerseText(gelesen, wieder.textStart, wieder.textEnd, entfernt.markdown), "utf8");
+    writeFileSync(copy, replaceVerseText(gelesen, wieder.textStart, wieder.textEnd, entfernt.markdown), "utf8");
 
     // Die Datei ist Byte für Byte wieder das Original.
-    expect(readFileSync(kopie, "utf8")).toBe(original);
+    expect(readFileSync(copy, "utf8")).toBe(original);
   });
 
   it("erhält das Emoji als einzelnes Zeichen", () => {
-    const original = readFileSync(kopie, "utf8");
+    const original = readFileSync(copy, "utf8");
     const vers = parseChapter(original).byNumber.get(15)!;
 
-    for (const farbe of HIGHLIGHT_COLORS) {
-      const gesetzt = applyHighlight(vers.text, 0, 8, farbe);
-      if (!gesetzt.ok) throw new Error(gesetzt.reason);
-      const pfad = join(arbeitsordner, `probe-${farbe}.md`);
-      writeFileSync(pfad, gesetzt.markdown, "utf8");
+    for (const color of HIGHLIGHT_COLORS) {
+      const applied = applyHighlight(vers.text, 0, 8, color);
+      if (!applied.ok) throw new Error(applied.reason);
+      const path = join(arbeitsordner, `probe-${color}.md`);
+      writeFileSync(path, applied.markdown, "utf8");
 
-      const zurueck = readFileSync(pfad, "utf8");
-      expect(zurueck, farbe).toBe(gesetzt.markdown);
+      const back = readFileSync(path, "utf8");
+      expect(back, color).toBe(applied.markdown);
       // Ein zerbrochenes Surrogatpaar wäre hier zwei Zeichen statt einem.
-      const emojis = [...zurueck].filter((z) => z.codePointAt(0)! > 0x1f000);
-      expect(emojis, farbe).toHaveLength(1);
-      expect(emojis[0], farbe).toBe(COLOR_EMOJI[farbe]);
+      const emojis = [...back].filter((z) => z.codePointAt(0)! > 0x1f000);
+      expect(emojis, color).toHaveLength(1);
+      expect(emojis[0], color).toBe(COLOR_EMOJI[color]);
     }
   });
 
   it("erhält die Sonderzeichen der Neuen-Welt-Übersetzung", () => {
-    const original = readFileSync(kopie, "utf8");
+    const original = readFileSync(copy, "utf8");
     const vers = parseChapter(original).byNumber.get(14)!;
     expect(vers.text).toContain("Ịssachar");
 
-    const gesetzt = applyHighlight(vers.text, 0, 8, "gruen");
-    if (!gesetzt.ok) throw new Error(gesetzt.reason);
-    const pfad = join(arbeitsordner, "sonderzeichen.md");
-    writeFileSync(pfad, gesetzt.markdown, "utf8");
+    const applied = applyHighlight(vers.text, 0, 8, "gruen");
+    if (!applied.ok) throw new Error(applied.reason);
+    const path = join(arbeitsordner, "sonderzeichen.md");
+    writeFileSync(path, applied.markdown, "utf8");
 
-    const zurueck = readFileSync(pfad, "utf8");
-    expect(zurueck).toContain("==🟢 Ịssachar==");
-    const entfernt = removeHighlight(zurueck, 0);
+    const back = readFileSync(path, "utf8");
+    expect(back).toContain("==🟢 Ịssachar==");
+    const entfernt = removeHighlight(back, 0);
     expect(entfernt.ok && entfernt.markdown).toBe(vers.text);
   });
 

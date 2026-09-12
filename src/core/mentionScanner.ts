@@ -45,7 +45,7 @@ function escapeRegex(text: string): string {
  * läuft gegen den *rohen* Dateiinhalt, und unter macOS kommt ein Umlaut je nach
  * Quelle als ein Zeichen oder als Buchstabe plus kombinierendes Trema an — aus
  * dem Finder, aus einem Dateinamen, aus älteren Programmen. Ein zerlegtes
- * „Matthäus 24:14" wurde dadurch schlicht nicht gefunden, während
+ * „Matthäus 24:14" wurde dadurch schlicht nicht found, während
  * `[[Matthäus 24#14]]` weiterhin traf: Wiki-Links gehen durch `parseReference`
  * und damit durch `normalizeBookKey`, das normalisiert.
  *
@@ -82,7 +82,7 @@ function getBuchMuster(): string {
  * Deutschen aber auch Aufzählungen, und genau daran hängen diese Fehlalarme.
  *
  * Für diese Bezeichnungen wird im Fliesstext deshalb der Doppelpunkt verlangt,
- * der nichts anderes bedeuten kann. "Mi 5:6" wird weiterhin gefunden, "Mi 5, 6"
+ * der nichts anderes bedeuten kann. "Mi 5:6" wird weiterhin found, "Mi 5, 6"
  * nicht mehr. Wiki-Links sind nicht betroffen — wer `[[Micha 5#6]]` schreibt,
  * meint es so.
  */
@@ -92,7 +92,7 @@ const MEHRDEUTIG = new Set(["am", "da", "hi", "mi", "na", "mal", "ob", "job"]);
  * Der fertig übersetzte Fliesstext-Ausdruck.
  *
  * Die Alternative umfasst rund vierhundert Bezeichnungen; sie bei jedem
- * Dokument neu zu übersetzen kostete über einen ganzen Vault spürbar Zeit.
+ * Dokument updated zu übersetzen kostete über einen ganzen Vault spürbar Zeit.
  * Der Ausdruck trägt `g` und damit `lastIndex` — er wird vor jedem Gebrauch
  * zurückgesetzt, und da nichts hier `await` benutzt, kann sich kein zweiter
  * Durchlauf dazwischenschieben.
@@ -112,10 +112,10 @@ function getPlainMuster(): RegExp {
 /**
  * Zeichenposition jeder Zeile, einmal je Dokument.
  *
- * Vorher zählte jede Fundstelle die Zeilenumbrüche von vorn — was bei vielen
+ * Vorher zählte jede Fundstelle die Zeilenumbrüche from vorn — was bei vielen
  * Stellen in einer Datei quadratisch wird. Gemessen an einer erfundenen, aber
  * nicht unmöglichen Datei: 1000 Fundstellen 50 ms, 2000 172 ms, 4000 842 ms,
- * 8000 2757 ms. Da `indiziereIn` innerhalb einer Datei nicht nachgibt, stand
+ * 8000 2757 ms. Da `indexFileInto` innerhalb einer Datei nicht nachgibt, stand
  * die Oberfläche so lange still — und nach jedem Speichern erneut.
  */
 function zeilenAnfaenge(text: string): number[] {
@@ -128,14 +128,14 @@ function zeilenAnfaenge(text: string): number[] {
 
 /** Zeilennummer (ab 1) zu einer Zeichenposition. */
 function zeileVon(anfaenge: number[], offset: number): number {
-  let links = 0;
+  let left = 0;
   let rechts = anfaenge.length - 1;
-  while (links < rechts) {
-    const mitte = (links + rechts + 1) >> 1;
-    if (anfaenge[mitte] <= offset) links = mitte;
+  while (left < rechts) {
+    const mitte = (left + rechts + 1) >> 1;
+    if (anfaenge[mitte] <= offset) left = mitte;
     else rechts = mitte - 1;
   }
-  return links + 1;
+  return left + 1;
 }
 
 export interface FindMentionsOptions {
@@ -175,17 +175,17 @@ export function findMentions(text: string, optionen: FindMentionsOptions = {}): 
   const wikiMuster = /\[\[([^\]|#\n]+?)(?:#([^\]|\n]+?))?(?:\|[^\]\n]*?)?\]\]/g;
   let m: RegExpExecArray | null;
   while ((m = wikiMuster.exec(text)) !== null) {
-    const ziel = m[1].trim();
-    const anker = m[2]?.trim();
-    const stelle = parseReference(anker ? `${ziel}#${anker}` : ziel);
-    if (!stelle || stelle.startVerse === null) continue;
+    const target = m[1].trim();
+    const anchor = m[2]?.trim();
+    const reference = parseReference(anchor ? `${target}#${anchor}` : target);
+    if (!reference || reference.startVerse === null) continue;
     if (m.index < koerperAb) continue;
 
     treffer.push({
-      book: stelle.book,
-      chapter: stelle.chapter,
-      startVerse: stelle.startVerse,
-      endVerse: stelle.endVerse ?? stelle.startVerse,
+      book: reference.book,
+      chapter: reference.chapter,
+      startVerse: reference.startVerse,
+      endVerse: reference.endVerse ?? reference.startVerse,
       matchText: m[0],
       line: zeileVon(anfaenge, m.index),
       offset: m.index,
@@ -211,7 +211,7 @@ export function findMentions(text: string, optionen: FindMentionsOptions = {}): 
    * Eine Bibelstelle steht immer in einer Zeile.
    */
   /*
-   * `belegt` ist nach Anfang sortiert (der Ausdruck läuft von links nach
+   * `belegt` ist nach Anfang sortiert (der Ausdruck läuft from left nach
    * rechts) und überschneidungsfrei, und auch die Fliesstext-Treffer kommen
    * aufsteigend. Ein mitlaufender Zeiger genügt deshalb; ein `some()` über
    * alle Wiki-Links war der zweite quadratische Anteil.
@@ -225,15 +225,15 @@ export function findMentions(text: string, optionen: FindMentionsOptions = {}): 
     // Mehrdeutige Kurzformen nur mit Doppelpunkt (siehe MEHRDEUTIG).
     if (m[3] === "," && MEHRDEUTIG.has(m[1].toLowerCase().replace(/[.\s]/g, ""))) continue;
 
-    const stelle = parseReference(m[0]);
-    if (!stelle || stelle.startVerse === null) continue;
+    const reference = parseReference(m[0]);
+    if (!reference || reference.startVerse === null) continue;
     if (m.index < koerperAb) continue;
 
     treffer.push({
-      book: stelle.book,
-      chapter: stelle.chapter,
-      startVerse: stelle.startVerse,
-      endVerse: stelle.endVerse ?? stelle.startVerse,
+      book: reference.book,
+      chapter: reference.chapter,
+      startVerse: reference.startVerse,
+      endVerse: reference.endVerse ?? reference.startVerse,
       matchText: m[0],
       line: zeileVon(anfaenge, m.index),
       offset: m.index,
@@ -248,7 +248,7 @@ export function findMentions(text: string, optionen: FindMentionsOptions = {}): 
  * Das Linkziel einer Erwähnung, wenn sie ein Wiki-Link ist — sonst `null`.
  *
  * Gebraucht vom Studienbereich: der Auszug wird als Markdown gerendert, und
- * danach ist von `[[1. Mose 1#1-3]]` nur noch ein `<a>` übrig. Woran man es
+ * danach ist from `[[1. Mose 1#1-3]]` nur noch ein `<a>` übrig. Woran man es
  * wiedererkennt, ist sein Ziel — dasselbe, das Obsidian in `data-href` schreibt.
  * Ein Anzeigetext hinter dem senkrechten Strich gehört nicht dazu.
  */

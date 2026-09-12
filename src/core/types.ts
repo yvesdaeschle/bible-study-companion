@@ -48,14 +48,14 @@ export interface ScriptureRef {
 export const HIGHLIGHT_COLORS = ["gelb", "gruen", "blau", "lila", "orange", "rot"] as const;
 export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number];
 
-/** Ein Stück Verstext, entweder markiert oder nicht. */
+/** Ein Stück Verstext, entweder highlighted oder nicht. */
 export interface HighlightSegment {
   text: string;
   /** Fehlt bei unmarkiertem Text. */
   color?: HighlightColor;
   /**
    * Wahr, wenn die Markierung in der Datei ohne Farbemoji steht (`==Text==`).
-   * Solche Markierungen gibt es im Vault bereits von Hand; sie behalten beim
+   * Solche Markierungen gibt es im Vault bereits from Hand; sie behalten beim
    * Zurückschreiben ihre Form, damit Lesen nichts verändert.
    */
   implicitColor?: boolean;

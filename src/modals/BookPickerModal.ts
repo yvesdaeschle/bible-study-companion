@@ -19,7 +19,7 @@ export class BookPickerModal extends Modal {
   private gewaehltesBuch: BibleBook | null = null;
   private filter = "";
 
-  private inhaltEl!: HTMLElement;
+  private bodyEl!: HTMLElement;
   private autoLabelEl!: HTMLElement;
   private beobachter: ResizeObserver | null = null;
 
@@ -29,7 +29,7 @@ export class BookPickerModal extends Modal {
     private readonly aktuellesKapitel: number | null,
     /**
      * Der Vers ist optional: aus dem Raster kommt keiner, aus dem Suchfeld
-     * schon. „1mo 49:14“ und Eingabetaste landete vorher bei Vers 1 — die
+     * schon. „1mo 49:14“ und Eingabetaste landete before bei Vers 1 — die
      * Omnibox der Ansicht kann es laengst, und zwei Eingabefelder fuer
      * dieselbe Sache sollten sich nicht verschieden verhalten.
      */
@@ -43,51 +43,51 @@ export class BookPickerModal extends Modal {
     modalEl.addClass("bsc-picker-modal");
     contentEl.empty();
 
-    const kopf = contentEl.createDiv({ cls: "bsc-picker-top" });
+    const header = contentEl.createDiv({ cls: "bsc-picker-top" });
 
-    const suche = kopf.createEl("input", {
+    const suche = header.createEl("input", {
       cls: "bsc-picker-search",
       attr: { type: "text", placeholder: "Buch oder Stelle filtern …  z. B. 1mo · mat 24 · psalm" },
     });
 
-    const umschalter = kopf.createDiv({ cls: "bsc-seg" });
+    const umschalter = header.createDiv({ cls: "bsc-seg" });
     const autoKnopf = umschalter.createEl("button", { text: "Auto " });
     this.autoLabelEl = autoKnopf.createSpan({ cls: "bsc-seg-auto" });
     const vollKnopf = umschalter.createEl("button", { text: "Volle Namen" });
     const kurzKnopf = umschalter.createEl("button", { text: "Kurznamen" });
 
-    const setzeModus = (modus: NameMode) => {
+    const setMode = (modus: NameMode) => {
       this.nameMode = modus;
-      for (const [knopf, m] of [
+      for (const [button, m] of [
         [autoKnopf, "auto"],
         [vollKnopf, "full"],
         [kurzKnopf, "short"],
       ] as [HTMLElement, NameMode][]) {
-        knopf.toggleClass("is-active", this.nameMode === m);
+        button.toggleClass("is-active", this.nameMode === m);
       }
-      this.zeichneNeu();
+      this.redraw();
     };
-    autoKnopf.onclick = () => setzeModus("auto");
-    vollKnopf.onclick = () => setzeModus("full");
-    kurzKnopf.onclick = () => setzeModus("short");
+    autoKnopf.onclick = () => setMode("auto");
+    vollKnopf.onclick = () => setMode("full");
+    kurzKnopf.onclick = () => setMode("short");
     autoKnopf.addClass("is-active");
 
-    this.inhaltEl = contentEl.createDiv({ cls: "bsc-picker-scroll" });
+    this.bodyEl = contentEl.createDiv({ cls: "bsc-picker-scroll" });
 
     suche.addEventListener("input", () => {
       this.filter = suche.value;
       // "1mo 3" soll direkt ins Kapitelraster des Buches führen.
-      const stelle = parseReference(this.filter);
+      const reference = parseReference(this.filter);
       const hatKapitelangabe = /\d/.test(this.filter.trim().replace(/^\D+/, ""));
-      this.gewaehltesBuch = stelle && hatKapitelangabe ? stelle.book : null;
-      this.zeichneNeu();
+      this.gewaehltesBuch = reference && hatKapitelangabe ? reference.book : null;
+      this.redraw();
     });
 
-    suche.addEventListener("keydown", (ereignis) => {
-      if (ereignis.key !== "Enter") return;
-      const stelle = parseReference(suche.value);
-      if (stelle) {
-        this.beiAuswahl(stelle.book, stelle.chapter, stelle.startVerse);
+    suche.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      const reference = parseReference(suche.value);
+      if (reference) {
+        this.beiAuswahl(reference.book, reference.chapter, reference.startVerse);
         this.close();
         return;
       }
@@ -95,17 +95,17 @@ export class BookPickerModal extends Modal {
       const buch = findBook(suche.value);
       if (buch) {
         this.gewaehltesBuch = buch;
-        this.zeichneNeu();
+        this.redraw();
       }
     });
 
-    this.zeichne();
+    this.draw();
     window.setTimeout(() => suche.focus(), 0);
 
     // Der verfügbare Platz entscheidet über die Namensform. Der Beobachter
     // wird in einem Feld gehalten — ohne festgehaltene Referenz kann er
     // eingesammelt werden und feuert dann nie.
-    this.beobachter = new ResizeObserver(() => this.zeichne());
+    this.beobachter = new ResizeObserver(() => this.draw());
     this.beobachter.observe(modalEl);
   }
 
@@ -123,17 +123,17 @@ export class BookPickerModal extends Modal {
   }
 
   /** Zeichnet, auch wenn sich die Kennung nicht geändert hat. */
-  private zeichneNeu(): void {
+  private redraw(): void {
     this.zuletztKennung = null;
-    this.zeichne();
+    this.draw();
   }
 
-  private zeichne(): void {
-    const kurz = this.nutzeKurznamen();
-    this.autoLabelEl.setText(this.nameMode === "auto" ? `(${kurz ? "kurz" : "voll"})` : "");
+  private draw(): void {
+    const short = this.nutzeKurznamen();
+    this.autoLabelEl.setText(this.nameMode === "auto" ? `(${short ? "short" : "voll"})` : "");
 
     /*
-     * Nur neu zeichnen, wenn sich wirklich etwas ändert — der Beobachter feuert
+     * Nur updated zeichnen, wenn sich wirklich etwas ändert — der Beobachter feuert
      * sonst bei jeder Pixeländerung und lässt das Raster flackern.
      *
      * Es war einmal ein Feld mehr, das nur noch auf Null/Nicht-Null geprüft
@@ -141,27 +141,27 @@ export class BookPickerModal extends Modal {
      * setzten mal das eine zurück, mal das andere, um dasselbe zu erreichen —
      * jede für sich plausibel, zusammen keine Regel. `null` in
      * `zuletztKennung` heisst jetzt „noch nichts gezeichnet, oder ausdrücklich
-     * erzwungen“, und `zeichneNeu()` ist der eine Weg dorthin.
+     * erzwungen“, und `redraw()` ist der eine Weg dorthin.
      */
-    const kennung = `${kurz}|${this.filter}|${this.gewaehltesBuch?.number ?? ""}`;
+    const kennung = `${short}|${this.filter}|${this.gewaehltesBuch?.number ?? ""}`;
     if (kennung === this.zuletztKennung) return;
     this.zuletztKennung = kennung;
 
-    this.inhaltEl.empty();
-    this.inhaltEl.style.setProperty("--bsc-cell-width", kurz ? "62px" : "118px");
+    this.bodyEl.empty();
+    this.bodyEl.style.setProperty("--bsc-cell-width", short ? "62px" : "118px");
 
     if (this.gewaehltesBuch) {
-      this.zeichneKapitel(this.gewaehltesBuch);
+      this.drawChapter(this.gewaehltesBuch);
     } else {
-      this.zeichneBuecher(kurz);
+      this.zeichneBuecher(short);
     }
   }
 
   private zuletztKennung: string | null = null;
 
-  private zeichneBuecher(kurz: boolean): void {
+  private zeichneBuecher(short: boolean): void {
     const suchbegriff = normalizeBookKey(this.filter);
-    const passt = (buch: BibleBook) =>
+    const fits = (buch: BibleBook) =>
       !suchbegriff ||
       normalizeBookKey(buch.name).includes(suchbegriff) ||
       normalizeBookKey(buch.shortName).includes(suchbegriff) ||
@@ -169,17 +169,17 @@ export class BookPickerModal extends Modal {
 
     let etwasGefunden = false;
     for (const teil of ["OT", "NT"] as const) {
-      const buecher = BIBLE_BOOKS.filter((b) => b.testament === teil && passt(b));
+      const buecher = BIBLE_BOOKS.filter((b) => b.testament === teil && fits(b));
       if (buecher.length === 0) continue;
       etwasGefunden = true;
 
-      this.inhaltEl.createDiv({ cls: "bsc-testament", text: TESTAMENT_LABELS[teil] });
-      const raster = this.inhaltEl.createDiv({ cls: "bsc-book-grid" });
+      this.bodyEl.createDiv({ cls: "bsc-testament", text: TESTAMENT_LABELS[teil] });
+      const raster = this.bodyEl.createDiv({ cls: "bsc-book-grid" });
 
       for (const buch of buecher) {
         const zelle = raster.createEl("button", {
           cls: "bsc-book-cell",
-          text: kurz ? buch.shortName : buch.name,
+          text: short ? buch.shortName : buch.name,
           attr: {
             "data-category": buch.category,
             "aria-label": `${buch.name} · ${buch.chapters} Kapitel`,
@@ -194,34 +194,34 @@ export class BookPickerModal extends Modal {
             return;
           }
           this.gewaehltesBuch = buch;
-          this.zeichneNeu();
+          this.redraw();
         };
       }
     }
 
     if (!etwasGefunden) {
-      this.inhaltEl.createDiv({
+      this.bodyEl.createDiv({
         cls: "bsc-leer",
         text: `Kein Buch gefunden für „${this.filter}“`,
       });
     }
   }
 
-  private zeichneKapitel(buch: BibleBook): void {
-    const zurueck = this.inhaltEl.createEl("button", { cls: "bsc-picker-back" });
-    setIcon(zurueck.createSpan(), "chevron-left");
-    zurueck.createSpan({ text: "Alle Bücher" });
-    zurueck.onclick = () => {
+  private drawChapter(buch: BibleBook): void {
+    const back = this.bodyEl.createEl("button", { cls: "bsc-picker-back" });
+    setIcon(back.createSpan(), "chevron-left");
+    back.createSpan({ text: "Alle Bücher" });
+    back.onclick = () => {
       this.gewaehltesBuch = null;
-      this.zeichneNeu();
+      this.redraw();
     };
 
-    this.inhaltEl.createDiv({
+    this.bodyEl.createDiv({
       cls: "bsc-testament",
       text: `${buch.name} · ${buch.chapters} Kapitel`,
     });
 
-    const raster = this.inhaltEl.createDiv({ cls: "bsc-chapter-grid" });
+    const raster = this.bodyEl.createDiv({ cls: "bsc-chapter-grid" });
     for (let kapitel = 1; kapitel <= buch.chapters; kapitel++) {
       const zelle = raster.createEl("button", {
         cls: "bsc-chapter-cell",

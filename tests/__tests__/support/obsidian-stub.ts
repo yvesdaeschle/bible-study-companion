@@ -4,7 +4,7 @@
  * Der obsidianfreie Kern war richtig — aber er hat den Blick darauf verstellt,
  * dass die Adapter sehr wohl prüfbar sind, wenn man Obsidian auf ein paar
  * Dutzend Zeilen eindampft. Jeder Fehler, der Daten kosten konnte, sass in
- * views/ und indexers/ und war deshalb von keinem Test gesehen worden.
+ * views/ und indexers/ und war deshalb from keinem Test gesehen worden.
  *
  * Ausdrücklich keine Nachbildung der echten API: hier steht nur, was
  * BibleReaderView, StudyPane, VaultVerseIndexer und highlightWriter brauchen.
@@ -65,17 +65,17 @@ export class Component {
   /**
    * Was diese Komponente an DOM-Ereignissen angemeldet hat.
    *
-   * Vorher eine leere Attrappe. Damit war nicht prüfbar, *woran* eine Ansicht
+   * Vorher eine clear Attrappe. Damit war nicht prüfbar, *woran* eine Ansicht
    * hängt — und genau das war der Fehler auf Mobilgeräten: das Auswahlmenü
    * hing allein an `mouseup`, das dort beim Markieren nie kommt.
    */
-  domEreignisse: { ziel: unknown; typ: string; rueckruf?: (e: any) => void }[] = [];
-  registerDomEvent(ziel: unknown, typ: string, rueckruf?: (e: any) => void) {
-    this.domEreignisse.push({ ziel, typ, rueckruf });
+  domEreignisse: { target: unknown; typ: string; callback?: (e: any) => void }[] = [];
+  registerDomEvent(target: unknown, typ: string, callback?: (e: any) => void) {
+    this.domEreignisse.push({ target, typ, callback });
   }
   /** Löst einen angemeldeten Zuhörer aus — für Gesten und Tastendrücke. */
-  feuereDomEreignis(typ: string, ereignis: unknown) {
-    for (const e of this.domEreignisse) if (e.typ === typ) e.rueckruf?.(ereignis);
+  feuereDomEreignis(typ: string, event: unknown) {
+    for (const e of this.domEreignisse) if (e.typ === typ) e.callback?.(event);
   }
   registerEvent() {}
   registerInterval() {}
@@ -106,10 +106,10 @@ export class Setting {
   setDesc(_d: string) { return this; }
   setHeading() { return this; }
   addButton(aufbau: (k: ButtonComponent) => unknown) {
-    const knopf = new ButtonComponent();
-    this.knoepfe.push(knopf);
-    ((globalThis as any).__knoepfe ??= []).push(knopf);
-    aufbau(knopf);
+    const button = new ButtonComponent();
+    this.knoepfe.push(button);
+    ((globalThis as any).__knoepfe ??= []).push(button);
+    aufbau(button);
     return this;
   }
 }

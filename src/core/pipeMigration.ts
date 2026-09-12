@@ -10,16 +10,16 @@ export function parseBibleLink(linktext: string): ScriptureRef | null {
   if (!linktext || !linktext.trim()) return null;
   const bereinigt = linktext.trim();
 
-  // Reine Anker (#anker) ohne Zieldatei überspringen
+  // Reine Anker (#anchor) ohne Zieldatei überspringen
   if (bereinigt.startsWith("#")) return null;
 
   // Zerlege in Pfad- und Anker-Teil
-  const [pfadTeil, anker] = bereinigt.split("#");
+  const [pfadTeil, anchor] = bereinigt.split("#");
   const dateiname = pfadTeil.split("/").pop()?.replace(/\.md$/i, "")?.trim() ?? pfadTeil.trim();
 
   // 1. Versuch: Mit Dateiname und Anker (z. B. "1. Mose 49#14" oder "01 1. Mose/1. Mose 49.md#14")
-  if (anker) {
-    const mitAnker = parseReference(`${dateiname}#${anker}`);
+  if (anchor) {
+    const mitAnker = parseReference(`${dateiname}#${anchor}`);
     if (mitAnker) return mitAnker;
   }
 
@@ -44,41 +44,41 @@ export function addPipesToMarkdown(markdown: string): { updated: string; replace
   let replacements = 0;
 
   // 1. Codeblöcke und Inline-Code temporär schützen
-  const codeBloecke: string[] = [];
+  const codeBlocks: string[] = [];
   const placeholder = (idx: number) => `\u0000BSC_CODE_${idx}\u0000`;
 
   // Fenced Code Blocks: ```...``` oder ~~~...~~~
   let text = markdown.replace(/(```[\s\S]*?```|~~~[\s\S]*?~~~)/g, (match) => {
-    const idx = codeBloecke.length;
-    codeBloecke.push(match);
+    const idx = codeBlocks.length;
+    codeBlocks.push(match);
     return placeholder(idx);
   });
 
   // Inline Code: `...`
   text = text.replace(/(`[^`\n]+`)/g, (match) => {
-    const idx = codeBloecke.length;
-    codeBloecke.push(match);
+    const idx = codeBlocks.length;
+    codeBlocks.push(match);
     return placeholder(idx);
   });
 
   // 2. Wikilinks ohne Pipe finden: [[target]] aber NICHT ![[target]]
-  text = text.replace(/(?<!\!)\[\[([^\[\]\|\n]+)\]\]/g, (ganzerMatch, inhalt: string) => {
-    const ziel = inhalt.trim();
-    const ref = parseBibleLink(ziel);
-    if (!ref) return ganzerMatch;
+  text = text.replace(/(?<!\!)\[\[([^\[\]\|\n]+)\]\]/g, (wholeMatch, content: string) => {
+    const target = content.trim();
+    const ref = parseBibleLink(target);
+    if (!ref) return wholeMatch;
 
-    const kurzname = formatRef(ref, true);
+    const shortLabel = formatRef(ref, true);
     // Falls das Ziel bereits exakt dem Kurznamen entspricht, nichts ändern
-    if (ziel === kurzname) return ganzerMatch;
+    if (target === shortLabel) return wholeMatch;
 
     replacements++;
-    return `[[${ziel}|${kurzname}]]`;
+    return `[[${target}|${shortLabel}]]`;
   });
 
   // 3. Codeblöcke wiederherstellen
   text = text.replace(/\u0000BSC_CODE_(\d+)\u0000/g, (_, idxStr) => {
     const idx = Number(idxStr);
-    return codeBloecke[idx] ?? "";
+    return codeBlocks[idx] ?? "";
   });
 
   return { updated: text, replacements };

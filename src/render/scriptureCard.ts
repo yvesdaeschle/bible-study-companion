@@ -18,36 +18,36 @@ import { chapterPath } from "../core/pathResolver";
 
 export interface KartenHandler {
   /** Springt im Bibelleser an die Stelle. */
-  imLeserOeffnen: (ref: ScriptureRef) => void;
+  openInReader: (ref: ScriptureRef) => void;
 }
 
-export function baueScriptureKarte(
-  ziel: HTMLElement,
+export function buildScriptureCard(
+  target: HTMLElement,
   vm: ScriptureEmbedVM,
   handler: KartenHandler,
 ): void {
-  const karte = ziel.createDiv({ cls: "jw-scripture-embed" });
+  const card = target.createDiv({ cls: "jw-scripture-embed" });
 
-  const kopf = karte.createDiv({ cls: "jw-embed-meta" });
+  const header = card.createDiv({ cls: "jw-embed-meta" });
 
-  const titel = kopf.createEl("a", { cls: "jw-embed-title", attr: { href: "#" } });
+  const titel = header.createEl("a", { cls: "jw-embed-title", attr: { href: "#" } });
   setIcon(titel.createSpan(), "book-open");
   titel.createSpan({ text: vm.title });
-  titel.onclick = (ereignis) => {
-    ereignis.preventDefault();
-    handler.imLeserOeffnen(vm.ref);
+  titel.onclick = (event) => {
+    event.preventDefault();
+    handler.openInReader(vm.ref);
   };
 
-  kopf.createSpan({ cls: "bsc-badge", text: vm.translation });
+  header.createSpan({ cls: "bsc-badge", text: vm.translation });
 
-  const links = kopf.createDiv({ cls: "jw-embed-links" });
-  externerIconLink(links, "jw-embed-jwl-link", "smartphone", "In JW Library öffnen", vm.jwLibrary);
-  externerIconLink(links, "jw-embed-wol-link", "globe", "Auf wol.jw.org lesen", vm.wol);
+  const left = header.createDiv({ cls: "jw-embed-links" });
+  externerIconLink(left, "jw-embed-jwl-link", "smartphone", "In JW Library öffnen", vm.jwLibrary);
+  externerIconLink(left, "jw-embed-wol-link", "globe", "Auf wol.jw.org lesen", vm.wol);
 
-  const koerper = karte.createDiv({ cls: "jw-embed-body" });
+  const body = card.createDiv({ cls: "jw-embed-body" });
 
   if (vm.verses.length === 0) {
-    koerper.createSpan({
+    body.createSpan({
       cls: "jw-embed-empty",
       text: `Vers ${vm.missing.join(", ")} steht nicht in ${vm.ref.book.name} ${vm.ref.chapter}.`,
     });
@@ -55,31 +55,31 @@ export function baueScriptureKarte(
   }
 
   for (const vers of vm.verses) {
-    koerper.createSpan({ cls: "jw-embed-vnum", text: String(vers.number) });
-    koerper.createSpan({ text: `${vers.text} ` });
+    body.createSpan({ cls: "jw-embed-vnum", text: String(vers.number) });
+    body.createSpan({ text: `${vers.text} ` });
   }
 
   if (vm.missing.length > 0) {
-    koerper.createSpan({
+    body.createSpan({
       cls: "jw-embed-empty",
       text: ` (Vers ${vm.missing.join(", ")} nicht gefunden)`,
     });
   }
 }
 
-/** Die Karte für ein Kapitel, das im Vault nicht gefunden wurde. */
-export function baueFehlendeKarte(
-  ziel: HTMLElement,
-  stelle: ScriptureRef,
-  einstellungen: BibleStudySettings,
+/** Die Karte für ein Kapitel, das im Vault nicht found wurde. */
+export function buildMissingCard(
+  target: HTMLElement,
+  reference: ScriptureRef,
+  settings: BibleStudySettings,
 ): void {
-  const fehlt = ziel.createDiv({ cls: "jw-scripture-embed is-missing" });
+  const fehlt = target.createDiv({ cls: "jw-scripture-embed is-missing" });
   fehlt.createDiv({
     cls: "jw-embed-body",
-    text: `${stelle.book.name} ${stelle.chapter} wurde nicht gefunden.`,
+    text: `${reference.book.name} ${reference.chapter} wurde nicht gefunden.`,
   });
   fehlt.createEl("code", {
-    text: chapterPath(stelle.book, stelle.chapter, einstellungen.bibleFolder),
+    text: chapterPath(reference.book, reference.chapter, settings.bibleFolder),
   });
 }
 
@@ -88,18 +88,18 @@ export function baueFehlendeKarte(
  *
  * Geöffnet wird über das Fenster, in dem die Karte steht, nicht über das
  * globale `window`. Obsidian lässt sich in ein eigenes Fenster ausklappen; der
- * Rest des Projekts ist darüber sorgfältig (`BibleReaderView.fenster`,
+ * Rest des Projekts ist darüber sorgfältig (`BibleReaderView.win`,
  * `contentEl.ownerDocument.defaultView`), hier stand als einziges ein
  * hartverdrahtetes `window`.
  */
 function externerIconLink(
-  eltern: HTMLElement,
+  parent: HTMLElement,
   klasse: string,
   symbol: string,
   titel: string,
-  ziel: string,
+  target: string,
 ): void {
-  const link = eltern.createEl("a", {
+  const link = parent.createEl("a", {
     cls: `jw-embed-icon-link ${klasse}`,
     attr: {
       href: "#",
@@ -108,28 +108,28 @@ function externerIconLink(
     },
   });
   setIcon(link, symbol);
-  link.onclick = (ereignis) => {
-    ereignis.preventDefault();
-    oeffneExtern(link.ownerDocument?.defaultView ?? window, ziel);
+  link.onclick = (event) => {
+    event.preventDefault();
+    openExternal(link.ownerDocument?.defaultView ?? window, target);
   };
 }
 
 /**
  * Öffnet eine Adresse über das übergebene Fenster.
  *
- * Das Fenster kommt von aussen: Obsidian lässt sich ausklappen, und dann
+ * Das Fenster kommt from aussen: Obsidian lässt sich ausklappen, und dann
  * gehört die Karte nicht mehr zum Hauptfenster.
  *
- * Wichtig: `fenster.open(ziel)` liefert bei benutzerdefinierten Schemas wie
+ * Wichtig: `win.open(target)` liefert bei benutzerdefinierten Schemas wie
  * `jwlibrary://` sowie in Electron für externe URLs standardmäßig `null` zurück,
  * weil kein DOM-Fenster geöffnet, sondern die Übergabe an das Betriebssystem
- * delegiert wird. Ein Rückgabewert von `null` ist daher kein Fehlerindikator;
+ * delegiert wird. Ein Rückgabewert from `null` ist daher kein Fehlerindikator;
  * nur wenn `open` eine Ausnahme wirft, wird ein Fehlerhinweis angezeigt.
  */
-export function oeffneExtern(fenster: Window, ziel: string): void {
+export function openExternal(win: Window, target: string): void {
   try {
-    fenster.open(ziel);
+    win.open(target);
   } catch {
-    new Notice(`Konnte nicht geöffnet werden: ${ziel}`);
+    new Notice(`Konnte nicht geöffnet werden: ${target}`);
   }
 }

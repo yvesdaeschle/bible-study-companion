@@ -24,10 +24,10 @@ export const DEFAULT_TITLE_MAX_LENGTH = 60;
 /**
  * Bibelstellen-Präfix, z. B. "1Mo 49-14".
  *
- * Bewusst von Hand gebaut und nicht aus `formatRef` abgeleitet: `formatRef`
+ * Bewusst from Hand gebaut und nicht aus `formatRef` abgeleitet: `formatRef`
  * folgt der Schreibweise der Publikationen und schreibt ein Einkapitel-Buch
  * als „Ob 5“ ohne Kapitelzahl. Für einen Dateinamen ist das die falsche
- * Regel — `parseNoteFileName` erwartet „Buch Kapitel-Vers“ und fände die
+ * Regel — `parseNoteFileName` expected „Buch Kapitel-Vers“ und fände die
  * Stelle sonst nicht mehr. Anzeige und Dateiname sind zwei Dinge.
  */
 export function notePrefix(ref: ScriptureRef): string {
@@ -41,20 +41,20 @@ export function notePrefix(ref: ScriptureRef): string {
  * Titel leer, und der Dateiname bestünde nur noch aus dem Präfix.
  */
 export function shortenTitle(titel: string, maxLength = DEFAULT_TITLE_MAX_LENGTH): string {
-  const sauber = titel.replace(UNZULAESSIG, " ").replace(/\s+/g, " ").trim();
-  if (sauber.length <= maxLength) return sauber;
+  const clean = titel.replace(UNZULAESSIG, " ").replace(/\s+/g, " ").trim();
+  if (clean.length <= maxLength) return clean;
 
-  const abschnitt = sauber.slice(0, maxLength);
+  const abschnitt = clean.slice(0, maxLength);
   const anWortgrenze = abschnitt.replace(/\s+\S*$/, "").trim();
   // Nur an der Wortgrenze kürzen, wenn dabei noch etwas Sinnvolles übrig bleibt.
-  const gewaehlt = anWortgrenze.length > maxLength * 0.5 ? anWortgrenze : abschnitt.trim();
-  return `${gewaehlt}…`;
+  const selected = anWortgrenze.length > maxLength * 0.5 ? anWortgrenze : abschnitt.trim();
+  return `${selected}…`;
 }
 
 /**
  * Baut den Dateinamen einer Versnotiz.
  *
- * `titel` ist der markierte Ausschnitt oder, wenn ohne Markierung angelegt,
+ * `titel` ist der markierte Ausschnitt oder, wenn ohne Markierung created,
  * der Verstext.
  */
 export function noteFileName(
@@ -94,7 +94,7 @@ export function uniqueNoteFileName(
 /**
  * Anfangsinhalt einer neuen Versnotiz.
  *
- * Das Frontmatter bleibt bewusst schmal: die Verszuordnung, und nur wenn die
+ * Das Frontmatter bleibt bewusst narrow: die Verszuordnung, und nur wenn die
  * Notiz aus einer Markierung entstand, deren Wortlaut.
  */
 export function noteTemplate(
@@ -105,24 +105,24 @@ export function noteTemplate(
 ): string {
   // Über `chapterAnchor`, damit der Verweis auch bei einem Einkapitel-Buch
   // die Datei trifft, die es wirklich gibt: `[[Obadja#5]]`, nicht `[[Obadja 1#5]]`.
-  const anker = `[[${chapterAnchor(ref.book, ref.chapter)}#${ref.startVerse ?? 1}|${formatRef(ref, true)}]]`;
+  const anchor = `[[${chapterAnchor(ref.book, ref.chapter)}#${ref.startVerse ?? 1}|${formatRef(ref, true)}]]`;
 
   // Beide Werte durch dieselbe Regel wie der Medien-Index. Vorher wurde hier
   // nur das Anführungszeichen maskiert — ein Rückstrich oder ein Zeilenumbruch
   // im markierten Ausschnitt hätte die Frontmatter der neuen Notiz zerlegt.
-  const zeilen = ["---", `verse: ${zitiere(anker)}`];
-  if (highlight) zeilen.push(`highlight: ${zitiere(highlight)}`);
-  zeilen.push("---", "");
+  const lines = ["---", `verse: ${zitiere(anchor)}`];
+  if (highlight) lines.push(`highlight: ${zitiere(highlight)}`);
+  lines.push("---", "");
 
-  return zeilen.join("\n");
+  return lines.join("\n");
 }
 
 /**
  * Liest die Bibelstelle aus einem Dateinamen zurück.
  *
- * Die Umkehrung von `noteFileName`. Gebraucht wird sie für Notizen ohne
- * Frontmatter — etwa solche, die von Hand oder von einem Vorgänger-Plugin
- * angelegt wurden. Der Name trägt die Stelle ja sichtbar, also soll sie auch
+ * Die Umkehrung from `noteFileName`. Gebraucht wird sie für Notizen ohne
+ * Frontmatter — etwa solche, die from Hand oder from einem Vorgänger-Plugin
+ * created wurden. Der Name trägt die Stelle ja sichtbar, also soll sie auch
  * gelesen werden, statt die Notiz als blosse Erwähnung zu behandeln.
  *
  *     "1Mo 49-14 ein Esel mit starken Knochen"  →  1. Mose 49:14

@@ -33,24 +33,24 @@ Das zeigt sich in [[1. Mose 49#15]], wo es heisst, dass er bereit war.
 Letzter Absatz.
 `;
   const offset = DOKUMENT.indexOf("[[1. Mose 49#15]]");
-  const laenge = "[[1. Mose 49#15]]".length;
+  const len = "[[1. Mose 49#15]]".length;
 
   it("liefert den Absatz um die Fundstelle", () => {
-    const s = extractSnippet(DOKUMENT, offset, laenge);
+    const s = extractSnippet(DOKUMENT, offset, len);
     expect(s.text).toBe(
       "Das zeigt sich in [[1. Mose 49#15]], wo es heisst, dass er bereit war.",
     );
   });
 
   it("nimmt weder Frontmatter noch Nachbarabsätze mit", () => {
-    const s = extractSnippet(DOKUMENT, offset, laenge);
+    const s = extractSnippet(DOKUMENT, offset, len);
     expect(s.text).not.toContain("tags:");
     expect(s.text).not.toContain("Erster Absatz");
     expect(s.text).not.toContain("Letzter Absatz");
   });
 
   it("zeigt mit den Positionen auf die Bibelstelle", () => {
-    const s = extractSnippet(DOKUMENT, offset, laenge);
+    const s = extractSnippet(DOKUMENT, offset, len);
     expect(s.text.slice(s.matchStart, s.matchEnd)).toBe("[[1. Mose 49#15]]");
   });
 
@@ -81,7 +81,7 @@ Letzter Absatz.
   });
 
   it("meldet nichts abgeschnitten, wenn der Absatz passt", () => {
-    const s = extractSnippet(DOKUMENT, offset, laenge);
+    const s = extractSnippet(DOKUMENT, offset, len);
     expect(s.truncatedBefore).toBe(false);
     expect(s.truncatedAfter).toBe(false);
   });
@@ -156,32 +156,32 @@ describe("extractSnippet — Windows-Zeilenenden", () => {
   ].join("\r\n");
 
   it("schneidet den Absatz um die Fundstelle heraus", () => {
-    const auszug = extractSnippet(CRLF, CRLF.indexOf("1Mo 49:14"), "1Mo 49:14".length);
+    const snippet = extractSnippet(CRLF, CRLF.indexOf("1Mo 49:14"), "1Mo 49:14".length);
 
-    expect(auszug.text).toBe("Hier steht 1Mo 49:14 mitten im Text.");
-    expect(auszug.text.slice(auszug.matchStart, auszug.matchEnd)).toBe("1Mo 49:14");
+    expect(snippet.text).toBe("Hier steht 1Mo 49:14 mitten im Text.");
+    expect(snippet.text.slice(snippet.matchStart, snippet.matchEnd)).toBe("1Mo 49:14");
   });
 
   it("nimmt weder den Absatz davor noch den danach mit", () => {
-    const auszug = extractSnippet(CRLF, CRLF.indexOf("1Mo 49:14"), "1Mo 49:14".length);
+    const snippet = extractSnippet(CRLF, CRLF.indexOf("1Mo 49:14"), "1Mo 49:14".length);
 
-    expect(auszug.text).not.toContain("Erster Absatz");
-    expect(auszug.text).not.toContain("Dritter Absatz");
+    expect(snippet.text).not.toContain("Erster Absatz");
+    expect(snippet.text).not.toContain("Dritter Absatz");
   });
 
   it("überspringt auch hier das Frontmatter", () => {
     const mitKopf = `---\r\ntags: [x]\r\n---\r\n\r\nSiehe 1Mo 49:14 dazu.`;
-    const auszug = extractSnippet(mitKopf, mitKopf.indexOf("1Mo 49:14"), "1Mo 49:14".length);
+    const snippet = extractSnippet(mitKopf, mitKopf.indexOf("1Mo 49:14"), "1Mo 49:14".length);
 
-    expect(auszug.text).toBe("Siehe 1Mo 49:14 dazu.");
-    expect(auszug.text.slice(auszug.matchStart, auszug.matchEnd)).toBe("1Mo 49:14");
+    expect(snippet.text).toBe("Siehe 1Mo 49:14 dazu.");
+    expect(snippet.text.slice(snippet.matchStart, snippet.matchEnd)).toBe("1Mo 49:14");
   });
 
   it("kommt mit gemischten Zeilenenden zurecht", () => {
     const gemischt = "Absatz eins.\n\nHier 1Mo 49:14 drin.\r\n\r\nAbsatz drei.";
-    const auszug = extractSnippet(gemischt, gemischt.indexOf("1Mo 49:14"), "1Mo 49:14".length);
+    const snippet = extractSnippet(gemischt, gemischt.indexOf("1Mo 49:14"), "1Mo 49:14".length);
 
-    expect(auszug.text).toBe("Hier 1Mo 49:14 drin.");
+    expect(snippet.text).toBe("Hier 1Mo 49:14 drin.");
   });
 });
 
@@ -191,7 +191,7 @@ describe("extractSnippet — Windows-Zeilenenden", () => {
  * Vorher wurde der Auszug als Rohtext in fünf Spans zerlegt, und deshalb stand
  * `![[1. Mose 1#1-3]]` wörtlich in der Karte. Jetzt geht er durch den
  * Markdown-Renderer — die Zeichenpositionen überleben das nicht, also muss die
- * Markierung vorher hinein.
+ * Markierung before hinein.
  */
 describe("markiereFundstelle", () => {
   it("umschliesst genau den Bereich", () => {
@@ -202,8 +202,8 @@ describe("markiereFundstelle", () => {
 
   it("lässt den übrigen Text zeichengenau stehen", () => {
     const text = "Ein **fetter** Absatz mit 1Mo 49:14 und einem Rest.";
-    const markiert = markiereFundstelle(text, 26, 35);
-    expect(markiert.replace(/<\/?span[^>]*>/g, "")).toBe(text);
+    const highlighted = markiereFundstelle(text, 26, 35);
+    expect(highlighted.replace(/<\/?span[^>]*>/g, "")).toBe(text);
   });
 
   it("rührt einen leeren Bereich nicht an", () => {
@@ -231,7 +231,7 @@ describe("markiereFundstelle", () => {
  * Verdopplung kostete das Vierfache.
  *
  * `findMentions` hatte dasselbe Quadrat eine Schicht tiefer schon abgelegt —
- * hier stand es unangetastet weiter, und `indiziereIn` gibt innerhalb einer
+ * hier stand es unangetastet weiter, und `indexFileInto` gibt innerhalb einer
  * Datei nicht nach: die Oberfläche stand still, beim Start und nach jedem
  * Speichern derselben Datei erneut.
  */
@@ -271,8 +271,8 @@ describe("extractSnippet — Aufwand", () => {
 
   it("findet Absatzgrenzen auch in einer Datei mit CRLF", () => {
     const text = "Erster Absatz.\r\n\r\nZweiter mit 1Mo 49:14 darin.\r\n\r\nDritter Absatz.";
-    const auszug = extractSnippet(text, text.indexOf("1Mo"), 9);
-    expect(auszug.text).toBe("Zweiter mit 1Mo 49:14 darin.");
-    expect(auszug.text.slice(auszug.matchStart, auszug.matchEnd)).toBe("1Mo 49:14");
+    const snippet = extractSnippet(text, text.indexOf("1Mo"), 9);
+    expect(snippet.text).toBe("Zweiter mit 1Mo 49:14 darin.");
+    expect(snippet.text.slice(snippet.matchStart, snippet.matchEnd)).toBe("1Mo 49:14");
   });
 });

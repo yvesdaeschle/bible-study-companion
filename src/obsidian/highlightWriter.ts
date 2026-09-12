@@ -10,15 +10,15 @@ import { findChapterFile } from "./vaultAccess";
  *
  * Zwei Dinge müssen dafür stimmen, und sie sind nicht dasselbe.
  *
- * 1. **Nichts darf verloren gehen.** Gelesen, gerechnet und geschrieben wird
+ * 1. **Nichts darf verloren gehen.** Gelesen, gerechnet und written wird
  *    in einem einzigen `vault.process` — Obsidian hält die Datei dabei unter
  *    Verschluss. Zwischen einem `read` und einem `modify` läge ein `await`,
- *    und in dieser Lücke gehen Änderungen verloren: zwei Klicks kurz
- *    hintereinander verloren so die erste Markierung, eine Änderung von
+ *    und in dieser Lücke gehen Änderungen verloren: zwei Klicks short
+ *    hintereinander verloren so die erste Markierung, eine Änderung from
  *    aussen wurde überschrieben. Der Rückruf muss deshalb synchron bleiben —
  *    nichts hier darf `await`.
  *
- * 2. **Es muss das Richtige geschrieben werden.** Das leistet Punkt 1 nicht.
+ * 2. **Es muss das Richtige written werden.** Das leistet Punkt 1 nicht.
  *    Die Änderung trägt Positionen und Markierungsnummern aus der
  *    *gezeichneten* Ansicht mit sich; steht in der Datei inzwischen ein
  *    anderer Wortlaut, zeigen sie auf fremden Text. Darum reist der erwartete
@@ -35,44 +35,44 @@ export async function changeVerseHighlight(
   bibleFolder: string,
   /**
    * Der Verstext, auf den sich die Änderung bezieht — genau so, wie die
-   * Ansicht ihn gezeichnet hat. Stimmt er nicht mehr, wird nicht geschrieben.
+   * Ansicht ihn gezeichnet hat. Stimmt er nicht mehr, wird nicht written.
    */
   erwarteterVerstext: string,
   /** Bekommt den aktuellen Verstext, liefert den neuen. */
   aenderung: (verseMarkdown: string) => OpResult,
 ): Promise<boolean> {
-  const datei = findChapterFile(app, book, chapter, bibleFolder);
-  if (!datei) {
+  const file = findChapterFile(app, book, chapter, bibleFolder);
+  if (!file) {
     new Notice(`Datei nicht gefunden: ${chapterPath(book, chapter, bibleFolder)}`);
     return false;
   }
 
   // Warum es hier geschehen ist, sagt der Nutzer erst nach dem Schreiben —
   // eine Notice im Rückruf würde die Datei unnötig lange gesperrt halten.
-  let grund: string | null = null;
+  let reason: string | null = null;
 
-  await app.vault.process(datei, (inhalt) => {
-    const vers = parseChapter(inhalt).byNumber.get(verseNumber);
+  await app.vault.process(file, (content) => {
+    const vers = parseChapter(content).byNumber.get(verseNumber);
     if (!vers) {
-      grund = `Vers ${verseNumber} steht nicht mehr in ${book.name} ${chapter}.`;
-      return inhalt;
+      reason = `Vers ${verseNumber} steht nicht mehr in ${book.name} ${chapter}.`;
+      return content;
     }
 
     const ergebnis = applyToVerse(erwarteterVerstext, vers.text, aenderung);
     if (!ergebnis.ok) {
-      grund = ergebnis.reason;
-      return inhalt;
+      reason = ergebnis.reason;
+      return content;
     }
-    if (ergebnis.markdown === vers.text) return inhalt; // nichts zu tun
+    if (ergebnis.markdown === vers.text) return content; // nichts zu tun
 
-    return replaceVerseText(inhalt, vers.textStart, vers.textEnd, ergebnis.markdown);
+    return replaceVerseText(content, vers.textStart, vers.textEnd, ergebnis.markdown);
   });
 
-  if (grund !== null) {
-    new Notice(grund);
+  if (reason !== null) {
+    new Notice(reason);
     return false;
   }
   // Auch wenn nichts zu tun war, gilt der Vorgang als geglückt — die Ansicht
-  // darf sich neu zeichnen.
+  // darf sich updated zeichnen.
   return true;
 }

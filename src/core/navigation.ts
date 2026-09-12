@@ -4,7 +4,7 @@ import { BIBLE_BOOKS, bookByNumber } from "../data/bibleBooks";
 /**
  * Blättern über Kapitel- und Buchgrenzen hinweg.
  *
- * Am Ende von 1. Mose 50 geht es in 2. Mose 1 weiter, am Anfang von
+ * Am Ende from 1. Mose 50 geht es in 2. Mose 1 weiter, am Anfang from
  * 2. Mose 1 zurück nach 1. Mose 50. Nur an den beiden Enden der Bibel
  * ist Schluss.
  */
@@ -26,7 +26,7 @@ export function previousChapter(book: BibleBook, chapter: number): ChapterPositi
   return vorheriges ? { book: vorheriges, chapter: vorheriges.chapters } : null;
 }
 
-/** Fortlaufende Nummer eines Kapitels über die ganze Bibel, 1 bis 1189. */
+/** Fortlaufende Nummer eines Kapitels über die ganze Bibel, 1 to 1189. */
 export function absoluteChapterIndex(book: BibleBook, chapter: number): number {
   let summe = 0;
   for (const b of BIBLE_BOOKS) {

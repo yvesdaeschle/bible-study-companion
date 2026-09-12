@@ -8,7 +8,7 @@ import { El } from "./support/fakedom";
  *
  * Aus dem Raster kommt kein Vers — dort gibt es nur Buch und Kapitel. Aus dem
  * Suchfeld schon: „1mo 49:14“ und Eingabetaste ist eine vollständige Stelle.
- * `beiAuswahl(stelle.book, stelle.chapter)` liess den Vers fallen, und der
+ * `beiAuswahl(reference.book, reference.chapter)` liess den Vers fallen, und der
  * Sprung landete bei Vers 1 — während die Omnibox derselben Ansicht es längst
  * konnte. Zwei Eingabefelder für dieselbe Sache, mit verschiedenem Verhalten.
  */
@@ -19,71 +19,71 @@ import { El } from "./support/fakedom";
   disconnect() {}
 };
 
-function oeffne() {
-  const gewaehlt: [string, number, number | null][] = [];
+function openModal() {
+  const selected: [string, number, number | null][] = [];
   const modal = new BookPickerModal(
     {} as never,
     BIBLE_BOOKS[0],
     1,
-    (buch, kapitel, vers) => gewaehlt.push([buch.shortName, kapitel, vers]),
+    (buch, kapitel, vers) => selected.push([buch.shortName, kapitel, vers]),
   );
   modal.open();
-  return { modal, gewaehlt };
+  return { modal, selected };
 }
 
-/** Das erste Element im Baum, auf das `passt` zutrifft. */
-function finde(el: El, passt: (e: El) => boolean): El | null {
-  if (passt(el)) return el;
+/** Das erste Element im Baum, auf das `fits` zutrifft. */
+function finde(el: El, fits: (e: El) => boolean): El | null {
+  if (fits(el)) return el;
   for (const kind of el.children) {
-    const treffer = finde(kind, passt);
+    const treffer = finde(kind, fits);
     if (treffer) return treffer;
   }
   return null;
 }
 
 function suchfeld(modal: BookPickerModal): El {
-  const wurzel = (modal as unknown as { contentEl: El }).contentEl;
-  return finde(wurzel, (e) => e.cls.includes("bsc-picker-search"))!;
+  const root = (modal as unknown as { contentEl: El }).contentEl;
+  return finde(root, (e) => e.cls.includes("bsc-picker-search"))!;
 }
 
 function tippeUndBestaetige(modal: BookPickerModal, wert: string) {
-  const feld = suchfeld(modal);
-  feld.value = wert;
-  feld.feuere("input");
-  feld.feuere("keydown", { key: "Enter" });
+  const field = suchfeld(modal);
+  field.value = wert;
+  field.fire("input");
+  field.fire("keydown", { key: "Enter" });
 }
 
 describe("BookPickerModal — Eingabetaste im Suchfeld", () => {
   beforeEach(() => { (globalThis as any).__offeneModals = []; });
 
   it("nimmt den Vers mit, statt bei Vers 1 zu landen", () => {
-    const { modal, gewaehlt } = oeffne();
+    const { modal, selected } = openModal();
     tippeUndBestaetige(modal, "1mo 49:14");
-    expect(gewaehlt).toEqual([["1Mo", 49, 14]]);
+    expect(selected).toEqual([["1Mo", 49, 14]]);
   });
 
   it("auch bei einem Bereich zählt der Anfangsvers", () => {
-    const { modal, gewaehlt } = oeffne();
+    const { modal, selected } = openModal();
     tippeUndBestaetige(modal, "mt 24:14-15");
-    expect(gewaehlt).toEqual([["Mt", 24, 14]]);
+    expect(selected).toEqual([["Mt", 24, 14]]);
   });
 
   it("ohne Versangabe bleibt es beim Kapitel", () => {
-    const { modal, gewaehlt } = oeffne();
+    const { modal, selected } = openModal();
     tippeUndBestaetige(modal, "psalm 23");
-    expect(gewaehlt).toEqual([["Ps", 23, null]]);
+    expect(selected).toEqual([["Ps", 23, null]]);
   });
 
   it("bei einem Einkapitel-Buch ist die Zahl der Vers", () => {
-    const { modal, gewaehlt } = oeffne();
+    const { modal, selected } = openModal();
     tippeUndBestaetige(modal, "judas 5");
-    expect(gewaehlt).toEqual([["Jud", 1, 5]]);
+    expect(selected).toEqual([["Jud", 1, 5]]);
   });
 
   it("ein blosser Buchname wählt nichts aus, sondern öffnet das Kapitelraster", () => {
-    const { modal, gewaehlt } = oeffne();
+    const { modal, selected } = openModal();
     tippeUndBestaetige(modal, "matthäus");
-    expect(gewaehlt).toEqual([]);
+    expect(selected).toEqual([]);
   });
 });
 
@@ -96,24 +96,24 @@ describe("BookPickerModal — Auswahl im Raster", () => {
   beforeEach(() => { (globalThis as any).__offeneModals = []; });
 
   it("liefert Buch und Kapitel ohne Vers", () => {
-    const { modal, gewaehlt } = oeffne();
-    const wurzel = (modal as unknown as { contentEl: El }).contentEl;
+    const { modal, selected } = openModal();
+    const root = (modal as unknown as { contentEl: El }).contentEl;
 
-    const mose = finde(wurzel, (e) => e.cls.includes("bsc-book-cell") && e.text === "1Mo")!;
+    const mose = finde(root, (e) => e.cls.includes("bsc-book-cell") && e.text === "1Mo")!;
     (mose.onclick as () => void)();
 
-    const kapitel49 = finde(wurzel, (e) => e.cls.includes("bsc-chapter-cell") && e.text === "49")!;
+    const kapitel49 = finde(root, (e) => e.cls.includes("bsc-chapter-cell") && e.text === "49")!;
     (kapitel49.onclick as () => void)();
 
-    expect(gewaehlt).toEqual([["1Mo", 49, null]]);
+    expect(selected).toEqual([["1Mo", 49, null]]);
   });
 
   it("ein Einkapitel-Buch braucht keine zweite Auswahl", () => {
-    const { modal, gewaehlt } = oeffne();
-    const wurzel = (modal as unknown as { contentEl: El }).contentEl;
-    const obadja = finde(wurzel, (e) => e.cls.includes("bsc-book-cell") && e.text === "Ob")!;
+    const { modal, selected } = openModal();
+    const root = (modal as unknown as { contentEl: El }).contentEl;
+    const obadja = finde(root, (e) => e.cls.includes("bsc-book-cell") && e.text === "Ob")!;
     (obadja.onclick as () => void)();
 
-    expect(gewaehlt).toEqual([["Ob", 1, null]]);
+    expect(selected).toEqual([["Ob", 1, null]]);
   });
 });

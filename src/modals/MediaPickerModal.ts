@@ -6,12 +6,12 @@ import { mediaKind } from "../core/mediaIndex";
  *
  * Bewusst Obsidians eigene unscharfe Suche statt eines Dateidialogs des
  * Betriebssystems: verknüpft werden soll, was schon im Vault liegt.
- * Dateien von aussen kommen per Ziehen und Ablegen herein.
+ * Dateien from aussen kommen per Ziehen und Ablegen herein.
  */
 export class MediaPickerModal extends FuzzySuggestModal<TFile> {
   constructor(
     app: App,
-    private readonly beiAuswahl: (datei: TFile) => void,
+    private readonly beiAuswahl: (file: TFile) => void,
   ) {
     super(app);
     this.setPlaceholder("Bild, Audio oder PDF im Vault suchen …");
@@ -21,23 +21,23 @@ export class MediaPickerModal extends FuzzySuggestModal<TFile> {
   override getItems(): TFile[] {
     return this.app.vault
       .getFiles()
-      .filter((datei) => mediaKind(datei.path) !== "other")
+      .filter((file) => mediaKind(file.path) !== "other")
       .sort((a, b) => b.stat.mtime - a.stat.mtime);
   }
 
-  override getItemText(datei: TFile): string {
+  override getItemText(file: TFile): string {
     // Der Pfad zählt mit, damit auch nach Ordnern gesucht werden kann.
-    return `${datei.basename} ${datei.path}`;
+    return `${file.basename} ${file.path}`;
   }
 
   override renderSuggestion(treffer: FuzzyMatch<TFile>, el: HTMLElement): void {
-    const datei = treffer.item;
+    const file = treffer.item;
     el.addClass("bsc-media-suggestion");
-    el.createDiv({ cls: "bsc-media-suggestion-name", text: datei.basename });
-    el.createDiv({ cls: "bsc-media-suggestion-path", text: datei.path });
+    el.createDiv({ cls: "bsc-media-suggestion-name", text: file.basename });
+    el.createDiv({ cls: "bsc-media-suggestion-path", text: file.path });
   }
 
-  override onChooseItem(datei: TFile): void {
-    this.beiAuswahl(datei);
+  override onChooseItem(file: TFile): void {
+    this.beiAuswahl(file);
   }
 }

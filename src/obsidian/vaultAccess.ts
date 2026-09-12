@@ -12,11 +12,11 @@ import { chapterPath, pathVariants } from "../core/pathResolver";
  * Umlaut nicht — deshalb wird hier immer über beide Schreibweisen gesucht.
  */
 
-/** Findet eine Datei, unabhängig von der Unicode-Schreibweise des Pfades. */
-export function findFile(app: App, pfad: string): TFile | null {
-  for (const variante of pathVariants(pfad)) {
-    const datei = app.vault.getAbstractFileByPath(variante);
-    if (datei instanceof TFile) return datei;
+/** Findet eine Datei, unabhängig from der Unicode-Schreibweise des Pfades. */
+export function findFile(app: App, path: string): TFile | null {
+  for (const variante of pathVariants(path)) {
+    const file = app.vault.getAbstractFileByPath(variante);
+    if (file instanceof TFile) return file;
   }
   return null;
 }
@@ -41,10 +41,10 @@ export async function readChapter(
   chapter: number,
   bibleFolder: string,
 ): Promise<string | null> {
-  const datei = findChapterFile(app, book, chapter, bibleFolder);
-  if (!datei) return null;
+  const file = findChapterFile(app, book, chapter, bibleFolder);
+  if (!file) return null;
   // cachedRead ist für reines Anzeigen gedacht und schont die Platte.
-  return app.vault.cachedRead(datei);
+  return app.vault.cachedRead(file);
 }
 
 /**
@@ -56,13 +56,13 @@ export async function readChapter(
  *
  * Liegt dort bereits eine Datei, wird geworfen statt sie zu überschreiben.
  */
-export async function stelleOrdnerSicher(app: App, ordner: string): Promise<void> {
-  const pfad = obsidianNormalizePath(ordner);
-  if (!pfad) return;
+export async function ensureFolder(app: App, folder: string): Promise<void> {
+  const path = obsidianNormalizePath(folder);
+  if (!path) return;
 
-  const vorhanden = app.vault.getAbstractFileByPath(pfad);
-  if (vorhanden instanceof TFolder) return;
-  if (vorhanden) throw new Error(`${pfad} ist eine Datei, kein Ordner.`);
+  const existing = app.vault.getAbstractFileByPath(path);
+  if (existing instanceof TFolder) return;
+  if (existing) throw new Error(`${path} ist eine Datei, kein Ordner.`);
 
-  await app.vault.createFolder(pfad);
+  await app.vault.createFolder(path);
 }

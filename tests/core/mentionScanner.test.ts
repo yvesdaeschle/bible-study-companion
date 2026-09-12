@@ -125,25 +125,25 @@ Und weiter unten noch 1Mo 49:15 als Fliesstext.
 });
 
 describe("Zuordnung zu einem Vers", () => {
-  const [bereich] = findMentions("[[1. Mose 49#14-15]]");
+  const [area] = findMentions("[[1. Mose 49#14-15]]");
 
   it("deckt jeden Vers des Bereichs ab", () => {
-    expect(mentionCoversVerse(bereich, buch(1), 49, 14)).toBe(true);
-    expect(mentionCoversVerse(bereich, buch(1), 49, 15)).toBe(true);
+    expect(mentionCoversVerse(area, buch(1), 49, 14)).toBe(true);
+    expect(mentionCoversVerse(area, buch(1), 49, 15)).toBe(true);
   });
 
   it("deckt Verse daneben nicht ab", () => {
-    expect(mentionCoversVerse(bereich, buch(1), 49, 13)).toBe(false);
-    expect(mentionCoversVerse(bereich, buch(1), 49, 16)).toBe(false);
+    expect(mentionCoversVerse(area, buch(1), 49, 13)).toBe(false);
+    expect(mentionCoversVerse(area, buch(1), 49, 16)).toBe(false);
   });
 
   it("unterscheidet Kapitel und Buch", () => {
-    expect(mentionCoversVerse(bereich, buch(1), 48, 14)).toBe(false);
-    expect(mentionCoversVerse(bereich, buch(2), 49, 14)).toBe(false);
+    expect(mentionCoversVerse(area, buch(1), 48, 14)).toBe(false);
+    expect(mentionCoversVerse(area, buch(2), 49, 14)).toBe(false);
   });
 
   it("erzeugt für jeden abgedeckten Vers einen Schlüssel", () => {
-    expect(mentionKeys(bereich)).toEqual(["1. Mose 49:14", "1. Mose 49:15"]);
+    expect(mentionKeys(area)).toEqual(["1. Mose 49:14", "1. Mose 49:15"]);
   });
 
   it("baut Schlüssel einheitlich", () => {
@@ -177,7 +177,7 @@ describe("Auszüge aus dem echten Vault", () => {
 });
 
 describe("Fundstellen im Frontmatter", () => {
-  const notiz = [
+  const note = [
     "---",
     'verse: "[[1. Mose 49#14|1Mo 49:14]]"',
     'siehe: "[[Matthäus 24#14]]"',
@@ -188,7 +188,7 @@ describe("Fundstellen im Frontmatter", () => {
   ].join("\n");
 
   it("findet sie normalerweise mit", () => {
-    const alle = findMentions(notiz);
+    const alle = findMentions(note);
     expect(alle.map((m) => `${m.book.shortName} ${m.chapter}:${m.startVerse}`)).toEqual([
       "1Mo 49:14",
       "Mt 24:14",
@@ -197,15 +197,15 @@ describe("Fundstellen im Frontmatter", () => {
   });
 
   it("übergeht sie mit skipFrontmatter", () => {
-    const nurRumpf = findMentions(notiz, { skipFrontmatter: true });
+    const nurRumpf = findMentions(note, { skipFrontmatter: true });
     expect(nurRumpf.map((m) => `${m.book.shortName} ${m.chapter}:${m.startVerse}`)).toEqual([
       "1Mo 49:15",
     ]);
   });
 
   it("lässt die Positionen absolut, damit der Auszug stimmt", () => {
-    const [treffer] = findMentions(notiz, { skipFrontmatter: true });
-    expect(notiz.slice(treffer.offset, treffer.offset + treffer.matchText.length)).toBe(
+    const [treffer] = findMentions(note, { skipFrontmatter: true });
+    expect(note.slice(treffer.offset, treffer.offset + treffer.matchText.length)).toBe(
       treffer.matchText,
     );
   });
@@ -258,8 +258,8 @@ describe("Mehrdeutige Kurzformen", () => {
 
 describe("Ein Treffer bleibt in seiner Zeile", () => {
   it("verschmilzt zwei Listenpunkte nicht zu einem Bereich", () => {
-    const notiz = "- Jes 40:8\n\n- 12 Punkte\n";
-    const [treffer] = findMentions(notiz);
+    const note = "- Jes 40:8\n\n- 12 Punkte\n";
+    const [treffer] = findMentions(note);
     expect(treffer.matchText).toBe("Jes 40:8");
     expect(treffer.startVerse).toBe(8);
     expect(treffer.endVerse).toBe(8);
@@ -267,14 +267,14 @@ describe("Ein Treffer bleibt in seiner Zeile", () => {
   });
 
   it("nimmt den Aufzählungsstrich der nächsten Zeile nicht mit", () => {
-    const notiz = "\t- Jes 40:8\n\n- 2Ti 3:16, 17\n";
-    const treffer = findMentions(notiz);
+    const note = "\t- Jes 40:8\n\n- 2Ti 3:16, 17\n";
+    const treffer = findMentions(note);
     expect(treffer.map((m) => m.matchText)).toEqual(["Jes 40:8", "2Ti 3:16"]);
   });
 
   it("liest im Fliesstext keinen Bereich mit Komma", () => {
     // Bewusst so: "Jes 40:8, 12 Punkte" wäre sonst wieder Jesaja 40:8-12.
-    // Der Anfangsvers wird gefunden, der Folgevers nicht — das ist der Preis
+    // Der Anfangsvers wird found, der Folgevers nicht — das ist der Preis
     // dafür, dass eine Aufzählung keine Verse erfindet. In Wiki-Links und im
     // Eingabefeld gilt die Kommaform weiterhin.
     const [treffer] = findMentions("Siehe 2Ti 3:16, 17 dazu.");
@@ -293,8 +293,8 @@ describe("Ein Treffer bleibt in seiner Zeile", () => {
   });
 
   it("hält den Treffer so kurz, dass der Auszug ihn zeigen kann", () => {
-    const notiz = "Absatz eins mit Jes 40:8\n\nAbsatz zwei.";
-    const [treffer] = findMentions(notiz);
+    const note = "Absatz eins mit Jes 40:8\n\nAbsatz zwei.";
+    const [treffer] = findMentions(note);
     expect(treffer.matchText).not.toContain("\n");
   });
 });
@@ -302,29 +302,29 @@ describe("Ein Treffer bleibt in seiner Zeile", () => {
 /**
  * Der Aufwand wächst mit der Zahl der Fundstellen — nicht mit ihrem Quadrat.
  *
- * Vorher zählte jede Fundstelle die Zeilenumbrüche von vorn, und jeder
+ * Vorher zählte jede Fundstelle die Zeilenumbrüche from vorn, und jeder
  * Fliesstext-Treffer lief über alle bisherigen Wiki-Links. Gemessen:
  * 1000 Fundstellen 50 ms, 2000 172 ms, 4000 842 ms, 8000 2757 ms. Da
- * `indiziereIn` innerhalb einer Datei nicht nachgibt, stand die Oberfläche
+ * `indexFileInto` innerhalb einer Datei nicht nachgibt, stand die Oberfläche
  * genau so lange still — und nach jedem Speichern erneut.
  */
 describe("findMentions — Aufwand", () => {
-  function grosseDatei(anzahl: number): string {
-    const zeilen: string[] = [];
-    for (let i = 0; i < anzahl; i++) {
-      zeilen.push(`Absatz ${i}: siehe 1Mo 49:14 und [[Matthäus 24#14]] dazu.\n`);
+  function grosseDatei(count: number): string {
+    const lines: string[] = [];
+    for (let i = 0; i < count; i++) {
+      lines.push(`Absatz ${i}: siehe 1Mo 49:14 und [[Matthäus 24#14]] dazu.\n`);
     }
-    return zeilen.join("\n");
+    return lines.join("\n");
   }
 
   /*
    * Eine absolute Schranke, kein Wachstumsverhältnis — und eine statt zweier.
    *
    * Hier standen zwei Wächter, und mit dem zur Probe wieder eingebauten
-   * Quadrat hielt keiner von beiden:
+   * Quadrat hielt keiner from beiden:
    *
    *   „weit unterhalb einer Sekunde" (< 500 ms)   lief in 267 ms durch. Grün.
-   *   „wächst nicht überproportional"             war in zwei von sechs Läufen
+   *   „wächst nicht überproportional"             war in zwei from sechs Läufen
    *                                               grün.
    *
    * Beim zweiten lag es an der Untergrenze, die ihn gegen Rauschen schützen
@@ -347,13 +347,13 @@ describe("findMentions — Aufwand", () => {
 
     const text = grosseDatei(4000);
     const begonnen = performance.now();
-    const funde = findMentions(text);
+    const hits = findMentions(text);
     const gebraucht = performance.now() - begonnen;
 
-    expect(funde.length).toBe(8000);
+    expect(hits.length).toBe(8000);
     expect(
       gebraucht,
-      `${funde.length} Fundstellen in ${gebraucht.toFixed(0)} ms`,
+      `${hits.length} Fundstellen in ${gebraucht.toFixed(0)} ms`,
     ).toBeLessThan(60);
   }, 120000);
 });
@@ -385,7 +385,7 @@ describe("findMentions — Zeilennummern", () => {
 });
 
 /*
- * Nach dem Rendern ist von `[[1. Mose 1#1-3]]` nur ein `<a>` übrig.
+ * Nach dem Rendern ist from `[[1. Mose 1#1-3]]` nur ein `<a>` übrig.
  *
  * Der Studienbereich erkennt es an seinem Ziel wieder — genau dem, was
  * Obsidian in `data-href` schreibt.
@@ -454,8 +454,8 @@ describe("findMentions — beide Unicode-Schreibweisen", () => {
 
   it("zeigt mit offset weiterhin auf den gefundenen Text", () => {
     const text = "Siehe Matthäus 24:14 dazu.".normalize("NFD");
-    const [fund] = findMentions(text);
-    expect(text.slice(fund.offset, fund.offset + fund.matchText.length)).toBe(fund.matchText);
+    const [hit] = findMentions(text);
+    expect(text.slice(hit.offset, hit.offset + hit.matchText.length)).toBe(hit.matchText);
   });
 
   it("Wiki-Links waren nie betroffen und bleiben es nicht", () => {

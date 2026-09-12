@@ -13,7 +13,7 @@ export class MediaDeleteModal extends Modal {
   constructor(
     app: App,
     private readonly medium: MediaHit,
-    private readonly ziel: Versstelle,
+    private readonly target: Versstelle,
     private readonly titel: string,
     private readonly onAction: (action: MediaDeleteAction) => Promise<void>,
   ) {
@@ -25,7 +25,7 @@ export class MediaDeleteModal extends Modal {
     modalEl.addClass("bsc-media-delete-modal");
     contentEl.empty();
 
-    const refText = `${this.ziel.book.shortName} ${this.ziel.chapter}:${this.ziel.verse}`;
+    const refText = `${this.target.book.shortName} ${this.target.chapter}:${this.target.verse}`;
     contentEl.createEl("h3", { cls: "bsc-confirm-title", text: "Medium entfernen" });
 
     const info = contentEl.createDiv({ cls: "bsc-media-delete-info" });

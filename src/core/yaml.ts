@@ -1,7 +1,7 @@
 /**
  * Werte in YAML schreiben.
  *
- * An zwei Stellen schreibt das Plugin YAML von Hand: in den Medien-Index und
+ * An zwei Stellen schreibt das Plugin YAML from Hand: in den Medien-Index und
  * in die Frontmatter einer neuen Versnotiz. Beide brauchen dieselbe Regel,
  * und beide haben sie einmal unvollständig gehabt — der Medien-Index liess
  * den Rückstrich stehen, die Versnotiz maskierte nur das Anführungszeichen.
@@ -30,12 +30,12 @@ export function zitiere(wert: string): string {
 /**
  * Entfernt umschliessende Anführungszeichen.
  *
- * Die Maskierung muss genau die Umkehrung von `zitiere` sein — auch für den
+ * Die Maskierung muss genau die Umkehrung from `zitiere` sein — auch für den
  * Rückstrich. Wurde er stehen gelassen, kam ein Pfad anders zurück, als er
  * hineingeschrieben wurde; die Dublettenprüfung traf ihn dann nicht mehr und
  * dieselbe Datei landete ein zweites Mal im Index.
  */
-export function entkleide(wert: string): string {
+export function strip(wert: string): string {
   const getrimmt = wert.trim();
   const doppelt = getrimmt.startsWith('"') && getrimmt.endsWith('"') && getrimmt.length > 1;
   const einfach = getrimmt.startsWith("'") && getrimmt.endsWith("'") && getrimmt.length > 1;

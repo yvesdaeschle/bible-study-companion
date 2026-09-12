@@ -49,15 +49,15 @@ describe("buildEmbed", () => {
   });
 
   it("erzeugt etwas, das der eigene Nachbearbeiter wieder liest", () => {
-    for (const eingabe of ["1. Mose 49:14", "1. Mose 49:14-15", "Mt 24:14", "Off 21:3-4"]) {
-      const stelle = ref(eingabe);
-      const einbettung = buildEmbed(stelle);
-      const ziel = einbettung.slice(3, -2); // ![[ … ]]
-      const zurueck = parseEmbedTarget(ziel);
-      expect(zurueck?.book.number, eingabe).toBe(stelle.book.number);
-      expect(zurueck?.chapter, eingabe).toBe(stelle.chapter);
-      expect(zurueck?.startVerse, eingabe).toBe(stelle.startVerse);
-      expect(zurueck?.endVerse, eingabe).toBe(stelle.endVerse);
+    for (const input of ["1. Mose 49:14", "1. Mose 49:14-15", "Mt 24:14", "Off 21:3-4"]) {
+      const reference = ref(input);
+      const einbettung = buildEmbed(reference);
+      const target = einbettung.slice(3, -2); // ![[ … ]]
+      const back = parseEmbedTarget(target);
+      expect(back?.book.number, input).toBe(reference.book.number);
+      expect(back?.chapter, input).toBe(reference.chapter);
+      expect(back?.startVerse, input).toBe(reference.startVerse);
+      expect(back?.endVerse, input).toBe(reference.endVerse);
     }
   });
 
@@ -101,7 +101,7 @@ describe("buildQuote", () => {
 
   it("setzt jede Zeile in den Zitatblock", () => {
     const zitat = buildQuote(ref("1. Mose 49:14"), [{ number: 14, text: "Eins\nZwei" }], "NWÜ");
-    for (const zeile of zitat.split("\n")) expect(zeile.startsWith(">")).toBe(true);
+    for (const line of zitat.split("\n")) expect(line.startsWith(">")).toBe(true);
   });
 
   it("nennt die eingestellte Übersetzung", () => {

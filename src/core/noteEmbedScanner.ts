@@ -14,7 +14,7 @@ import { mediaKind } from "./mediaIndex";
 export interface NoteEmbed {
   /** Ziel des Links, so wie es dasteht. */
   target: string;
-  /** Anzeigetext hinter dem senkrechten Strich, falls vorhanden. */
+  /** Anzeigetext hinter dem senkrechten Strich, falls existing. */
   alias?: string;
 }
 
@@ -28,16 +28,16 @@ export function findNoteEmbeds(markdown: string): NoteEmbed[] {
   EINBETTUNG.lastIndex = 0;
   let treffer: RegExpExecArray | null;
   while ((treffer = EINBETTUNG.exec(markdown)) !== null) {
-    const ziel = treffer[1].trim();
+    const target = treffer[1].trim();
     // Nur Dateien mit erkennbarer Medienendung; eine eingebettete Notiz
     // ist kein Medium.
-    if (mediaKind(ziel) === "other") continue;
+    if (mediaKind(target) === "other") continue;
 
-    const eintrag: NoteEmbed = { target: ziel };
+    const entry: NoteEmbed = { target: target };
     const alias = treffer[2]?.trim();
     // Obsidian benutzt den Teil hinter | bei Bildern als Breitenangabe.
-    if (alias && !/^\d+$/.test(alias)) eintrag.alias = alias;
-    ergebnis.push(eintrag);
+    if (alias && !/^\d+$/.test(alias)) entry.alias = alias;
+    ergebnis.push(entry);
   }
 
   return ergebnis;

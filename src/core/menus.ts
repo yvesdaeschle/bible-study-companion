@@ -28,9 +28,9 @@ export interface PopoverAction {
 
 export interface PopoverColors {
   kind: "colors";
-  /** Die Farbe, die als aktiv markiert wird. */
+  /** Die Farbe, die als active highlighted wird. */
   active?: HighlightColor;
-  run: (farbe: HighlightColor) => void;
+  run: (color: HighlightColor) => void;
 }
 
 export interface PopoverDivider {
@@ -43,21 +43,21 @@ export type PopoverEntry = PopoverAction | PopoverColors | PopoverDivider;
 
 /** Klick auf die Versnummer. */
 export interface VersMenue {
-  stelle: ScriptureRef;
-  sprache: LanguageCode;
+  reference: ScriptureRef;
+  language: LanguageCode;
   notizAnlegen(): void;
   mediumAnhaengen(): void;
-  oeffneExtern(url: string): void;
+  openExternal(url: string): void;
   /** Bekommt den fertigen Text und die Meldung, die danach erscheinen soll. */
-  kopiere(text: string, meldung: string): void;
+  copyToClipboard(text: string, meldung: string): void;
   /** Markiert den ganzen Vers — der Aufrufer fragt nach, wenn dabei etwas wegfiele. */
-  faerbeVers(farbe: HighlightColor): void;
+  faerbeVers(color: HighlightColor): void;
 }
 
 export function versMenue(m: VersMenue): PopoverEntry[] {
   // Derselbe Link, den auch das Quick-Insert-Modal einfügt. Der Anker zeigt
   // auf den Anfangsvers, der Anzeigetext auf die Kurzform.
-  const link = buildLink(m.stelle);
+  const link = buildLink(m.reference);
 
   return [
     {
@@ -76,22 +76,22 @@ export function versMenue(m: VersMenue): PopoverEntry[] {
       kind: "icon",
       icon: "smartphone",
       label: "In JW Library öffnen",
-      run: () => m.oeffneExtern(jwLibraryUrl(m.stelle, m.sprache)),
+      run: () => m.openExternal(jwLibraryUrl(m.reference, m.language)),
     },
     {
       kind: "icon",
       icon: "globe",
       label: "Auf wol.jw.org öffnen",
-      run: () => m.oeffneExtern(wolUrl(m.stelle, m.sprache)),
+      run: () => m.openExternal(wolUrl(m.reference, m.language)),
     },
     {
       kind: "icon",
       icon: "link",
       label: "Link kopieren",
-      run: () => m.kopiere(link, `Kopiert: ${link}`),
+      run: () => m.copyToClipboard(link, `Kopiert: ${link}`),
     },
     { kind: "divider" },
-    { kind: "colors", run: (farbe) => m.faerbeVers(farbe) },
+    { kind: "colors", run: (color) => m.faerbeVers(color) },
   ];
 }
 
@@ -99,29 +99,29 @@ export function versMenue(m: VersMenue): PopoverEntry[] {
 
 /** Text im Vers ausgewählt. */
 export interface AuswahlMenue {
-  stelle: ScriptureRef;
-  sprache: LanguageCode;
-  /** Der ausgewählte Klartext, bereits von Leerraum befreit. */
-  auswahl: string;
-  faerbeAuswahl(farbe: HighlightColor): void;
+  reference: ScriptureRef;
+  language: LanguageCode;
+  /** Der ausgewählte Klartext, bereits from Leerraum befreit. */
+  selection: string;
+  faerbeAuswahl(color: HighlightColor): void;
   notizAusAuswahl(): void;
-  kopiere(text: string, meldung: string): void;
+  copyToClipboard(text: string, meldung: string): void;
 }
 
 /** Zitat mit Quellenangabe, so wie es in eine fremde Notiz gehört. */
 export function zitatMitQuelle(
-  auswahl: string,
-  stelle: ScriptureRef,
-  sprache: LanguageCode,
+  selection: string,
+  reference: ScriptureRef,
+  language: LanguageCode,
 ): string {
-  return `„${auswahl}“ — ${formatRef(stelle)} (${translationLabel(sprache)})`;
+  return `„${selection}“ — ${formatRef(reference)} (${translationLabel(language)})`;
 }
 
 export function auswahlMenue(m: AuswahlMenue): PopoverEntry[] {
   return [
     // Die Farben zuerst: markieren ist das, was man mit einer Auswahl fast
     // immer will. Der Rest steht hinter dem Trenner.
-    { kind: "colors", run: (farbe) => m.faerbeAuswahl(farbe) },
+    { kind: "colors", run: (color) => m.faerbeAuswahl(color) },
     { kind: "divider" },
     {
       kind: "icon",
@@ -134,8 +134,8 @@ export function auswahlMenue(m: AuswahlMenue): PopoverEntry[] {
       icon: "copy",
       label: "Mit Quellenangabe kopieren",
       run: () =>
-        m.kopiere(
-          zitatMitQuelle(m.auswahl, m.stelle, m.sprache),
+        m.copyToClipboard(
+          zitatMitQuelle(m.selection, m.reference, m.language),
           "Mit Quellenangabe kopiert.",
         ),
     },
@@ -148,7 +148,7 @@ export function auswahlMenue(m: AuswahlMenue): PopoverEntry[] {
 export interface MarkierungsMenue {
   /** Die Farbe, die die Markierung gerade hat — sie bekommt den Ring. */
   aktuelleFarbe: HighlightColor;
-  faerbeMarkierung(farbe: HighlightColor): void;
+  faerbeMarkierung(color: HighlightColor): void;
   notizZurMarkierung(): void;
   entferneMarkierung(): void;
 }
@@ -160,8 +160,8 @@ export function markierungsMenue(m: MarkierungsMenue): PopoverEntry[] {
       active: m.aktuelleFarbe,
       // Dieselbe Farbe noch einmal ist keine Änderung — und ein Schreibvorgang
       // ohne Änderung wäre einer zu viel in einer Bibeldatei.
-      run: (farbe) => {
-        if (farbe !== m.aktuelleFarbe) m.faerbeMarkierung(farbe);
+      run: (color) => {
+        if (color !== m.aktuelleFarbe) m.faerbeMarkierung(color);
       },
     },
     { kind: "divider" },

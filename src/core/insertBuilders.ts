@@ -53,9 +53,9 @@ export function buildLink(ref: ScriptureRef): string {
 export function buildEmbed(ref: ScriptureRef): string {
   if (ref.startVerse === null) return `![[${chapterAnchor(ref.book, ref.chapter)}]]`;
 
-  const ende = ref.endVerse ?? ref.startVerse;
-  const bereich = ende > ref.startVerse ? `${ref.startVerse}-${ende}` : `${ref.startVerse}`;
-  return `![[${chapterAnchor(ref.book, ref.chapter)}#${bereich}]]`;
+  const end = ref.endVerse ?? ref.startVerse;
+  const area = end > ref.startVerse ? `${ref.startVerse}-${end}` : `${ref.startVerse}`;
+  return `![[${chapterAnchor(ref.book, ref.chapter)}#${area}]]`;
 }
 
 /**
@@ -69,18 +69,18 @@ export function buildQuote(
   verse: QuoteVerse[],
   uebersetzung: string,
 ): string {
-  const zeilen = [`> [!quote] ${formatRef(ref)} (${uebersetzung})`];
+  const lines = [`> [!quote] ${formatRef(ref)} (${uebersetzung})`];
 
   if (verse.length === 0) {
-    zeilen.push(">");
-    return zeilen.join("\n");
+    lines.push(">");
+    return lines.join("\n");
   }
 
   for (const vers of verse) {
-    const inhalt = verse.length > 1 ? `**${vers.number}** ${vers.text}` : vers.text;
+    const content = verse.length > 1 ? `**${vers.number}** ${vers.text}` : vers.text;
     // Mehrzeilige Verse bleiben mehrzeilig, jede Zeile im Zitatblock.
-    for (const zeile of inhalt.split("\n")) zeilen.push(`> ${zeile}`);
+    for (const line of content.split("\n")) lines.push(`> ${line}`);
   }
 
-  return zeilen.join("\n");
+  return lines.join("\n");
 }

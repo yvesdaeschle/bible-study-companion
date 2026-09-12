@@ -7,7 +7,7 @@ import { parse } from "./highlightCodec";
  * Zählt Markierungen über Kapiteldateien hinweg.
  *
  * Nutzen heute: nachsehen, was tatsächlich im Vault steht — besonders die
- * von Hand gesetzten `==Text==` ohne Farbemoji.
+ * from Hand gesetzten `==Text==` ohne Farbemoji.
  *
  * Nutzen später: Wenn Obsidian native Farbmarkierungen liefert, braucht die
  * Migration genau diesen Weg — alle Bibeldateien durchgehen, jeden Vers durch
@@ -52,25 +52,25 @@ export function scanChapter(markdown: string): HighlightStats {
 }
 
 /** Fasst mehrere Ergebnisse zusammen. */
-export function mergeStats(teile: HighlightStats[]): HighlightStats {
-  const gesamt = emptyStats();
-  for (const teil of teile) {
-    gesamt.total += teil.total;
-    gesamt.legacy += teil.legacy;
-    gesamt.markedVerses += teil.markedVerses;
-    for (const farbe of HIGHLIGHT_COLORS) gesamt.byColor[farbe] += teil.byColor[farbe];
+export function mergeStats(parts: HighlightStats[]): HighlightStats {
+  const total = emptyStats();
+  for (const teil of parts) {
+    total.total += teil.total;
+    total.legacy += teil.legacy;
+    total.markedVerses += teil.markedVerses;
+    for (const color of HIGHLIGHT_COLORS) total.byColor[color] += teil.byColor[color];
   }
-  return gesamt;
+  return total;
 }
 
 /** Kurzbericht in einer Zeile je Farbe, für eine Notiz oder die Konsole. */
 export function formatStats(stats: HighlightStats): string {
   if (stats.total === 0) return "Keine Markierungen gefunden.";
 
-  const zeilen = HIGHLIGHT_COLORS.filter((f) => stats.byColor[f] > 0).map(
+  const lines = HIGHLIGHT_COLORS.filter((f) => stats.byColor[f] > 0).map(
     (f) => `${f}: ${stats.byColor[f]}`,
   );
-  const kopf = `${stats.total} Markierungen in ${stats.markedVerses} Versen`;
+  const header = `${stats.total} Markierungen in ${stats.markedVerses} Versen`;
   const anhang = stats.legacy > 0 ? `\ndavon ${stats.legacy} ohne Farbemoji` : "";
-  return `${kopf}\n${zeilen.join(" · ")}${anhang}`;
+  return `${header}\n${lines.join(" · ")}${anhang}`;
 }

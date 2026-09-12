@@ -16,7 +16,7 @@ import type { HighlightColor, HighlightSegment } from "./types";
  *    Zeichen beim Zurückschreiben. Genau das ist im Prototyp passiert.
  *
  * 2. Ein `==Text==` ohne Emoji bleibt beim Serialisieren ohne Emoji. Im Vault
- *    gibt es bereits von Hand gesetzte Markierungen; die dürfen durch einen
+ *    gibt es bereits from Hand gesetzte Markierungen; die dürfen durch einen
  *    Lesevorgang nicht stillschweigend umgeschrieben werden.
  */
 
@@ -30,16 +30,16 @@ export const COLOR_EMOJI: Record<HighlightColor, string> = {
 };
 
 const EMOJI_ZU_FARBE = new Map<string, HighlightColor>(
-  (Object.entries(COLOR_EMOJI) as [HighlightColor, string][]).map(([farbe, emoji]) => [
+  (Object.entries(COLOR_EMOJI) as [HighlightColor, string][]).map(([color, emoji]) => [
     emoji,
-    farbe,
+    color,
   ]),
 );
 
 /** Farbe ohne eigenes Emoji — so werden Alt-Markierungen gelesen. */
 export const FALLBACK_COLOR: HighlightColor = "gelb";
 
-/** Ein Markierungspaar. Der Inhalt wird genügsam gelesen, damit `a==b==c==d` sauber zerfällt. */
+/** Ein Markierungspaar. Der Inhalt wird genügsam gelesen, damit `a==b==c==d` clean zerfällt. */
 const MARKIERUNG = /==([\s\S]*?)==/gu;
 
 /** Führendes Farbemoji samt folgenden Leerzeichen. */
@@ -55,8 +55,8 @@ const FUEHRENDES_EMOJI = new RegExp(
  * bekommt `color: "gelb"` und `implicitColor: true`.
  */
 export function parse(markdown: string): HighlightSegment[] {
-  const segmente: HighlightSegment[] = [];
-  if (!markdown) return segmente;
+  const segments: HighlightSegment[] = [];
+  if (!markdown) return segments;
 
   MARKIERUNG.lastIndex = 0;
   let zuletzt = 0;
@@ -64,33 +64,33 @@ export function parse(markdown: string): HighlightSegment[] {
 
   while ((treffer = MARKIERUNG.exec(markdown)) !== null) {
     if (treffer.index > zuletzt) {
-      segmente.push({ text: markdown.slice(zuletzt, treffer.index) });
+      segments.push({ text: markdown.slice(zuletzt, treffer.index) });
     }
 
-    const inhalt = treffer[1];
-    const emojiTreffer = FUEHRENDES_EMOJI.exec(inhalt);
+    const content = treffer[1];
+    const emojiTreffer = FUEHRENDES_EMOJI.exec(content);
 
     if (emojiTreffer) {
-      segmente.push({
-        text: inhalt.slice(emojiTreffer[0].length),
+      segments.push({
+        text: content.slice(emojiTreffer[0].length),
         color: EMOJI_ZU_FARBE.get(emojiTreffer[1]) ?? FALLBACK_COLOR,
       });
     } else {
-      segmente.push({ text: inhalt, color: FALLBACK_COLOR, implicitColor: true });
+      segments.push({ text: content, color: FALLBACK_COLOR, implicitColor: true });
     }
 
     zuletzt = MARKIERUNG.lastIndex;
   }
 
   if (zuletzt < markdown.length) {
-    segmente.push({ text: markdown.slice(zuletzt) });
+    segments.push({ text: markdown.slice(zuletzt) });
   }
-  return segmente;
+  return segments;
 }
 
 /** Baut aus Abschnitten wieder Markdown — das, was in der Datei landet. */
-export function serialize(segmente: HighlightSegment[]): string {
-  return segmente
+export function serialize(segments: HighlightSegment[]): string {
+  return segments
     .map((segment) => {
       if (!segment.color) return segment.text;
       if (segment.implicitColor) return `==${segment.text}==`;
@@ -112,8 +112,8 @@ export function plain(markdown: string): string {
 }
 
 /** Wickelt Text in eine Markierung der gewünschten Farbe. */
-export function wrap(text: string, farbe: HighlightColor): string {
-  return `==${COLOR_EMOJI[farbe]} ${text}==`;
+export function wrap(text: string, color: HighlightColor): string {
+  return `==${COLOR_EMOJI[color]} ${text}==`;
 }
 
 /** Enthält der Text überhaupt eine Markierung? */

@@ -37,19 +37,19 @@ export class ConfirmModal extends Modal {
     contentEl.createDiv({ cls: "bsc-confirm-text", text: this.frage.text });
 
     new Setting(contentEl)
-      .addButton((knopf) =>
-        knopf.setButtonText("Abbrechen").onClick(() => this.close()),
+      .addButton((button) =>
+        button.setButtonText("Abbrechen").onClick(() => this.close()),
       )
-      .addButton((knopf) => {
-        knopf.setButtonText(this.frage.bestaetigen).setCta();
-        if (this.frage.gefaehrlich) knopf.setWarning();
-        knopf.onClick(() => {
+      .addButton((button) => {
+        button.setButtonText(this.frage.bestaetigen).setCta();
+        if (this.frage.gefaehrlich) button.setWarning();
+        button.onClick(() => {
           this.bestaetigt = true;
           this.close();
         });
         // Wer die Rückfrage mit der Eingabetaste wegdrückt, soll den
         // bestätigenden Knopf treffen und nicht ins Leere.
-        window.setTimeout(() => knopf.buttonEl.focus(), 0);
+        window.setTimeout(() => button.buttonEl.focus(), 0);
       });
   }
 

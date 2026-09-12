@@ -1,39 +1,39 @@
 import { describe, it, expect } from "vitest";
 import { parseEmbedTarget, embedVerseCount } from "../../src/core/embedParser";
 
-const kurz = (ziel: string) => {
-  const r = parseEmbedTarget(ziel);
+const short = (target: string) => {
+  const r = parseEmbedTarget(target);
   return r ? `${r.book.number}|${r.chapter}|${r.startVerse}|${r.endVerse}` : null;
 };
 
 describe("parseEmbedTarget", () => {
   it("erkennt die Hauptkonvention mit Raute", () => {
-    expect(kurz("1. Mose 49#14-15")).toBe("1|49|14|15");
+    expect(short("1. Mose 49#14-15")).toBe("1|49|14|15");
   });
 
   it("erkennt einen Einzelvers", () => {
-    expect(kurz("Matthäus 24#14")).toBe("40|24|14|14");
+    expect(short("Matthäus 24#14")).toBe("40|24|14|14");
   });
 
   it("erkennt Kurznamen mit Doppelpunkt", () => {
-    expect(kurz("1Mo 49:14-15")).toBe("1|49|14|15");
+    expect(short("1Mo 49:14-15")).toBe("1|49|14|15");
   });
 
   it("erkennt fremdsprachige Aliase", () => {
-    expect(kurz("Genesis 49#14-15")).toBe("1|49|14|15");
-    expect(kurz("gen 49:14")).toBe("1|49|14|14");
+    expect(short("Genesis 49#14-15")).toBe("1|49|14|15");
+    expect(short("gen 49:14")).toBe("1|49|14|14");
   });
 
   it("erkennt die deutsche Kommaform", () => {
-    expect(kurz("1. Mose 49,14")).toBe("1|49|14|14");
+    expect(short("1. Mose 49,14")).toBe("1|49|14|14");
   });
 
   it("schneidet einen Anzeigetext ab", () => {
-    expect(kurz("1. Mose 49#14-15|Issachar")).toBe("1|49|14|15");
+    expect(short("1. Mose 49#14-15|Issachar")).toBe("1|49|14|15");
   });
 
   it("erkennt Einkapitel-Bücher", () => {
-    expect(kurz("Judas 1#3")).toBe("65|1|3|3");
+    expect(short("Judas 1#3")).toBe("65|1|3|3");
   });
 
   it("lässt eine Einbettung ohne Vers in Ruhe", () => {

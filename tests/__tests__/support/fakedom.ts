@@ -89,54 +89,54 @@ export class El {
   /**
    * Angemeldete Zuhörer, nach Ereignisnamen.
    *
-   * Vorher war `addEventListener` eine leere Attrappe, und alles, was an einem
+   * Vorher war `addEventListener` eine clear Attrappe, und alles, was an einem
    * Ereignis hängt — die Eingabetaste im Buchraster, die Tastenkürzel des
    * Quick-Insert-Modals, das Ablegen auf dem Medienbereich — liess sich nur
    * nachstellen statt auslösen. Ein Test, der den Rückruf selbst nachbaut,
    * prüft seine eigene Nachbildung.
    */
-  private zuhoerer = new Map<string, ((ereignis: any) => void)[]>();
-  addEventListener(name: string, fn: (ereignis: any) => void) {
-    const liste = this.zuhoerer.get(name) ?? [];
-    liste.push(fn);
-    this.zuhoerer.set(name, liste);
+  private listeners = new Map<string, ((event: any) => void)[]>();
+  addEventListener(name: string, fn: (event: any) => void) {
+    const list = this.listeners.get(name) ?? [];
+    list.push(fn);
+    this.listeners.set(name, list);
   }
-  removeEventListener(name: string, fn: (ereignis: any) => void) {
-    const liste = this.zuhoerer.get(name);
-    if (!liste) return;
-    const i = liste.indexOf(fn);
-    if (i >= 0) liste.splice(i, 1);
+  removeEventListener(name: string, fn: (event: any) => void) {
+    const list = this.listeners.get(name);
+    if (!list) return;
+    const i = list.indexOf(fn);
+    if (i >= 0) list.splice(i, 1);
   }
   /** Löst ein Ereignis aus. `preventDefault` und `stopPropagation` sind dabei. */
-  feuere(name: string, ereignis: Record<string, unknown> = {}): void {
+  fire(name: string, event: Record<string, unknown> = {}): void {
     const voll = {
       preventDefault() {},
       stopPropagation() {},
       target: this,
-      ...ereignis,
+      ...event,
     };
-    for (const fn of [...(this.zuhoerer.get(name) ?? [])]) fn(voll);
+    for (const fn of [...(this.listeners.get(name) ?? [])]) fn(voll);
   }
   dispatchEvent(evt: any): boolean {
-    this.feuere(evt.type, evt);
+    this.fire(evt.type, evt);
     return true;
   }
   click(): void {
     if (typeof this.onclick === "function") (this.onclick as any)({ preventDefault() {}, stopPropagation() {} });
-    this.feuere("click");
+    this.fire("click");
   }
   querySelectorAll(sel: string): El[] {
     const treffer: El[] = [];
     const selectorClass = sel.startsWith(".") ? sel.slice(1) : sel.includes(".") ? sel.split(".")[1] : "";
     const selectorTag = sel.includes(".") ? sel.split(".")[0] : sel.startsWith(".") ? "" : sel;
-    const gehe = (k: El) => {
+    const walk = (k: El) => {
       let match = true;
       if (selectorTag && k.tag !== selectorTag) match = false;
       if (selectorClass && !k.cls.includes(selectorClass)) match = false;
       if (match && (selectorTag || selectorClass)) treffer.push(k);
-      k.children.forEach(gehe);
+      k.children.forEach(walk);
     };
-    this.children.forEach(gehe);
+    this.children.forEach(walk);
     return treffer;
   }
   querySelector(sel: string): El | null {
@@ -154,24 +154,24 @@ export class El {
    * Auswahl, Zeitgeber und das Kontextmenü gehören dann dorthin.
    */
   get ownerDocument(): any {
-    return dokument;
+    return doc;
   }
   /** Alle Abschnittsüberschriften im Baum. */
   abschnitte(): string[] {
     const out: string[] = [];
-    const gehe = (e: El) => {
+    const walk = (e: El) => {
       if (e.cls.includes("bsc-section-head")) {
         out.push(e.children.map((k) => k.text).filter(Boolean).join(" "));
       }
-      e.children.forEach(gehe);
+      e.children.forEach(walk);
     };
-    gehe(this);
+    walk(this);
     return out;
   }
 }
 
 /** Ein Fenster, eingedampft auf das, was die Ansichten davon benutzen. */
-const fenster: any = {
+const win: any = {
   setTimeout: (fn: () => void, ms?: number) => setTimeout(fn, ms) as unknown as number,
   clearTimeout: (id: number) => clearTimeout(id as unknown as NodeJS.Timeout),
   requestAnimationFrame: (fn: () => void) => setTimeout(fn, 0) as unknown as number,
@@ -184,20 +184,20 @@ const fenster: any = {
 };
 
 /** Das zugehörige Dokument. `body` nimmt das Kontextmenü auf. */
-const dokument: any = {
+const doc: any = {
   body: new El("body"),
-  defaultView: fenster,
+  defaultView: win,
   addEventListener() {},
   removeEventListener() {},
 };
 
-export { fenster as fakeFenster, dokument as fakeDokument };
+export { win as fakeFenster, doc as fakeDokument };
 
 /*
- * Obsidian läuft im Renderer von Electron; die Adapter benutzen darum
+ * Obsidian läuft im Renderer from Electron; die Adapter benutzen darum
  * durchgehend `window.setTimeout` und `window.clearTimeout`. Im Node-Lauf
  * gibt es kein `window` — und solange das hier fehlte, war jeder entprellte
- * Pfad von keinem Test erreichbar. Genau dort sass der Fehler beim
+ * Pfad from keinem Test erreichbar. Genau dort sass der Fehler beim
  * Umbenennen.
  */
 (globalThis as any).window ??= globalThis;

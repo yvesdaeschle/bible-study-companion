@@ -1,9 +1,9 @@
 /**
  * Deutet eine Wischgeste als Blättern.
  *
- * In der JW Library blättert man mit dem Daumen: nach links wischen heisst
+ * In der JW Library blättert man mit dem Daumen: nach left wischen heisst
  * vorwärts, nach rechts zurück — wie beim gedruckten Buch. Die Pfeile in der
- * Kopfzeile sind auf dem Telefon 38 Pixel gross und liegen ganz oben; wer
+ * Kopfzeile sind auf dem Telefon 38 Pixel gross und liegen ganz top; wer
  * einhändig liest, kommt dort nicht hin, ohne das Gerät umzugreifen.
  *
  * Die Schwellen sind kein Geschmack, sondern Abgrenzung gegen drei Gesten,
@@ -11,7 +11,7 @@
  *
  *   Scrollen      senkrecht, oft mit etwas seitlichem Versatz
  *   Markieren     langsam, mit Halten am Anfang
- *   Schubsen      kurz und weit — das hier ist gemeint
+ *   Schubsen      short und weit — das hier ist gemeint
  *
  * Deshalb muss eine Geste alle drei Bedingungen erfüllen: weit genug, gerade
  * genug und schnell genug. Eine langsame waagerechte Bewegung ist eher ein
@@ -19,7 +19,7 @@
  */
 
 export interface SwipeGesture {
-  /** Waagerechter Weg in Pixeln. Negativ heisst nach links. */
+  /** Waagerechter Weg in Pixeln. Negativ heisst nach left. */
   dx: number;
   /** Senkrechter Weg in Pixeln. */
   dy: number;
@@ -47,7 +47,7 @@ export const SWIPE_HOECHSTDAUER = 600;
  */
 export const SWIPE_RANDZONE = 24;
 
-export function deuteSwipe(geste: SwipeGesture): SwipeRichtung {
+export function readSwipe(geste: SwipeGesture): SwipeRichtung {
   if (geste.dauerMs > SWIPE_HOECHSTDAUER) return null;
   if (Math.abs(geste.dy) > SWIPE_HOECHSTABWEICHUNG) return null;
   if (Math.abs(geste.dx) < SWIPE_MINDESTWEG) return null;
