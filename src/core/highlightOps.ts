@@ -75,8 +75,8 @@ export function applyHighlight(
 
   if (from >= to) return { ok: false, reason: "Die Auswahl ist leer." };
 
-  const abschnitte = spans(verseMarkdown);
-  const beginn = abschnitte.find((a) => from >= a.start && from < a.end);
+  const segmentSpans = spans(verseMarkdown);
+  const beginn = segmentSpans.find((a) => from >= a.start && from < a.end);
   if (!beginn) return { ok: false, reason: "Die Auswahl liegt ausserhalb des Verses." };
 
   if (beginn.segment.color) {
@@ -94,9 +94,9 @@ export function applyHighlight(
   const relativBis = to - beginn.start;
 
   const updated: HighlightSegment[] = [];
-  for (const abschnitt of abschnitte) {
-    if (abschnitt.index !== beginn.index) {
-      updated.push(abschnitt.segment);
+  for (const span of segmentSpans) {
+    if (span.index !== beginn.index) {
+      updated.push(span.segment);
       continue;
     }
     if (relativVon > 0) updated.push({ text: text.slice(0, relativVon) });
@@ -125,11 +125,11 @@ export function recolorHighlight(
   highlightIndex: number,
   color: HighlightColor,
 ): OpResult {
-  const abschnitte = spans(verseMarkdown);
-  const target = abschnitte.find((a) => a.highlightIndex === highlightIndex);
+  const segmentSpans = spans(verseMarkdown);
+  const target = segmentSpans.find((a) => a.highlightIndex === highlightIndex);
   if (!target) return { ok: false, reason: "Diese Markierung gibt es nicht mehr." };
 
-  const updated = abschnitte.map((a) =>
+  const updated = segmentSpans.map((a) =>
     a.index === target.index ? { text: a.segment.text, color } : a.segment,
   );
   return { ok: true, markdown: serialize(updated) };
@@ -143,11 +143,11 @@ export function recolorHighlight(
  * nicht an der Markierung.
  */
 export function removeHighlight(verseMarkdown: string, highlightIndex: number): OpResult {
-  const abschnitte = spans(verseMarkdown);
-  const target = abschnitte.find((a) => a.highlightIndex === highlightIndex);
+  const segmentSpans = spans(verseMarkdown);
+  const target = segmentSpans.find((a) => a.highlightIndex === highlightIndex);
   if (!target) return { ok: false, reason: "Diese Markierung gibt es nicht mehr." };
 
-  const updated = abschnitte.map((a) => (a.index === target.index ? { text: a.segment.text } : a.segment));
+  const updated = segmentSpans.map((a) => (a.index === target.index ? { text: a.segment.text } : a.segment));
   return { ok: true, markdown: serialize(updated) };
 }
 

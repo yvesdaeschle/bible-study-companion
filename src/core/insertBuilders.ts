@@ -24,7 +24,7 @@ export interface QuoteVerse {
 /**
  * Anker für Wiki-Links: Kapiteldatei und Anfangsvers.
  *
- * Der Dateiteil kommt aus `chapterAnchor` und nicht aus `${name} ${kapitel}`:
+ * Der Dateiteil kommt aus `chapterAnchor` und nicht aus `${name} ${chapter}`:
  * bei einem Einkapitel-Buch heisst die Datei `Obadja.md`, ein `[[Obadja 1#5]]`
  * fände sie nicht.
  */
@@ -66,18 +66,18 @@ export function buildEmbed(ref: ScriptureRef): string {
  */
 export function buildQuote(
   ref: ScriptureRef,
-  verse: QuoteVerse[],
+  verses: QuoteVerse[],
   uebersetzung: string,
 ): string {
   const lines = [`> [!quote] ${formatRef(ref)} (${uebersetzung})`];
 
-  if (verse.length === 0) {
+  if (verses.length === 0) {
     lines.push(">");
     return lines.join("\n");
   }
 
-  for (const vers of verse) {
-    const content = verse.length > 1 ? `**${vers.number}** ${vers.text}` : vers.text;
+  for (const verse of verses) {
+    const content = verses.length > 1 ? `**${verse.number}** ${verse.text}` : verse.text;
     // Mehrzeilige Verse bleiben mehrzeilig, jede Zeile im Zitatblock.
     for (const line of content.split("\n")) lines.push(`> ${line}`);
   }

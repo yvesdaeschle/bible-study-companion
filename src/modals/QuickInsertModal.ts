@@ -88,7 +88,7 @@ export class QuickInsertModal extends Modal {
 
   // ------------------------------------------------------------------ Aufbau
 
-  private baueKnoepfe(leiste: HTMLElement): void {
+  private baueKnoepfe(bar: HTMLElement): void {
     const meta = Platform.isMacOS ? "⌘" : "Strg";
     const hatEditor = this.zielAnsicht?.editor != null;
     const knoepfe: [Aktion, string, string, string, boolean][] = [
@@ -99,7 +99,7 @@ export class QuickInsertModal extends Modal {
     ];
 
     for (const [action, symbol, beschriftung, kuerzel, betont] of knoepfe) {
-      const button = leiste.createEl("button", { cls: "bsc-quick-action" });
+      const button = bar.createEl("button", { cls: "bsc-quick-action" });
       if (betont) button.addClass("is-primary");
       if (!hatEditor && action !== "open") {
         button.addClass("is-disabled");
@@ -192,10 +192,10 @@ export class QuickInsertModal extends Modal {
       return;
     }
 
-    const kapitel = parseChapter(markdown);
+    const chapter = parseChapter(markdown);
     const start = this.reference.startVerse ?? 1;
     const end = this.reference.endVerse ?? start;
-    this.verse = extractVerseRange(kapitel, start, end).map((v) => ({
+    this.verse = extractVerseRange(chapter, start, end).map((v) => ({
       number: v.number,
       text: plain(v.text),
     }));
@@ -208,9 +208,9 @@ export class QuickInsertModal extends Modal {
       return;
     }
 
-    for (const vers of this.verse) {
-      this.vorschauEl.createSpan({ cls: "bsc-quick-vnum", text: String(vers.number) });
-      this.vorschauEl.createSpan({ text: `${vers.text} ` });
+    for (const verse of this.verse) {
+      this.vorschauEl.createSpan({ cls: "bsc-quick-vnum", text: String(verse.number) });
+      this.vorschauEl.createSpan({ text: `${verse.text} ` });
     }
   }
 

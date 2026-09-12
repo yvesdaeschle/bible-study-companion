@@ -36,11 +36,11 @@ export interface EmbedFund {
  * besteht, mindestens so lang ist und nichts weiter auf der Zeile steht.
  */
 export function zaunWechsel(lineText: string, offen: string | null): string | null {
-  const treffer = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(lineText);
-  if (!treffer) return offen;
+  const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(lineText);
+  if (!match) return offen;
 
-  const zaun = treffer[1];
-  const rest = treffer[2];
+  const zaun = match[1];
+  const rest = match[2];
 
   if (offen === null) {
     // Ein Zaun aus Backticks darf in seiner Infozeile keine Backticks tragen.
@@ -62,9 +62,9 @@ export function zaunWechsel(lineText: string, offen: string | null): string | nu
 function codeSpannen(lineText: string): [number, number][] {
   const laeufe: [number, number][] = [];
   const muster = /`+/g;
-  let treffer: RegExpExecArray | null;
-  while ((treffer = muster.exec(lineText)) !== null) {
-    laeufe.push([treffer.index, treffer[0].length]);
+  let match: RegExpExecArray | null;
+  while ((match = muster.exec(lineText)) !== null) {
+    laeufe.push([match.index, match[0].length]);
   }
 
   const spannen: [number, number][] = [];
@@ -102,18 +102,18 @@ export function findScriptureEmbeds(text: string): EmbedFund[] {
 
   const spannen = codeSpannen(text);
   const muster = /!\[\[([^\]\n]+)\]\]/g;
-  let treffer: RegExpExecArray | null;
+  let match: RegExpExecArray | null;
 
-  while ((treffer = muster.exec(text)) !== null) {
-    const ref = parseEmbedTarget(treffer[1]);
+  while ((match = muster.exec(text)) !== null) {
+    const ref = parseEmbedTarget(match[1]);
     if (!ref) continue;
-    const from = treffer.index;
+    const from = match.index;
     if (spannen.some(([a, b]) => from >= a && from < b)) continue;
     hits.push({
       ref,
       from: from,
-      to: from + treffer[0].length,
-      target: treffer[1],
+      to: from + match[0].length,
+      target: match[1],
     });
   }
 

@@ -56,8 +56,8 @@ function decorations(doc: string, cursor?: number): Bereich[] {
   for (const menge of state.facet(EditorView.decorations)) {
     const satz = typeof menge === "function" ? null : menge;
     if (!satz) continue;
-    satz.between(0, doc.length, (from, to, wert) => {
-      found.push({ from, to, block: Boolean((wert as { block?: boolean }).block) });
+    satz.between(0, doc.length, (from, to, value) => {
+      found.push({ from, to, block: Boolean((value as { block?: boolean }).block) });
     });
   }
   return found;
@@ -66,20 +66,20 @@ function decorations(doc: string, cursor?: number): Bereich[] {
 describe("Live-Vorschau — Scripture-Karten", () => {
   it("ersetzt eine Einbettung, die allein in ihrer Zeile steht, als Block", () => {
     const doc = "Vorher\n\n![[1. Mose 49#14-15]]\n\nNachher";
-    const [treffer, ...weitere] = decorations(doc);
+    const [match, ...weitere] = decorations(doc);
 
     expect(weitere).toHaveLength(0);
-    expect(treffer.block, "Block-Dekoration — sonst bricht die Zeilenhöhe").toBe(true);
+    expect(match.block, "Block-Dekoration — sonst bricht die Zeilenhöhe").toBe(true);
     // Die ganze Zeile, ohne den Zeilenumbruch.
-    expect(doc.slice(treffer.from, treffer.to)).toBe("![[1. Mose 49#14-15]]");
+    expect(doc.slice(match.from, match.to)).toBe("![[1. Mose 49#14-15]]");
   });
 
   it("ersetzt eine Einbettung mitten im Absatz inline", () => {
     const doc = "Siehe ![[1. Mose 49#14-15]] dazu.";
-    const [treffer] = decorations(doc);
+    const [match] = decorations(doc);
 
-    expect(treffer.block, "inline — eine Block-Dekoration risse den Absatz auf").toBe(false);
-    expect(doc.slice(treffer.from, treffer.to)).toBe("![[1. Mose 49#14-15]]");
+    expect(match.block, "inline — eine Block-Dekoration risse den Absatz auf").toBe(false);
+    expect(doc.slice(match.from, match.to)).toBe("![[1. Mose 49#14-15]]");
   });
 
   it("zeigt den Quelltext, sobald der Cursor in der Einbettung steht", () => {
@@ -99,23 +99,23 @@ describe("Live-Vorschau — Scripture-Karten", () => {
     // Vorher lief der Aufbau nur über die sichtbaren Bereiche; was
     // ausserhalb lag oder genau auf einer Grenze, blieb ungerendert.
     const doc = `${"Fülltext\n".repeat(5000)}![[1. Mose 49#14-15]]\n`;
-    const treffer = decorations(doc);
-    expect(treffer).toHaveLength(1);
-    expect(treffer[0].block).toBe(true);
+    const match = decorations(doc);
+    expect(match).toHaveLength(1);
+    expect(match[0].block).toBe(true);
   });
 
   it("zählt die Zeilenanfänge über mehrere Einbettungen hinweg richtig", () => {
     const doc = "![[1. Mose 49#14]]\nText\n\nSiehe ![[Matthäus 24#14]] dort.\n![[Psalm 23#1-3]]";
     // Cursor auf die Textzeile — ohne Angabe stünde er auf 0 und berührte
     // damit die erste Einbettung, die dann zu Recht als Quelltext bliebe.
-    const treffer = decorations(doc, doc.indexOf("Text") + 2);
+    const match = decorations(doc, doc.indexOf("Text") + 2);
 
-    expect(treffer.map((t) => doc.slice(t.from, t.to))).toEqual([
+    expect(match.map((t) => doc.slice(t.from, t.to))).toEqual([
       "![[1. Mose 49#14]]",
       "![[Matthäus 24#14]]",
       "![[Psalm 23#1-3]]",
     ]);
-    expect(treffer.map((t) => t.block)).toEqual([true, false, true]);
+    expect(match.map((t) => t.block)).toEqual([true, false, true]);
   });
 });
 
@@ -163,15 +163,15 @@ describe("Live-Vorschau — Einbettungssyntax als Beispiel", () => {
       "",
       "![[Matthäus 24#14]]",
     ].join("\n");
-    const treffer = decorations(doc, 0);
-    expect(treffer).toHaveLength(1);
-    expect(doc.slice(treffer[0].from, treffer[0].to)).toBe("![[Matthäus 24#14]]");
+    const match = decorations(doc, 0);
+    expect(match).toHaveLength(1);
+    expect(doc.slice(match[0].from, match[0].to)).toBe("![[Matthäus 24#14]]");
   });
 
   it("verwechselt einen einzelnen Backtick nicht mit einer Codespanne", () => {
     const doc = "Ein Apostroph ` und dann ![[1. Mose 49#14-15]] dazu.";
-    const treffer = decorations(doc, 0);
-    expect(treffer).toHaveLength(1);
-    expect(treffer[0].block, "mitten im Absatz bleibt es inline").toBe(false);
+    const match = decorations(doc, 0);
+    expect(match).toHaveLength(1);
+    expect(match[0].block, "mitten im Absatz bleibt es inline").toBe(false);
   });
 });

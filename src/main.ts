@@ -120,12 +120,12 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     ribbon.addEventListener("contextmenu", (event) => {
       event.preventDefault();
       const menue = new Menu();
-      const eintraege: [OpenLocation, string, string][] = [
+      const entries: [OpenLocation, string, string][] = [
         ["right", "Rechte Seitenleiste", "panel-right"],
         ["tab", "Hauptfenster / Tab", "layout"],
         ["left", "Linke Seitenleiste", "panel-left"],
       ];
-      for (const [ort, beschriftung, symbol] of eintraege) {
+      for (const [ort, beschriftung, symbol] of entries) {
         menue.addItem((entry) =>
           entry
             .setTitle(`Bibel öffnen: ${beschriftung}`)
@@ -359,8 +359,8 @@ export default class BibleStudyCompanionPlugin extends Plugin {
    * im Text highlighted und Alt+B drückt, muss es nicht abtippen.
    */
   private oeffneQuickInsert(): void {
-    const ansicht = this.app.workspace.getActiveViewOfType(MarkdownView);
-    const selection = ansicht?.editor.getSelection().trim() ?? "";
+    const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+    const selection = view?.editor.getSelection().trim() ?? "";
     const vorbelegung = selection && parseReference(selection) ? selection : "";
 
     new QuickInsertModal(
@@ -373,8 +373,8 @@ export default class BibleStudyCompanionPlugin extends Plugin {
 
   /** Öffnet die Bibel-Ansicht und springt an eine bestimmte Stelle. */
   async showRef(book: BibleBook, chapter: number, verse: number | null): Promise<void> {
-    const ansicht = await this.openBible();
-    await ansicht?.gotoPosition(book, chapter, verse);
+    const view = await this.openBible();
+    await view?.gotoPosition(book, chapter, verse);
   }
 
   /**
@@ -385,22 +385,22 @@ export default class BibleStudyCompanionPlugin extends Plugin {
    * wird nur gezählt, später wird zurückgeschrieben.
    */
   private async zaehleMarkierungen(): Promise<void> {
-    const dateien = this.app.vault
+    const files = this.app.vault
       .getMarkdownFiles()
       .filter((file) => isInsideBibleFolder(file.path, this.settings.bibleFolder));
 
-    if (dateien.length === 0) {
+    if (files.length === 0) {
       new Notice(`Keine Dateien in ${this.settings.bibleFolder} gefunden.`);
       return;
     }
 
     const parts = [];
-    for (const file of dateien) {
+    for (const file of files) {
       parts.push(scanChapter(await this.app.vault.cachedRead(file)));
     }
 
     const total = mergeStats(parts);
-    new Notice(`${dateien.length} Kapiteldateien geprüft\n${formatStats(total)}`, 10000);
+    new Notice(`${files.length} Kapiteldateien geprüft\n${formatStats(total)}`, 10000);
   }
 
   /**
@@ -449,8 +449,8 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     if (reference) return { book: reference.book, chapter: reference.chapter };
 
     // Ohne Kapitelnummer im Namen: Einkapitel-Buch oder Buchübersicht.
-    const treffer = BIBLE_BOOKS.find((b) => normalizePath(b.name) === name);
-    return treffer ? { book: treffer, chapter: 1 } : null;
+    const match = BIBLE_BOOKS.find((b) => normalizePath(b.name) === name);
+    return match ? { book: match, chapter: 1 } : null;
   }
 
   /**
@@ -551,10 +551,10 @@ export default class BibleStudyCompanionPlugin extends Plugin {
         event.preventDefault();
         event.stopPropagation();
 
-        const ansicht = bibleLeaf.view;
+        const view = bibleLeaf.view;
         void (async () => {
           await this.app.workspace.revealLeaf(bibleLeaf);
-          await ansicht.gotoPosition(reference.book, reference.chapter, reference.startVerse);
+          await view.gotoPosition(reference.book, reference.chapter, reference.startVerse);
         })();
       },
       true,
@@ -577,13 +577,13 @@ export default class BibleStudyCompanionPlugin extends Plugin {
       return;
     }
 
-    const dateien = hit.betroffen.length;
+    const files = hit.betroffen.length;
     new ConfirmModal(
       this.app,
       {
-        titel: "Bibelstellen im Vault formatieren",
+        title: "Bibelstellen im Vault formatieren",
         text:
-          `Es wurden ${hit.total} Bibelstellen-Links in ${dateien} Notizen gefunden, ` +
+          `Es wurden ${hit.total} Bibelstellen-Links in ${files} Notizen gefunden, ` +
           `die noch keinen Kurznamen-Alias haben.\n\n` +
           `Möchtest du diese Links jetzt mit Pipe-Aliasen ` +
           `(z. B. [[1. Mose 49#14|1Mo 49:14]]) versehen?`,
@@ -608,7 +608,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
 
     const parts = [
       `Fertig: ${ergebnis.written} Bibelstellen-Link` +
-        `${ergebnis.written > 1 ? "e" : ""} in ${ergebnis.dateien} Notizen formatiert.`,
+        `${ergebnis.written > 1 ? "e" : ""} in ${ergebnis.files} Notizen formatiert.`,
     ];
     // Weniger zu tun als angekündigt gehört gesagt, sonst sucht der Nutzer
     // später nach Links, die er formatiert glaubte.

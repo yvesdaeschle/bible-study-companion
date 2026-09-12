@@ -12,11 +12,11 @@ import { zitiere, strip } from "../../src/core/yaml";
  * `strip` allein — sonst bestätigten sich nur zwei Hälften derselben
  * Fehlvorstellung.
  */
-function asYaml(wert: string): unknown {
-  return yamlLoad(`w: ${zitiere(wert)}\n`) as { w: unknown };
+function asYaml(value: string): unknown {
+  return yamlLoad(`w: ${zitiere(value)}\n`) as { w: unknown };
 }
 
-const durchYaml = (wert: string) => (asYaml(wert) as { w: unknown }).w;
+const durchYaml = (value: string) => (asYaml(value) as { w: unknown }).w;
 
 describe("zitiere", () => {
   const faelle: [string, string][] = [
@@ -35,13 +35,13 @@ describe("zitiere", () => {
     ["Emoji", "🔴 markiert"],
   ];
 
-  for (const [name, wert] of faelle) {
+  for (const [name, value] of faelle) {
     it(`überlebt einen echten YAML-Leser: ${name}`, () => {
-      expect(durchYaml(wert)).toBe(wert);
+      expect(durchYaml(value)).toBe(value);
     });
 
     it(`ist die Umkehrung von entkleide: ${name}`, () => {
-      expect(strip(zitiere(wert))).toBe(wert);
+      expect(strip(zitiere(value))).toBe(value);
     });
   }
 

@@ -87,20 +87,20 @@ describe("showPopover", () => {
   it("baut sechs Farbpunkte, einen Trenner und die Knöpfe", () => {
     const w = fensterMitDokument();
     showPopover(menue([]), anchor, w.doc);
-    const leiste = bars(w.body)[0];
+    const bar = bars(w.body)[0];
 
-    expect(leiste.children.filter((k) => k.cls.includes("bsc-popover-dot"))).toHaveLength(6);
-    expect(leiste.children.filter((k) => k.cls.includes("bsc-popover-divider"))).toHaveLength(1);
-    expect(leiste.children.filter((k) => k.cls.includes("bsc-popover-btn"))).toHaveLength(1);
+    expect(bar.children.filter((k) => k.cls.includes("bsc-popover-dot"))).toHaveLength(6);
+    expect(bar.children.filter((k) => k.cls.includes("bsc-popover-divider"))).toHaveLength(1);
+    expect(bar.children.filter((k) => k.cls.includes("bsc-popover-btn"))).toHaveLength(1);
   });
 
   it("reicht die gewählte Farbe an den Aufrufer weiter", () => {
     const gedrueckt: string[] = [];
     const w = fensterMitDokument();
     showPopover(menue(gedrueckt), anchor, w.doc);
-    const leiste = bars(w.body)[0];
+    const bar = bars(w.body)[0];
 
-    const punkte = leiste.children.filter((k) => k.cls.includes("bsc-popover-dot"));
+    const punkte = bar.children.filter((k) => k.cls.includes("bsc-popover-dot"));
     (punkte[2].onclick as (e: { stopPropagation(): void }) => void)({ stopPropagation() {} });
 
     expect(gedrueckt).toEqual(["blau"]);

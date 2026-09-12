@@ -15,11 +15,11 @@ export class El {
   // Genug `style`, um CSS-Variablen zu setzen — das Raster tut das für die
   // Spaltenbreite.
   style: Record<string, string> & {
-    setProperty(name: string, wert: string): void;
+    setProperty(name: string, value: string): void;
     getPropertyValue(name: string): string;
   } = Object.assign(Object.create(null) as Record<string, string>, {
-    setProperty(this: Record<string, string>, name: string, wert: string) {
-      this[name] = wert;
+    setProperty(this: Record<string, string>, name: string, value: string) {
+      this[name] = value;
     },
     getPropertyValue(this: Record<string, string>, name: string) {
       return this[name] ?? "";
@@ -126,18 +126,18 @@ export class El {
     this.fire("click");
   }
   querySelectorAll(sel: string): El[] {
-    const treffer: El[] = [];
+    const matches: El[] = [];
     const selectorClass = sel.startsWith(".") ? sel.slice(1) : sel.includes(".") ? sel.split(".")[1] : "";
     const selectorTag = sel.includes(".") ? sel.split(".")[0] : sel.startsWith(".") ? "" : sel;
     const walk = (k: El) => {
       let match = true;
       if (selectorTag && k.tag !== selectorTag) match = false;
       if (selectorClass && !k.cls.includes(selectorClass)) match = false;
-      if (match && (selectorTag || selectorClass)) treffer.push(k);
+      if (match && (selectorTag || selectorClass)) matches.push(k);
       k.children.forEach(walk);
     };
     this.children.forEach(walk);
-    return treffer;
+    return matches;
   }
   querySelector(sel: string): El | null {
     return this.querySelectorAll(sel)[0] ?? null;
@@ -157,7 +157,7 @@ export class El {
     return doc;
   }
   /** Alle Abschnittsüberschriften im Baum. */
-  abschnitte(): string[] {
+  spans(): string[] {
     const out: string[] = [];
     const walk = (e: El) => {
       if (e.cls.includes("bsc-section-head")) {

@@ -30,8 +30,8 @@ export class MediaPickerModal extends FuzzySuggestModal<TFile> {
     return `${file.basename} ${file.path}`;
   }
 
-  override renderSuggestion(treffer: FuzzyMatch<TFile>, el: HTMLElement): void {
-    const file = treffer.item;
+  override renderSuggestion(match: FuzzyMatch<TFile>, el: HTMLElement): void {
+    const file = match.item;
     el.addClass("bsc-media-suggestion");
     el.createDiv({ cls: "bsc-media-suggestion-name", text: file.basename });
     el.createDiv({ cls: "bsc-media-suggestion-path", text: file.path });

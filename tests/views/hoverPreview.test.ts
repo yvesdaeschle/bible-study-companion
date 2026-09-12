@@ -20,10 +20,10 @@ function app() {
 }
 
 /** Ein Element, eingedampft auf das, was das Modul davon benutzt. */
-function element(treffer: Record<string, string> | null = null) {
+function element(match: Record<string, string> | null = null) {
   const listeners: ((e: any) => void)[] = [];
-  const link = treffer
-    ? { getAttribute: (n: string) => treffer[n] ?? null }
+  const link = match
+    ? { getAttribute: (n: string) => match[n] ?? null }
     : null;
   return {
     addEventListener: (_typ: string, fn: (e: any) => void) => listeners.push(fn),
@@ -88,10 +88,10 @@ describe("hoverVorschauImBereich", () => {
 describe("hoverVorschauFuer", () => {
   it("fordert die Vorschau für den Kartentitel an", () => {
     const { app: a, trigger } = app();
-    const titel = element();
+    const title = element();
 
-    hoverVorschauFuer(a, titel, "Notes/Bibelstudium/1Mo 49-14.md", "", {} as never);
-    titel.schwebe();
+    hoverVorschauFuer(a, title, "Notes/Bibelstudium/1Mo 49-14.md", "", {} as never);
+    title.schwebe();
 
     expect(trigger).toHaveBeenCalledOnce();
     expect(trigger.mock.calls[0][1].linktext).toBe("Notes/Bibelstudium/1Mo 49-14.md");

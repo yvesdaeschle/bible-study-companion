@@ -36,9 +36,9 @@ export function emptyStats(): HighlightStats {
 export function scanChapter(markdown: string): HighlightStats {
   const stats = emptyStats();
 
-  for (const vers of parseChapter(markdown).verses) {
+  for (const verse of parseChapter(markdown).verses) {
     let imVers = 0;
-    for (const segment of parse(vers.text)) {
+    for (const segment of parse(verse.text)) {
       if (!segment.color) continue;
       imVers++;
       stats.total++;

@@ -83,10 +83,10 @@ export class MediaIndexManager {
     if (run !== this.ladeLauf || this.disposed) return; // überholt
 
     const updated = new Map<string, MediaEntry[]>();
-    for (const [schluessel, eintraege] of raw) {
-      const kanonisch = this.kanonisiere(schluessel);
+    for (const [key, entries] of raw) {
+      const kanonisch = this.kanonisiere(key);
       if (!kanonisch) continue;
-      updated.set(kanonisch, [...(updated.get(kanonisch) ?? []), ...eintraege]);
+      updated.set(kanonisch, [...(updated.get(kanonisch) ?? []), ...entries]);
     }
     this.index = updated;
   }
@@ -131,8 +131,8 @@ export class MediaIndexManager {
   }
 
   /** Wandelt einen beliebig geschriebenen Schlüssel in die kanonische Form. */
-  private kanonisiere(schluessel: string): string | null {
-    const reference = parseReference(schluessel);
+  private kanonisiere(key: string): string | null {
+    const reference = parseReference(key);
     if (!reference || reference.startVerse === null) return null;
     return verseKey(reference.book, reference.chapter, reference.startVerse);
   }
@@ -175,8 +175,8 @@ export class MediaIndexManager {
 
   /** Medien eines Verses aus der Indexdatei. */
   forVerse(book: BibleBook, chapter: number, verse: number): MediaHit[] {
-    const eintraege = this.index.get(verseKey(book, chapter, verse)) ?? [];
-    return eintraege.map((entry) => ({
+    const entries = this.index.get(verseKey(book, chapter, verse)) ?? [];
+    return entries.map((entry) => ({
       ...entry,
       kind: mediaKind(entry.file),
       resolved: this.loeseAuf(entry.file),
@@ -207,7 +207,7 @@ export class MediaIndexManager {
     chapter: number,
     verse: number,
     file: TFile,
-    titel?: string,
+    title?: string,
   ): Promise<boolean> {
     const settings = this.settings();
     const path = obsidianNormalizePath(settings.mediaIndexPath);
@@ -233,7 +233,7 @@ export class MediaIndexManager {
     }
 
     // Der Schlüssel wird in der kurzen, gut lesbaren Form written.
-    const schluessel = formatRef(
+    const key = formatRef(
       { book, chapter, startVerse: verse, endVerse: verse },
       true,
     );
@@ -251,9 +251,9 @@ export class MediaIndexManager {
       const after = addMediaEntry(
         before,
         bereitsDa,
-        schluessel,
+        key,
         file.path,
-        titel ?? fallbackTitle(file.path),
+        title ?? fallbackTitle(file.path),
         this.sameVerse,
       );
 
@@ -262,7 +262,7 @@ export class MediaIndexManager {
         // der Einfüger hat sich vor einer Form gedrückt, die er nicht
         // beherrscht. Das muss unterschieden werden — sonst meldet das Plugin
         // „bereits verknüpft“, wo in Wahrheit nichts written wurde.
-        if (hasMediaEntry(bereitsDa, schluessel, file.path, this.sameVerse)) {
+        if (hasMediaEntry(bereitsDa, key, file.path, this.sameVerse)) {
           zustand = "vorhanden";
         } else {
           zustand = "unsicher";
@@ -282,7 +282,7 @@ export class MediaIndexManager {
       // erhalten bleiben. Der Preis: er kann an from Hand geschriebenen
       // Sonderformen ungültiges YAML erzeugen. Lieber nichts schreiben als
       // die Frontmatter der Datei unlesbar machen.
-      const einwand = this.bleibtLesbar(before, after, schluessel, file.path);
+      const einwand = this.bleibtLesbar(before, after, key, file.path);
       if (einwand !== null) {
         zustand = "unsicher";
         reason = einwand;
@@ -301,14 +301,14 @@ export class MediaIndexManager {
       // beherrscht" sagt dem Nutzer nicht, welche Zeile er ansehen soll.
       new Notice(
         `${path} wurde nicht geändert.\n${reason}\n` +
-          `Bitte den Eintrag von Hand ergänzen:\n  "${schluessel}":\n    - file: "${file.path}"`,
+          `Bitte den Eintrag von Hand ergänzen:\n  "${key}":\n    - file: "${file.path}"`,
         12000,
       );
       return false;
     }
 
     await this.reload();
-    new Notice(`${file.basename} mit ${schluessel} verknüpft.`);
+    new Notice(`${file.basename} mit ${key} verknüpft.`);
     return true;
   }
 
@@ -327,7 +327,7 @@ export class MediaIndexManager {
     const indexDatei = this.indexDatei();
     if (!indexDatei) return false;
 
-    const schluessel = formatRef(
+    const key = formatRef(
       { book, chapter, startVerse: verse, endVerse: verse },
       true,
     );
@@ -338,7 +338,7 @@ export class MediaIndexManager {
       const after = removeMediaEntry(
         before,
         bereitsDa,
-        schluessel,
+        key,
         dateiPfad,
         this.sameVerse,
       );
@@ -377,7 +377,7 @@ export class MediaIndexManager {
   private bleibtLesbar(
     before: string,
     after: string,
-    schluessel: string,
+    key: string,
     file: string,
   ): string | null {
     const yaml = frontmatterOf(after);
@@ -395,12 +395,12 @@ export class MediaIndexManager {
     }
 
     const danach = readMediaAttachments(gelesen);
-    if (!hasMediaEntry(danach, schluessel, file, this.sameVerse)) {
+    if (!hasMediaEntry(danach, key, file, this.sameVerse)) {
       return "Der neue Eintrag stünde danach nicht im Index.";
     }
 
-    for (const [vorhandener, eintraege] of this.readFile(before)) {
-      for (const entry of eintraege) {
+    for (const [vorhandener, entries] of this.readFile(before)) {
+      for (const entry of entries) {
         if (!hasMediaEntry(danach, vorhandener, entry.file, this.sameVerse)) {
           return `Der vorhandene Eintrag ${entry.file} unter "${vorhandener}" wäre verschwunden.`;
         }

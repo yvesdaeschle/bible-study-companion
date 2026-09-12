@@ -64,16 +64,16 @@ const OPEN_LOCATIONS: OpenLocation[] = ["right", "tab", "left"];
  * Obsidian reparierte es lautlos — und machte den Fehler dadurch noch schwerer
  * zu greifen.
  */
-export function normalizeFolder(wert: unknown, ersatz: string): string {
-  if (typeof wert !== "string") return ersatz;
-  const clean = wert.trim().replace(/^\/+/, "").replace(/\/+$/, "");
+export function normalizeFolder(value: unknown, ersatz: string): string {
+  if (typeof value !== "string") return ersatz;
+  const clean = value.trim().replace(/^\/+/, "").replace(/\/+$/, "");
   return clean === "" ? ersatz : clean;
 }
 
 /** Wie `normalizeFolder`, aber die Endung bleibt — gedacht für eine Datei. */
-export function bereinigePfad(wert: unknown, ersatz: string): string {
-  if (typeof wert !== "string") return ersatz;
-  const clean = wert.trim().replace(/^\/+/, "");
+export function bereinigePfad(value: unknown, ersatz: string): string {
+  if (typeof value !== "string") return ersatz;
+  const clean = value.trim().replace(/^\/+/, "");
   return clean === "" ? ersatz : clean;
 }
 

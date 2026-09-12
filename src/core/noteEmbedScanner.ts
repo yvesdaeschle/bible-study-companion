@@ -26,15 +26,15 @@ export function findNoteEmbeds(markdown: string): NoteEmbed[] {
   const ergebnis: NoteEmbed[] = [];
 
   EINBETTUNG.lastIndex = 0;
-  let treffer: RegExpExecArray | null;
-  while ((treffer = EINBETTUNG.exec(markdown)) !== null) {
-    const target = treffer[1].trim();
+  let match: RegExpExecArray | null;
+  while ((match = EINBETTUNG.exec(markdown)) !== null) {
+    const target = match[1].trim();
     // Nur Dateien mit erkennbarer Medienendung; eine eingebettete Notiz
     // ist kein Medium.
     if (mediaKind(target) === "other") continue;
 
     const entry: NoteEmbed = { target: target };
-    const alias = treffer[2]?.trim();
+    const alias = match[2]?.trim();
     // Obsidian benutzt den Teil hinter | bei Bildern als Breitenangabe.
     if (alias && !/^\d+$/.test(alias)) entry.alias = alias;
     ergebnis.push(entry);

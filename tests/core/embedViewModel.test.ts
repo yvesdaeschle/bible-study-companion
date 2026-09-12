@@ -17,8 +17,8 @@ Sẹbulon wird am Meeresufer wohnen.
 Er wird sehen, dass der Ruheort gut ist.
 `;
 
-const vm = (target: string, kapitel = KAPITEL) =>
-  buildEmbedViewModel(parseEmbedTarget(target)!, kapitel, "de");
+const vm = (target: string, chapter = KAPITEL) =>
+  buildEmbedViewModel(parseEmbedTarget(target)!, chapter, "de");
 
 describe("buildEmbedViewModel", () => {
   it("holt einen Einzelvers", () => {

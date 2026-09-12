@@ -17,8 +17,8 @@
  * Zeilenumbrüche. Ein Zeilenumbruch im Wert würde die Zeile sonst beenden und
  * die Frontmatter zerlegen.
  */
-export function zitiere(wert: string): string {
-  const maskiert = wert
+export function zitiere(value: string): string {
+  const maskiert = value
     .replace(/\\/g, "\\\\")
     .replace(/"/g, '\\"')
     .replace(/\r/g, "\\r")
@@ -35,8 +35,8 @@ export function zitiere(wert: string): string {
  * hineingeschrieben wurde; die Dublettenprüfung traf ihn dann nicht mehr und
  * dieselbe Datei landete ein zweites Mal im Index.
  */
-export function strip(wert: string): string {
-  const getrimmt = wert.trim();
+export function strip(value: string): string {
+  const getrimmt = value.trim();
   const doppelt = getrimmt.startsWith('"') && getrimmt.endsWith('"') && getrimmt.length > 1;
   const einfach = getrimmt.startsWith("'") && getrimmt.endsWith("'") && getrimmt.length > 1;
   if (!doppelt && !einfach) return getrimmt;

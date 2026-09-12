@@ -76,8 +76,8 @@ describe("findBook", () => {
 
   it("erreicht jedes der 66 Bücher über jeden seiner Aliase", () => {
     const error: string[] = [];
-    for (const buch of [...Array(66)].map((_, i) => i + 1)) {
-      void buch;
+    for (const book of [...Array(66)].map((_, i) => i + 1)) {
+      void book;
     }
     // Vollständige Prüfung liegt in bibleBooks.test.ts; hier nur Stichproben.
     for (const [alias, num] of [
@@ -241,9 +241,9 @@ describe("parseReference — Ablehnung", () => {
 });
 
 describe("formatRef", () => {
-  const ref = (kapitel: number, start: number | null, end: number | null): ScriptureRef => {
+  const ref = (chapter: number, start: number | null, end: number | null): ScriptureRef => {
     const gelesen = parseReference("1. Mose 1")!;
-    return { book: gelesen.book, chapter: kapitel, startVerse: start, endVerse: end };
+    return { book: gelesen.book, chapter: chapter, startVerse: start, endVerse: end };
   };
 
   it("schreibt Einzelverse", () => {

@@ -16,8 +16,8 @@ import {
 
 const BIBELORDNER = "Resources/Bibel";
 
-function vault(dateien: Record<string, string>) {
-  const contents = new Map(Object.entries(dateien));
+function vault(files: Record<string, string>) {
+  const contents = new Map(Object.entries(files));
   const gelesenMitRead: string[] = [];
 
   const alsTFile = (path: string): TFile => {
@@ -114,7 +114,7 @@ describe("applyPipeMigration — fremde Änderung zwischen Prüfung und Schreibe
     const ergebnis = await applyPipeMigration(v.app, hit);
 
     expect(ergebnis.written).toBe(0);
-    expect(ergebnis.dateien).toBe(0);
+    expect(ergebnis.files).toBe(0);
     expect(ergebnis.uebersprungen).toEqual(["Notes/Studium.md"]);
   });
 
@@ -131,7 +131,7 @@ describe("applyPipeMigration — fremde Änderung zwischen Prüfung und Schreibe
     const ergebnis = await applyPipeMigration(v.app, hit);
 
     expect(ergebnis.uebersprungen).toEqual(["Notes/Weg.md"]);
-    expect(ergebnis.dateien).toBe(1);
+    expect(ergebnis.files).toBe(1);
     expect(v.content("Notes/Bleibt.md")).toBe("Siehe [[Epheser 4|Eph 4]].");
   });
 

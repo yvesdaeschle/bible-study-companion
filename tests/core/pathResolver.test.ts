@@ -13,23 +13,23 @@ import {
 } from "../../src/core/pathResolver";
 import { BIBLE_BOOKS } from "../../src/data/bibleBooks";
 
-const buch = (num: number) => BIBLE_BOOKS[num - 1];
+const book = (num: number) => BIBLE_BOOKS[num - 1];
 
 describe("chapterFileName", () => {
   it("hängt bei mehrkapitligen Büchern die Kapitelnummer an", () => {
-    expect(chapterFileName(buch(1), 49)).toBe("1. Mose 49.md");
-    expect(chapterFileName(buch(40), 24)).toBe("Matthäus 24.md");
-    expect(chapterFileName(buch(19), 150)).toBe("Psalm 150.md");
+    expect(chapterFileName(book(1), 49)).toBe("1. Mose 49.md");
+    expect(chapterFileName(book(40), 24)).toBe("Matthäus 24.md");
+    expect(chapterFileName(book(19), 150)).toBe("Psalm 150.md");
   });
 
   it("lässt sie bei Einkapitel-Büchern weg", () => {
     // Im Vault liegt "Obadja.md", nicht "Obadja 1.md" — ohne diesen Sonderfall
     // sind fünf Bücher schlicht nicht auffindbar.
-    expect(chapterFileName(buch(31), 1)).toBe("Obadja.md");
-    expect(chapterFileName(buch(57), 1)).toBe("Philemon.md");
-    expect(chapterFileName(buch(63), 1)).toBe("2. Johannes.md");
-    expect(chapterFileName(buch(64), 1)).toBe("3. Johannes.md");
-    expect(chapterFileName(buch(65), 1)).toBe("Judas.md");
+    expect(chapterFileName(book(31), 1)).toBe("Obadja.md");
+    expect(chapterFileName(book(57), 1)).toBe("Philemon.md");
+    expect(chapterFileName(book(63), 1)).toBe("2. Johannes.md");
+    expect(chapterFileName(book(64), 1)).toBe("3. Johannes.md");
+    expect(chapterFileName(book(65), 1)).toBe("Judas.md");
   });
 
   it("betrifft genau diese fünf Bücher", () => {
@@ -38,39 +38,39 @@ describe("chapterFileName", () => {
   });
 
   it("wehrt Kapitel ausserhalb des Buches ab", () => {
-    expect(() => chapterFileName(buch(1), 51)).toThrow(RangeError);
-    expect(() => chapterFileName(buch(1), 0)).toThrow(RangeError);
-    expect(() => chapterFileName(buch(31), 2)).toThrow(RangeError);
-    expect(() => chapterFileName(buch(1), 1.5)).toThrow(RangeError);
+    expect(() => chapterFileName(book(1), 51)).toThrow(RangeError);
+    expect(() => chapterFileName(book(1), 0)).toThrow(RangeError);
+    expect(() => chapterFileName(book(31), 2)).toThrow(RangeError);
+    expect(() => chapterFileName(book(1), 1.5)).toThrow(RangeError);
   });
 
   it("nennt in der Fehlermeldung Buch und Kapitelzahl", () => {
-    expect(() => chapterFileName(buch(31), 2)).toThrow(/Obadja hat 1 Kapitel/);
+    expect(() => chapterFileName(book(31), 2)).toThrow(/Obadja hat 1 Kapitel/);
   });
 });
 
 describe("chapterPath", () => {
   it("setzt Ordner, Buchordner und Datei zusammen", () => {
-    expect(chapterPath(buch(1), 49)).toBe("Resources/Bibel/01 1. Mose/1. Mose 49.md");
-    expect(chapterPath(buch(40), 24)).toBe("Resources/Bibel/40 Matthäus/Matthäus 24.md");
+    expect(chapterPath(book(1), 49)).toBe("Resources/Bibel/01 1. Mose/1. Mose 49.md");
+    expect(chapterPath(book(40), 24)).toBe("Resources/Bibel/40 Matthäus/Matthäus 24.md");
   });
 
   it("benutzt den Sonderfall auch im vollen Pfad", () => {
-    expect(chapterPath(buch(31), 1)).toBe("Resources/Bibel/31 Obadja/Obadja.md");
-    expect(chapterPath(buch(57), 1)).toBe("Resources/Bibel/57 Philemon/Philemon.md");
+    expect(chapterPath(book(31), 1)).toBe("Resources/Bibel/31 Obadja/Obadja.md");
+    expect(chapterPath(book(57), 1)).toBe("Resources/Bibel/57 Philemon/Philemon.md");
   });
 
   it("nimmt einen abweichenden Bibelordner an", () => {
-    expect(chapterPath(buch(1), 1, "Bibel")).toBe("Bibel/01 1. Mose/1. Mose 1.md");
+    expect(chapterPath(book(1), 1, "Bibel")).toBe("Bibel/01 1. Mose/1. Mose 1.md");
   });
 
   it("verträgt einen Schrägstrich am Ende des Ordners", () => {
-    expect(chapterPath(buch(1), 1, "Resources/Bibel/")).toBe(chapterPath(buch(1), 1));
-    expect(chapterPath(buch(1), 1, "Resources/Bibel///")).toBe(chapterPath(buch(1), 1));
+    expect(chapterPath(book(1), 1, "Resources/Bibel/")).toBe(chapterPath(book(1), 1));
+    expect(chapterPath(book(1), 1, "Resources/Bibel///")).toBe(chapterPath(book(1), 1));
   });
 
   it("liefert Pfade in NFC", () => {
-    const path = chapterPath(buch(11), 8);
+    const path = chapterPath(book(11), 8);
     expect(path).toBe(path.normalize("NFC"));
     expect(path).toContain("1. Könige");
   });
@@ -91,12 +91,12 @@ describe("chapterPath", () => {
 
 describe("bookOverviewPath", () => {
   it("zeigt auf die Buchübersicht im Buchordner", () => {
-    expect(bookOverviewPath(buch(1))).toBe("Resources/Bibel/01 1. Mose/1. Mose.md");
+    expect(bookOverviewPath(book(1))).toBe("Resources/Bibel/01 1. Mose/1. Mose.md");
   });
 
   it("gleicht bei Einkapitel-Büchern der Kapiteldatei", () => {
     // Dort sind Übersicht und einziges Kapitel dieselbe Datei.
-    expect(bookOverviewPath(buch(31))).toBe(chapterPath(buch(31), 1));
+    expect(bookOverviewPath(book(31))).toBe(chapterPath(book(31), 1));
   });
 });
 
@@ -224,8 +224,8 @@ describe("ueberdeckenderOrdner", () => {
   const ausNotizen = (n: number) => Array.from({ length: n }, (_, i) => `Notes/n${i}.md`);
 
   it("meldet den Ordner, der die Mehrheit stellt", () => {
-    const treffer = ueberdeckenderOrdner([...ausArchiv(18), ...ausNotizen(2)]);
-    expect(treffer).toEqual({ folder: "_Archive", davon: 18, total: 20 });
+    const match = ueberdeckenderOrdner([...ausArchiv(18), ...ausNotizen(2)]);
+    expect(match).toEqual({ folder: "_Archive", davon: 18, total: 20 });
   });
 
   it("schweigt bei wenigen Fundstellen, auch wenn alle aus einem Ordner kommen", () => {
@@ -237,14 +237,14 @@ describe("ueberdeckenderOrdner", () => {
   });
 
   it("nimmt den grössten, wenn mehrere Ordner beteiligt sind", () => {
-    const treffer = ueberdeckenderOrdner([
+    const match = ueberdeckenderOrdner([
       ...ausArchiv(15),
       ...ausNotizen(3),
       "Vorlagen/a.md",
       "Vorlagen/b.md",
     ]);
-    expect(treffer?.folder).toBe("_Archive");
-    expect(treffer?.total).toBe(20);
+    expect(match?.folder).toBe("_Archive");
+    expect(match?.total).toBe(20);
   });
 
   it("übergeht Dateien an der Wurzel, statt sie zu einem Ordner zu zählen", () => {

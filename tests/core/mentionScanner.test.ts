@@ -8,34 +8,34 @@ import {
 } from "../../src/core/mentionScanner";
 import { BIBLE_BOOKS } from "../../src/data/bibleBooks";
 
-const buch = (nr: number) => BIBLE_BOOKS[nr - 1];
+const book = (nr: number) => BIBLE_BOOKS[nr - 1];
 
 describe("Wiki-Links", () => {
   it("findet die Hauptkonvention des Vaults", () => {
-    const [treffer] = findMentions("Wie in [[1. Mose 49#14]] zu lesen ist.");
-    expect(treffer.book.number).toBe(1);
-    expect(treffer.chapter).toBe(49);
-    expect(treffer.startVerse).toBe(14);
-    expect(treffer.endVerse).toBe(14);
-    expect(treffer.form).toBe("wikilink");
+    const [match] = findMentions("Wie in [[1. Mose 49#14]] zu lesen ist.");
+    expect(match.book.number).toBe(1);
+    expect(match.chapter).toBe(49);
+    expect(match.startVerse).toBe(14);
+    expect(match.endVerse).toBe(14);
+    expect(match.form).toBe("wikilink");
   });
 
   it("findet Links mit Alias", () => {
-    const [treffer] = findMentions("siehe [[Richter 5#15|15]]");
-    expect(treffer.book.number).toBe(7);
-    expect(treffer.startVerse).toBe(15);
+    const [match] = findMentions("siehe [[Richter 5#15|15]]");
+    expect(match.book.number).toBe(7);
+    expect(match.startVerse).toBe(15);
   });
 
   it("findet Bereiche", () => {
-    const [treffer] = findMentions("[[1. Mose 49#14-15]]");
-    expect(treffer.startVerse).toBe(14);
-    expect(treffer.endVerse).toBe(15);
+    const [match] = findMentions("[[1. Mose 49#14-15]]");
+    expect(match.startVerse).toBe(14);
+    expect(match.endVerse).toBe(15);
   });
 
   it("findet Links mit Kurznamen", () => {
-    const [treffer] = findMentions("[[1Mo 49:14]]");
-    expect(treffer.book.number).toBe(1);
-    expect(treffer.startVerse).toBe(14);
+    const [match] = findMentions("[[1Mo 49:14]]");
+    expect(match.book.number).toBe(1);
+    expect(match.startVerse).toBe(14);
   });
 
   it("übergeht Kapitel-Links ohne Vers", () => {
@@ -48,35 +48,35 @@ describe("Wiki-Links", () => {
   });
 
   it("findet mehrere Links in einer Zeile", () => {
-    const treffer = findMentions("[[2. Samuel 2#4]] und [[1. Chronika 12#32]]");
-    expect(treffer).toHaveLength(2);
-    expect(treffer[0].book.number).toBe(10);
-    expect(treffer[1].book.number).toBe(13);
+    const match = findMentions("[[2. Samuel 2#4]] und [[1. Chronika 12#32]]");
+    expect(match).toHaveLength(2);
+    expect(match[0].book.number).toBe(10);
+    expect(match[1].book.number).toBe(13);
   });
 });
 
 describe("Fliesstext", () => {
   it("findet Kurznamen mit Doppelpunkt", () => {
-    const [treffer] = findMentions("Vergleiche 1Mo 49:14 dazu.");
-    expect(treffer.book.number).toBe(1);
-    expect(treffer.startVerse).toBe(14);
-    expect(treffer.form).toBe("plain");
+    const [match] = findMentions("Vergleiche 1Mo 49:14 dazu.");
+    expect(match.book.number).toBe(1);
+    expect(match.startVerse).toBe(14);
+    expect(match.form).toBe("plain");
   });
 
   it("findet volle Namen", () => {
-    const [treffer] = findMentions("In 1. Mose 49:14 steht es.");
-    expect(treffer.book.number).toBe(1);
-    expect(treffer.matchText).toContain("1. Mose 49:14");
+    const [match] = findMentions("In 1. Mose 49:14 steht es.");
+    expect(match.book.number).toBe(1);
+    expect(match.matchText).toContain("1. Mose 49:14");
   });
 
   it("findet Bereiche", () => {
-    const [treffer] = findMentions("1Mo 49:14-15 zeigt es.");
-    expect(treffer.endVerse).toBe(15);
+    const [match] = findMentions("1Mo 49:14-15 zeigt es.");
+    expect(match.endVerse).toBe(15);
   });
 
   it("findet die deutsche Kommaform", () => {
-    const [treffer] = findMentions("Siehe 1. Mose 49,14 dazu.");
-    expect(treffer.startVerse).toBe(14);
+    const [match] = findMentions("Siehe 1. Mose 49,14 dazu.");
+    expect(match.startVerse).toBe(14);
   });
 
   it("übergeht Buchnamen ohne Stellenangabe", () => {
@@ -90,9 +90,9 @@ describe("Fliesstext", () => {
 
   it("zählt eine Stelle im Wiki-Link nicht doppelt", () => {
     // Der Fliesstext-Ausdruck darf nicht in den Link hineinfassen.
-    const treffer = findMentions("[[1. Mose 49#14]]");
-    expect(treffer).toHaveLength(1);
-    expect(treffer[0].form).toBe("wikilink");
+    const match = findMentions("[[1. Mose 49#14]]");
+    expect(match).toHaveLength(1);
+    expect(match[0].form).toBe("wikilink");
   });
 });
 
@@ -105,20 +105,20 @@ Und weiter unten noch 1Mo 49:15 als Fliesstext.
 `;
 
   it("meldet die richtige Zeile", () => {
-    const treffer = findMentions(DOKUMENT);
-    expect(treffer[0].line).toBe(3);
-    expect(treffer[1].line).toBe(5);
+    const match = findMentions(DOKUMENT);
+    expect(match[0].line).toBe(3);
+    expect(match[1].line).toBe(5);
   });
 
   it("liefert in Lesereihenfolge", () => {
-    const treffer = findMentions(DOKUMENT);
-    expect(treffer.map((t) => t.offset)).toEqual([...treffer.map((t) => t.offset)].sort((a, b) => a - b));
+    const match = findMentions(DOKUMENT);
+    expect(match.map((t) => t.offset)).toEqual([...match.map((t) => t.offset)].sort((a, b) => a - b));
   });
 
   it("zeigt mit offset auf den Treffer", () => {
-    for (const treffer of findMentions(DOKUMENT)) {
-      expect(DOKUMENT.slice(treffer.offset, treffer.offset + treffer.matchText.length)).toBe(
-        treffer.matchText,
+    for (const match of findMentions(DOKUMENT)) {
+      expect(DOKUMENT.slice(match.offset, match.offset + match.matchText.length)).toBe(
+        match.matchText,
       );
     }
   });
@@ -128,18 +128,18 @@ describe("Zuordnung zu einem Vers", () => {
   const [area] = findMentions("[[1. Mose 49#14-15]]");
 
   it("deckt jeden Vers des Bereichs ab", () => {
-    expect(mentionCoversVerse(area, buch(1), 49, 14)).toBe(true);
-    expect(mentionCoversVerse(area, buch(1), 49, 15)).toBe(true);
+    expect(mentionCoversVerse(area, book(1), 49, 14)).toBe(true);
+    expect(mentionCoversVerse(area, book(1), 49, 15)).toBe(true);
   });
 
   it("deckt Verse daneben nicht ab", () => {
-    expect(mentionCoversVerse(area, buch(1), 49, 13)).toBe(false);
-    expect(mentionCoversVerse(area, buch(1), 49, 16)).toBe(false);
+    expect(mentionCoversVerse(area, book(1), 49, 13)).toBe(false);
+    expect(mentionCoversVerse(area, book(1), 49, 16)).toBe(false);
   });
 
   it("unterscheidet Kapitel und Buch", () => {
-    expect(mentionCoversVerse(area, buch(1), 48, 14)).toBe(false);
-    expect(mentionCoversVerse(area, buch(2), 49, 14)).toBe(false);
+    expect(mentionCoversVerse(area, book(1), 48, 14)).toBe(false);
+    expect(mentionCoversVerse(area, book(2), 49, 14)).toBe(false);
   });
 
   it("erzeugt für jeden abgedeckten Vers einen Schlüssel", () => {
@@ -147,7 +147,7 @@ describe("Zuordnung zu einem Vers", () => {
   });
 
   it("baut Schlüssel einheitlich", () => {
-    expect(verseKey(buch(40), 24, 14)).toBe("Matthäus 24:14");
+    expect(verseKey(book(40), 24, 14)).toBe("Matthäus 24:14");
   });
 });
 
@@ -155,16 +155,16 @@ describe("Auszüge aus dem echten Vault", () => {
   it("findet die Stellen aus „Issachar war bereit…“", () => {
     const text =
       'Issachar, der sechste Sohn Jakobs, wurde in der [[Sterbebettprophezeiung]] ^[um 1711 v.u.Z.] als "ein Esel mit starken Knochen" ([[1. Mose 49#14]]) bezeichnet.';
-    const treffer = findMentions(text);
-    expect(treffer).toHaveLength(1);
-    expect(treffer[0].startVerse).toBe(14);
+    const match = findMentions(text);
+    expect(match).toHaveLength(1);
+    expect(match[0].startVerse).toBe(14);
   });
 
   it("findet die Stellen aus „Der Stamm Issachar…“", () => {
     const text =
       "David von den älteren Männern von Juda zum König gesalbt ([[2. Samuel 2#4]]). Zur selben Zeit wurde Isch-Boscheth König ([[2. Samuel 2#10]]).";
-    const treffer = findMentions(text);
-    expect(treffer.map((t) => t.startVerse)).toEqual([4, 10]);
+    const match = findMentions(text);
+    expect(match.map((t) => t.startVerse)).toEqual([4, 10]);
   });
 
   it("lässt eine Fussnote in eckigen Klammern unberührt", () => {
@@ -204,9 +204,9 @@ describe("Fundstellen im Frontmatter", () => {
   });
 
   it("lässt die Positionen absolut, damit der Auszug stimmt", () => {
-    const [treffer] = findMentions(note, { skipFrontmatter: true });
-    expect(note.slice(treffer.offset, treffer.offset + treffer.matchText.length)).toBe(
-      treffer.matchText,
+    const [match] = findMentions(note, { skipFrontmatter: true });
+    expect(note.slice(match.offset, match.offset + match.matchText.length)).toBe(
+      match.matchText,
     );
   });
 
@@ -232,8 +232,8 @@ describe("Mehrdeutige Kurzformen", () => {
   });
 
   it("findet dieselben Bücher weiterhin mit Doppelpunkt", () => {
-    const treffer = findMentions("Siehe Mi 5:6, Mal 3:10 und Da 2:44.");
-    expect(treffer.map((m) => `${m.book.shortName} ${m.chapter}:${m.startVerse}`)).toEqual([
+    const match = findMentions("Siehe Mi 5:6, Mal 3:10 und Da 2:44.");
+    expect(match.map((m) => `${m.book.shortName} ${m.chapter}:${m.startVerse}`)).toEqual([
       "Mi 5:6",
       "Mal 3:10",
       "Da 2:44",
@@ -241,8 +241,8 @@ describe("Mehrdeutige Kurzformen", () => {
   });
 
   it("lässt ausgeschriebene Namen mit Komma unangetastet", () => {
-    const treffer = findMentions("Micha 5, 6 und Maleachi 3, 10 und Daniel 2, 44");
-    expect(treffer.map((m) => `${m.book.shortName} ${m.chapter}:${m.startVerse}`)).toEqual([
+    const match = findMentions("Micha 5, 6 und Maleachi 3, 10 und Daniel 2, 44");
+    expect(match.map((m) => `${m.book.shortName} ${m.chapter}:${m.startVerse}`)).toEqual([
       "Mi 5:6",
       "Mal 3:10",
       "Da 2:44",
@@ -250,26 +250,26 @@ describe("Mehrdeutige Kurzformen", () => {
   });
 
   it("greift nicht in Wiki-Links ein — dort ist die Absicht eindeutig", () => {
-    const treffer = findMentions("[[Mi 5#6]]");
-    expect(treffer).toHaveLength(1);
-    expect(treffer[0].form).toBe("wikilink");
+    const match = findMentions("[[Mi 5#6]]");
+    expect(match).toHaveLength(1);
+    expect(match[0].form).toBe("wikilink");
   });
 });
 
 describe("Ein Treffer bleibt in seiner Zeile", () => {
   it("verschmilzt zwei Listenpunkte nicht zu einem Bereich", () => {
     const note = "- Jes 40:8\n\n- 12 Punkte\n";
-    const [treffer] = findMentions(note);
-    expect(treffer.matchText).toBe("Jes 40:8");
-    expect(treffer.startVerse).toBe(8);
-    expect(treffer.endVerse).toBe(8);
-    expect(mentionKeys(treffer)).toEqual(["Jesaja 40:8"]);
+    const [match] = findMentions(note);
+    expect(match.matchText).toBe("Jes 40:8");
+    expect(match.startVerse).toBe(8);
+    expect(match.endVerse).toBe(8);
+    expect(mentionKeys(match)).toEqual(["Jesaja 40:8"]);
   });
 
   it("nimmt den Aufzählungsstrich der nächsten Zeile nicht mit", () => {
     const note = "\t- Jes 40:8\n\n- 2Ti 3:16, 17\n";
-    const treffer = findMentions(note);
-    expect(treffer.map((m) => m.matchText)).toEqual(["Jes 40:8", "2Ti 3:16"]);
+    const match = findMentions(note);
+    expect(match.map((m) => m.matchText)).toEqual(["Jes 40:8", "2Ti 3:16"]);
   });
 
   it("liest im Fliesstext keinen Bereich mit Komma", () => {
@@ -277,15 +277,15 @@ describe("Ein Treffer bleibt in seiner Zeile", () => {
     // Der Anfangsvers wird found, der Folgevers nicht — das ist der Preis
     // dafür, dass eine Aufzählung keine Verse erfindet. In Wiki-Links und im
     // Eingabefeld gilt die Kommaform weiterhin.
-    const [treffer] = findMentions("Siehe 2Ti 3:16, 17 dazu.");
-    expect(treffer.startVerse).toBe(16);
-    expect(treffer.endVerse).toBe(16);
+    const [match] = findMentions("Siehe 2Ti 3:16, 17 dazu.");
+    expect(match.startVerse).toBe(16);
+    expect(match.endVerse).toBe(16);
   });
 
   it("findet einen Bereich weiterhin, wenn er in einer Zeile steht", () => {
-    const [treffer] = findMentions("Siehe Jes 40:8-11 dazu.");
-    expect(treffer.startVerse).toBe(8);
-    expect(treffer.endVerse).toBe(11);
+    const [match] = findMentions("Siehe Jes 40:8-11 dazu.");
+    expect(match.startVerse).toBe(8);
+    expect(match.endVerse).toBe(11);
   });
 
   it("lässt sich von einem Zeilenumbruch zwischen Buch und Kapitel nicht täuschen", () => {
@@ -294,8 +294,8 @@ describe("Ein Treffer bleibt in seiner Zeile", () => {
 
   it("hält den Treffer so kurz, dass der Auszug ihn zeigen kann", () => {
     const note = "Absatz eins mit Jes 40:8\n\nAbsatz zwei.";
-    const [treffer] = findMentions(note);
-    expect(treffer.matchText).not.toContain("\n");
+    const [match] = findMentions(note);
+    expect(match.matchText).not.toContain("\n");
   });
 });
 

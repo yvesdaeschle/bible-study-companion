@@ -39,8 +39,8 @@ export function buildEmbedViewModel(
   const start = ref.startVerse ?? 1;
   const end = ref.endVerse ?? start;
 
-  const kapitel = parseChapter(chapterMarkdown);
-  const found = extractVerseRange(kapitel, start, end);
+  const chapter = parseChapter(chapterMarkdown);
+  const found = extractVerseRange(chapter, start, end);
 
   const existing = new Set(found.map((v) => v.number));
   const missing: number[] = [];

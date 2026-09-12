@@ -52,20 +52,20 @@ export async function changeVerseHighlight(
   let reason: string | null = null;
 
   await app.vault.process(file, (content) => {
-    const vers = parseChapter(content).byNumber.get(verseNumber);
-    if (!vers) {
+    const verse = parseChapter(content).byNumber.get(verseNumber);
+    if (!verse) {
       reason = `Vers ${verseNumber} steht nicht mehr in ${book.name} ${chapter}.`;
       return content;
     }
 
-    const ergebnis = applyToVerse(erwarteterVerstext, vers.text, aenderung);
+    const ergebnis = applyToVerse(erwarteterVerstext, verse.text, aenderung);
     if (!ergebnis.ok) {
       reason = ergebnis.reason;
       return content;
     }
-    if (ergebnis.markdown === vers.text) return content; // nichts zu tun
+    if (ergebnis.markdown === verse.text) return content; // nichts zu tun
 
-    return replaceVerseText(content, vers.textStart, vers.textEnd, ergebnis.markdown);
+    return replaceVerseText(content, verse.textStart, verse.textEnd, ergebnis.markdown);
   });
 
   if (reason !== null) {

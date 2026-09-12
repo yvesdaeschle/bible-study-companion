@@ -62,10 +62,10 @@ function getBuchMuster(): string {
     bezeichnungen.add(wort.normalize("NFC"));
     bezeichnungen.add(wort.normalize("NFD"));
   };
-  for (const buch of BIBLE_BOOKS) {
-    merke(buch.name);
-    merke(buch.shortName);
-    for (const alias of buch.abbreviations) merke(alias);
+  for (const book of BIBLE_BOOKS) {
+    merke(book.name);
+    merke(book.shortName);
+    for (const alias of book.abbreviations) merke(alias);
   }
   buchMuster = [...bezeichnungen]
     .sort((a, b) => b.length - a.length)
@@ -166,7 +166,7 @@ export interface FindMentionsOptions {
  */
 export function findMentions(text: string, optionen: FindMentionsOptions = {}): Mention[] {
   if (!text) return [];
-  const treffer: Mention[] = [];
+  const match: Mention[] = [];
   const belegt: [number, number][] = [];
   const koerperAb = optionen.skipFrontmatter ? frontmatterLength(text) : 0;
   const anfaenge = zeilenAnfaenge(text);
@@ -181,7 +181,7 @@ export function findMentions(text: string, optionen: FindMentionsOptions = {}): 
     if (!reference || reference.startVerse === null) continue;
     if (m.index < koerperAb) continue;
 
-    treffer.push({
+    match.push({
       book: reference.book,
       chapter: reference.chapter,
       startVerse: reference.startVerse,
@@ -229,7 +229,7 @@ export function findMentions(text: string, optionen: FindMentionsOptions = {}): 
     if (!reference || reference.startVerse === null) continue;
     if (m.index < koerperAb) continue;
 
-    treffer.push({
+    match.push({
       book: reference.book,
       chapter: reference.chapter,
       startVerse: reference.startVerse,
@@ -241,7 +241,7 @@ export function findMentions(text: string, optionen: FindMentionsOptions = {}): 
     });
   }
 
-  return treffer.sort((a, b) => a.offset - b.offset);
+  return match.sort((a, b) => a.offset - b.offset);
 }
 
 /**
@@ -253,8 +253,8 @@ export function findMentions(text: string, optionen: FindMentionsOptions = {}): 
  * Ein Anzeigetext hinter dem senkrechten Strich gehört nicht dazu.
  */
 export function linkZiel(matchText: string): string | null {
-  const treffer = /^!?\[\[([^\]|]+)(?:\|[^\]]*)?\]\]$/.exec(matchText.trim());
-  return treffer ? treffer[1].trim() : null;
+  const match = /^!?\[\[([^\]|]+)(?:\|[^\]]*)?\]\]$/.exec(matchText.trim());
+  return match ? match[1].trim() : null;
 }
 
 /** Deckt eine Erwähnung den gesuchten Vers ab? */
@@ -279,9 +279,9 @@ export function verseKey(book: BibleBook, chapter: number, verse: number): strin
 
 /** Alle Versschlüssel, die eine Erwähnung abdeckt. */
 export function mentionKeys(mention: Mention): string[] {
-  const schluessel: string[] = [];
+  const key: string[] = [];
   for (let v = mention.startVerse; v <= mention.endVerse; v++) {
-    schluessel.push(verseKey(mention.book, mention.chapter, v));
+    key.push(verseKey(mention.book, mention.chapter, v));
   }
-  return schluessel;
+  return key;
 }

@@ -10,7 +10,7 @@ const { EditorView } = CodeMirrorView;
 
 const editorLivePreviewField = StateField.define<boolean>({
   create: () => true,
-  update: (wert) => wert,
+  update: (value) => value,
 });
 
 /**
@@ -188,13 +188,13 @@ function ladeBundle() {
 function statischeNamen(): Set<string> {
   const content = readFileSync("dist/main.js", "utf8");
   const aliase = new Set<string>();
-  for (const treffer of content.matchAll(/(?:var|const|let)\s+(\w+)\s*=\s*require\("obsidian"\)/g)) {
-    aliase.add(treffer[1]);
+  for (const match of content.matchAll(/(?:var|const|let)\s+(\w+)\s*=\s*require\("obsidian"\)/g)) {
+    aliase.add(match[1]);
   }
 
   const namen = new Set<string>();
-  for (const treffer of content.matchAll(/(\w+)\.(\w+)\b/g)) {
-    if (aliase.has(treffer[1])) namen.add(treffer[2]);
+  for (const match of content.matchAll(/(\w+)\.(\w+)\b/g)) {
+    if (aliase.has(match[1])) namen.add(match[2]);
   }
   return namen;
 }
@@ -283,8 +283,8 @@ describe.skipIf(!gebaut)("Gebautes Bundle", () => {
     const bereiche: { block: boolean }[] = [];
     for (const menge of state.facet(EditorView.decorations)) {
       if (typeof menge === "function") continue;
-      menge.between(0, state.doc.length, (_von, _bis, wert) => {
-        bereiche.push({ block: Boolean((wert as { block?: boolean }).block) });
+      menge.between(0, state.doc.length, (_von, _bis, value) => {
+        bereiche.push({ block: Boolean((value as { block?: boolean }).block) });
       });
     }
 

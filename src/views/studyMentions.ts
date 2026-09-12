@@ -26,11 +26,11 @@ export class MentionList {
   async draw(
     parent: HTMLElement,
     host: Component,
-    erwaehnungen: MentionHit[],
+    mentions: MentionHit[],
   ): Promise<void> {
-    const area = abschnitt(parent, "Erwähnungen im Vault", erwaehnungen.length);
+    const area = abschnitt(parent, "Erwähnungen im Vault", mentions.length);
 
-    if (erwaehnungen.length === 0) {
+    if (mentions.length === 0) {
       area.createDiv({
         cls: "bsc-study-hint",
         text: "Keine weiteren Notizen zitieren diesen Vers.",
@@ -38,28 +38,28 @@ export class MentionList {
       return;
     }
 
-    this.zeigeUebermacht(area, erwaehnungen);
+    this.zeigeUebermacht(area, mentions);
 
-    for (const treffer of erwaehnungen) {
+    for (const match of mentions) {
       const card = area.createDiv({ cls: "bsc-card" });
 
       const header = card.createDiv({ cls: "bsc-card-head" });
       setIcon(header.createSpan({ cls: "bsc-card-icon" }), "file-text");
-      const titel = header.createSpan({
+      const title = header.createSpan({
         cls: "bsc-card-title is-clickable",
-        text: treffer.file.basename,
-        attr: { title: `${treffer.file.path} (Zeile ${treffer.mention.line} anspringen)` },
+        text: match.file.basename,
+        attr: { title: `${match.file.path} (Zeile ${match.mention.line} anspringen)` },
       });
-      titel.onclick = (e: MouseEvent) => {
+      title.onclick = (e: MouseEvent) => {
         e.stopPropagation();
-        void oeffneBeiZeile(this.app, treffer.file, treffer.mention.line);
+        void oeffneBeiZeile(this.app, match.file, match.mention.line);
       };
-      hoverVorschauFuer(this.app, titel, treffer.file.path, treffer.file.path, host);
+      hoverVorschauFuer(this.app, title, match.file.path, match.file.path, host);
 
       header.createSpan({
         cls: "bsc-verse-badge",
-        text: `Z. ${treffer.mention.line}`,
-        attr: { title: `Zeile ${treffer.mention.line}` },
+        text: `Z. ${match.mention.line}`,
+        attr: { title: `Zeile ${match.mention.line}` },
       });
 
       const tab = header.createEl("button", {
@@ -69,10 +69,10 @@ export class MentionList {
       setIcon(tab, "external-link");
       tab.onclick = (e: MouseEvent) => {
         e.stopPropagation();
-        void openNote(this.app, treffer.file);
+        void openNote(this.app, match.file);
       };
 
-      await this.zeichneAuszug(card, host, treffer);
+      await this.zeichneAuszug(card, host, match);
     }
   }
 
@@ -101,19 +101,19 @@ export class MentionList {
   private async zeichneAuszug(
     card: HTMLElement,
     host: Component,
-    treffer: MentionHit,
+    match: MentionHit,
   ): Promise<void> {
     const body = card.createDiv({ cls: "bsc-card-body markdown-rendered" });
-    const { text, matchStart, matchEnd, truncatedBefore, truncatedAfter } = treffer.snippet;
+    const { text, matchStart, matchEnd, truncatedBefore, truncatedAfter } = match.snippet;
 
     if (truncatedBefore) body.addClass("is-cut-before");
     if (truncatedAfter) body.addClass("is-cut-after");
 
-    const target = linkZiel(treffer.mention.matchText);
+    const target = linkZiel(match.mention.matchText);
     const source = target === null ? markiereFundstelle(text, matchStart, matchEnd) : text;
 
-    await MarkdownRenderer.render(this.app, source, body, treffer.file.path, host);
-    hoverVorschauImBereich(this.app, body, treffer.file.path, host);
+    await MarkdownRenderer.render(this.app, source, body, match.file.path, host);
+    hoverVorschauImBereich(this.app, body, match.file.path, host);
 
     if (target !== null) this.hebeLinkHervor(body, target);
   }
@@ -130,23 +130,23 @@ export class MentionList {
    * Der Hinweis erscheint nur, wo tatsächlich etwas überdeckt ist — ein
    * Hinweis, der immer kommt, wird weggeklickt und hilft dann nicht mehr.
    */
-  private zeigeUebermacht(area: HTMLElement, erwaehnungen: MentionHit[]): void {
-    const treffer = ueberdeckenderOrdner(erwaehnungen.map((e) => e.file.path));
-    if (!treffer) return;
+  private zeigeUebermacht(area: HTMLElement, mentions: MentionHit[]): void {
+    const match = ueberdeckenderOrdner(mentions.map((e) => e.file.path));
+    if (!match) return;
 
     const box = area.createDiv({ cls: "bsc-study-uebermacht" });
     setIcon(box.createSpan({ cls: "bsc-card-icon" }), "filter");
     box.createSpan({
       text:
-        `${treffer.davon} von ${treffer.total} Erwähnungen stehen in „${treffer.folder}“. ` +
+        `${match.davon} von ${match.total} Erwähnungen stehen in „${match.folder}“. ` +
         `Ein importiertes Archiv überdeckt das laufende Studium leicht.`,
     });
 
     const button = box.createEl("button", { cls: "bsc-chip" });
-    button.createSpan({ text: `„${treffer.folder}“ ausnehmen` });
+    button.createSpan({ text: `„${match.folder}“ ausnehmen` });
     button.onclick = () => {
       button.setAttribute("disabled", "true");
-      void this.excludeFolder(treffer.folder);
+      void this.excludeFolder(match.folder);
     };
   }
 

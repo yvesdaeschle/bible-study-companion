@@ -9,7 +9,7 @@ import { App, Modal, Setting } from "obsidian";
  * Text sagt, *was* verloren geht, nicht bloss „Sind Sie sicher?“.
  */
 export interface ConfirmFrage {
-  titel: string;
+  title: string;
   text: string;
   /** Beschriftung des bestätigenden Knopfes, z. B. „Ersetzen“. */
   bestaetigen: string;
@@ -33,7 +33,7 @@ export class ConfirmModal extends Modal {
     modalEl.addClass("bsc-confirm-modal");
     contentEl.empty();
 
-    contentEl.createEl("h3", { cls: "bsc-confirm-title", text: this.frage.titel });
+    contentEl.createEl("h3", { cls: "bsc-confirm-title", text: this.frage.title });
     contentEl.createDiv({ cls: "bsc-confirm-text", text: this.frage.text });
 
     new Setting(contentEl)

@@ -48,8 +48,8 @@ export function aktiveSprachen(): LanguageCode[] {
 
 export const DEFAULT_LANGUAGE: LanguageCode = "de";
 
-function pad(wert: number, stellen: number): string {
-  return String(wert).padStart(stellen, "0");
+function pad(value: number, stellen: number): string {
+  return String(value).padStart(stellen, "0");
 }
 
 /**
@@ -82,10 +82,10 @@ export function jwLibraryUrl(ref: ScriptureRef, language: LanguageCode = DEFAULT
  */
 export function wolUrl(ref: ScriptureRef, language: LanguageCode = DEFAULT_LANGUAGE): string {
   const config = LANGUAGES[language];
-  const vers = ref.startVerse ?? 1;
+  const verse = ref.startVerse ?? 1;
   return (
     `https://wol.jw.org${config.wolBase}${config.bibleSymbol}/${ref.book.number}/${ref.chapter}` +
-    `#study=discover&v=${ref.book.number}:${ref.chapter}:${vers}`
+    `#study=discover&v=${ref.book.number}:${ref.chapter}:${verse}`
   );
 }
 

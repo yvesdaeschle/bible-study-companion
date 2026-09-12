@@ -44,58 +44,58 @@ function alleNotizen(): { path: string; content: string }[] {
 }
 
 describe.skipIf(!existing)("Erwähnungen im echten Vault", () => {
-  const notizen = alleNotizen();
+  const notes = alleNotizen();
 
   it("liest überhaupt Notizen ein", () => {
-    expect(notizen.length).toBeGreaterThan(10);
+    expect(notes.length).toBeGreaterThan(10);
   });
 
   it("findet 1. Mose 49:14 in „Issachar war bereit Verantwortung zu übernehmen“", () => {
-    const note = notizen.find((n) => n.path.includes("Issachar war bereit"));
+    const note = notes.find((n) => n.path.includes("Issachar war bereit"));
     expect(note, "Notiz nicht gefunden").toBeDefined();
 
-    const treffer = findMentions(note!.content).filter((m) =>
+    const match = findMentions(note!.content).filter((m) =>
       mentionCoversVerse(m, BIBLE_BOOKS[0], 49, 14),
     );
-    expect(treffer.length).toBeGreaterThanOrEqual(1);
-    expect(treffer[0].line).toBe(1);
+    expect(match.length).toBeGreaterThanOrEqual(1);
+    expect(match[0].line).toBe(1);
   });
 
   it("findet auch 1. Mose 49:15 in derselben Notiz", () => {
-    const note = notizen.find((n) => n.path.includes("Issachar war bereit"))!;
-    const treffer = findMentions(note.content).filter((m) =>
+    const note = notes.find((n) => n.path.includes("Issachar war bereit"))!;
+    const match = findMentions(note.content).filter((m) =>
       mentionCoversVerse(m, BIBLE_BOOKS[0], 49, 15),
     );
-    expect(treffer.length).toBeGreaterThanOrEqual(1);
+    expect(match.length).toBeGreaterThanOrEqual(1);
   });
 
   it("findet 1. Chronika 12:32 in „Der Stamm Issachar…“", () => {
-    const note = notizen.find((n) => n.path.includes("Der Stamm Issachar"));
+    const note = notes.find((n) => n.path.includes("Der Stamm Issachar"));
     expect(note).toBeDefined();
-    const treffer = findMentions(note!.content).filter((m) =>
+    const match = findMentions(note!.content).filter((m) =>
       mentionCoversVerse(m, BIBLE_BOOKS[12], 12, 32),
     );
-    expect(treffer.length).toBeGreaterThanOrEqual(1);
+    expect(match.length).toBeGreaterThanOrEqual(1);
   });
 
   it("findet insgesamt eine plausible Menge an Stellen", () => {
-    const total = notizen.reduce((summe, n) => summe + findMentions(n.content).length, 0);
+    const total = notes.reduce((summe, n) => summe + findMentions(n.content).length, 0);
     expect(total).toBeGreaterThan(20);
-    console.log(`  → ${total} Bibelstellen in ${notizen.length} Notizen`);
+    console.log(`  → ${total} Bibelstellen in ${notes.length} Notizen`);
   });
 
   it("löst jede gefundene Stelle auf ein gültiges Buch auf", () => {
     const error: string[] = [];
-    for (const note of notizen) {
-      for (const treffer of findMentions(note.content)) {
-        if (treffer.book.number < 1 || treffer.book.number > 66) {
-          error.push(`${note.path}: ${treffer.matchText}`);
+    for (const note of notes) {
+      for (const match of findMentions(note.content)) {
+        if (match.book.number < 1 || match.book.number > 66) {
+          error.push(`${note.path}: ${match.matchText}`);
         }
-        if (treffer.chapter < 1 || treffer.chapter > treffer.book.chapters) {
-          error.push(`${note.path}: Kapitel ${treffer.chapter} in ${treffer.book.name}`);
+        if (match.chapter < 1 || match.chapter > match.book.chapters) {
+          error.push(`${note.path}: Kapitel ${match.chapter} in ${match.book.name}`);
         }
-        if (treffer.startVerse < 1 || treffer.endVerse < treffer.startVerse) {
-          error.push(`${note.path}: Verse ${treffer.startVerse}-${treffer.endVerse}`);
+        if (match.startVerse < 1 || match.endVerse < match.startVerse) {
+          error.push(`${note.path}: Verse ${match.startVerse}-${match.endVerse}`);
         }
       }
     }
@@ -104,13 +104,13 @@ describe.skipIf(!existing)("Erwähnungen im echten Vault", () => {
 
   it("zeigt mit offset immer auf den gefundenen Text", () => {
     const error: string[] = [];
-    for (const note of notizen) {
-      for (const treffer of findMentions(note.content)) {
+    for (const note of notes) {
+      for (const match of findMentions(note.content)) {
         const excerpt = note.content.slice(
-          treffer.offset,
-          treffer.offset + treffer.matchText.length,
+          match.offset,
+          match.offset + match.matchText.length,
         );
-        if (excerpt !== treffer.matchText) error.push(`${note.path}: "${excerpt}"`);
+        if (excerpt !== match.matchText) error.push(`${note.path}: "${excerpt}"`);
       }
     }
     expect(error).toEqual([]);
@@ -120,13 +120,13 @@ describe.skipIf(!existing)("Erwähnungen im echten Vault", () => {
     // Genau die Einstellung, mit der der Indexer arbeitet: eine Fundstelle im
     // Frontmatter liesse sich im Auszug gar nicht zeigen.
     const error: string[] = [];
-    for (const note of notizen) {
-      for (const treffer of findMentions(note.content, { skipFrontmatter: true })) {
-        const snippet = extractSnippet(note.content, treffer.offset, treffer.matchText.length);
+    for (const note of notes) {
+      for (const match of findMentions(note.content, { skipFrontmatter: true })) {
+        const snippet = extractSnippet(note.content, match.offset, match.matchText.length);
         if (snippet.text.length === 0) error.push(`${note.path}: leerer Auszug`);
         if (snippet.text.startsWith("---")) error.push(`${note.path}: Frontmatter im Auszug`);
         // Die Bibelstelle muss im Auszug sichtbar bleiben.
-        if (!snippet.text.includes(treffer.matchText.slice(0, 12))) {
+        if (!snippet.text.includes(match.matchText.slice(0, 12))) {
           error.push(`${note.path}: Stelle fehlt im Auszug`);
         }
       }

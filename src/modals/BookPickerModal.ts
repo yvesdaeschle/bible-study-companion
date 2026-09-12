@@ -92,9 +92,9 @@ export class BookPickerModal extends Modal {
         return;
       }
       // Ohne Kapitelangabe: erstes passendes Buch öffnen.
-      const buch = findBook(suche.value);
-      if (buch) {
-        this.gewaehltesBuch = buch;
+      const book = findBook(suche.value);
+      if (book) {
+        this.gewaehltesBuch = book;
         this.redraw();
       }
     });
@@ -161,11 +161,11 @@ export class BookPickerModal extends Modal {
 
   private zeichneBuecher(short: boolean): void {
     const suchbegriff = normalizeBookKey(this.filter);
-    const fits = (buch: BibleBook) =>
+    const fits = (book: BibleBook) =>
       !suchbegriff ||
-      normalizeBookKey(buch.name).includes(suchbegriff) ||
-      normalizeBookKey(buch.shortName).includes(suchbegriff) ||
-      buch.abbreviations.some((a) => normalizeBookKey(a).startsWith(suchbegriff));
+      normalizeBookKey(book.name).includes(suchbegriff) ||
+      normalizeBookKey(book.shortName).includes(suchbegriff) ||
+      book.abbreviations.some((a) => normalizeBookKey(a).startsWith(suchbegriff));
 
     let etwasGefunden = false;
     for (const teil of ["OT", "NT"] as const) {
@@ -176,24 +176,24 @@ export class BookPickerModal extends Modal {
       this.bodyEl.createDiv({ cls: "bsc-testament", text: TESTAMENT_LABELS[teil] });
       const raster = this.bodyEl.createDiv({ cls: "bsc-book-grid" });
 
-      for (const buch of buecher) {
+      for (const book of buecher) {
         const zelle = raster.createEl("button", {
           cls: "bsc-book-cell",
-          text: short ? buch.shortName : buch.name,
+          text: short ? book.shortName : book.name,
           attr: {
-            "data-category": buch.category,
-            "aria-label": `${buch.name} · ${buch.chapters} Kapitel`,
+            "data-category": book.category,
+            "aria-label": `${book.name} · ${book.chapters} Kapitel`,
           },
         });
-        if (this.aktuellesBuch?.number === buch.number) zelle.addClass("is-active");
+        if (this.aktuellesBuch?.number === book.number) zelle.addClass("is-active");
         zelle.onclick = () => {
           // Einkapitel-Bücher brauchen keine zweite Auswahl.
-          if (buch.chapters === 1) {
-            this.beiAuswahl(buch, 1, null);
+          if (book.chapters === 1) {
+            this.beiAuswahl(book, 1, null);
             this.close();
             return;
           }
-          this.gewaehltesBuch = buch;
+          this.gewaehltesBuch = book;
           this.redraw();
         };
       }
@@ -207,7 +207,7 @@ export class BookPickerModal extends Modal {
     }
   }
 
-  private drawChapter(buch: BibleBook): void {
+  private drawChapter(book: BibleBook): void {
     const back = this.bodyEl.createEl("button", { cls: "bsc-picker-back" });
     setIcon(back.createSpan(), "chevron-left");
     back.createSpan({ text: "Alle Bücher" });
@@ -218,20 +218,20 @@ export class BookPickerModal extends Modal {
 
     this.bodyEl.createDiv({
       cls: "bsc-testament",
-      text: `${buch.name} · ${buch.chapters} Kapitel`,
+      text: `${book.name} · ${book.chapters} Kapitel`,
     });
 
     const raster = this.bodyEl.createDiv({ cls: "bsc-chapter-grid" });
-    for (let kapitel = 1; kapitel <= buch.chapters; kapitel++) {
+    for (let chapter = 1; chapter <= book.chapters; chapter++) {
       const zelle = raster.createEl("button", {
         cls: "bsc-chapter-cell",
-        text: String(kapitel),
+        text: String(chapter),
       });
-      if (this.aktuellesBuch?.number === buch.number && this.aktuellesKapitel === kapitel) {
+      if (this.aktuellesBuch?.number === book.number && this.aktuellesKapitel === chapter) {
         zelle.addClass("is-active");
       }
       zelle.onclick = () => {
-        this.beiAuswahl(buch, kapitel, null);
+        this.beiAuswahl(book, chapter, null);
         this.close();
       };
     }

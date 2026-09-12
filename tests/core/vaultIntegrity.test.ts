@@ -77,15 +77,15 @@ describe.skipIf(!existing)("Kern gegen echten Vault", () => {
 describe.skipIf(!existing)("Kapitelparser gegen echte Dateien", () => {
   it("liest 1. Mose 49 mit 33 Versen", () => {
     const content = leseVaultDatei(chapterPath(BIBLE_BOOKS[0], 49))!;
-    const kapitel = parseChapter(content);
-    expect(kapitel.verses).toHaveLength(33);
-    expect(lastVerseNumber(kapitel)).toBe(33);
+    const chapter = parseChapter(content);
+    expect(chapter.verses).toHaveLength(33);
+    expect(lastVerseNumber(chapter)).toBe(33);
   });
 
   it("liest den bekannten Wortlaut von 1. Mose 49:14", () => {
     const content = leseVaultDatei(chapterPath(BIBLE_BOOKS[0], 49))!;
-    const vers = parseChapter(content).byNumber.get(14);
-    expect(plain(vers?.text ?? "")).toBe(
+    const verse = parseChapter(content).byNumber.get(14);
+    expect(plain(verse?.text ?? "")).toBe(
       "Ịssachar ist ein Esel mit starken Knochen, der sich zwischen den beiden Satteltaschen hinlegt.",
     );
   });
@@ -102,17 +102,17 @@ describe.skipIf(!existing)("Kapitelparser gegen echte Dateien", () => {
 
     const error: string[] = [];
     for (const [buchNr, kapitelNr] of stichprobe) {
-      const buch = BIBLE_BOOKS[buchNr - 1];
-      const content = leseVaultDatei(chapterPath(buch, kapitelNr));
+      const book = BIBLE_BOOKS[buchNr - 1];
+      const content = leseVaultDatei(chapterPath(book, kapitelNr));
       if (content === null) {
-        error.push(`${buch.name} ${kapitelNr}: Datei fehlt`);
+        error.push(`${book.name} ${kapitelNr}: Datei fehlt`);
         continue;
       }
-      const kapitel = parseChapter(content);
-      const nummern = kapitel.verses.map((v) => v.number);
+      const chapter = parseChapter(content);
+      const nummern = chapter.verses.map((v) => v.number);
       const expected = [...Array(nummern.length)].map((_, i) => i + 1);
       if (JSON.stringify(nummern) !== JSON.stringify(expected)) {
-        error.push(`${buch.name} ${kapitelNr}: ${nummern.slice(0, 5).join(",")}…`);
+        error.push(`${book.name} ${kapitelNr}: ${nummern.slice(0, 5).join(",")}…`);
       }
     }
     expect(error).toEqual([]);
@@ -136,10 +136,10 @@ describe.skipIf(!existing)("Markierungen gegen echte Verse", () => {
     // Der gefährlichste Weg des Plugins, gegen echten Text geprüft:
     // markieren, wieder entfernen, Original muss zurückkommen.
     const content = leseVaultDatei(chapterPath(BIBLE_BOOKS[0], 49))!;
-    const kapitel = parseChapter(content);
+    const chapter = parseChapter(content);
     const error: string[] = [];
 
-    for (const vers of kapitel.verses) {
+    for (const verse of chapter.verses) {
       /*
        * Gesucht wird im *Klartext*, nicht im Markdown.
        *
@@ -148,59 +148,59 @@ describe.skipIf(!existing)("Markierungen gegen echte Verse", () => {
        * im Vers steht, verschiebt jede Auszeichnung die Markdown-Position
        * gegen die Klartextposition, und die Markierung landete daneben.
        */
-      const klartext = plain(vers.text);
+      const klartext = plain(verse.text);
       const woerter = klartext.split(" ");
       if (woerter.length < 3) continue;
       const excerpt = woerter.slice(1, 3).join(" ");
       const from = klartext.indexOf(excerpt);
 
-      const applied = applyHighlight(vers.text, from, from + excerpt.length, "rot");
+      const applied = applyHighlight(verse.text, from, from + excerpt.length, "rot");
       if (!applied.ok) {
         // Überschneidet die Auswahl eine bestehende Markierung, ist die
         // Ablehnung richtig — das ist kein Fehler.
-        if (!schonMarkiert(vers.text)) error.push(`V${vers.number}: ${applied.reason}`);
+        if (!schonMarkiert(verse.text)) error.push(`V${verse.number}: ${applied.reason}`);
         continue;
       }
-      const back = removeHighlight(applied.markdown, neueMarkierungsNummer(vers.text, from));
-      if (!back.ok || back.markdown !== vers.text) {
-        error.push(`V${vers.number}: nicht wiederhergestellt`);
+      const back = removeHighlight(applied.markdown, neueMarkierungsNummer(verse.text, from));
+      if (!back.ok || back.markdown !== verse.text) {
+        error.push(`V${verse.number}: nicht wiederhergestellt`);
       }
     }
 
-    expect(kapitel.verses.length).toBe(33);
+    expect(chapter.verses.length).toBe(33);
     expect(error).toEqual([]);
   });
 
   it("lässt beim Schreiben in die Kapiteldatei alles Übrige unberührt", () => {
     const content = leseVaultDatei(chapterPath(BIBLE_BOOKS[0], 49))!;
-    const kapitel = parseChapter(content);
-    const vers = kapitel.byNumber.get(14)!;
+    const chapter = parseChapter(content);
+    const verse = chapter.byNumber.get(14)!;
 
-    const applied = applyHighlight(vers.text, 13, 41, "rot");
+    const applied = applyHighlight(verse.text, 13, 41, "rot");
     expect(applied.ok).toBe(true);
     if (!applied.ok) return;
 
-    const updated = replaceVerseText(content, vers.textStart, vers.textEnd, applied.markdown);
+    const updated = replaceVerseText(content, verse.textStart, verse.textEnd, applied.markdown);
 
     // Alles vor und nach dem Vers ist identisch geblieben.
-    expect(updated.slice(0, vers.textStart)).toBe(content.slice(0, vers.textStart));
-    expect(updated.slice(vers.textStart + applied.markdown.length)).toBe(content.slice(vers.textEnd));
+    expect(updated.slice(0, verse.textStart)).toBe(content.slice(0, verse.textStart));
+    expect(updated.slice(verse.textStart + applied.markdown.length)).toBe(content.slice(verse.textEnd));
 
     // Und die Datei bleibt lesbar: gleiche Verse, gleicher Klartext.
     const wieder = parseChapter(updated);
-    expect(wieder.verses.map((v) => v.number)).toEqual(kapitel.verses.map((v) => v.number));
-    expect(plain(wieder.byNumber.get(14)!.text)).toBe(vers.text);
+    expect(wieder.verses.map((v) => v.number)).toEqual(chapter.verses.map((v) => v.number));
+    expect(plain(wieder.byNumber.get(14)!.text)).toBe(verse.text);
   });
 
   it("überlebt alle sechs Farben auf echtem Text", () => {
     const content = leseVaultDatei(chapterPath(BIBLE_BOOKS[39], 24))!;
-    const vers = parseChapter(content).byNumber.get(14)!;
+    const verse = parseChapter(content).byNumber.get(14)!;
     for (const color of HIGHLIGHT_COLORS) {
-      const applied = applyHighlight(vers.text, 0, 10, color);
+      const applied = applyHighlight(verse.text, 0, 10, color);
       expect(applied.ok, color).toBe(true);
       if (!applied.ok) continue;
       const back = removeHighlight(applied.markdown, 0);
-      expect(back.ok && back.markdown, color).toBe(vers.text);
+      expect(back.ok && back.markdown, color).toBe(verse.text);
     }
   });
 });

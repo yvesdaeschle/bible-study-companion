@@ -9,8 +9,8 @@ describe("findNoteEmbeds", () => {
   });
 
   it("findet mehrere Einbettungen", () => {
-    const treffer = findNoteEmbeds("![[a.png]] und ![[b.mp3]] und ![[c.pdf]]");
-    expect(treffer.map((t) => t.target)).toEqual(["a.png", "b.mp3", "c.pdf"]);
+    const match = findNoteEmbeds("![[a.png]] und ![[b.mp3]] und ![[c.pdf]]");
+    expect(match.map((t) => t.target)).toEqual(["a.png", "b.mp3", "c.pdf"]);
   });
 
   it("übergeht gewöhnliche Verweise ohne Ausrufezeichen", () => {

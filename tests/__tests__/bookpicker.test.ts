@@ -25,7 +25,7 @@ function openModal() {
     {} as never,
     BIBLE_BOOKS[0],
     1,
-    (buch, kapitel, vers) => selected.push([buch.shortName, kapitel, vers]),
+    (book, chapter, verse) => selected.push([book.shortName, chapter, verse]),
   );
   modal.open();
   return { modal, selected };
@@ -35,8 +35,8 @@ function openModal() {
 function finde(el: El, fits: (e: El) => boolean): El | null {
   if (fits(el)) return el;
   for (const kind of el.children) {
-    const treffer = finde(kind, fits);
-    if (treffer) return treffer;
+    const match = finde(kind, fits);
+    if (match) return match;
   }
   return null;
 }
@@ -46,9 +46,9 @@ function suchfeld(modal: BookPickerModal): El {
   return finde(root, (e) => e.cls.includes("bsc-picker-search"))!;
 }
 
-function tippeUndBestaetige(modal: BookPickerModal, wert: string) {
+function tippeUndBestaetige(modal: BookPickerModal, value: string) {
   const field = suchfeld(modal);
-  field.value = wert;
+  field.value = value;
   field.fire("input");
   field.fire("keydown", { key: "Enter" });
 }

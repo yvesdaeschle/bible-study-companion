@@ -36,8 +36,8 @@ export class BibleStudySettingTab extends PluginSettingTab {
           const config = LANGUAGES[code];
           selection.addOption(code, `${config.label} (${config.wtSymbol})`);
         }
-        selection.setValue(this.plugin.settings.language).onChange(async (wert) => {
-          this.plugin.settings.language = wert as LanguageCode;
+        selection.setValue(this.plugin.settings.language).onChange(async (value) => {
+          this.plugin.settings.language = value as LanguageCode;
           await this.plugin.saveSettings();
         });
       });
@@ -60,8 +60,8 @@ export class BibleStudySettingTab extends PluginSettingTab {
           .addOption("tab", "Neuer Haupt-Tab")
           .addOption("left", "Linke Seitenleiste")
           .setValue(this.plugin.settings.defaultOpenLocation)
-          .onChange(async (wert) => {
-            this.plugin.settings.defaultOpenLocation = wert as OpenLocation;
+          .onChange(async (value) => {
+            this.plugin.settings.defaultOpenLocation = value as OpenLocation;
             await this.plugin.saveSettings();
           });
       });
@@ -74,8 +74,8 @@ export class BibleStudySettingTab extends PluginSettingTab {
       .addToggle((toggle) => {
         toggle
           .setValue(this.plugin.settings.openLinksInBibleView)
-          .onChange(async (wert) => {
-            this.plugin.settings.openLinksInBibleView = wert;
+          .onChange(async (value) => {
+            this.plugin.settings.openLinksInBibleView = value;
             await this.plugin.saveSettings();
           });
       });
@@ -87,8 +87,8 @@ export class BibleStudySettingTab extends PluginSettingTab {
       "Bibel-Ordnerpfad",
       "Ordner mit den Kapiteldateien, gegliedert nach Buchordnern.",
       () => this.plugin.settings.bibleFolder,
-      (wert) => {
-        this.plugin.settings.bibleFolder = wert;
+      (value) => {
+        this.plugin.settings.bibleFolder = value;
       },
       DEFAULT_SETTINGS.bibleFolder,
       normalizeFolder,
@@ -99,8 +99,8 @@ export class BibleStudySettingTab extends PluginSettingTab {
       "Studiennotizen-Ordnerpfad",
       "Hier legt das Plugin neue Versnotizen ab.",
       () => this.plugin.settings.studyNotesFolder,
-      (wert) => {
-        this.plugin.settings.studyNotesFolder = wert;
+      (value) => {
+        this.plugin.settings.studyNotesFolder = value;
       },
       DEFAULT_SETTINGS.studyNotesFolder,
       normalizeFolder,
@@ -111,8 +111,8 @@ export class BibleStudySettingTab extends PluginSettingTab {
       "Medien-Indexpfad",
       "Datei, die Verse mit Bildern, Audio und PDFs verknüpft.",
       () => this.plugin.settings.mediaIndexPath,
-      (wert) => {
-        this.plugin.settings.mediaIndexPath = wert;
+      (value) => {
+        this.plugin.settings.mediaIndexPath = value;
       },
       DEFAULT_SETTINGS.mediaIndexPath,
       bereinigePfad,
@@ -132,8 +132,8 @@ export class BibleStudySettingTab extends PluginSettingTab {
         field
           .setPlaceholder("_Archive\nVorlagen")
           .setValue(this.plugin.settings.excludedFolders.join("\n"))
-          .onChange(async (wert) => {
-            this.plugin.settings.excludedFolders = wert
+          .onChange(async (value) => {
+            this.plugin.settings.excludedFolders = value
               .split("\n")
               .map((z) => z.trim())
               .filter((z) => z !== "");
@@ -154,8 +154,8 @@ export class BibleStudySettingTab extends PluginSettingTab {
           .setLimits(10, 200, 5)
           .setValue(this.plugin.settings.noteTitleMaxLength)
           .setDynamicTooltip()
-          .onChange(async (wert) => {
-            this.plugin.settings.noteTitleMaxLength = wert;
+          .onChange(async (value) => {
+            this.plugin.settings.noteTitleMaxLength = value;
             await this.plugin.saveSettings();
           }),
       );
@@ -166,7 +166,7 @@ export class BibleStudySettingTab extends PluginSettingTab {
    *
    * Bereinigt wird mit derselben Regel, die `mergeSettings` beim Laden
    * anwendet — sie kommt als Parameter herein, statt hier ein zweites Mal
-   * dazustehen. Vorher wurde `wert` raw written, und nur der ganz clear
+   * dazustehen. Vorher wurde `value` raw written, und nur der ganz clear
    * Wert fiel auf die Vorgabe zurück: ein hineinkopiertes „/Resources/Bibel"
    * oder ein Leerzeichen am Ende machte jeden Kapitelpfad unbrauchbar, to
    * Obsidian updated startete und die Bereinigung nachholte.
@@ -179,9 +179,9 @@ export class BibleStudySettingTab extends PluginSettingTab {
     name: string,
     beschreibung: string,
     lesen: () => string,
-    schreiben: (wert: string) => void,
+    schreiben: (value: string) => void,
     vorgabe: string,
-    bereinige: (wert: unknown, ersatz: string) => string,
+    bereinige: (value: unknown, ersatz: string) => string,
   ): void {
     new Setting(container)
       .setName(name)
@@ -190,8 +190,8 @@ export class BibleStudySettingTab extends PluginSettingTab {
         field
           .setPlaceholder(vorgabe)
           .setValue(lesen())
-          .onChange(async (wert) => {
-            schreiben(bereinige(wert, vorgabe));
+          .onChange(async (value) => {
+            schreiben(bereinige(value, vorgabe));
             await this.plugin.saveSettings();
           }),
       );

@@ -60,14 +60,14 @@ export function parse(markdown: string): HighlightSegment[] {
 
   MARKIERUNG.lastIndex = 0;
   let zuletzt = 0;
-  let treffer: RegExpExecArray | null;
+  let match: RegExpExecArray | null;
 
-  while ((treffer = MARKIERUNG.exec(markdown)) !== null) {
-    if (treffer.index > zuletzt) {
-      segments.push({ text: markdown.slice(zuletzt, treffer.index) });
+  while ((match = MARKIERUNG.exec(markdown)) !== null) {
+    if (match.index > zuletzt) {
+      segments.push({ text: markdown.slice(zuletzt, match.index) });
     }
 
-    const content = treffer[1];
+    const content = match[1];
     const emojiTreffer = FUEHRENDES_EMOJI.exec(content);
 
     if (emojiTreffer) {

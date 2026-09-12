@@ -14,7 +14,7 @@ export class MediaDeleteModal extends Modal {
     app: App,
     private readonly medium: MediaHit,
     private readonly target: Versstelle,
-    private readonly titel: string,
+    private readonly title: string,
     private readonly onAction: (action: MediaDeleteAction) => Promise<void>,
   ) {
     super(app);
@@ -31,7 +31,7 @@ export class MediaDeleteModal extends Modal {
     const info = contentEl.createDiv({ cls: "bsc-media-delete-info" });
     info.createDiv({
       cls: "bsc-media-delete-desc",
-      text: `Wie möchtest du „${this.titel}“ von ${refText} entfernen?`,
+      text: `Wie möchtest du „${this.title}“ von ${refText} entfernen?`,
     });
 
     const dateiVorhanden = this.medium.resolved instanceof TFile;

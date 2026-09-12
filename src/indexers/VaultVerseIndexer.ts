@@ -136,9 +136,9 @@ export class VaultVerseIndexer {
 
     // Der Vault wird in Häppchen settled, damit die Oberfläche zwischen
     // den Blöcken atmen kann — bei einigen tausend Notizen ist das spürbar.
-    const dateien = this.app.vault.getMarkdownFiles();
-    for (let i = 0; i < dateien.length; i++) {
-      await this.indexFileInto(dateien[i], mentions, notes, fileKeys);
+    const files = this.app.vault.getMarkdownFiles();
+    for (let i = 0; i < files.length; i++) {
+      await this.indexFileInto(files[i], mentions, notes, fileKeys);
       if (i % 50 === 49) {
         await new Promise((weiter) => window.setTimeout(weiter, 0));
         if (run !== this.buildRun) return; // überholt
@@ -288,19 +288,19 @@ export class VaultVerseIndexer {
   }
 
   private remove(path: string): void {
-    const schluessel = this.fileKeys.get(path);
-    if (!schluessel) return;
+    const key = this.fileKeys.get(path);
+    if (!key) return;
 
-    for (const s of schluessel) {
-      const erwaehnungen = this.mentions.get(s);
-      if (erwaehnungen) {
-        const uebrig = erwaehnungen.filter((e) => e.quellpfad !== path);
+    for (const s of key) {
+      const mentions = this.mentions.get(s);
+      if (mentions) {
+        const uebrig = mentions.filter((e) => e.quellpfad !== path);
         if (uebrig.length) this.mentions.set(s, uebrig);
         else this.mentions.delete(s);
       }
-      const notizen = this.notes.get(s);
-      if (notizen) {
-        const uebrig = notizen.filter((n) => n.quellpfad !== path);
+      const notes = this.notes.get(s);
+      if (notes) {
+        const uebrig = notes.filter((n) => n.quellpfad !== path);
         if (uebrig.length) this.notes.set(s, uebrig);
         else this.notes.delete(s);
       }
@@ -328,7 +328,7 @@ export class VaultVerseIndexer {
     if (isInsideBibleFolder(file.path, settings.bibleFolder)) return;
     if (isInsideExcludedFolder(file.path, settings.excludedFolders)) return;
 
-    const schluessel: string[] = [];
+    const key: string[] = [];
 
     // Eigene Versnotiz? Erkennbar am Frontmatter-Feld `verse`.
     const notizSchluessel = this.verseNoteKey(file);
@@ -341,7 +341,7 @@ export class VaultVerseIndexer {
       const list = notes.get(notizSchluessel) ?? [];
       list.push(entry);
       notes.set(notizSchluessel, list);
-      schluessel.push(notizSchluessel);
+      key.push(notizSchluessel);
     }
 
     // Erwähnungen im Fliesstext und in Wiki-Links.
@@ -356,11 +356,11 @@ export class VaultVerseIndexer {
         const list = mentions.get(s) ?? [];
         list.push({ file: file, quellpfad: file.path, mention: erwaehnung, snippet: snippet });
         mentions.set(s, list);
-        schluessel.push(s);
+        key.push(s);
       }
     }
 
-    if (schluessel.length) fileKeys.set(file.path, schluessel);
+    if (key.length) fileKeys.set(file.path, key);
   }
 
   /** Liest aus dem Frontmatter, auf welchen Vers eine Notiz sich bezieht. */

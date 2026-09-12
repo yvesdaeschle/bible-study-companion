@@ -129,7 +129,7 @@ describe("excludedFolders", () => {
 /*
  * Dieselbe Regel für das Eingabefeld.
  *
- * `SettingsTab.pfadFeld` schrieb `wert` raw in die Einstellungen und liess erst
+ * `SettingsTab.pfadFeld` schrieb `value` raw in die Einstellungen und liess erst
  * den nächsten Start bereinigen. Bis dahin arbeitete die Ansicht mit dem, was
  * dastand: ein hineinkopiertes „/Resources/Bibel" oder ein Leerzeichen am Ende
  * machte jeden Kapitelpfad unbrauchbar, `isInsideBibleFolder` fiel gleich mit

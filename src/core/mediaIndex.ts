@@ -82,11 +82,11 @@ export function frontmatterOf(markdown: string): string | null {
 
 /** Trennt Frontmatter und Rumpf. */
 function parts(markdown: string): { yaml: string; rumpf: string; hatFrontmatter: boolean } {
-  const treffer = FRONTMATTER.exec(markdown);
-  if (!treffer) return { yaml: "", rumpf: markdown, hatFrontmatter: false };
+  const match = FRONTMATTER.exec(markdown);
+  if (!match) return { yaml: "", rumpf: markdown, hatFrontmatter: false };
   return {
-    yaml: treffer[1],
-    rumpf: markdown.slice(treffer[0].length),
+    yaml: match[1],
+    rumpf: markdown.slice(match[0].length),
     hatFrontmatter: true,
   };
 }
@@ -112,12 +112,12 @@ export function readMediaAttachments(frontmatter: unknown): Map<string, MediaEnt
   const block = (frontmatter as Record<string, unknown>).media_attachments;
   if (!block || typeof block !== "object" || Array.isArray(block)) return ergebnis;
 
-  for (const [schluessel, wert] of Object.entries(block as Record<string, unknown>)) {
-    const eintraege = leseEintraege(wert);
-    if (eintraege.length === 0) continue;
+  for (const [key, value] of Object.entries(block as Record<string, unknown>)) {
+    const entries = leseEintraege(value);
+    if (entries.length === 0) continue;
     // Zwei Schlüssel können nach YAML verschieden sein und trotzdem hierher
     // zusammenfallen (etwa nach einer Normalisierung durch den Aufrufer).
-    ergebnis.set(schluessel, [...(ergebnis.get(schluessel) ?? []), ...eintraege]);
+    ergebnis.set(key, [...(ergebnis.get(key) ?? []), ...entries]);
   }
   return ergebnis;
 }
@@ -130,8 +130,8 @@ export function readMediaAttachments(frontmatter: unknown): Map<string, MediaEnt
  * alles drei sind Formen, die from Hand naheliegen. Auf die Reihenfolge from
  * `file` und `title` kommt es nicht an.
  */
-function leseEintraege(wert: unknown): MediaEntry[] {
-  const list = Array.isArray(wert) ? wert : [wert];
+function leseEintraege(value: unknown): MediaEntry[] {
+  const list = Array.isArray(value) ? value : [value];
   const ergebnis: MediaEntry[] = [];
 
   for (const raw of list) {
@@ -145,10 +145,10 @@ function leseEintraege(wert: unknown): MediaEntry[] {
     const file = entry.file;
     if (typeof file !== "string" || !file.trim()) continue;
 
-    const titel = entry.title;
+    const title = entry.title;
     ergebnis.push(
-      typeof titel === "string" && titel.trim()
-        ? { file: file.trim(), title: titel.trim() }
+      typeof title === "string" && title.trim()
+        ? { file: file.trim(), title: title.trim() }
         : { file: file.trim() },
     );
   }
@@ -170,13 +170,13 @@ const ZEICHENGLEICH: SchluesselVergleich = (a, b) => a === b;
 /** Steht die Datei bereits unter einem Schlüssel, der diesen Vers meint? */
 export function hasMediaEntry(
   index: Map<string, MediaEntry[]>,
-  schluessel: string,
+  key: string,
   file: string,
   sameVerse: SchluesselVergleich = ZEICHENGLEICH,
 ): boolean {
-  for (const [vorhandener, eintraege] of index) {
-    if (!sameVerse(vorhandener, schluessel)) continue;
-    if (eintraege.some((e) => e.file === file)) return true;
+  for (const [vorhandener, entries] of index) {
+    if (!sameVerse(vorhandener, key)) continue;
+    if (entries.some((e) => e.file === file)) return true;
   }
   return false;
 }
@@ -201,17 +201,17 @@ export function addMediaEntry(
    * vorbeigerutscht und ein zweites Mal written worden.
    */
   existing: Map<string, MediaEntry[]>,
-  schluessel: string,
+  key: string,
   file: string,
-  titel?: string,
+  title?: string,
   sameVerse: SchluesselVergleich = ZEICHENGLEICH,
 ): string {
-  if (hasMediaEntry(existing, schluessel, file, sameVerse)) return markdown;
+  if (hasMediaEntry(existing, key, file, sameVerse)) return markdown;
 
   const zeilenFuer = (schluesselEinzug: string, eintragEinzug: string) => {
     const raus = [`${eintragEinzug}- file: ${zitiere(file)}`];
-    if (titel) raus.push(`${eintragEinzug}  title: ${zitiere(titel)}`);
-    return { schluesselZeile: `${schluesselEinzug}${zitiere(schluessel)}:`, entry: raus };
+    if (title) raus.push(`${eintragEinzug}  title: ${zitiere(title)}`);
+    return { schluesselZeile: `${schluesselEinzug}${zitiere(key)}:`, entry: raus };
   };
 
   const vorgabe = zeilenFuer("  ", "    ");
@@ -285,8 +285,8 @@ export function addMediaEntry(
   // stünde danach zweimal im Studienbereich.
   let schluesselZeile = -1;
   for (let i = blockStart + 1; i < blockEnde; i++) {
-    const treffer = /^\s{1,4}(".*?"|'.*?'|\S.*?)\s*:\s*$/.exec(lines[i]);
-    if (treffer && sameVerse(strip(treffer[1]), schluessel)) {
+    const match = /^\s{1,4}(".*?"|'.*?'|\S.*?)\s*:\s*$/.exec(lines[i]);
+    if (match && sameVerse(strip(match[1]), key)) {
       schluesselZeile = i;
       break;
     }
@@ -359,9 +359,9 @@ export function istFlussAbbildung(markdown: string): boolean {
   const { yaml, hatFrontmatter } = parts(markdown);
   if (!hatFrontmatter) return false;
   for (const line of yaml.split(/\r?\n/)) {
-    const treffer = /^media_attachments\s*:(.*)$/.exec(line);
-    if (!treffer) continue;
-    const rechts = treffer[1].trim();
+    const match = /^media_attachments\s*:(.*)$/.exec(line);
+    if (!match) continue;
+    const rechts = match[1].trim();
     return rechts !== "" && rechts !== "{}";
   }
   return false;
@@ -392,11 +392,11 @@ export function emptyMediaIndex(): string {
 export function removeMediaEntry(
   markdown: string,
   existing: Map<string, MediaEntry[]>,
-  schluessel: string,
+  key: string,
   file: string,
   sameVerse: SchluesselVergleich = ZEICHENGLEICH,
 ): string {
-  if (!hasMediaEntry(existing, schluessel, file, sameVerse)) return markdown;
+  if (!hasMediaEntry(existing, key, file, sameVerse)) return markdown;
 
   const { yaml, rumpf, hatFrontmatter } = parts(markdown);
   if (!hatFrontmatter) return markdown;
@@ -420,8 +420,8 @@ export function removeMediaEntry(
   // Passenden Versschlüssel suchen
   let schluesselZeile = -1;
   for (let i = blockStart + 1; i < blockEnde; i++) {
-    const treffer = /^\s{1,4}(".*?"|'.*?'|\S.*?)\s*:\s*$/.exec(lines[i]);
-    if (treffer && sameVerse(strip(treffer[1]), schluessel)) {
+    const match = /^\s{1,4}(".*?"|'.*?'|\S.*?)\s*:\s*$/.exec(lines[i]);
+    if (match && sameVerse(strip(match[1]), key)) {
       schluesselZeile = i;
       break;
     }
@@ -443,7 +443,7 @@ export function removeMediaEntry(
     end: number;
     file: string;
   }
-  const eintraege: EintragBereich[] = [];
+  const entries: EintragBereich[] = [];
   let aktuellerEintrag: { start: number; file: string } | null = null;
 
   for (let i = schluesselZeile + 1; i < versEnde; i++) {
@@ -452,7 +452,7 @@ export function removeMediaEntry(
     const strichTreffer = /^\s*-\s+(.*)$/.exec(line);
     if (strichTreffer) {
       if (aktuellerEintrag) {
-        eintraege.push({ start: aktuellerEintrag.start, end: i, file: aktuellerEintrag.file });
+        entries.push({ start: aktuellerEintrag.start, end: i, file: aktuellerEintrag.file });
       }
       const rest = strichTreffer[1].trim();
       const fileMatch = /^file:\s*(".*?"|'.*?'|\S.*?)\s*$/.exec(rest);
@@ -466,16 +466,16 @@ export function removeMediaEntry(
     }
   }
   if (aktuellerEintrag) {
-    eintraege.push({ start: aktuellerEintrag.start, end: versEnde, file: aktuellerEintrag.file });
+    entries.push({ start: aktuellerEintrag.start, end: versEnde, file: aktuellerEintrag.file });
   }
 
-  const indexZuLoeschen = eintraege.findIndex((e) => e.file === file);
+  const indexZuLoeschen = entries.findIndex((e) => e.file === file);
   if (indexZuLoeschen < 0) return markdown;
 
-  const zuLoeschen = eintraege[indexZuLoeschen];
+  const zuLoeschen = entries[indexZuLoeschen];
 
   // Wenn dies der einzige Eintrag für diesen Vers war: die gesamte Vers-Sektion entfernen
-  if (eintraege.length <= 1) {
+  if (entries.length <= 1) {
     lines.splice(schluesselZeile, versEnde - schluesselZeile);
   } else {
     // Nur die Zeilen dieses Eintrags entfernen

@@ -39,11 +39,11 @@ let lookup: Map<string, BibleBook> | null = null;
 function getLookup(): Map<string, BibleBook> {
   if (lookup) return lookup;
   const map = new Map<string, BibleBook>();
-  for (const buch of BIBLE_BOOKS) {
-    for (const bezeichnung of [buch.name, buch.shortName, ...buch.abbreviations]) {
+  for (const book of BIBLE_BOOKS) {
+    for (const bezeichnung of [book.name, book.shortName, ...book.abbreviations]) {
       const key = normalizeBookKey(bezeichnung);
       // Das erste Buch gewinnt, damit die Reihenfolge in bibleBooks.ts zählt.
-      if (key && !map.has(key)) map.set(key, buch);
+      if (key && !map.has(key)) map.set(key, book);
     }
   }
   lookup = map;
@@ -65,19 +65,19 @@ export function findBook(rohtext: string): BibleBook | null {
   const exakt = map.get(key);
   if (exakt) return exakt;
 
-  let treffer: BibleBook | null = null;
+  let match: BibleBook | null = null;
   let besteLaenge = Number.POSITIVE_INFINITY;
-  for (const [kandidat, buch] of map) {
+  for (const [kandidat, book] of map) {
     if (!kandidat.startsWith(key)) continue;
     if (
       kandidat.length < besteLaenge ||
-      (kandidat.length === besteLaenge && treffer !== null && buch.number < treffer.number)
+      (kandidat.length === besteLaenge && match !== null && book.number < match.number)
     ) {
-      treffer = buch;
+      match = book;
       besteLaenge = kandidat.length;
     }
   }
-  return treffer;
+  return match;
 }
 
 /**
@@ -116,14 +116,14 @@ const EINKAPITEL_BEREICH =
   /^\s*((?:\d\s*\.?\s*)?[^\d]+?)\s*(\d+)\s*(?:[-–—]|,)\s*(\d+)\s*$/;
 
 function einkapitelBereich(input: string): ScriptureRef | null {
-  const treffer = EINKAPITEL_BEREICH.exec(input);
-  if (!treffer) return null;
+  const match = EINKAPITEL_BEREICH.exec(input);
+  if (!match) return null;
 
-  const book = findBook(treffer[1].trim());
+  const book = findBook(match[1].trim());
   if (!book || book.chapters !== 1) return null;
 
-  const startVerse = Number(treffer[2]);
-  const gelesenesEnde = Number(treffer[3]);
+  const startVerse = Number(match[2]);
+  const gelesenesEnde = Number(match[3]);
   if (startVerse < 1 || startVerse > MAX_VERS || gelesenesEnde > MAX_VERS) return null;
 
   return {
@@ -144,10 +144,10 @@ export function parseReference(input: string): ScriptureRef | null {
 
   const eingedampft = input.replace(/\s+/g, " ");
 
-  const treffer = REFERENZ.exec(eingedampft);
-  if (!treffer) return einkapitelBereich(eingedampft);
+  const match = REFERENZ.exec(eingedampft);
+  if (!match) return einkapitelBereich(eingedampft);
 
-  const buchtext = treffer[1].trim();
+  const buchtext = match[1].trim();
   // Ein Vorzeichen unmittelbar vor der Kapitelzahl gehört nicht zum Buchnamen.
   // Ohne diese Prüfung würde "1. Mose -1:1" zu "1. Mose 1:1", weil die
   // Normalisierung das Minus einfach entfernt — Eingabefehler dürfen nicht
@@ -157,7 +157,7 @@ export function parseReference(input: string): ScriptureRef | null {
   const book = findBook(buchtext);
   if (!book) return null;
 
-  const erste = Number(treffer[2]);
+  const erste = Number(match[2]);
   if (!Number.isInteger(erste) || erste < 1) return null;
 
   /*
@@ -171,7 +171,7 @@ export function parseReference(input: string): ScriptureRef | null {
    * Eine ausgeschriebene Form („Judas 1:5“) bleibt daneben gültig — dafür
    * greift der gewöhnliche Weg darunter.
    */
-  if (book.chapters === 1 && treffer[3] === undefined) {
+  if (book.chapters === 1 && match[3] === undefined) {
     if (erste > MAX_VERS) return null;
     return { book, chapter: 1, startVerse: erste, endVerse: erste };
   }
@@ -179,14 +179,14 @@ export function parseReference(input: string): ScriptureRef | null {
   const chapter = erste;
   if (chapter > book.chapters) return null;
 
-  if (treffer[3] === undefined) {
+  if (match[3] === undefined) {
     return { book, chapter, startVerse: null, endVerse: null };
   }
 
-  const startVerse = Number(treffer[3]);
+  const startVerse = Number(match[3]);
   if (startVerse < 1 || startVerse > MAX_VERS) return null;
 
-  let endVerse = treffer[4] === undefined ? startVerse : Number(treffer[4]);
+  let endVerse = match[4] === undefined ? startVerse : Number(match[4]);
   if (endVerse > MAX_VERS) return null;
   // Verdrehte Bereiche ("49:15-14") sind Tippfehler, kein Grund zu scheitern.
   if (endVerse < startVerse) endVerse = startVerse;

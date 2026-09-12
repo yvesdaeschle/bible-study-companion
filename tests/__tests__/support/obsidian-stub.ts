@@ -128,7 +128,7 @@ export function parseYaml(s: string): unknown { return yamlLoad(s); }
  */
 export const editorLivePreviewField = StateField.define<boolean>({
   create: () => true,
-  update: (wert) => wert,
+  update: (value) => value,
 });
 
 export class Scope {

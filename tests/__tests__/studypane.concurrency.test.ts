@@ -47,7 +47,7 @@ describe("StudyPane — Nebenläufigkeit", () => {
 
     // Ein einzelner Durchlauf: drei Abschnitte, so ist es gedacht.
     await pane.setVerse(BIBLE_BOOKS[0], 49, 14);
-    const einzeln = container.abschnitte();
+    const einzeln = container.spans();
     console.log("einzeln:", einzeln);
 
     // Zwei Auslöser dicht hintereinander: ein Versklick und gleichzeitig
@@ -55,7 +55,7 @@ describe("StudyPane — Nebenläufigkeit", () => {
     const a = pane.setVerse(BIBLE_BOOKS[0], 49, 15);
     const b = pane.refresh();
     await Promise.all([a, b]);
-    const ueberlappend = container.abschnitte();
+    const ueberlappend = container.spans();
     console.log("überlappend:", ueberlappend);
 
     expect(ueberlappend).toEqual(einzeln);
@@ -90,8 +90,8 @@ describe("StudyPane — offenes Bearbeitungsfeld", () => {
   function field(e: El): El | null {
     if (e.tag === "textarea") return e;
     for (const kind of e.children) {
-      const treffer = field(kind);
-      if (treffer) return treffer;
+      const match = field(kind);
+      if (match) return match;
     }
     return null;
   }
@@ -129,11 +129,11 @@ describe("StudyPane — offenes Bearbeitungsfeld", () => {
   it("zeichnet ohne offenes Feld wie bisher neu", async () => {
     const { container, pane } = area();
     await pane.setVerse(BIBLE_BOOKS[0], 49, 14);
-    const before = container.abschnitte();
+    const before = container.spans();
 
     await pane.refresh();
 
-    expect(container.abschnitte()).toEqual(before);
+    expect(container.spans()).toEqual(before);
     expect(pane.hatAusstehendenNeuaufbau()).toBe(false);
   });
 });
@@ -230,15 +230,15 @@ describe("StudyPane — Speichern", () => {
 describe("StudyPane — Erwähnungen", () => {
   /** Der Text, den der Renderer bekommen hat — oder null. */
   function gerendert(container: El): string | null {
-    let treffer: string | null = null;
+    let match: string | null = null;
     const walk = (e: El) => {
       if (e.cls.includes("bsc-card-body") && e.cls.includes("markdown-rendered")) {
-        treffer = e.children.map((k) => k.text).join("");
+        match = e.children.map((k) => k.text).join("");
       }
       e.children.forEach(walk);
     };
     walk(container);
-    return treffer;
+    return match;
   }
 
   async function draw(mention: unknown, snippet: unknown): Promise<El> {
@@ -330,8 +330,8 @@ describe("StudyPane — Hinweis auf einen überdeckenden Ordner", () => {
   function box(el: El): El | null {
     if (el.cls.includes("bsc-study-uebermacht")) return el;
     for (const kind of el.children) {
-      const treffer = box(kind);
-      if (treffer) return treffer;
+      const match = box(kind);
+      if (match) return match;
     }
     return null;
   }

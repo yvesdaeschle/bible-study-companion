@@ -20,29 +20,29 @@ const MOSE = BIBLE_BOOKS[0];
 const STELLE: ScriptureRef = { book: MOSE, chapter: 49, startVerse: 14, endVerse: 14 };
 
 /** Beschriftungen und Trenner in Reihenfolge — so sieht der Nutzer das Menü. */
-function aufbau(eintraege: PopoverEntry[]): string[] {
-  return eintraege.map((e) =>
+function aufbau(entries: PopoverEntry[]): string[] {
+  return entries.map((e) =>
     e.kind === "divider" ? "—" : e.kind === "colors" ? "[Farben]" : e.label,
   );
 }
 
-function farbeintrag(eintraege: PopoverEntry[]) {
-  const treffer = eintraege.find((e) => e.kind === "colors");
-  if (!treffer || treffer.kind !== "colors") throw new Error("kein Farbeintrag");
-  return treffer;
+function farbeintrag(entries: PopoverEntry[]) {
+  const match = entries.find((e) => e.kind === "colors");
+  if (!match || match.kind !== "colors") throw new Error("kein Farbeintrag");
+  return match;
 }
 
-function button(eintraege: PopoverEntry[], label: string) {
-  const treffer = eintraege.find((e) => e.kind === "icon" && e.label === label);
-  if (!treffer || treffer.kind !== "icon") throw new Error(`kein Knopf „${label}“`);
-  return treffer;
+function button(entries: PopoverEntry[], label: string) {
+  const match = entries.find((e) => e.kind === "icon" && e.label === label);
+  if (!match || match.kind !== "icon") throw new Error(`kein Knopf „${label}“`);
+  return match;
 }
 
 describe("versMenue — Klick auf die Versnummer", () => {
   function build(log: string[] = []) {
     return {
       log,
-      eintraege: versMenue({
+      entries: versMenue({
         reference: STELLE,
         language: "de",
         notizAnlegen: () => log.push("notiz"),
@@ -55,7 +55,7 @@ describe("versMenue — Klick auf die Versnummer", () => {
   }
 
   it("bietet die fünf Aktionen und danach die Farben", () => {
-    expect(aufbau(build().eintraege)).toEqual([
+    expect(aufbau(build().entries)).toEqual([
       "Notiz zum Vers",
       "Datei oder Bild anhängen",
       "In JW Library öffnen",
@@ -67,8 +67,8 @@ describe("versMenue — Klick auf die Versnummer", () => {
   });
 
   it("kopiert denselben Link, den auch das Quick-Insert-Modal einfügt", () => {
-    const { log, eintraege } = build();
-    button(eintraege, "Link kopieren").run();
+    const { log, entries } = build();
+    button(entries, "Link kopieren").run();
 
     expect(log[0]).toBe(
       "kopiere:[[1. Mose 49#14|1Mo 49:14]]|Kopiert: [[1. Mose 49#14|1Mo 49:14]]",
@@ -76,9 +76,9 @@ describe("versMenue — Klick auf die Versnummer", () => {
   });
 
   it("baut die beiden externen Verweise aus der Stelle", () => {
-    const { log, eintraege } = build();
-    button(eintraege, "In JW Library öffnen").run();
-    button(eintraege, "Auf wol.jw.org öffnen").run();
+    const { log, entries } = build();
+    button(entries, "In JW Library öffnen").run();
+    button(entries, "Auf wol.jw.org öffnen").run();
 
     expect(log[0]).toBe("extern:jwlibrary:///finder?bible=01049014&wtlocale=X");
     expect(log[1]).toContain("wol.jw.org");
@@ -87,7 +87,7 @@ describe("versMenue — Klick auf die Versnummer", () => {
 
   it("folgt der eingestellten Sprache", () => {
     const log: string[] = [];
-    const eintraege = versMenue({
+    const entries = versMenue({
       reference: STELLE,
       language: "en",
       notizAnlegen: () => {},
@@ -96,18 +96,18 @@ describe("versMenue — Klick auf die Versnummer", () => {
       copyToClipboard: () => {},
       faerbeVers: () => {},
     });
-    button(eintraege, "In JW Library öffnen").run();
+    button(entries, "In JW Library öffnen").run();
 
     expect(log[0]).toContain("wtlocale=E");
   });
 
   it("markiert ohne vorgewählte Farbe — der Vers hat noch keine", () => {
-    expect(farbeintrag(build().eintraege).active).toBeUndefined();
+    expect(farbeintrag(build().entries).active).toBeUndefined();
   });
 
   it("reicht die gewählte Farbe weiter", () => {
-    const { log, eintraege } = build();
-    farbeintrag(eintraege).run("gruen");
+    const { log, entries } = build();
+    farbeintrag(entries).run("gruen");
     expect(log).toEqual(["vers:gruen"]);
   });
 });
@@ -117,7 +117,7 @@ describe("auswahlMenue — Text im Vers ausgewählt", () => {
     const log: string[] = [];
     return {
       log,
-      eintraege: auswahlMenue({
+      entries: auswahlMenue({
         reference: STELLE,
         language: "de",
         selection,
@@ -129,7 +129,7 @@ describe("auswahlMenue — Text im Vers ausgewählt", () => {
   }
 
   it("stellt die Farben voran — das ist, was man mit einer Auswahl will", () => {
-    expect(aufbau(build().eintraege)).toEqual([
+    expect(aufbau(build().entries)).toEqual([
       "[Farben]",
       "—",
       "Notiz aus Auswahl",
@@ -138,8 +138,8 @@ describe("auswahlMenue — Text im Vers ausgewählt", () => {
   });
 
   it("kopiert den Ausschnitt mit Quellenangabe und Übersetzungskürzel", () => {
-    const { log, eintraege } = build();
-    button(eintraege, "Mit Quellenangabe kopieren").run();
+    const { log, entries } = build();
+    button(entries, "Mit Quellenangabe kopieren").run();
 
     expect(log[0]).toBe(
       "kopiere:„ein Esel mit starken Knochen“ — 1. Mose 49:14 (NWÜ)|Mit Quellenangabe kopiert.",
@@ -147,7 +147,7 @@ describe("auswahlMenue — Text im Vers ausgewählt", () => {
   });
 
   it("markiert nichts vor, denn die Auswahl trägt noch keine Farbe", () => {
-    expect(farbeintrag(build().eintraege).active).toBeUndefined();
+    expect(farbeintrag(build().entries).active).toBeUndefined();
   });
 });
 
@@ -156,7 +156,7 @@ describe("markierungsMenue — Klick auf eine bestehende Markierung", () => {
     const log: string[] = [];
     return {
       log,
-      eintraege: markierungsMenue({
+      entries: markierungsMenue({
         aktuelleFarbe: current,
         faerbeMarkierung: (color) => log.push(`faerbe:${color}`),
         notizZurMarkierung: () => log.push("notiz"),
@@ -166,7 +166,7 @@ describe("markierungsMenue — Klick auf eine bestehende Markierung", () => {
   }
 
   it("zeigt Farben, Notiz und Entfernen", () => {
-    expect(aufbau(build().eintraege)).toEqual([
+    expect(aufbau(build().entries)).toEqual([
       "[Farben]",
       "—",
       "Notiz zur Markierung",
@@ -175,24 +175,24 @@ describe("markierungsMenue — Klick auf eine bestehende Markierung", () => {
   });
 
   it("hebt die Farbe hervor, die die Markierung gerade hat", () => {
-    expect(farbeintrag(build("lila").eintraege).active).toBe("lila");
+    expect(farbeintrag(build("lila").entries).active).toBe("lila");
   });
 
   it("kennzeichnet das Entfernen als gefährlich", () => {
-    expect(button(build().eintraege, "Markierung entfernen").danger).toBe(true);
-    expect(button(build().eintraege, "Notiz zur Markierung").danger).toBeUndefined();
+    expect(button(build().entries, "Markierung entfernen").danger).toBe(true);
+    expect(button(build().entries, "Notiz zur Markierung").danger).toBeUndefined();
   });
 
   it("schreibt nicht, wenn dieselbe Farbe noch einmal gewählt wird", () => {
     // Ein Schreibvorgang ohne Änderung wäre einer zu viel in einer Bibeldatei.
-    const { log, eintraege } = build("blau");
-    farbeintrag(eintraege).run("blau");
+    const { log, entries } = build("blau");
+    farbeintrag(entries).run("blau");
     expect(log).toEqual([]);
   });
 
   it("schreibt bei jeder anderen Farbe", () => {
-    const { log, eintraege } = build("blau");
-    farbeintrag(eintraege).run("rot");
+    const { log, entries } = build("blau");
+    farbeintrag(entries).run("rot");
     expect(log).toEqual(["faerbe:rot"]);
   });
 });

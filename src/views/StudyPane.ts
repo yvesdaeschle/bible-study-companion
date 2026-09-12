@@ -177,8 +177,8 @@ export class StudyPane extends Component {
       return;
     }
 
-    const notizen = this.indexer.notesFor(this.book, this.chapter, this.verse);
-    const erwaehnungen = this.indexer.mentionsFor(this.book, this.chapter, this.verse);
+    const notes = this.indexer.notesFor(this.book, this.chapter, this.verse);
+    const mentions = this.indexer.mentionsFor(this.book, this.chapter, this.verse);
 
     // Der Strom wird in einem Rutsch aufgebaut und erst am Ende eingehängt.
     // Zwischen den Lesevorgängen kann ein neuerer Zeichenvorgang starten; der
@@ -191,9 +191,9 @@ export class StudyPane extends Component {
       this.removeChild(host);
     };
 
-    await this.zeichneNotizen(bau, host, notizen, reference);
+    await this.zeichneNotizen(bau, host, notes, reference);
     if (run !== this.drawRun) return verwerfen();
-    await this.erwaehnungsListe.draw(bau, host, erwaehnungen);
+    await this.erwaehnungsListe.draw(bau, host, mentions);
     if (run !== this.drawRun) return verwerfen();
     await this.zeichneMedien(bau);
     if (run !== this.drawRun) return verwerfen();
@@ -208,12 +208,12 @@ export class StudyPane extends Component {
   private async zeichneNotizen(
     parent: HTMLElement,
     host: Component,
-    notizen: VerseNoteHit[],
+    notes: VerseNoteHit[],
     reference: ScriptureRef,
   ): Promise<void> {
-    const area = abschnitt(parent, "Notizen zum Vers", notizen.length);
+    const area = abschnitt(parent, "Notizen zum Vers", notes.length);
 
-    for (const note of notizen) {
+    for (const note of notes) {
       await this.zeichneNotizkarte(area, host, note);
     }
 
@@ -241,16 +241,16 @@ export class StudyPane extends Component {
 
     const header = card.createDiv({ cls: "bsc-card-head" });
     setIcon(header.createSpan({ cls: "bsc-card-icon" }), "notebook-pen");
-    const titel = header.createSpan({
+    const title = header.createSpan({
       cls: "bsc-card-title is-clickable",
       text: note.file.basename,
       attr: { title: `${note.file.path} (Klick zum Öffnen)` },
     });
-    titel.onclick = (e: MouseEvent) => {
+    title.onclick = (e: MouseEvent) => {
       e.stopPropagation();
       void openNote(this.app, note.file);
     };
-    hoverVorschauFuer(this.app, titel, note.file.path, note.file.path, host);
+    hoverVorschauFuer(this.app, title, note.file.path, note.file.path, host);
 
     if (wirdBearbeitet) {
       this.editor.drawHeaderButtons(header);
@@ -292,7 +292,7 @@ export class StudyPane extends Component {
         new ConfirmModal(
           this.app,
           {
-            titel: "Notiz löschen",
+            title: "Notiz löschen",
             text: `Möchtest du „${note.file.basename}“ wirklich in den Papierkorb verschieben?`,
             bestaetigen: "In den Papierkorb",
             gefaehrlich: true,
@@ -334,8 +334,8 @@ export class StudyPane extends Component {
     if (!markierung || this.verse === null) return null;
     const raw = this.rohtextGeben(this.verse);
     if (!raw) return null;
-    const treffer = parseHighlights(raw).find((s) => s.color && s.text === markierung);
-    return treffer?.color ?? null;
+    const match = parseHighlights(raw).find((s) => s.color && s.text === markierung);
+    return match?.color ?? null;
   }
 
   // ---------------------------------------------------------- Bearbeitung

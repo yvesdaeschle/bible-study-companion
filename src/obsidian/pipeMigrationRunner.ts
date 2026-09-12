@@ -24,7 +24,7 @@ import { isInsideBibleFolder } from "../core/pathResolver";
  *    Deshalb wandert nur der *Pfad* durch die Rückfrage. Gerechnet wird noch
  *    einmal, drinnen in `vault.process`, auf dem Wortlaut, der dann wirklich
  *    in der Datei steht. Der Rückruf bleibt synchron — dazwischen darf nichts
- *    liegen, sonst ist die Sperre nichts wert.
+ *    liegen, sonst ist die Sperre nichts value.
  *
  * Derselbe Gedanke wie in `highlightWriter.changeVerseHighlight`, nur ohne
  * erwarteten Wortlaut: hier hängt die Änderung an keiner Position, die aus
@@ -47,7 +47,7 @@ export interface MigrationResult {
   /** Tatsächlich geschriebene Ersetzungen. */
   written: number;
   /** Dateien, in denen etwas written wurde. */
-  dateien: number;
+  files: number;
   /**
    * Dateien, die übersprungen wurden: gelöscht, inzwischen schon formatiert
    * oder from aussen geändert. Der Nutzer erfährt davon — stillschweigend
@@ -66,14 +66,14 @@ export async function scanVaultForPipes(
   app: App,
   bibleFolder: string,
 ): Promise<MigrationScan> {
-  const dateien = app.vault
+  const files = app.vault
     .getMarkdownFiles()
     .filter((file) => !isInsideBibleFolder(file.path, bibleFolder));
 
   const betroffen: MigrationFund[] = [];
   let total = 0;
 
-  for (const file of dateien) {
+  for (const file of files) {
     // cachedRead: hier wird nur geschaut. Gelesen wird gleich noch einmal,
     // dann verbindlich, in applyPipeMigration.
     const content = await app.vault.cachedRead(file);
@@ -99,7 +99,7 @@ export async function applyPipeMigration(
   scan: MigrationScan,
 ): Promise<MigrationResult> {
   let written = 0;
-  let dateien = 0;
+  let files = 0;
   const uebersprungen: string[] = [];
 
   for (const hit of scan.betroffen) {
@@ -126,8 +126,8 @@ export async function applyPipeMigration(
     }
 
     written += ersetzungen;
-    dateien++;
+    files++;
   }
 
-  return { written, dateien, uebersprungen };
+  return { written, files, uebersprungen };
 }

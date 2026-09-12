@@ -67,24 +67,24 @@ export function isPopoverOpen(): boolean {
  * jenem Fenster und wären hier sinnlos.
  */
 export function showPopover(
-  eintraege: PopoverEntry[],
+  entries: PopoverEntry[],
   anchor: DOMRect,
   doc: Document,
 ): void {
   hidePopover();
 
-  const leiste = doc.body.createDiv({ cls: "bsc-popover" });
-  offenesPopover = leiste;
+  const bar = doc.body.createDiv({ cls: "bsc-popover" });
+  offenesPopover = bar;
 
-  for (const entry of eintraege) {
+  for (const entry of entries) {
     if (entry.kind === "divider") {
-      leiste.createDiv({ cls: "bsc-popover-divider" });
+      bar.createDiv({ cls: "bsc-popover-divider" });
       continue;
     }
 
     if (entry.kind === "colors") {
       for (const color of HIGHLIGHT_COLORS) {
-        const dot = leiste.createEl("button", {
+        const dot = bar.createEl("button", {
           cls: "bsc-popover-dot",
           attr: { "data-color": color, "aria-label": FARBNAMEN[color] },
         });
@@ -98,7 +98,7 @@ export function showPopover(
       continue;
     }
 
-    const button = leiste.createEl("button", {
+    const button = bar.createEl("button", {
       cls: "bsc-popover-btn",
       attr: { "aria-label": entry.label },
     });
@@ -111,11 +111,11 @@ export function showPopover(
     };
   }
 
-  positioniere(leiste, anchor, doc);
+  positioniere(bar, anchor, doc);
 
   // Ein Klick woanders, Escape oder Scrollen schliesst das Menü.
   const beiKlick = (event: MouseEvent | TouchEvent) => {
-    if (!leiste.contains(event.target as Node)) hidePopover();
+    if (!bar.contains(event.target as Node)) hidePopover();
   };
   const beiTaste = (event: KeyboardEvent) => {
     if (event.key === "Escape") hidePopover();
@@ -146,8 +146,8 @@ export function showPopover(
   };
 }
 
-function positioniere(leiste: HTMLElement, anchor: DOMRect, doc: Document): void {
-  const rect = leiste.getBoundingClientRect();
+function positioniere(bar: HTMLElement, anchor: DOMRect, doc: Document): void {
+  const rect = bar.getBoundingClientRect();
   const margin = 8;
   const width = doc.defaultView?.innerWidth ?? window.innerWidth;
 
@@ -173,6 +173,6 @@ function positioniere(leiste: HTMLElement, anchor: DOMRect, doc: Document): void
   const height = doc.defaultView?.innerHeight ?? window.innerHeight;
   if (height > 0) top = Math.max(margin, Math.min(top, height - rect.height - margin));
 
-  leiste.style.left = `${Math.round(left)}px`;
-  leiste.style.top = `${Math.round(top)}px`;
+  bar.style.left = `${Math.round(left)}px`;
+  bar.style.top = `${Math.round(top)}px`;
 }

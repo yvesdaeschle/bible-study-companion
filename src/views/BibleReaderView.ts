@@ -139,11 +139,11 @@ export class BibleReaderView extends ItemView {
 
   override async setState(state: unknown, result: unknown): Promise<void> {
     const s = state as Partial<ReaderState> | null;
-    const buch = bookByNumber(s?.bookNumber ?? 1);
-    if (buch) {
-      this.book = buch;
-      const kapitel = s?.chapter ?? 1;
-      this.chapter = kapitel >= 1 && kapitel <= buch.chapters ? kapitel : 1;
+    const book = bookByNumber(s?.bookNumber ?? 1);
+    if (book) {
+      this.book = book;
+      const chapter = s?.chapter ?? 1;
+      this.chapter = chapter >= 1 && chapter <= book.chapters ? chapter : 1;
       this.activeVerse = s?.verse ?? null;
     }
     await super.setState(state, result as never);
@@ -358,8 +358,8 @@ export class BibleReaderView extends ItemView {
 
   // ---------------------------------------------------------------- Navigation
 
-  private buildNav(leiste: HTMLElement): void {
-    const back = leiste.createEl("button", {
+  private buildNav(bar: HTMLElement): void {
+    const back = bar.createEl("button", {
       cls: "bsc-nav-arrow",
       attr: { "aria-label": "Vorheriges Kapitel" },
     });
@@ -369,15 +369,15 @@ export class BibleReaderView extends ItemView {
       if (target) void this.gotoPosition(target.book, target.chapter, null);
     };
 
-    const titel = leiste.createEl("button", {
+    const title = bar.createEl("button", {
       cls: "bsc-nav-title",
       attr: { "aria-label": "Buch und Kapitel wählen" },
     });
-    this.titleTextEl = titel.createSpan();
-    setIcon(titel.createSpan({ cls: "bsc-nav-chevron" }), "chevron-down");
-    titel.onclick = () => this.openBookPicker();
+    this.titleTextEl = title.createSpan();
+    setIcon(title.createSpan({ cls: "bsc-nav-chevron" }), "chevron-down");
+    title.onclick = () => this.openBookPicker();
 
-    const vor = leiste.createEl("button", {
+    const vor = bar.createEl("button", {
       cls: "bsc-nav-arrow",
       attr: { "aria-label": "Nächstes Kapitel" },
     });
@@ -387,7 +387,7 @@ export class BibleReaderView extends ItemView {
       if (target) void this.gotoPosition(target.book, target.chapter, null);
     };
 
-    const omniHuelle = leiste.createDiv({ cls: "bsc-omnibox" });
+    const omniHuelle = bar.createDiv({ cls: "bsc-omnibox" });
     setIcon(omniHuelle.createSpan({ cls: "bsc-omnibox-icon" }), "search");
     this.omniEl = omniHuelle.createEl("input", {
       attr: {
@@ -412,13 +412,13 @@ export class BibleReaderView extends ItemView {
     });
   }
 
-  private buildTabs(leiste: HTMLElement): void {
-    const bibel = leiste.createEl("button", { cls: "bsc-tab is-active" });
+  private buildTabs(bar: HTMLElement): void {
+    const bibel = bar.createEl("button", { cls: "bsc-tab is-active" });
     setIcon(bibel.createSpan({ cls: "bsc-tab-icon" }), "book-open");
     bibel.createSpan({ text: "Bibel" });
     bibel.onclick = () => this.setPane("bible");
 
-    this.studyTabEl = leiste.createEl("button", {
+    this.studyTabEl = bar.createEl("button", {
       cls: "bsc-tab",
     });
     this.refreshStudyTab();
@@ -433,8 +433,8 @@ export class BibleReaderView extends ItemView {
   }
 
   private openBookPicker(): void {
-    new BookPickerModal(this.app, this.book, this.chapter, (buch, kapitel, vers) => {
-      void this.gotoPosition(buch, kapitel, vers);
+    new BookPickerModal(this.app, this.book, this.chapter, (book, chapter, verse) => {
+      void this.gotoPosition(book, chapter, verse);
     }).open();
   }
 
@@ -464,13 +464,13 @@ export class BibleReaderView extends ItemView {
     const run = ++this.drawRun;
     // Buch und Kapitel werden festgehalten: `this.book` kann sich während des
     // Lesens ändern, das gelesene Markdown gehört aber zu diesen beiden.
-    const buch = this.book;
-    const kapitel = this.chapter;
+    const book = this.book;
+    const chapter = this.chapter;
 
     const settings = this.settings();
-    this.titleTextEl.setText(`${buch.name} ${kapitel}`);
+    this.titleTextEl.setText(`${book.name} ${chapter}`);
 
-    const markdown = await readChapter(this.app, buch, kapitel, settings.bibleFolder);
+    const markdown = await readChapter(this.app, book, chapter, settings.bibleFolder);
 
     // Inzwischen wurde ein neuerer Vorgang gestartet — dieses Ergebnis ist previous.
     if (run !== this.drawRun) return;
@@ -483,14 +483,14 @@ export class BibleReaderView extends ItemView {
 
     if (markdown === null) {
       this.model = null;
-      this.showMissing(chapterPath(buch, kapitel, settings.bibleFolder));
-      await this.study.setVerse(buch, kapitel, null);
+      this.showMissing(chapterPath(book, chapter, settings.bibleFolder));
+      await this.study.setVerse(book, chapter, null);
       return;
     }
 
-    this.model = buildChapterViewModel(buch, kapitel, markdown);
+    this.model = buildChapterViewModel(book, chapter, markdown);
     this.drawModel(this.model);
-    await this.study.setVerse(buch, kapitel, this.activeVerse);
+    await this.study.setVerse(book, chapter, this.activeVerse);
 
     // Once more here: `setVerse` reads notes and media, and in that gap a newer
     // pass may already have drawn a different chapter. Text and model then
@@ -509,10 +509,10 @@ export class BibleReaderView extends ItemView {
   }
 
   private drawModel(model: ChapterViewModel): void {
-    const kapitel = this.bodyEl.createDiv({ cls: "bsc-chapter" });
+    const chapter = this.bodyEl.createDiv({ cls: "bsc-chapter" });
 
-    kapitel.createEl("h1", { cls: "bsc-chapter-title", text: model.title });
-    const unterzeile = kapitel.createDiv({ cls: "bsc-chapter-sub" });
+    chapter.createEl("h1", { cls: "bsc-chapter-title", text: model.title });
+    const unterzeile = chapter.createDiv({ cls: "bsc-chapter-sub" });
     unterzeile.createSpan({
       cls: "bsc-badge",
       text: translationLabel(this.settings().language),
@@ -520,39 +520,39 @@ export class BibleReaderView extends ItemView {
     unterzeile.createSpan({ text: `${model.testamentLabel} · ${model.categoryLabel}` });
 
     if (model.verses.length === 0) {
-      kapitel.createDiv({
+      chapter.createDiv({
         cls: "bsc-leer",
         text: "In dieser Datei wurden keine Verse gefunden. Erwartet wird je Vers eine Zeile „###### <Nummer>“.",
       });
       return;
     }
 
-    for (const vers of model.verses) this.drawVerse(kapitel, vers);
+    for (const verse of model.verses) this.drawVerse(chapter, verse);
   }
 
-  private drawVerse(kapitel: HTMLElement, vers: VerseVM): void {
-    const line = kapitel.createDiv({
+  private drawVerse(chapter: HTMLElement, verse: VerseVM): void {
+    const line = chapter.createDiv({
       cls: "bsc-verse",
-      attr: { "data-verse": String(vers.number) },
+      attr: { "data-verse": String(verse.number) },
     });
-    if (vers.number === this.activeVerse) line.addClass("is-active");
+    if (verse.number === this.activeVerse) line.addClass("is-active");
 
     const nummernSpalte = line.createDiv({ cls: "bsc-verse-num-col" });
     const num = nummernSpalte.createEl("button", {
       cls: "bsc-verse-num",
-      text: String(vers.number),
-      attr: { "aria-label": `Vers ${vers.number} — Menü öffnen` },
+      text: String(verse.number),
+      attr: { "aria-label": `Vers ${verse.number} — Menü öffnen` },
     });
     num.onclick = (event) => {
       event.stopPropagation();
-      void this.setActiveVerse(vers.number);
-      this.showVerseMenu(vers.number, num.getBoundingClientRect());
+      void this.setActiveVerse(verse.number);
+      this.showVerseMenu(verse.number, num.getBoundingClientRect());
     };
 
-    this.buildBadge(nummernSpalte, vers.number);
+    this.buildBadge(nummernSpalte, verse.number);
 
     const text = line.createDiv({ cls: "bsc-verse-text" });
-    for (const piece of vers.segments) {
+    for (const piece of verse.segments) {
       const span = text.createSpan({
         text: piece.text,
         attr: { "data-plain-start": String(piece.plainStart) },
@@ -565,9 +565,9 @@ export class BibleReaderView extends ItemView {
       span.setAttribute("aria-label", "Markierung — Menü öffnen");
       span.onclick = (event) => {
         event.stopPropagation();
-        void this.setActiveVerse(vers.number);
+        void this.setActiveVerse(verse.number);
         this.showHighlightMenu(
-          vers.number,
+          verse.number,
           piece.highlightIndex,
           piece.color as HighlightColor,
           span.getBoundingClientRect(),
@@ -578,7 +578,7 @@ export class BibleReaderView extends ItemView {
     line.addEventListener("click", () => {
       const selection = this.win.getSelection();
       if (selection && !selection.isCollapsed && selection.toString().trim()) return;
-      void this.setActiveVerse(vers.number);
+      void this.setActiveVerse(verse.number);
     });
   }
 
@@ -652,15 +652,15 @@ export class BibleReaderView extends ItemView {
   /** Zeichnet nur die Abzeichen updated, ohne das ganze Kapitel anzufassen. */
   private refreshBadges(): void {
     if (!this.model) return;
-    for (const vers of this.model.verses) {
+    for (const verse of this.model.verses) {
       const line = this.bodyEl.querySelector<HTMLElement>(
-        `.bsc-verse[data-verse="${vers.number}"]`,
+        `.bsc-verse[data-verse="${verse.number}"]`,
       );
       const column = line?.querySelector<HTMLElement>(".bsc-verse-num-col");
       if (!column) continue;
 
       column.querySelector(".bsc-verse-badge")?.remove();
-      this.buildBadge(column, vers.number);
+      this.buildBadge(column, verse.number);
     }
   }
 
@@ -690,9 +690,9 @@ export class BibleReaderView extends ItemView {
    * zurück. Deshalb wird der Ausschnitt aus dem Kapiteltext genommen.
    */
   private rawTextOf(verse: number): string | null {
-    const vers = this.model?.verses.find((v) => v.number === verse);
-    if (!vers || this.rawChapter === null) return null;
-    return this.rawChapter.slice(vers.textStart, vers.textEnd);
+    const vm = this.model?.verses.find((v) => v.number === verse);
+    if (!vm || this.rawChapter === null) return null;
+    return this.rawChapter.slice(vm.textStart, vm.textEnd);
   }
 
   /**
@@ -800,7 +800,7 @@ export class BibleReaderView extends ItemView {
     new ConfirmModal(
       this.app,
       {
-        titel: `Vers ${verseNumber} ganz markieren?`,
+        title: `Vers ${verseNumber} ganz markieren?`,
         text:
           bestehende === 1
             ? "Der Vers trägt bereits eine Markierung. Sie wird dabei durch die " +
@@ -891,8 +891,8 @@ export class BibleReaderView extends ItemView {
   }
 
   /** Zeigt ein Menü im Fenster dieser Ansicht. */
-  private showMenu(eintraege: PopoverEntry[], anchor: DOMRect): void {
-    showPopover(eintraege, anchor, this.contentEl.ownerDocument);
+  private showMenu(entries: PopoverEntry[], anchor: DOMRect): void {
+    showPopover(entries, anchor, this.contentEl.ownerDocument);
   }
 
   private plainTextPosition(

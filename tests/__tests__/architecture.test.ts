@@ -21,7 +21,7 @@ const KERN_VERZEICHNISSE = ["src/core", "src/data"];
 
 /** Findet Obsidian-Importe, die zur Laufzeit bestehen bleiben. */
 export function findeLaufzeitImporte(quelltext: string): string[] {
-  const treffer: string[] = [];
+  const match: string[] = [];
   const lines = quelltext.split("\n");
 
   lines.forEach((line, i) => {
@@ -36,10 +36,10 @@ export function findeLaufzeitImporte(quelltext: string): string[] {
     // Reine Typimporte sind unschädlich, sie verschwinden beim Übersetzen.
     if (/^\s*import\s+type\b/.test(ohneKommentar)) return;
 
-    treffer.push(`Zeile ${i + 1}: ${line.trim()}`);
+    match.push(`Zeile ${i + 1}: ${line.trim()}`);
   });
 
-  return treffer;
+  return match;
 }
 
 /** Sammelt alle .ts-Dateien unterhalb eines Verzeichnisses. */
@@ -83,17 +83,17 @@ describe("Erkennung von Obsidian-Importen", () => {
   });
 
   it("meldet die Zeilennummer mit", () => {
-    const [treffer] = findeLaufzeitImporte(`const a = 1;\nimport { App } from "obsidian";`);
-    expect(treffer).toContain("Zeile 2");
+    const [match] = findeLaufzeitImporte(`const a = 1;\nimport { App } from "obsidian";`);
+    expect(match).toContain("Zeile 2");
   });
 });
 
 describe("src/core bleibt frei von Obsidian", () => {
   it("importiert Obsidian in keiner Kerndatei", () => {
     const verstoesse = KERN_VERZEICHNISSE.flatMap(sammleDateien)
-      .map((file) => ({ file, treffer: findeLaufzeitImporte(readFileSync(file, "utf8")) }))
-      .filter(({ treffer }) => treffer.length > 0)
-      .map(({ file, treffer }) => `${file}\n    ${treffer.join("\n    ")}`);
+      .map((file) => ({ file, match: findeLaufzeitImporte(readFileSync(file, "utf8")) }))
+      .filter(({ match }) => match.length > 0)
+      .map(({ file, match }) => `${file}\n    ${match.join("\n    ")}`);
 
     expect(
       verstoesse,

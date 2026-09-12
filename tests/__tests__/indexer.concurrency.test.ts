@@ -12,17 +12,17 @@ import { mergeSettings } from "../../src/core/settings";
  * hat einmal echten Schaden angerichtet.
  */
 
-function fakeApp(dateien: { path: string; content: string }[], verzoegerung = 1) {
+function fakeApp(specs: { path: string; content: string }[], verzoegerung = 1) {
   // Echte TFile-Instanzen: `processQueue` prüft mit `instanceof`, und der
   // Umbenennen-Fall lebt genau davon, dass es dieselbe Instanz bleibt.
-  const files = dateien.map((d) =>
+  const files = specs.map((d) =>
     Object.assign(new TFile(), {
       path: d.path,
       basename: d.path.split("/").pop()!.replace(/\.md$/, ""),
       extension: "md",
     }),
   );
-  const contents = new Map(dateien.map((d) => [d.path, d.content]));
+  const contents = new Map(specs.map((d) => [d.path, d.content]));
   const listeners: Record<string, ((...a: any[]) => void)[]> = {};
 
   return {

@@ -243,5 +243,5 @@ export const BIBLE_BOOKS: BibleBook[] = [
  */
 export function bookByNumber(num: number): BibleBook | null {
   if (!Number.isInteger(num) || num < 1 || num > 66) return null;
-  return BIBLE_BOOKS.find((buch) => buch.number === num) ?? null;
+  return BIBLE_BOOKS.find((book) => book.number === num) ?? null;
 }

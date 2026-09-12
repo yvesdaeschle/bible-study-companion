@@ -40,8 +40,8 @@ export function notePrefix(ref: ScriptureRef): string {
  * Ein einzelnes überlanges Wort wird hart geschnitten — sonst bliebe der
  * Titel leer, und der Dateiname bestünde nur noch aus dem Präfix.
  */
-export function shortenTitle(titel: string, maxLength = DEFAULT_TITLE_MAX_LENGTH): string {
-  const clean = titel.replace(UNZULAESSIG, " ").replace(/\s+/g, " ").trim();
+export function shortenTitle(title: string, maxLength = DEFAULT_TITLE_MAX_LENGTH): string {
+  const clean = title.replace(UNZULAESSIG, " ").replace(/\s+/g, " ").trim();
   if (clean.length <= maxLength) return clean;
 
   const abschnitt = clean.slice(0, maxLength);
@@ -54,16 +54,16 @@ export function shortenTitle(titel: string, maxLength = DEFAULT_TITLE_MAX_LENGTH
 /**
  * Baut den Dateinamen einer Versnotiz.
  *
- * `titel` ist der markierte Ausschnitt oder, wenn ohne Markierung created,
+ * `title` ist der markierte Ausschnitt oder, wenn ohne Markierung created,
  * der Verstext.
  */
 export function noteFileName(
   ref: ScriptureRef,
-  titel: string,
+  title: string,
   maxLength = DEFAULT_TITLE_MAX_LENGTH,
 ): string {
   const praefix = notePrefix(ref);
-  const gekuerzt = shortenTitle(titel, maxLength);
+  const gekuerzt = shortenTitle(title, maxLength);
   return gekuerzt ? `${praefix} ${gekuerzt}.md` : `${praefix}.md`;
 }
 
@@ -75,11 +75,11 @@ export function noteFileName(
  */
 export function uniqueNoteFileName(
   ref: ScriptureRef,
-  titel: string,
+  title: string,
   existiert: (dateiname: string) => boolean,
   maxLength = DEFAULT_TITLE_MAX_LENGTH,
 ): string {
-  const basis = noteFileName(ref, titel, maxLength);
+  const basis = noteFileName(ref, title, maxLength);
   if (!existiert(basis)) return basis;
 
   const ohneEndung = basis.slice(0, -3);
@@ -131,8 +131,8 @@ export function noteTemplate(
 export function parseNoteFileName(dateiname: string): ScriptureRef | null {
   const ohneEndung = dateiname.replace(/\.md$/i, "");
   // Buchteil, Kapitel, Bindestrich, Vers — alles Weitere ist der Titel.
-  const treffer = /^\s*((?:\d\s*\.?\s*)?[^\d]+?)\s*(\d+)\s*-\s*(\d+)(?:\s|$)/.exec(ohneEndung);
-  if (!treffer) return null;
+  const match = /^\s*((?:\d\s*\.?\s*)?[^\d]+?)\s*(\d+)\s*-\s*(\d+)(?:\s|$)/.exec(ohneEndung);
+  if (!match) return null;
 
-  return parseReference(`${treffer[1]} ${treffer[2]}:${treffer[3]}`);
+  return parseReference(`${match[1]} ${match[2]}:${match[3]}`);
 }

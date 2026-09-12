@@ -61,11 +61,11 @@ describe("MediaIndexManager — Nebenläufigkeit", () => {
     const media = new MediaIndexManager(fakeApp(), () => mergeSettings(undefined));
     await media.reload();
 
-    const treffer = media.forVerse(BIBLE_BOOKS[0], 49, 14);
-    expect(treffer).toHaveLength(1);
-    expect(treffer[0].file).toBe("Resources/Files/karte.png");
-    expect(treffer[0].kind).toBe("image");
-    expect(treffer[0].source).toBe("index");
+    const match = media.forVerse(BIBLE_BOOKS[0], 49, 14);
+    expect(match).toHaveLength(1);
+    expect(match[0].file).toBe("Resources/Files/karte.png");
+    expect(match[0].kind).toBe("image");
+    expect(match[0].source).toBe("index");
   });
 
   it("leert den Index, wenn die Indexdatei verschwindet", async () => {

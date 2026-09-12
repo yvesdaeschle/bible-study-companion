@@ -48,11 +48,11 @@ export function parseChapter(markdown: string): ParsedChapter {
   // Erst alle Überschriften einsammeln, dann die Zwischenräume zuordnen.
   const kopfzeilen: { number: number; blockStart: number }[] = [];
   VERS_UEBERSCHRIFT.lastIndex = 0;
-  let treffer: RegExpExecArray | null;
-  while ((treffer = VERS_UEBERSCHRIFT.exec(markdown)) !== null) {
+  let match: RegExpExecArray | null;
+  while ((match = VERS_UEBERSCHRIFT.exec(markdown)) !== null) {
     kopfzeilen.push({
-      number: Number(treffer[1]),
-      blockStart: treffer.index + treffer[0].length,
+      number: Number(match[1]),
+      blockStart: match.index + match[0].length,
     });
   }
 
@@ -74,7 +74,7 @@ export function parseChapter(markdown: string): ParsedChapter {
     const text = raw.trim();
     const textStart = header.blockStart + vorne;
 
-    const vers: ParsedVerse = {
+    const verse: ParsedVerse = {
       number: header.number,
       text,
       textStart,
@@ -82,9 +82,9 @@ export function parseChapter(markdown: string): ParsedChapter {
     };
 
     // Kommt eine Versnummer doppelt vor, gewinnt die erste.
-    if (!byNumber.has(vers.number)) {
-      verses.push(vers);
-      byNumber.set(vers.number, vers);
+    if (!byNumber.has(verse.number)) {
+      verses.push(verse);
+      byNumber.set(verse.number, verse);
     }
   }
 
@@ -106,8 +106,8 @@ export function extractVerseRange(
   const to = Math.max(startVerse, endVerse);
   const ergebnis: ParsedVerse[] = [];
   for (let n = from; n <= to; n++) {
-    const vers = chapter.byNumber.get(n);
-    if (vers) ergebnis.push(vers);
+    const verse = chapter.byNumber.get(n);
+    if (verse) ergebnis.push(verse);
   }
   return ergebnis;
 }

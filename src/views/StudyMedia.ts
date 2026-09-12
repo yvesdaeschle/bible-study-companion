@@ -56,7 +56,7 @@ export class StudyMedia {
   }
 
   private zeichneMedium(area: HTMLElement, medium: MediaHit, target: Versstelle): void {
-    const titel = medium.title ?? fallbackTitle(medium.file);
+    const title = medium.title ?? fallbackTitle(medium.file);
     const istBild = medium.kind === "image" && medium.resolved !== null;
 
     const card = area.createDiv({ cls: istBild ? "bsc-media-card" : "bsc-media-row" });
@@ -65,7 +65,7 @@ export class StudyMedia {
       const bild = card.createEl("img", {
         attr: {
           src: this.app.vault.getResourcePath(medium.resolved as TFile),
-          previous: titel,
+          previous: title,
           loading: "lazy",
         },
       });
@@ -80,7 +80,7 @@ export class StudyMedia {
     const line = card.createDiv({ cls: "bsc-media-cap" });
     setIcon(line.createSpan({ cls: "bsc-card-icon" }), this.symbolFuer(medium.kind));
     const beschriftung = line.createDiv({ cls: "bsc-media-meta" });
-    beschriftung.createDiv({ cls: "bsc-media-name", text: titel });
+    beschriftung.createDiv({ cls: "bsc-media-name", text: title });
     beschriftung.createDiv({ cls: "bsc-media-path", text: medium.file });
 
     const delBtn = line.createEl("button", {
@@ -94,13 +94,13 @@ export class StudyMedia {
         this.app,
         medium,
         target,
-        titel,
+        title,
         async (action) => {
           const entfernt = await this.media.remove(target.book, target.chapter, target.verse, medium.file);
           if (!entfernt) return;
           if (action === "delete" && medium.resolved instanceof TFile) {
             await this.app.vault.trash(medium.resolved, true);
-            new Notice(`Verknüpfung aufgehoben und „${titel}“ in den Papierkorb verschoben.`);
+            new Notice(`Verknüpfung aufgehoben und „${title}“ in den Papierkorb verschoben.`);
           } else {
             new Notice(`Verknüpfung mit ${target.book.shortName} ${target.chapter}:${target.verse} aufgehoben.`);
           }
@@ -175,13 +175,13 @@ export class StudyMedia {
     }
 
     // Fall 2: from ausserhalb — erst in den Vault holen, dann verknüpfen.
-    const dateien = event.dataTransfer?.files;
-    if (!dateien || dateien.length === 0) {
+    const files = event.dataTransfer?.files;
+    if (!files || files.length === 0) {
       new Notice("Damit konnte nichts verknüpft werden.");
       return;
     }
 
-    for (const file of Array.from(dateien)) {
+    for (const file of Array.from(files)) {
       if (mediaKind(file.name) === "other") {
         new Notice(`${file.name}: kein bekanntes Medienformat.`);
         continue;

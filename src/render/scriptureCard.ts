@@ -30,10 +30,10 @@ export function buildScriptureCard(
 
   const header = card.createDiv({ cls: "jw-embed-meta" });
 
-  const titel = header.createEl("a", { cls: "jw-embed-title", attr: { href: "#" } });
-  setIcon(titel.createSpan(), "book-open");
-  titel.createSpan({ text: vm.title });
-  titel.onclick = (event) => {
+  const title = header.createEl("a", { cls: "jw-embed-title", attr: { href: "#" } });
+  setIcon(title.createSpan(), "book-open");
+  title.createSpan({ text: vm.title });
+  title.onclick = (event) => {
     event.preventDefault();
     handler.openInReader(vm.ref);
   };
@@ -54,9 +54,9 @@ export function buildScriptureCard(
     return;
   }
 
-  for (const vers of vm.verses) {
-    body.createSpan({ cls: "jw-embed-vnum", text: String(vers.number) });
-    body.createSpan({ text: `${vers.text} ` });
+  for (const verse of vm.verses) {
+    body.createSpan({ cls: "jw-embed-vnum", text: String(verse.number) });
+    body.createSpan({ text: `${verse.text} ` });
   }
 
   if (vm.missing.length > 0) {
@@ -96,15 +96,15 @@ function externerIconLink(
   parent: HTMLElement,
   klasse: string,
   symbol: string,
-  titel: string,
+  title: string,
   target: string,
 ): void {
   const link = parent.createEl("a", {
     cls: `jw-embed-icon-link ${klasse}`,
     attr: {
       href: "#",
-      "aria-label": titel,
-      title: titel,
+      "aria-label": title,
+      title: title,
     },
   });
   setIcon(link, symbol);

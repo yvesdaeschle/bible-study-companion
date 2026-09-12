@@ -52,14 +52,14 @@ describe.skipIf(!QUELLE)("Schreiben und Zurücklesen über die Platte", () => {
 
   it("überlebt Markieren, Schreiben, Lesen und Entfernen", () => {
     const original = readFileSync(copy, "utf8");
-    const vers = parseChapter(original).byNumber.get(14)!;
-    const wortlaut = vers.text;
+    const verse = parseChapter(original).byNumber.get(14)!;
+    const wortlaut = verse.text;
 
     // markieren und schreiben
     const applied = applyHighlight(wortlaut, 13, 41, "rot");
     expect(applied.ok).toBe(true);
     if (!applied.ok) return;
-    writeFileSync(copy, replaceVerseText(original, vers.textStart, vers.textEnd, applied.markdown), "utf8");
+    writeFileSync(copy, replaceVerseText(original, verse.textStart, verse.textEnd, applied.markdown), "utf8");
 
     // zurücklesen
     const gelesen = readFileSync(copy, "utf8");
@@ -80,10 +80,10 @@ describe.skipIf(!QUELLE)("Schreiben und Zurücklesen über die Platte", () => {
 
   it("erhält das Emoji als einzelnes Zeichen", () => {
     const original = readFileSync(copy, "utf8");
-    const vers = parseChapter(original).byNumber.get(15)!;
+    const verse = parseChapter(original).byNumber.get(15)!;
 
     for (const color of HIGHLIGHT_COLORS) {
-      const applied = applyHighlight(vers.text, 0, 8, color);
+      const applied = applyHighlight(verse.text, 0, 8, color);
       if (!applied.ok) throw new Error(applied.reason);
       const path = join(arbeitsordner, `probe-${color}.md`);
       writeFileSync(path, applied.markdown, "utf8");
@@ -99,10 +99,10 @@ describe.skipIf(!QUELLE)("Schreiben und Zurücklesen über die Platte", () => {
 
   it("erhält die Sonderzeichen der Neuen-Welt-Übersetzung", () => {
     const original = readFileSync(copy, "utf8");
-    const vers = parseChapter(original).byNumber.get(14)!;
-    expect(vers.text).toContain("Ịssachar");
+    const verse = parseChapter(original).byNumber.get(14)!;
+    expect(verse.text).toContain("Ịssachar");
 
-    const applied = applyHighlight(vers.text, 0, 8, "gruen");
+    const applied = applyHighlight(verse.text, 0, 8, "gruen");
     if (!applied.ok) throw new Error(applied.reason);
     const path = join(arbeitsordner, "sonderzeichen.md");
     writeFileSync(path, applied.markdown, "utf8");
@@ -110,7 +110,7 @@ describe.skipIf(!QUELLE)("Schreiben und Zurücklesen über die Platte", () => {
     const back = readFileSync(path, "utf8");
     expect(back).toContain("==🟢 Ịssachar==");
     const entfernt = removeHighlight(back, 0);
-    expect(entfernt.ok && entfernt.markdown).toBe(vers.text);
+    expect(entfernt.ok && entfernt.markdown).toBe(verse.text);
   });
 
   it("lässt das Original unangetastet", () => {

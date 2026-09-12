@@ -30,11 +30,11 @@ import { parseEmbedTarget } from "../../src/core/embedParser";
  */
 
 const EINKAPITEL = BIBLE_BOOKS.filter((b) => b.chapters === 1);
-const ref = (buch: (typeof BIBLE_BOOKS)[number], vers: number) => ({
-  book: buch,
+const ref = (book: (typeof BIBLE_BOOKS)[number], verse: number) => ({
+  book: book,
   chapter: 1,
-  startVerse: vers,
-  endVerse: vers,
+  startVerse: verse,
+  endVerse: verse,
 });
 
 describe("Einkapitel-Bücher", () => {
@@ -73,10 +73,10 @@ describe("Einkapitel-Bücher", () => {
 
   it("werden in der Schreibweise gefunden, die Obsidian selbst erzeugt", () => {
     for (const b of EINKAPITEL) {
-      const [treffer] = findMentions(`Siehe [[${b.name}#5]] dazu.`);
-      expect(treffer, `[[${b.name}#5]]`).toBeDefined();
-      expect(treffer.book.number).toBe(b.number);
-      expect(treffer.startVerse).toBe(5);
+      const [match] = findMentions(`Siehe [[${b.name}#5]] dazu.`);
+      expect(match, `[[${b.name}#5]]`).toBeDefined();
+      expect(match.book.number).toBe(b.number);
+      expect(match.startVerse).toBe(5);
     }
   });
 

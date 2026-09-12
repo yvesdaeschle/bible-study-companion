@@ -66,10 +66,10 @@ export function buildChapterViewModel(
 ): ChapterViewModel {
   const geparst = parseChapter(markdown);
 
-  const verses: VerseVM[] = geparst.verses.map((vers) => {
+  const verses: VerseVM[] = geparst.verses.map((verse) => {
     let position = 0;
     let markierungen = 0;
-    const segments: VerseSegmentVM[] = parseHighlights(vers.text).map((segment) => {
+    const segments: VerseSegmentVM[] = parseHighlights(verse.text).map((segment) => {
       const start = position;
       position += segment.text.length;
       return {
@@ -82,11 +82,11 @@ export function buildChapterViewModel(
     });
 
     return {
-      number: vers.number,
+      number: verse.number,
       segments,
-      plainText: plain(vers.text),
-      textStart: vers.textStart,
-      textEnd: vers.textEnd,
+      plainText: plain(verse.text),
+      textStart: verse.textStart,
+      textEnd: verse.textEnd,
     };
   });
 

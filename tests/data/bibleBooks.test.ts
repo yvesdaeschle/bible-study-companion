@@ -74,9 +74,9 @@ describe("Eindeutigkeit", () => {
 
     for (const b of BIBLE_BOOKS) {
       for (const alias of b.abbreviations) {
-        const treffer = namenKeys.get(normalizeBookKey(alias));
-        if (treffer && treffer !== b.name) {
-          kollisionen.push(`Alias "${alias}" von ${b.name} trifft Buchnamen ${treffer}`);
+        const match = namenKeys.get(normalizeBookKey(alias));
+        if (match && match !== b.name) {
+          kollisionen.push(`Alias "${alias}" von ${b.name} trifft Buchnamen ${match}`);
         }
       }
     }
@@ -110,9 +110,9 @@ describe("Auffindbarkeit", () => {
     const error: string[] = [];
     for (const b of BIBLE_BOOKS) {
       for (const alias of b.abbreviations) {
-        const treffer = findBook(alias);
-        if (treffer?.number !== b.number) {
-          error.push(`"${alias}" → ${treffer?.name ?? "nichts"}, erwartet ${b.name}`);
+        const match = findBook(alias);
+        if (match?.number !== b.number) {
+          error.push(`"${alias}" → ${match?.name ?? "nichts"}, erwartet ${b.name}`);
         }
       }
     }
@@ -122,12 +122,12 @@ describe("Auffindbarkeit", () => {
 
 describe("Kapitelzahlen", () => {
   it("kennt die bekannten Eckwerte", () => {
-    const kapitel = (nr: number) => BIBLE_BOOKS[nr - 1].chapters;
-    expect(kapitel(1)).toBe(50); // 1. Mose
-    expect(kapitel(19)).toBe(150); // Psalm
-    expect(kapitel(23)).toBe(66); // Jesaja
-    expect(kapitel(40)).toBe(28); // Matthäus
-    expect(kapitel(66)).toBe(22); // Offenbarung
+    const chapter = (nr: number) => BIBLE_BOOKS[nr - 1].chapters;
+    expect(chapter(1)).toBe(50); // 1. Mose
+    expect(chapter(19)).toBe(150); // Psalm
+    expect(chapter(23)).toBe(66); // Jesaja
+    expect(chapter(40)).toBe(28); // Matthäus
+    expect(chapter(66)).toBe(22); // Offenbarung
   });
 
   it("führt genau fünf Bücher mit einem Kapitel", () => {
@@ -156,8 +156,8 @@ describe("bookByNumber", () => {
 
   it("deckt sich mit der Reihenfolge im Feld", () => {
     // Die Annahme, die before an drei Stellen im Programm stand.
-    for (const buch of BIBLE_BOOKS) {
-      expect(bookByNumber(buch.number)).toBe(buch);
+    for (const book of BIBLE_BOOKS) {
+      expect(bookByNumber(book.number)).toBe(book);
     }
   });
 

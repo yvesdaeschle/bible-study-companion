@@ -45,8 +45,8 @@ function readFile(markdown: string): Map<string, MediaEntry[]> {
  * der Sache. Ein Schreiber, der sein eigenes Lesen bestätigt, bestätigt nur,
  * dass beide dieselbe Fehlvorstellung haben.
  */
-function insert(markdown: string, schluessel: string, file: string, titel?: string): string {
-  return addMediaEntry(markdown, readFile(markdown), schluessel, file, titel);
+function insert(markdown: string, key: string, file: string, title?: string): string {
+  return addMediaEntry(markdown, readFile(markdown), key, file, title);
 }
 
 describe("mediaKind", () => {
@@ -311,8 +311,8 @@ Eine Erklärung, die stehen bleiben muss.
     const before = readFile(HANDGEMACHT);
     const updated = insert(HANDGEMACHT, "Psalm 23:1", "neu.png");
     const after = readFile(updated);
-    for (const [schluessel, eintraege] of before) {
-      expect(after.get(schluessel), schluessel).toEqual(eintraege);
+    for (const [key, entries] of before) {
+      expect(after.get(key), key).toEqual(entries);
     }
   });
 
@@ -322,17 +322,17 @@ Eine Erklärung, die stehen bleiben muss.
 
     for (let i = 0; i < 50; i++) {
       // Mal ein neuer Schlüssel, mal ein bestehender.
-      const schluessel = i % 3 === 0 ? "1Mo 49:14" : `1Mo 1:${i}`;
-      current = insert(current, schluessel, `datei-${i}.png`, `Titel ${i}`);
+      const key = i % 3 === 0 ? "1Mo 49:14" : `1Mo 1:${i}`;
+      current = insert(current, key, `datei-${i}.png`, `Titel ${i}`);
     }
 
     // Die Ausgangseinträge stehen unverändert drin …
     const after = readFile(current);
-    for (const [schluessel, eintraege] of before) {
-      for (const entry of eintraege) {
+    for (const [key, entries] of before) {
+      for (const entry of entries) {
         expect(
-          after.get(schluessel)?.some((e) => e.file === entry.file),
-          `${schluessel} → ${entry.file}`,
+          after.get(key)?.some((e) => e.file === entry.file),
+          `${key} → ${entry.file}`,
         ).toBe(true);
       }
     }
