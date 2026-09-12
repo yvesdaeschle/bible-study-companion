@@ -26,25 +26,25 @@ import { ensureFolder, findFile } from "../obsidian/vaultAccess";
 import { verseKey } from "../core/mentionScanner";
 
 /**
- * Pflegt Resources/Bibel/Medien/media-index.md.
+ * Maintains Resources/Bibel/Medien/media-index.md.
  *
- * Die Zuordnung im Index steht als Text ("1Mo 49:14"). Beim Lesen wird jeder
- * Schlüssel durch den Referenz-Parser geschickt, damit auch "1. Mose 49:14"
- * oder "1. Mose 49,14" treffen — from Hand ergänzte Einträge sollen nicht
- * daran scheitern, dass sie anders written sind als unsere eigenen.
+ * The assignment in the index is stored as text ("1Mo 49:14"). On reading,
+ * every key goes through the reference parser so that "1. Mose 49:14" or
+ * "1. Mose 49,14" also match — hand-added entries should not fail merely
+ * because they are written differently from ours.
  */
 
 export interface MediaHit extends MediaEntry {
   kind: MediaKind;
-  /** Aufgelöste Datei im Vault, falls existing. */
+  /** The resolved file in the vault, if present. */
   file: string;
   resolved: TFile | null;
-  /** Woher der Eintrag stammt. */
+  /** Where the entry came from. */
   source: "index" | "note";
 }
 
 export class MediaIndexManager {
-  /** Versschlüssel in kanonischer Form → Einträge. */
+  /** Verse key in canonical form → entries. */
   private index = new Map<string, MediaEntry[]>();
 
   constructor(
@@ -53,21 +53,21 @@ export class MediaIndexManager {
   ) {}
 
   /**
-   * Laufende Nummer des Ladevorgangs.
+   * Running number of the load.
    *
-   * Zwischen `clear()` und dem Wiederbefüllen liegt ein `await`. Zwei Läufe,
-   * die sich darin überschnitten, leerten beide und hängten dann beide an —
-   * jeder Medieneintrag stand danach doppelt im Studienbereich. Ausgelöst has
-   * das das Plugin selbst: `linkMedium` lädt nach dem Schreiben updated, und der
-   * eigene Schreibvorgang feuert zugleich `vault.on("modify")`.
+   * Between `clear()` and the refill sits an `await`. Two runs overlapping
+   * there both emptied and then both appended — every media entry then stood
+   * twice in the study pane. The plugin triggered it itself: `linkMedium`
+   * reloads after writing, and its own write fires `vault.on("modify")` at the
+   * same time.
    */
   private loadRun = 0;
 
   /**
-   * Liest die Indexdatei updated ein.
+   * Re-reads the index file.
    *
-   * Gesammelt wird in einer eigenen Ablage und erst am Ende übernommen —
-   * derselbe Weg, den `VaultVerseIndexer.buildAll` schon geht.
+   * Collected into a store of its own and only adopted at the end — the same
+   * route `VaultVerseIndexer.buildAll` already takes.
    */
   async reload(): Promise<void> {
     if (this.disposed) return;
@@ -92,45 +92,45 @@ export class MediaIndexManager {
   }
 
   /**
-   * Abgeschaltet — ein laufender Ladevorgang soll sein Ergebnis wegwerfen.
+   * Disposed — a running load should throw its result away.
    *
-   * `VaultVerseIndexer` has das seit dem ersten Review; hier fehlte die
-   * Entsprechung, und `main.onunload` raeumte nur den einen from beiden ab.
-   * Folgenlos war das nur, solange diese Klasse nichts weiter festhält als
-   * eine Map — die Asymmetrie lädt beim nächsten Zustand hier zum Fehler ein.
+   * `VaultVerseIndexer` has had this since the first review; the counterpart
+   * was missing here, and `main.onunload` tore down only one of the two. That
+   * was harmless only while this class holds nothing but a map — the asymmetry
+   * invites a bug the moment more state arrives here.
    */
   private disposed = false;
 
   dispose(): void {
     this.disposed = true;
-    // Weiterdrehen: ein laufender Durchgang erkennt daran, dass er überholt
-    // wurde, und wirft an seiner nächsten Prüfstelle weg.
+    // Advance it: a running pass recognises from this that it was overtaken,
+    // and discards at its next checkpoint.
     this.loadRun++;
     this.index = new Map();
   }
 
-  /** Ist diese Datei der Medien-Index? */
+  /** Is this file the media index? */
   isIndexFile(path: string): boolean {
     return obsidianNormalizePath(path) === obsidianNormalizePath(this.settings().mediaIndexPath);
   }
 
   /**
-   * Die Indexdatei — über beide Unicode-Schreibweisen gesucht.
+   * The index file — looked up through both Unicode spellings.
    *
-   * `getAbstractFileByPath` vergleicht Zeichenketten, und unter macOS steht
-   * ein Umlaut auf der Platte zerlegt. Genau dafür gibt es `findFile`, und
-   * `noteManager` benutzt `pathVariants` sogar für die Kollisionsprüfung; hier
-   * stand die einzige direkte Abfrage. Mit der Vorgabe
-   * `Resources/Bibel/Medien/media-index.md` war das folgenlos — es steht kein
-   * Umlaut darin. Verlegt der Nutzer den Index auf einen Pfad mit Umlaut, fand
-   * `indexFile2()` die vorhandene Datei nicht mehr, und `linkMedium` lief in
-   * ein `vault.create` auf einen Pfad, den es schon gibt.
+   * `getAbstractFileByPath` compares strings, and on macOS an umlaut sits
+   * decomposed on disk. That is exactly what `findFile` is for, and
+   * `noteManager` even uses `pathVariants` for its collision check; this was
+   * the one remaining direct lookup. With the default
+   * `Resources/Bibel/Medien/media-index.md` it was harmless — there is no
+   * umlaut in it. Move the index to a path with one and `indexFile2()` no
+   * longer found the existing file, so `linkMedium` ran into a `vault.create`
+   * on a path that already exists.
    */
   private indexFile2(): TFile | null {
     return findFile(this.app, obsidianNormalizePath(this.settings().mediaIndexPath));
   }
 
-  /** Wandelt einen beliebig geschriebenen Schlüssel in die kanonische Form. */
+  /** Converts an arbitrarily written key into canonical form. */
   private kanonisiere(key: string): string | null {
     const reference = parseReference(key);
     if (!reference || reference.startVerse === null) return null;
@@ -138,12 +138,12 @@ export class MediaIndexManager {
   }
 
   /**
-   * Meinen zwei geschriebene Schlüssel denselben Vers?
+   * Do two written keys mean the same verse?
    *
-   * Der Kern kennt keine Buchnamen; diese Auskunft kommt from hier. Ohne sie
-   * legte ein `1Mo 49:14` einen zweiten Block neben ein from Hand notiertes
-   * `1. Mose 49,14` — beim Lesen fielen beide wieder together, und die
-   * Datei stand danach zweimal im Studienbereich.
+   * The core knows no book names; this answer comes from here. Without it a
+   * `1Mo 49:14` created a second block beside a hand-written
+   * `1. Mose 49,14` — on reading the two coincided again, and the file then
+   * stood twice in the study pane.
    */
   private readonly sameVerse = (a: string, b: string): boolean => {
     if (a === b) return true;
@@ -152,16 +152,15 @@ export class MediaIndexManager {
   };
 
   /**
-   * Liest die Frontmatter einer Indexdatei.
+   * Reads an index file's frontmatter.
    *
-   * Bewusst `parseYaml` über den gelesenen Text und nicht der Frontmatter-
-   * Eintrag aus dem `metadataCache`: der hinkt unmittelbar nach einem
-   * eigenen Schreibvorgang hinterher, und genau dann wird hier readBack.
+   * Deliberately `parseYaml` over the text just read and not the frontmatter
+   * entry from the `metadataCache`: that one lags right after a write of our
+   * own, which is exactly when this is read.
    *
-   * Eine Datei, die kein gültiges YAML enthält, ergibt einen leeren Index —
-   * das ist die ehrliche Antwort. Beim Schreiben zählt sie als „nichts
-   * bekannt", und die Gültigkeitsprüfung dort verhindert, dass darauf
-   * aufgebaut wird.
+   * A file that does not contain valid YAML yields an empty index — that is
+   * the honest answer. When writing it counts as "nothing known", and the
+   * validity check there prevents anything being built on it.
    */
   private readFile(markdown: string): Map<string, MediaEntry[]> {
     const yaml = frontmatterOf(markdown);
@@ -173,7 +172,7 @@ export class MediaIndexManager {
     }
   }
 
-  /** Medien eines Verses aus der Indexdatei. */
+  /** A verse's media from the index file. */
   forVerse(book: BibleBook, chapter: number, verse: number): MediaHit[] {
     const entries = this.index.get(verseKey(book, chapter, verse)) ?? [];
     return entries.map((entry) => ({
@@ -185,10 +184,10 @@ export class MediaIndexManager {
   }
 
   /**
-   * Löst einen Dateiverweis auf.
+   * Resolves a file reference.
    *
-   * Im Index kann ein voller Vault-Pfad stehen oder nur der Dateiname, wie
-   * Obsidian ihn in `![[…]]` schreibt. Beides soll funktionieren.
+   * The index may hold a full vault path or just the filename, the way
+   * Obsidian writes it in `![[…]]`. Both are meant to work.
    */
   resolve(verweis: string, startingFrom = ""): TFile | null {
     const direkt = findFile(this.app, obsidianNormalizePath(verweis));
@@ -197,10 +196,10 @@ export class MediaIndexManager {
   }
 
   /**
-   * Trägt eine Datei zu einem Vers ein.
+   * Enters a file against a verse.
    *
-   * Legt Datei und Ordner an, falls nötig. Bestehende Einträge bleiben
-   * unangetastet — written wird durch Einfügen, nicht durch Neubau.
+   * Creates the file and folder if needed. Existing entries stay untouched —
+   * writing happens by insertion, not by rebuilding.
    */
   async linkMedium(
     book: BibleBook,
@@ -221,9 +220,9 @@ export class MediaIndexManager {
 
     let indexFile2 = this.indexFile2();
     if (!indexFile2) {
-      // Gefangen, weil `create` an einer Datei scheitert, die es unter einer
-      // anderen Schreibweise doch gibt — und weil ein geworfener Fehler hier
-      // ungefangen to in den Klick auf „Datei hinzufügen" durchschlüge.
+      // Caught because `create` fails on a file that does exist under a
+      // different spelling — and because an exception thrown here would
+      // otherwise propagate right up into the "Datei hinzufügen" click.
       try {
         indexFile2 = await this.app.vault.create(path, emptyMediaIndex());
       } catch (error) {
@@ -232,16 +231,15 @@ export class MediaIndexManager {
       }
     }
 
-    // Der Schlüssel wird in der kurzen, gut lesbaren Form written.
+    // The key is written in the short, readable form.
     const key = formatRef(
       { book, chapter, startVerse: verse, endVerse: verse },
       true,
     );
 
-    // Lesen, Einfügen und Schreiben in einem Zug: zwischen einem `read` und
-    // einem `modify` liegt ein `await`, und in dieser Lücke ginge eine
-    // Änderung from aussen verloren. Die Datei ist ausdrücklich zum Bearbeiten
-    // from Hand gedacht und kann openFence in einem Tab liegen.
+    // Read, insert and write in one go: between a `read` and a `modify` sits
+    // an `await`, and a change from outside would be lost in that gap. The
+    // file is explicitly meant for hand editing and may be open in a tab.
     type Outcome = "geschrieben" | "vorhanden" | "unsicher";
     let zustand = "geschrieben" as Outcome;
     let reason = "";
@@ -258,10 +256,10 @@ export class MediaIndexManager {
       );
 
       if (after === before) {
-        // Zwei Gründe können dahinterstecken: der Eintrag ist schon da, oder
-        // der Einfüger has sich vor einer Form gedrückt, die er nicht
-        // beherrscht. Das muss unterschieden werden — sonst meldet das Plugin
-        // „bereits verknüpft“, wo in Wahrheit nichts written wurde.
+        // Two reasons are possible: the entry is already there, or the
+        // inserter backed away from a form it cannot handle. Those must be
+        // told apart — otherwise the plugin reports „bereits verknüpft“ where
+        // in truth nothing was written.
         if (hasMediaEntry(bereitsDa, key, file.path, this.sameVerse)) {
           zustand = "vorhanden";
         } else {
@@ -278,10 +276,10 @@ export class MediaIndexManager {
         return before;
       }
 
-      // Der Einfüger arbeitet zeilenweise, damit Kommentare und eigene Felder
-      // erhalten bleiben. Der Preis: er kann an from Hand geschriebenen
-      // Sonderformen ungültiges YAML erzeugen. Lieber nichts write als
-      // die Frontmatter der Datei unlesbar machen.
+      // The inserter works line by line so that comments and custom fields
+      // survive. The price: on hand-written special forms it can produce
+      // invalid YAML. Better to write nothing than to make the file's
+      // frontmatter unreadable.
       const einwand = this.staysReadable(before, after, key, file.path);
       if (einwand !== null) {
         zustand = "unsicher";
@@ -297,8 +295,8 @@ export class MediaIndexManager {
       return false;
     }
     if (zustand === "unsicher") {
-      // Der Grund gehört dazu. „Hat eine Form, die das Einfügen nicht
-      // beherrscht" sagt dem Nutzer nicht, welche Zeile er ansehen soll.
+      // The reason belongs with it. "Has a form the inserter cannot handle"
+      // does not tell the user which line to look at.
       new Notice(
         `${path} wurde nicht geändert.\n${reason}\n` +
           `Bitte den Eintrag von Hand ergänzen:\n  "${key}":\n    - file: "${file.path}"`,
@@ -313,10 +311,10 @@ export class MediaIndexManager {
   }
 
   /**
-   * Löst die Verknüpfung einer Mediendatei mit einem Vers auf.
+   * Unlinks a media file from a verse.
    *
-   * Die Mediendatei selbst wird nicht gelöscht, sondern lediglich
-   * der Eintrag aus der Indexdatei entfernt.
+   * The media file itself is not deleted; only the entry is removed from the
+   * index file.
    */
   async remove(
     book: BibleBook,
@@ -357,22 +355,23 @@ export class MediaIndexManager {
   }
 
   /**
-   * Bleibt die Datei nach dem Einfügen lesbar — und steht everything noch drin?
+   * Is the file still readable after the insertion — and is everything still
+   * in it?
    *
-   * Geprüft wird mit Obsidians eigenem YAML-Leser, nicht mit den Regeln, nach
-   * denen der Einfüger arbeitet. Ein Prüfer, der seinen eigenen Schreiber
-   * bestätigt, bestätigt nur, dass beide dieselbe Fehlvorstellung haben.
+   * Checked with Obsidian's own YAML parser, not with the rules the inserter
+   * works by. A checker that confirms its own writer only confirms that both
+   * share the same misconception.
    *
-   * Drei Bedingungen, und die letzten beiden fehlten. Zurück kommt der
-   * Einwand im Klartext, damit die Meldung sagen kann, welche Zeile der
-   * Nutzer ansehen soll — `null`, wenn everything in Ordnung ist:
+   * Three conditions, and the last two were missing. The objection comes back
+   * in plain words so the notice can say which line the user should look at —
+   * `null` when everything is in order:
    *
-   * 1. Die Frontmatter ist wieder gültiges YAML.
-   * 2. Der neue Eintrag steht drin.
-   * 3. **Nichts from dem, was before dastand, ist verschwunden** — weder ein
-   *    Medieneintrag noch ein fremdes Frontmatter-Feld. Ohne das ginge eine
-   *    Einfügung durch, die zwar lesbar ist und den neuen Eintrag enthält,
-   *    aber daneben etwas ausgelöscht has.
+   * 1. The frontmatter is valid YAML again.
+   * 2. The new entry is in it.
+   * 3. **Nothing that stood there before has vanished** — neither a media
+   *    entry nor someone else's frontmatter field. Without that, an insertion
+   *    would pass that is readable and contains the new entry but has wiped
+   *    out something beside it.
    */
   private staysReadable(
     before: string,
@@ -413,7 +412,7 @@ export class MediaIndexManager {
       try {
         previous = parseYaml(vorherYaml);
       } catch {
-        // War die Frontmatter schon before unlesbar, gibt es nichts zu bewahren.
+        // If the frontmatter was already unreadable, there is nothing to preserve.
         return null;
       }
       if (previous && typeof previous === "object" && !Array.isArray(previous)) {

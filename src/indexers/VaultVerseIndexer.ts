@@ -12,27 +12,27 @@ import { parseReference } from "../core/referenceParser";
 import { parseNoteFileName } from "../core/noteNaming";
 
 /**
- * Hält fest, welche Notiz welchen Vers erwähnt.
+ * Records which note mentions which verse.
  *
- * Der Aufbau läuft einmal beim Start und danach nur noch für die Datei, die
- * sich geändert has. Ein vollständiger Durchlauf über den Vault bei jedem
- * Tastendruck wäre bei wachsender Notizmenge schnell spürbar.
+ * The build runs once at startup and after that only for the file that
+ * changed. A full pass over the vault on every keystroke would soon be
+ * noticeable as the number of notes grows.
  *
- * Bibeldateien bleiben aussen vor — sonst zitierte jeder Vers sich selbst
- * über die Navigationszeile seines Kapitels.
+ * Bible files stay out of it — otherwise every verse would quote itself
+ * through its chapter's navigation line.
  */
 
 /**
- * Der Pfad, unter dem ein Eintrag in den Index gekommen ist.
+ * The path an entry came into the index under.
  *
- * Nicht dasselbe wie `file.path`: Obsidian benennt die TFile-Instanz an Ort
- * und Stelle um, der `rename`-Rückruf bekommt den alten Pfad nur als zweites
- * Argument. Wer beim Aufräumen gegen `file.path` vergleicht, findet nach einem
- * Umbenennen nichts mehr — der Altbestand blieb liegen, die Datei wurde
- * daneben ein zweites Mal eingetragen, und das Abzeichen zeigte 4 statt 2.
+ * Not the same as `file.path`: Obsidian renames the TFile instance in place,
+ * and the `rename` callback only gets the old path as its second argument.
+ * Comparing against `file.path` while cleaning up finds nothing after a
+ * rename — the old entries stayed put, the file was entered a second time
+ * beside them, and the badge showed 4 instead of 2.
  *
- * `file` bleibt trotzdem die lebende Instanz: zum Öffnen und Anzeigen will
- * man den neuen Pfad. Nur das Aufräumen geht über `sourcePath`.
+ * `file` is still the live instance: for opening and displaying you want the
+ * new path. Only the cleanup goes through `sourcePath`.
  */
 interface Herkunft {
   sourcePath: string;
@@ -46,36 +46,36 @@ export interface MentionHit extends Herkunft {
 
 export interface VerseNoteHit extends Herkunft {
   file: TFile;
-  /** Wortlaut der Markierung aus dem Frontmatter, falls existing. */
+  /** The highlight's wording from the frontmatter, if present. */
   highlight?: string;
 }
 
 export class VaultVerseIndexer {
-  /** Versschlüssel → Erwähnungen in gewöhnlichen Notizen. */
+  /** Verse key → mentions in ordinary notes. */
   private mentions = new Map<string, MentionHit[]>();
-  /** Versschlüssel → eigene Versnotizen. */
+  /** Verse key → the plugin's own verse notes. */
   private notes = new Map<string, VerseNoteHit[]>();
-  /** Datei → Versschlüssel, damit eine Änderung gezielt aufräumen kann. */
+  /** File → verse keys, so a change can clean up precisely. */
   private fileKeys = new Map<string, string[]>();
 
   private pendingTimer: number | null = null;
   /**
-   * Laufende Nummer des Gesamtaufbaus.
+   * Running number of the full build.
    *
-   * `buildAll` leert die Maps und fuellt sie in einer Schleife mit `await`
-   * wieder. Zwei ueberlappende Laeufe — etwa `onLayoutReady` und der
-   * entprellte Neuaufbau nach einer Pfadaenderung — loeschten einander nicht,
-   * sondern trugen beide ein: jede Erwaehnung stand danach doppelt im Index,
-   * das Abzeichen neben der Versnummer zeigte 4 statt 2.
+   * `buildAll` empties the maps and refills them in a loop with `await`. Two
+   * overlapping runs — `onLayoutReady` and the debounced rebuild after a path
+   * change, say — did not cancel each other out but both entered their
+   * results: every mention then stood twice in the index, and the badge beside
+   * the verse number showed 4 instead of 2.
    */
   private buildRun = 0;
   private changedPaths = new Set<string>();
   /**
-   * Zuhörer für Index-Änderungen.
+   * Listeners for index changes.
    *
-   * Eine Menge, kein einzelner Rückruf: die Bibel-Ansicht lässt sich mehrfach
-   * öffnen — etwa in der Seitenleiste und in einem Tab. Mit nur einem Platz
-   * bekäme ofThose jeweils nur die zuletzt geöffnete etwas mit.
+   * A set, not a single callback: the Bible view can be opened more than once
+   * — in the sidebar and in a tab, say. With only one slot, just the most
+   * recently opened one would hear about it.
    */
   private listeners = new Set<() => void>();
 
@@ -84,7 +84,7 @@ export class VaultVerseIndexer {
     private readonly settings: () => BibleStudySettings,
   ) {}
 
-  /** Meldet einen Zuhörer an; die Rückgabe meldet ihn wieder ab. */
+  /** Registers a listener; the return value unregisters it again. */
   onUpdate(callback: () => void): () => void {
     this.listeners.add(callback);
     return () => this.listeners.delete(callback);
@@ -95,18 +95,18 @@ export class VaultVerseIndexer {
   }
 
   /**
-   * Baut den Index einmal vollständig auf.
+   * Builds the index once, in full.
    *
-   * Gesammelt wird in eigenen Maps und erst am Ende übernommen. Damit ist der
-   * Aufbau abbrechbar: startet währenddessen ein neuerer Lauf, verwirft der
-   * ältere sein Ergebnis, statt es dazuzumischen.
+   * Results are collected into maps of its own and only adopted at the end.
+   * That makes the build abortable: if a newer run starts meanwhile, the older
+   * one discards its result instead of mixing it in.
    *
-   * Gereiht wie `processQueue`, und aus demselben Grund. Beide waren gegen sich
-   * selbst geschützt und gegeneinander nicht: `buildAll` sammelt in eigene
-   * Maps und übernimmt sie am Ende, und everything, was ein entprellter Durchgang
-   * inzwischen in die *laufenden* Maps written hatte, war danach weg. Eine
-   * während des Neuaufbaus gelöschte Notiz kam als Erwähnung zurück, eine
-   * geänderte verlor ihre Änderung — to die Datei erneut angefasst wurde.
+   * Queued like `processQueue`, and for the same reason. Both were protected
+   * against themselves and not against each other: `buildAll` collects into
+   * its own maps and adopts them at the end, and everything a debounced pass
+   * had written into the *live* maps in the meantime was gone afterwards. A
+   * note deleted during the rebuild came back as a mention, and a changed one
+   * lost its change — until the file was touched again.
    */
   async buildAll(): Promise<void> {
     this.queue = this.queue.then(() => this.buildEverything()).catch(() => undefined);
@@ -114,12 +114,12 @@ export class VaultVerseIndexer {
   }
 
   /**
-   * Pfade, die sich während eines laufenden Gesamtaufbaus geändert haben.
+   * Paths that changed while a full build was running.
    *
-   * Die Reihe allein genügt nicht: `delete` und `rename` greifen sofort in die
-   * laufenden Maps, damit die Ansicht nicht auf eine gelöschte Datei zeigt.
-   * Was dabei anfällt, muss der Neuaufbau nachziehen — sein eigener Stand ist
-   * an der Stelle älter.
+   * The queue alone is not enough: `delete` and `rename` reach into the live
+   * maps immediately so the view does not point at a deleted file. Whatever
+   * that produces the rebuild has to catch up on — its own state is older at
+   * that point.
    */
   private changedDuringBuild: string[] = [];
   private buildRunning = false;
@@ -134,8 +134,8 @@ export class VaultVerseIndexer {
     const notes = new Map<string, VerseNoteHit[]>();
     const fileKeys = new Map<string, string[]>();
 
-    // Der Vault wird in Häppchen settled, damit die Oberfläche zwischen
-    // den Blöcken atmen kann — bei einigen tausend Notizen ist das spürbar.
+    // The vault is processed in chunks so the interface can breathe between
+    // blocks — with a few thousand notes that is noticeable.
     const files = this.app.vault.getMarkdownFiles();
     for (let i = 0; i < files.length; i++) {
       await this.indexFileInto(files[i], mentions, notes, fileKeys);
@@ -151,7 +151,7 @@ export class VaultVerseIndexer {
     this.fileKeys = fileKeys;
     this.buildRunning = false;
 
-    // Was während des Aufbaus hereinkam, steht in seinem Ergebnis noch nicht.
+    // What arrived during the build is not yet in its result.
     for (const path of this.changedDuringBuild) {
       const file = this.app.vault.getAbstractFileByPath(path);
       this.remove(path);
@@ -161,7 +161,7 @@ export class VaultVerseIndexer {
     this.notifyListeners();
   }
 
-  /** Hängt sich an die Vault-Ereignisse. Rückgabe für registerEvent(). */
+  /** Subscribes to the vault events. Return value is for registerEvent(). */
   events(): EventRef[] {
     return [
       this.app.vault.on("modify", (file) => {
@@ -186,19 +186,19 @@ export class VaultVerseIndexer {
   }
 
   /**
-   * Abgeschaltet — laufende Durchgänge sollen ihr Ergebnis wegwerfen.
+   * Disposed — running passes should throw their result away.
    *
-   * `dispose()` löschte nur den Zeitgeber. Ein `buildAll`, das beim Abschalten
-   * mitten in mehreren tausend Dateien stand, las sie zu Ende und übernahm
-   * danach noch seine Maps. Beim Neuladen des Plugins lief dieser Durchgang
-   * neben dem des frischen Exemplars weiter.
+   * `dispose()` used to clear only the timer. A `buildAll` that was in the
+   * middle of several thousand files at shutdown read them to the end and then
+   * still adopted its maps. On a plugin reload that pass carried on alongside
+   * the fresh instance's.
    */
   private disposed = false;
 
   dispose(): void {
     this.disposed = true;
-    // Beide Zähler weiterdrehen: laufende Durchgänge erkennen daran, dass sie
-    // überholt wurden, und brechen an ihrer nächsten Prüfstelle ab.
+    // Advance both counters: running passes recognise from this that they
+    // were overtaken, and abort at their next checkpoint.
     this.buildRun++;
     if (this.pendingTimer !== null) window.clearTimeout(this.pendingTimer);
     this.pendingTimer = null;
@@ -210,12 +210,12 @@ export class VaultVerseIndexer {
   }
 
   /**
-   * Sammelt Änderungen und arbeitet sie gebündelt ab.
+   * Collects changes and processes them in a batch.
    *
-   * Beim Tippen feuert `modify` im Sekundentakt; without diese Verzögerung liefe
-   * der Index bei jedem Anschlag mit.
+   * While typing, `modify` fires every second or so; without this delay the
+   * index would run along with every keystroke.
    */
-  /** Hält einen Pfad fest, damit ein laufender Gesamtaufbau ihn nachzieht. */
+  /** Records a path so a running full build catches up on it. */
   private rememberForBuild(path: string): void {
     if (this.buildRunning) this.changedDuringBuild.push(path);
   }
@@ -224,9 +224,9 @@ export class VaultVerseIndexer {
     if (this.disposed) return;
     this.changedPaths.add(path);
     this.rememberForBuild(path);
-    // Obergrenze: Zieht eine Synchronisation hunderte Dateien mit weniger als
-    // 600 ms Abstand herein, setzte sich der Zähler immer wieder zurück und
-    // feuerte to zum Ende des Sturms gar nicht — der Index bliebe previous.
+    // Upper bound: when a sync drags in hundreds of files less than 600 ms
+    // apart, the timer kept resetting and never fired until the storm was
+    // over — the index would stay stale.
     if (this.batchStartedAt === null) this.batchStartedAt = Date.now();
     if (Date.now() - this.batchStartedAt >= 5000) {
       if (this.pendingTimer !== null) window.clearTimeout(this.pendingTimer);
@@ -239,23 +239,23 @@ export class VaultVerseIndexer {
     this.pendingTimer = window.setTimeout(() => this.schedule(), 600);
   }
 
-  /** Wann die aktuelle Sammelphase begonnen has. */
+  /** When the current collection window began. */
   private batchStartedAt: number | null = null;
 
   /**
-   * Was gerade settled wird — Durchgänge laufen nacheinander, nie parallel.
+   * What is currently being processed — passes run one after another, never in
+   * parallel.
    *
-   * `buildAll` und `MediaIndexManager.reload` haben je eine Laufnummer, weil
-   * zwei überlappende Läufe dort jede Erwähnung verdoppelten. `processQueue` hatte
-   * keine, und es has dasselbe Problem: es entfernt eine Datei aus dem Index
-   * und trägt sie nach einem `await` wieder ein. Setzt ein zweiter Durchgang
-   * dazwischen auf, findet dessen `remove` nichts mehr zum Aufräumen — beide
-   * tragen ein, und das Abzeichen neben der Versnummer zeigt 2 statt 1.
+   * `buildAll` and `MediaIndexManager.reload` each carry a run number, because
+   * two overlapping runs doubled every mention there. `processQueue` had none,
+   * and it has the same problem: it removes a file from the index and enters
+   * it again after an `await`. If a second pass starts in between, its
+   * `remove` finds nothing left to clean up — both enter, and the badge beside
+   * the verse number shows 2 instead of 1.
    *
-   * Eine Laufnummer würde hier nur *einen* der beiden Durchgänge verwerfen und
-   * damit Änderungen fallen lassen. Sie zu reihen ist richtiger: der zweite
-   * beginnt, wenn der erste fertig ist, und nimmt mit, was inzwischen
-   * aufgelaufen ist.
+   * A run number would only discard *one* of the two passes here and thereby
+   * drop changes. Queueing them is the better answer: the second begins when
+   * the first is done, and takes along whatever accumulated meanwhile.
    */
   private queue: Promise<void> = Promise.resolve();
 
@@ -264,7 +264,7 @@ export class VaultVerseIndexer {
     this.queue = this.queue.then(() => this.processQueue()).catch(() => undefined);
   }
 
-  /** Nur für Tests: wartet, to die gereihten Durchgänge durch sind. */
+  /** For tests only: waits until the queued passes are through. */
   async settled(): Promise<void> {
     await this.queue;
   }
@@ -313,10 +313,10 @@ export class VaultVerseIndexer {
   }
 
   /**
-   * Trägt eine Datei in die angegebenen Ablagen ein.
+   * Enters a file into the given stores.
    *
-   * Die Ablagen kommen from aussen, damit `buildAll` in eigene Maps sammeln
-   * kann, without den laufenden Index anzufassen.
+   * The stores come from outside so that `buildAll` can collect into maps of
+   * its own without touching the live index.
    */
   private async indexFileInto(
     file: TFile,
@@ -330,7 +330,7 @@ export class VaultVerseIndexer {
 
     const key: string[] = [];
 
-    // Eigene Versnotiz? Erkennbar am Frontmatter-Feld `verse`.
+    // One of our own verse notes? Recognisable by the `verse` frontmatter field.
     const noteKey = this.verseNoteKey(file);
     if (noteKey) {
       const kopfdaten = this.app.metadataCache.getFileCache(file)?.frontmatter;
@@ -344,14 +344,14 @@ export class VaultVerseIndexer {
       key.push(noteKey);
     }
 
-    // Erwähnungen im Fliesstext und in Wiki-Links.
+    // Mentions in running text and in wiki links.
     const content = await this.app.vault.cachedRead(file);
-    // Fundstellen im Frontmatter werden übergangen: der Studienbereich zeigt
-    // den Absatz um die Stelle herum, und das Frontmatter zeigt er nicht.
+    // Hits in the frontmatter are skipped: the study pane shows the paragraph
+    // around the reference, and it does not show the frontmatter.
     for (const mention of findMentions(content, { skipFrontmatter: true })) {
       const snippet = extractSnippet(content, mention.offset, mention.matchText.length);
       for (const s of mentionKeys(mention)) {
-        // Die Versnotiz selbst soll nicht auch als Erwähnung auftauchen.
+        // The verse note itself should not also show up as a mention.
         if (s === noteKey) continue;
         const list = mentions.get(s) ?? [];
         list.push({ file: file, sourcePath: file.path, mention: mention, snippet: snippet });
@@ -363,7 +363,7 @@ export class VaultVerseIndexer {
     if (key.length) fileKeys.set(file.path, key);
   }
 
-  /** Liest aus dem Frontmatter, auf welchen Vers eine Notiz sich bezieht. */
+  /** Reads from the frontmatter which verse a note refers to. */
   private verseNoteKey(file: TFile): string | null {
     const folder = normalizePath(this.settings().studyNotesFolder);
     if (!normalizePath(file.path).startsWith(`${folder}/`)) return null;
@@ -372,7 +372,7 @@ export class VaultVerseIndexer {
     const field = kopfdaten?.verse;
 
     if (typeof field === "string") {
-      // Das Feld enthält einen Wiki-Link: [[1. Mose 49#14|1Mo 49:14]]
+      // The field holds a wiki link: [[1. Mose 49#14|1Mo 49:14]]
       const target = /\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/.exec(field)?.[1] ?? field;
       const reference = parseReference(target);
       if (reference?.startVerse != null) {
@@ -380,9 +380,9 @@ export class VaultVerseIndexer {
       }
     }
 
-    // Kein oder unbrauchbares Frontmatter: der Dateiname trägt die Stelle
-    // ebenfalls. Das rettet from Hand angelegte Notizen und solche aus einem
-    // Vorgänger-Plugin, statt sie als blosse Erwähnung abzutun.
+    // No frontmatter, or an unusable one: the filename carries the reference
+    // too. That rescues hand-made notes and ones from a predecessor plugin
+    // instead of writing them off as mere mentions.
     const fromName = parseNoteFileName(file.basename);
     if (fromName?.startVerse != null) {
       return verseKey(fromName.book, fromName.chapter, fromName.startVerse);
@@ -391,7 +391,7 @@ export class VaultVerseIndexer {
     return null;
   }
 
-  // -------------------------------------------------------------- Abfragen
+  // -------------------------------------------------------------- Queries
 
   mentionsFor(book: BibleBook, chapter: number, verse: number): MentionHit[] {
     return this.mentions.get(verseKey(book, chapter, verse)) ?? [];
@@ -401,7 +401,7 @@ export class VaultVerseIndexer {
     return this.notes.get(verseKey(book, chapter, verse)) ?? [];
   }
 
-  /** Gesamtzahl für das Abzeichen neben der Versnummer. */
+  /** Total for the badge beside the verse number. */
   countFor(book: BibleBook, chapter: number, verse: number): number {
     const s = verseKey(book, chapter, verse);
     return (this.mentions.get(s)?.length ?? 0) + (this.notes.get(s)?.length ?? 0);
