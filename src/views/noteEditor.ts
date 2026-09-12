@@ -7,52 +7,50 @@ import {
 } from "./noteEditorKeymap";
 
 /**
- * Der Notiz-Editor im Studienbereich.
+ * The note editor in the study pane.
  *
- * Eine Notiz lässt sich neben dem Bibeltext bearbeiten, without den Leser zu
- * verlassen. Das ist der einzige Teil des Studienbereichs mit eigenem
- * Zustand — Entwurf, Grundlage, geschütztes Frontmatter, offener Scope — und
- * der einzige, der in Notizdateien des Nutzers schreibt. Im `StudyPane` lag er
- * zwischen Kartenaufbau und Erwähnungslisten verteilt; hier steht er
- * zusammenhängend, und jede Stelle, die den Entwurf anfasst, ist auf einem
- * Bildschirm zu sehen.
+ * A note can be edited beside the Bible text without leaving the reader. This
+ * is the only part of the study pane with state of its own — draft, baseline,
+ * protected frontmatter, open scope — and the only one that writes into the
+ * user's note files. In `StudyPane` it was spread between card building and
+ * mention lists; here it sits together, and every place that touches the draft
+ * fits on one screen.
  *
- * Drei Regeln, die den Zustand zusammenhalten:
+ * Three rules hold the state together:
  *
- * 1. **Ein Entwurf wird nie stillschweigend fallengelassen.** Weder beim
- *    Verswechsel noch beim Klick auf eine Nachbarkarte noch beim Schliessen
- *    der Ansicht. Lässt er sich nicht write, bleibt das Feld openFence — und
- *    wo es kein Feld mehr gibt, landet er als eigene Datei daneben.
- * 2. **Geschrieben wird nur auf der Grundlage, auf der er entstand.** Steht in
- *    der Datei inzwischen etwas anderes, wird nicht written.
- * 3. **Das Frontmatter gehört nicht in den Entwurf.** Es wird beim Öffnen
- *    abgetrennt und beim Schreiben wieder vorangestellt, damit ein `verse:`
- *    nicht versehentlich wegeditiert wird — daran hängt der ganze Index.
+ * 1. **A draft is never silently dropped.** Not on a verse change, not on a
+ *    click on a neighbouring card, not on closing the view. If it cannot be
+ *    written the field stays open — and where there is no field any more, it
+ *    lands as a file of its own beside the original.
+ * 2. **Writing happens only on the baseline it came from.** If the file
+ *    meanwhile holds something else, nothing is written.
+ * 3. **The frontmatter does not belong in the draft.** It is split off on
+ *    opening and prepended again on writing, so that a `verse:` cannot be
+ *    edited away by accident — the whole index hangs off it.
  */
 export class NoteEditor implements NoteEditorHost {
-  /** Pfad der Notiz, die gerade editingPath wird. */
+  /** Path of the note currently being edited. */
   private editingPath: string | null = null;
   private draft = "";
   /**
-   * Vorhandener YAML-Frontmatter der Datei, die editingPath wird.
-   * Wird beim Bearbeiten ausgeblendet und geschützt und beim Speichern
-   * automatisch wieder vorangestellt.
+   * Existing YAML frontmatter of the file being edited. Hidden and protected
+   * while editing, and automatically prepended again on save.
    */
   private frontmatter = "";
   /**
-   * Der Dateiinhalt, auf dem der Entwurf aufsetzt.
+   * The file content the draft builds on.
    *
-   * Bearbeitet wird die ganze Datei. Steht beim Speichern etwas anderes auf
-   * der Platte als hier, has jemand anders written — ein zweiter Tab, die
-   * Synchronisation, das Plugin selbst. Dann darf der Entwurf nicht einfach
-   * darübergebügelt werden; das verlöre die fremde Änderung vollständig.
+   * The whole file is edited. If on save something else sits on disk than
+   * here, somebody else wrote — a second tab, sync, the plugin itself. The
+   * draft must not simply be pressed over it; that would lose the other change
+   * entirely.
    */
   private baseline = "";
-  /** Das aktive Bearbeitungsfeld, falls gerade eine Notiz editiert wird. */
+  /** The active editing field, while a note is being edited. */
   private activeTextarea: HTMLTextAreaElement | null = null;
-  /** Obsidian-Scope zur Bevorzugung der Editor-Kürzel. */
+  /** Obsidian scope that gives the editor's shortcuts precedence. */
   private editorScope: Scope | null = null;
-  /** Zuhörer am Fenster während der aktiven Bearbeitung. */
+  /** Listener on the window while editing is active. */
   private windowKeydown: ((event: KeyboardEvent) => void) | null = null;
   /**
    * The window `windowKeydown` is attached to.
@@ -68,31 +66,31 @@ export class NoteEditor implements NoteEditorHost {
 
   constructor(
     private readonly app: App,
-    /** Zeichnet den Studienbereich updated — nach Beginnen, Speichern, Verwerfen. */
+    /** Redraws the study pane — after beginning, saving, discarding. */
     private readonly redrawPane: () => Promise<void>,
   ) {}
 
-  /** Welche Notiz gerade openFence ist. */
+  /** Which note is currently open. */
   get path(): string | null {
     return this.editingPath;
   }
 
-  /** Steht überhaupt ein Entwurf openFence? */
+  /** Is there a draft open at all? */
   isOpen(): boolean {
     return this.editingPath !== null;
   }
 
-  /** Steht ein Entwurf openFence *und* gibt es ein Feld dafür? */
+  /** Is a draft open *and* is there a field for it? */
   isActive(): boolean {
     return this.editingPath !== null && this.activeTextarea !== null;
   }
 
-  // ------------------------------------------------------------- Beginnen
+  // -------------------------------------------------------------- Beginning
 
   async begin(file: TFile, content: string): Promise<void> {
-    // Konnte der vorige Entwurf nicht gesichert werden, wird er hier nicht
-    // überschrieben — sonst kostet ein Klick auf den Stift der Nachbarkarte
-    // genau den Text, den die Meldung gerade zu bewahren versprochen has.
+    // If the previous draft could not be saved, it is not overwritten here —
+    // otherwise a click on the neighbouring card's pencil costs exactly the
+    // text the notice just promised to preserve.
     if (!(await this.save())) return;
     this.editingPath = file.path;
     this.baseline = content;
@@ -109,9 +107,9 @@ export class NoteEditor implements NoteEditorHost {
     this.attachScope();
   }
 
-  // -------------------------------------------------------------- Zeichnen
+  // ---------------------------------------------------------------- Drawing
 
-  /** Speichern und Verwerfen in der Kopfzeile der Karte. */
+  /** Save and discard in the card's header. */
   drawHeaderButtons(header: HTMLElement): void {
     const speichern = header.createEl("button", {
       cls: "bsc-card-act is-ok",
@@ -128,7 +126,7 @@ export class NoteEditor implements NoteEditorHost {
     verwerfen.onclick = () => void this.discardDraft();
   }
 
-  /** Werkzeugleiste, Textfeld und Kürzelhinweis. */
+  /** Toolbar, textarea and shortcut hint. */
   drawField(parent: HTMLElement): void {
     const editorBox = parent.createDiv({ cls: "bsc-card-editor" });
 
@@ -141,8 +139,8 @@ export class NoteEditor implements NoteEditorHost {
         attr: { "aria-label": label, title: label, type: "button" },
       });
       setIcon(btn, icon);
-      // Verhindert auf Mobilgeräten, dass das Textfeld den Fokus verliert
-      // und die Bildschirmtastatur beim Tippen eines Formatierknopfs einklappt.
+      // Stops the textarea losing focus on mobile, which would collapse the
+      // on-screen keyboard when a formatting button is tapped.
       btn.addEventListener("pointerdown", (e) => e.preventDefault());
       btn.addEventListener("mousedown", (e) => e.preventDefault());
       btn.onclick = (e: MouseEvent) => {
@@ -180,8 +178,8 @@ export class NoteEditor implements NoteEditorHost {
     field.addEventListener(
       "keydown",
       (event) => {
-        // Dieselbe Liste wie in Scope und Fenster-Aufnahme. Greift keine
-        // Taste, läuft das Ereignis unverändert weiter ins Textfeld.
+        // The same list as in the scope and the window capture. If no key
+        // matches, the event continues unchanged into the textarea.
         handleEditorKey(event, this, () => this.isActive());
       },
       true,
@@ -227,11 +225,11 @@ export class NoteEditor implements NoteEditorHost {
     }
 
     /*
-     * Zusätzlich am Fenster, in der Aufnahmephase.
+     * Additionally on the window, in the capture phase.
      *
-     * Ein Zuhörer am Fenster läuft vor dem am Dokument — und Obsidian hört am
-     * Dokument. Ohne diese Schicht griff Obsidians eigenes `Mod+B` zuerst zu,
-     * bevor das Textfeld die Taste überhaupt sah.
+     * A listener on the window runs before one on the document — and Obsidian
+     * listens on the document. Without this layer Obsidian's own `Mod+B` got
+     * there first, before the textarea ever saw the key.
      */
     const win =
       this.activeTextarea?.ownerDocument?.defaultView ??
@@ -245,7 +243,7 @@ export class NoteEditor implements NoteEditorHost {
     }
   }
 
-  /** Meldet Scope und Fensterzuhörer wieder ab. */
+  /** Unregisters the scope and the window listener. */
   detachScope(): void {
     if (this.editorScope) {
       if (this.app.keymap && typeof this.app.keymap.popScope === "function") {
@@ -264,7 +262,7 @@ export class NoteEditor implements NoteEditorHost {
     }
   }
 
-  // ---------------------------------------------------------- Formatierung
+  // ------------------------------------------------------------- Formatting
 
   formatBold(): void {
     this.applyFormatting((before, selection, after) => {
@@ -356,7 +354,7 @@ export class NoteEditor implements NoteEditorHost {
     field.dispatchEvent?.(new Event("input", { bubbles: true }));
   }
 
-  // -------------------------------------------------------- Speichern
+  // ----------------------------------------------------------------- Saving
 
   async saveDraft(): Promise<void> {
     this.detachScope();
@@ -371,7 +369,7 @@ export class NoteEditor implements NoteEditorHost {
     await this.redrawPane();
   }
 
-  /** Setzt allen Entwurfszustand zurück. */
+  /** Resets all draft state. */
   private clear(): void {
     this.editingPath = null;
     this.activeTextarea = null;
@@ -381,10 +379,10 @@ export class NoteEditor implements NoteEditorHost {
   }
 
   /**
-   * Setzt den Entwurf wieder mit dem geschützten Frontmatter together.
+   * Reassembles the draft with the protected frontmatter.
    *
-   * Falls der Entwurf bereits ein Frontmatter enthält (z. B. in Tests), wird
-   * dieses nicht doppelt vorangestellt.
+   * If the draft already contains a frontmatter (in tests, say), it is not
+   * prepended twice.
    */
   private fullContent(draft: string): string {
     if (!this.frontmatter) return draft;
@@ -393,12 +391,12 @@ export class NoteEditor implements NoteEditorHost {
   }
 
   /**
-   * Schreibt einen offenen Entwurf zurück, falls er sich geändert has.
+   * Writes an open draft back, if it changed.
    *
-   * Lesen, Vergleichen und Schreiben geschehen in einem `vault.process`, damit
-   * zwischen Prüfung und Schreibvorgang nichts dazwischenkommt. Hat sich die
-   * Datei seit dem Öffnen des Feldes geändert, wird **nicht** written —
-   * der Entwurf bleibt openFence, damit der Nutzer entscheiden kann.
+   * Reading, comparing and writing happen inside one `vault.process` so that
+   * nothing can come between the check and the write. If the file changed
+   * since the field was opened, **nothing** is written — the draft stays open
+   * so the user can decide.
    */
   async save(): Promise<boolean> {
     if (!this.editingPath) return true;
@@ -417,13 +415,12 @@ export class NoteEditor implements NoteEditorHost {
     let written = false;
 
     /*
-     * Ein leerer Entwurf wird nicht written — aber er wird auch nicht
-     * stillschweigend verworfen.
+     * An empty draft is not written — but neither is it silently discarded.
      *
-     * Vorher passierte genau das: das Feld ging zu, die alte Fassung kam
-     * zurück, und es gab keine Meldung. Wer die Notiz absichtlich geleert
-     * hatte, sah seine Arbeit rückgängig gemacht, without zu erfahren, warum.
-     * Jetzt bleibt das Feld openFence und sagt, was zu tun ist.
+     * That is exactly what used to happen: the field closed, the old version
+     * came back, and there was no notice. Anyone who had emptied the note
+     * deliberately saw their work undone without learning why. Now the field
+     * stays open and says what to do.
      */
     if (draft.trim() === "" && baseline.trim() !== "") {
       new Notice(
@@ -447,7 +444,7 @@ export class NoteEditor implements NoteEditorHost {
     });
 
     if (konflikt) {
-      // Feld openFence lassen — der Entwurf ist das Einzige, was der Nutzer noch has.
+      // Leave the field open — the draft is all the user has left.
       new Notice(
         `${file.basename} wurde inzwischen anderswo geändert. Nicht gespeichert — ` +
           `Text sichern und die Bearbeitung neu beginnen.`,
@@ -462,11 +459,11 @@ export class NoteEditor implements NoteEditorHost {
   }
 
   /**
-   * Legt einen Entwurf, der nicht in seine Datei kann, als eigene Datei ab.
+   * Files a draft that cannot reach its own file as a file of its own.
    *
-   * Der Name trägt den Zeitstempel, damit ein zweiter Versuch den ersten nicht
-   * überschreibt, und liegt neben dem Original, damit er dort auftaucht, wo
-   * der Nutzer ihn sucht.
+   * The name carries a timestamp so a second attempt does not overwrite the
+   * first, and it sits beside the original so it turns up where the user will
+   * look for it.
    */
   async rescue(): Promise<void> {
     this.detachScope();

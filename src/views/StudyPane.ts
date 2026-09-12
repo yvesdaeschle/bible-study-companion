@@ -21,14 +21,14 @@ import { ConfirmModal } from "../modals/ConfirmModal";
 import { hoverPreviewInArea, hoverPreviewFor } from "./hoverPreview";
 
 /**
- * „Persönliches Studium“ — der Range neben dem Bibeltext.
+ * „Persönliches Studium“ — the pane beside the Bible text.
  *
- * Ein einziger, fortlaufender Strom: erst die eigenen Notizen zum Vers, dann
- * die Erwähnungen im übrigen Vault. Bewusst without Reiter — wer beim Studium
- * zwischen zwei Karteikästen umschalten muss, verliert den Faden.
+ * One single continuous stream: first your own notes on the verse, then the
+ * mentions elsewhere in the vault. Deliberately without tabs — having to
+ * switch between two card boxes while studying loses the thread.
  *
- * Notizen lassen sich hier bearbeiten, without die Bibel zu verlassen. Bei einem
- * Verswechsel mit offenem Feld wird gespeichert, nicht verworfen.
+ * Notes can be edited here without leaving the Bible. On a verse change with
+ * an open field it saves rather than discards.
  */
 export class StudyPane extends Component {
   private wurzelEl: HTMLElement;
@@ -40,29 +40,28 @@ export class StudyPane extends Component {
   private verse: number | null = null;
 
   /**
-   * Laufende Nummer des Zeichenvorgangs.
+   * Running number of the draw.
    *
-   * `draw` leert den Strom und haengt danach an — dazwischen liegen mehrere
-   * `await` (ein Lesevorgang je Notiz). Zwei Ausloeser dicht hintereinander,
-   * etwa ein Versklick und der Rueckruf des Indexers, verschraenkten sich:
-   * beide leerten, beide haengten an, und der Range zeigte jeden Abschnitt
-   * doppelt.
+   * `draw` empties the stream and appends afterwards — with several `await`s
+   * in between (one read per note). Two triggers close together, a verse click
+   * and the indexer's callback say, interleaved: both emptied, both appended,
+   * and the pane showed every section twice.
    */
   private drawRun = 0;
   /**
-   * Lebenszyklus der gerenderten Notizvorschauen.
+   * Lifecycle of the rendered note previews.
    *
-   * `MarkdownRenderer.render` haengt Kindkomponenten an — fuer Einbettungen,
-   * Codebloecke, Aufklapper. Bekaeme es immer dieselbe Komponente, wuechse
-   * die Kinderliste mit jedem Verswechsel weiter. Stattdessen bekommt jeder
-   * Zeichenvorgang eine eigene, und die vorige wird entladen.
+   * `MarkdownRenderer.render` attaches child components — for embeds, code
+   * blocks, callouts. Given always the same component, the child list would
+   * grow with every verse change. Instead each draw gets its own, and the
+   * previous one is unloaded.
    */
   private renderHost: Component | null = null;
   /**
-   * Das offene Vorschaufenster.
+   * The open hover popover.
    *
-   * Obsidian verlangt dieses Feld from jedem, der `hover-link` auslöst: es legt
-   * das Fenster hier ab und räumt es darüber wieder weg.
+   * Obsidian requires this field of anyone triggering `hover-link`: it stores
+   * the popover here and tears it down through the same field.
    */
   hoverPopover: unknown = null;
 
@@ -71,12 +70,12 @@ export class StudyPane extends Component {
     container: HTMLElement,
     private readonly settings: () => BibleStudySettings,
     private readonly indexer: VaultVerseIndexer,
-    /** Liefert den Verstext without Auszeichnung, für neue Notizen. */
+    /** Supplies the verse text without markup, for new notes. */
     private readonly provideVerseText: (verse: number) => string | null,
-    /** Liefert den rohen Verstext mit Auszeichnung, für die Kartenfarbe. */
+    /** Supplies the raw verse text with markup, for the card colour. */
     private readonly rohtextGeben: (verse: number) => string | null,
     media: MediaIndexManager,
-    /** Nimmt einen Ordner from der Erwähnungssuche aus — gereicht an MentionList. */
+    /** Excludes a folder from the mention search — passed on to MentionList. */
     excludeFolder: (folder: string) => Promise<void>,
   ) {
     super();
@@ -87,13 +86,13 @@ export class StudyPane extends Component {
     this.buildScaffold();
   }
 
-  /** „Medien zum Vers“ — eigener Zustand, eigenes Ziehen-und-Ablegen. */
+  /** „Medien zum Vers“ — state of its own, drag-and-drop of its own. */
   private readonly mediaArea: StudyMedia;
 
-  /** „Erwähnungen im Vault“ — eigene Datei, weil er nichts mit dem Rest teilt. */
+  /** „Erwähnungen im Vault“ — its own file, since it shares nothing with the rest. */
   private readonly mentionList: MentionList;
 
-  /** Der Notiz-Editor — aller Entwurfszustand liegt dort, nicht hier. */
+  /** The note editor — all draft state lives there, not here. */
   private readonly editor: NoteEditor;
 
   private buildScaffold(): void {
@@ -110,14 +109,14 @@ export class StudyPane extends Component {
   }
 
   /**
-   * Setzt den Vers, auf den sich der Range bezieht.
+   * Sets the verse the pane refers to.
    *
-   * Konnte ein offener Entwurf nicht gesichert werden, bleibt der Range, wo
-   * er ist. Vorher wurde trotzdem gewechselt: das Feld verschwand mitsamt dem
-   * Entwurf vom Schirm — sichtbar nur wieder, wenn man zufällig auf denselben
-   * Vers zurückkam —, und `refresh()` stieg from da an immer aus, weil
-   * `editingPath` applied blieb. Die Meldung sagte „der Entwurf bleibt stehen“,
-   * und genau das stimmte dann nicht mehr.
+   * If an open draft could not be saved, the pane stays where it is. Before it
+   * switched anyway: the field vanished from the screen along with the draft —
+   * visible again only if you happened to come back to the same verse — and
+   * `refresh()` bailed out from then on because `editingPath` stayed set. The
+   * notice said „der Entwurf bleibt stehen“, and that is exactly what was no
+   * longer true.
    */
   async setVerse(book: BibleBook, chapter: number, verse: number | null): Promise<void> {
     const wechsel = this.book?.number !== book.number || this.chapter !== chapter || this.verse !== verse;
@@ -133,17 +132,17 @@ export class StudyPane extends Component {
   }
 
   /**
-   * Ein Neuaufbau, der noch aussteht, weil gerade editingPath wurde.
+   * A rebuild still pending because editing was in progress.
    *
-   * Der Indexer meldet sich nach *jeder* Änderung im Vault — eine
-   * Synchronisation im Hintergrund genügt. Wurde daraufhin updated drawn,
-   * entstand die Textarea updated: der Entwurf überlebte, aber der Cursor sprang
-   * ans Ende und der Range scrollte weg. Unter den Händen des Nutzers wird
-   * nicht umgebaut; nachgeholt wird, sobald das Feld zu ist.
+   * The indexer reports after *every* change in the vault — a background sync
+   * is enough. Redrawing on that recreated the textarea: the draft survived,
+   * but the cursor jumped to the end and the pane scrolled away. Nothing is
+   * rebuilt under the user's hands; it is caught up on as soon as the field
+   * closes.
    */
   private catchUp = false;
 
-  /** Zeichnet updated, without den Vers zu wechseln. */
+  /** Redraws without changing the verse. */
   async refresh(): Promise<void> {
     if (this.editor.isOpen()) {
       this.catchUp = true;
@@ -180,9 +179,9 @@ export class StudyPane extends Component {
     const notes = this.indexer.notesFor(this.book, this.chapter, this.verse);
     const mentions = this.indexer.mentionsFor(this.book, this.chapter, this.verse);
 
-    // Der Strom wird in einem Rutsch aufgebaut und erst am Ende eingehängt.
-    // Zwischen den Lesevorgängen kann ein neuerer Zeichenvorgang starten; der
-    // ältere darf dann nichts mehr anhängen.
+    // The stream is built in one go and only attached at the end. A newer
+    // draw can start between the reads; the older one must then append
+    // nothing more.
     const build2 = createDiv();
     const host = new Component();
     this.addChild(host);
@@ -203,7 +202,7 @@ export class StudyPane extends Component {
     this.stromEl.replaceChildren(...Array.from(build2.childNodes));
   }
 
-  // ------------------------------------------------------------- Versnotizen
+  // ------------------------------------------------------------- Verse notes
 
   private async drawNotes(
     parent: HTMLElement,
@@ -234,8 +233,8 @@ export class StudyPane extends Component {
     const card = area.createDiv({ cls: "bsc-card" });
     if (wirdBearbeitet) card.addClass("is-editing");
 
-    // Die Kartenfarbe wird nicht gespeichert, sondern jedes Mal aus dem
-    // Bibeltext ermittelt — so folgt sie einem Farbwechsel sofort.
+    // The card colour is not stored but derived from the Bible text every
+    // time — that way it follows a colour change immediately.
     const color = this.highlightColor(note.highlight);
     if (color) card.dataset.color = color;
 
@@ -321,15 +320,15 @@ export class StudyPane extends Component {
         bodyEl.createDiv({ cls: "bsc-card-body is-empty", text: "Noch nichts geschrieben." });
         return;
       }
-      // Gerendert statt als Rohtext applied: sonst stehen **Sternchen**,
-      // [[Klammern]] und Aufzählungsstriche wörtlich in der Karte.
+      // Rendered rather than set as raw text: otherwise **asterisks**,
+      // [[brackets]] and bullet dashes stand literally in the card.
       const body = bodyEl.createDiv({ cls: "bsc-card-body markdown-rendered" });
       await MarkdownRenderer.render(this.app, vorschau, body, note.file.path, host);
       hoverPreviewInArea(this.app, body, note.file.path, host);
     }
   }
 
-  /** Sucht die Farbe der Markierung im aktuellen Bibeltext. */
+  /** Looks up the highlight's colour in the current Bible text. */
   private highlightColor(highlightText?: string): HighlightColor | null {
     if (!highlightText || this.verse === null) return null;
     const raw = this.rohtextGeben(this.verse);
@@ -338,7 +337,7 @@ export class StudyPane extends Component {
     return match?.color ?? null;
   }
 
-  // ---------------------------------------------------------- Bearbeitung
+  // ---------------------------------------------------------------- Editing
 
 
 
@@ -355,7 +354,7 @@ export class StudyPane extends Component {
 
 
 
-  /** Wartet noch ein Neuaufbau darauf, dass das Feld zugeht? */
+  /** Is a rebuild still waiting for the field to close? */
   hasPendingRebuild(): boolean {
     return this.catchUp;
   }
@@ -370,13 +369,13 @@ export class StudyPane extends Component {
     await createVerseNote(this.app, this.settings(), reference, verseText);
   }
 
-  // ----------------------------------------------------------------- Medien
+  // ------------------------------------------------------------------ Media
 
   /**
-   * Medien zum Vers — built from `StudyMedia`.
+   * Media for the verse — built by `StudyMedia`.
    *
-   * Gesammelt wird zuerst, drawn danach: die Zahl im Abschnittskopf
-   * steht erst fest, wenn beide Quellen zusammengelaufen sind.
+   * Collected first, drawn afterwards: the number in the section header is
+   * only settled once both sources have come together.
    */
   private async drawMedia(parent: HTMLElement): Promise<void> {
     if (!this.book || this.verse === null) return;
@@ -388,14 +387,13 @@ export class StudyPane extends Component {
 
 
   /**
-   * Vor dem Schliessen der Ansicht: nichts Ungespeichertes zurücklassen.
+   * Before the view closes: leave nothing unsaved behind.
    *
-   * „Der Entwurf bleibt stehen“ gilt nur, solange es ein Feld gibt, in dem er
-   * stehen kann. Hier gibt es das gleich nicht mehr — die Ansicht schliesst,
-   * das Objekt fällt weg, und mit ihm der Text. Deshalb ist dies die eine
-   * Stelle, an der ein nicht speicherbarer Entwurf trotzdem auf die Platte
-   * muss: daneben, unter einem eigenen Namen, statt fremde Änderungen zu
-   * überschreiben.
+   * „Der Entwurf bleibt stehen“ only holds while there is a field for it to
+   * stand in. Here there is about to be none — the view closes, the object
+   * goes, and the text with it. So this is the one place where a draft that
+   * cannot be saved still has to reach disk: beside the original, under a name
+   * of its own, rather than overwriting someone else's changes.
    */
   async dispose(): Promise<void> {
     this.editor.detachScope();
@@ -404,19 +402,19 @@ export class StudyPane extends Component {
   }
 
 
-  // ------------------------------------------------- Weiterreichung an den Editor
+  // ------------------------------------------------ Delegation to the editor
 
   /*
-   * Der Bearbeitungszustand liegt im `NoteEditor`. Die Bibel-Ansicht und die
-   * Tastenkürzel sprechen weiterhin den Studienbereich an — er ist das, was
-   * sie kennen —, und er reicht durch.
+   * The editing state lives in `NoteEditor`. The Bible view and the keyboard
+   * shortcuts still address the study pane — that is what they know — and it
+   * passes things through.
    */
 
   isEditorActive(): boolean {
     return this.editor.isActive();
   }
 
-  /** Steht ein Bearbeitungsfeld openFence? Nur für Prüfungen from aussen. */
+  /** Is an editing field open? For checks from outside only. */
   isEditing(): boolean {
     return this.editor.isOpen();
   }

@@ -6,26 +6,24 @@ import { chapterPath } from "../core/pathResolver";
 import { findChapterFile } from "./vaultAccess";
 
 /**
- * Schreibt eine geänderte Markierung in die Kapiteldatei zurück.
+ * Writes a changed highlight back into the chapter file.
  *
- * Zwei Dinge müssen dafür stimmen, und sie sind nicht dasselbe.
+ * Two things have to hold for that, and they are not the same.
  *
- * 1. **Nichts darf verloren gehen.** Gelesen, gerechnet und written wird
- *    in einem einzigen `vault.process` — Obsidian hält die Datei dabei unter
- *    Verschluss. Zwischen einem `read` und einem `modify` läge ein `await`,
- *    und in dieser Lücke gehen Änderungen verloren: zwei Klicks short
- *    hintereinander verloren so die erste Markierung, eine Änderung from
- *    aussen wurde überschrieben. Der Rückruf muss deshalb synchron bleiben —
- *    nichts hier darf `await`.
+ * 1. **Nothing may be lost.** Reading, computing and writing happen in a
+ *    single `vault.process` — Obsidian keeps the file locked throughout.
+ *    Between a `read` and a `modify` there would be an `await`, and changes
+ *    are lost in that gap: two clicks in quick succession lost the first
+ *    highlight that way, and a change from outside was overwritten. The
+ *    callback must therefore stay synchronous — nothing in here may `await`.
  *
- * 2. **Es muss das Richtige written werden.** Das leistet Punkt 1 nicht.
- *    Die Änderung trägt Positionen und Markierungsnummern aus der
- *    *gezeichneten* Ansicht mit sich; steht in der Datei inzwischen ein
- *    anderer Wortlaut, zeigen sie auf fremden Text. Darum reist der erwartete
- *    Verstext mit und wird im selben `process` verglichen — siehe
- *    `core/highlightOps.applyToVerse`.
+ * 2. **The right thing has to be written.** Point 1 does not achieve that.
+ *    The change carries positions and highlight indices from the *drawn* view;
+ *    if the file meanwhile holds different wording, they point at someone
+ *    else's text. So the expected verse text travels along and is compared
+ *    inside the same `process` — see `core/highlightOps.applyToVerse`.
  *
- * Verändert wird ausschliesslich der Range des einen Verses.
+ * Only the range of that one verse is modified.
  */
 export async function changeVerseHighlight(
   app: App,
@@ -34,11 +32,11 @@ export async function changeVerseHighlight(
   verseNumber: number,
   bibleFolder: string,
   /**
-   * Der Verstext, auf den sich die Änderung bezieht — genau so, wie die
-   * Ansicht ihn drawn has. Stimmt er nicht mehr, wird nicht written.
+   * The verse text the change refers to — exactly as the view drew it. If it
+   * no longer matches, nothing is written.
    */
   expectedVerseText: string,
-  /** Bekommt den aktuellen Verstext, liefert den neuen. */
+  /** Receives the current verse text, returns the new one. */
   change: (verseMarkdown: string) => OpResult,
 ): Promise<boolean> {
   const file = findChapterFile(app, book, chapter, bibleFolder);
@@ -47,8 +45,8 @@ export async function changeVerseHighlight(
     return false;
   }
 
-  // Warum es hier geschehen ist, sagt der Nutzer erst nach dem Schreiben —
-  // eine Notice im Rückruf würde die Datei unnötig lange gesperrt halten.
+  // The reason is told to the user only after the write — a Notice inside the
+  // callback would keep the file locked longer than necessary.
   let reason: string | null = null;
 
   await app.vault.process(file, (content) => {
@@ -72,7 +70,7 @@ export async function changeVerseHighlight(
     new Notice(reason);
     return false;
   }
-  // Auch wenn nichts zu tun war, gilt der Vorgang als geglückt — die Ansicht
-  // darf sich updated zeichnen.
+  // Even when there was nothing to do the operation counts as successful —
+  // the view may redraw.
   return true;
 }

@@ -3,64 +3,63 @@ import { addPipesToMarkdown } from "../core/pipeMigration";
 import { isInsideBibleFolder } from "../core/pathResolver";
 
 /**
- * Der Vault-weite Durchlauf für „Bibelstellen mit Pipe-Aliasen versehen“.
+ * The vault-wide pass for „Bibelstellen mit Pipe-Aliasen versehen“.
  *
- * Zwei Dinge unterscheiden ihn from der Fassung, die before in main.ts stand,
- * und beide sind der Grund, dass es diese Datei gibt.
+ * Two things set it apart from the version that used to sit in main.ts, and
+ * both are why this file exists.
  *
- * 1. **Geprüft wird aus dem Zwischenspeicher, nicht from der Platte.** Vorher
- *    stand hier `vault.read` — ein echter Lesevorgang für *jede* Notiz des
- *    Vaults, bevor die Rückfrage überhaupt auf dem Schirm war. Bei einigen
- *    tausend Notizen steht Obsidian dabei. `cachedRead` ist genau für diesen
- *    Fall gedacht: read3, um zu schauen, nicht um zu write.
+ * 1. **Checking reads the cache, not the disk.** `vault.read` used to stand
+ *    here — a real read for *every* note in the vault, before the prompt was
+ *    even on screen. With a few thousand notes Obsidian stalls on it.
+ *    `cachedRead` is meant for exactly this case: read to look, not to write.
  *
- * 2. **Geschrieben wird gegen den aktuellen Stand, nicht gegen den geprüften.**
- *    Vorher wurde der neue Inhalt beim Prüfen berechnet, in einer Liste
- *    gehalten und nach dem Bestätigen mit `vault.modify` hinausgeschrieben.
- *    Zwischen der Frage und dem Klick liegt beliebig viel Zeit — die
- *    Synchronisation, ein zweites Fenster, der Nutzer selbst. Was in dieser
- *    Lücke in eine Notiz written wurde, war danach weg, without Meldung.
+ * 2. **Writing goes against the current state, not the checked one.** Before,
+ *    the new content was computed while checking, held in a list and written
+ *    out with `vault.modify` after confirmation. Any amount of time passes
+ *    between the question and the click — sync, a second window, the user
+ *    themselves. Whatever was written into a note in that gap was gone
+ *    afterwards, with no notice.
  *
- *    Deshalb wandert nur der *Pfad* durch die Rückfrage. Gerechnet wird noch
- *    einmal, drinnen in `vault.process`, auf dem Wortlaut, der dann wirklich
- *    in der Datei steht. Der Rückruf bleibt synchron — dazwischen darf nichts
- *    liegen, sonst ist die Sperre nichts value.
+ *    So only the *path* travels through the prompt. The computation is done
+ *    again, inside `vault.process`, on the wording actually in the file at
+ *    that moment. The callback stays synchronous — nothing may sit in
+ *    between, or the lock is worth nothing.
  *
- * Derselbe Gedanke wie in `highlightWriter.changeVerseHighlight`, nur without
- * erwarteten Wortlaut: hier hängt die Änderung an keiner Position, die aus
- * einer Ansicht stammt. `addPipesToMarkdown` findet ihre Stellen selbst.
+ * The same idea as in `highlightWriter.changeVerseHighlight`, only without an
+ * expected wording: here the change hangs off no position that came from a
+ * view. `addPipesToMarkdown` finds its own places.
  */
 
 export interface MigrationFund {
   path: string;
-  /** Wie viele Links beim Prüfen found wurden — nur für die Rückfrage. */
+  /** How many links were found while checking — for the prompt only. */
   replacements2: number;
 }
 
 export interface MigrationScan {
   affected: MigrationFund[];
-  /** Summe über all Dateien, Stand der Prüfung. */
+  /** Total across all files, as of the check. */
   total: number;
 }
 
 export interface MigrationResult {
-  /** Tatsächlich geschriebene Ersetzungen. */
+  /** Replacements actually written. */
   written: number;
-  /** Dateien, in denen etwas written wurde. */
+  /** Files something was written into. */
   files: number;
   /**
-   * Dateien, die übersprungen wurden: gelöscht, inzwischen schon formatiert
-   * oder from aussen geändert. Der Nutzer erfährt ofThose — stillschweigend
-   * weniger zu tun als angekündigt wäre schlimmer als der Hinweis.
+   * Files that were skipped: deleted, already formatted meanwhile, or changed
+   * from outside. The user is told — silently doing less than announced would
+   * be worse than the notice.
    */
   skipped: string[];
 }
 
 /**
- * Sucht Notizen mit Bibelstellen-Links without Pipe-Alias.
+ * Looks for notes with scripture links that have no pipe alias.
  *
- * Der Bibelordner bleibt aussen vor: dessen Navigationszeilen sind bewusst
- * without Alias applied, und sie sollen es bleiben.
+ * The Bible folder stays out of it: its navigation lines are deliberately
+ * written without an alias, and they should stay that way.
  */
 export async function scanVaultForPipes(
   app: App,
@@ -74,8 +73,8 @@ export async function scanVaultForPipes(
   let total = 0;
 
   for (const file of files) {
-    // cachedRead: hier wird nur geschaut. Gelesen wird gleich noch einmal,
-    // dann verbindlich, in applyPipeMigration.
+    // cachedRead: this is only looking. It is read again in a moment, and
+    // bindingly, in applyPipeMigration.
     const content = await app.vault.cachedRead(file);
     const { replacements } = addPipesToMarkdown(content);
     if (replacements === 0) continue;
@@ -87,12 +86,11 @@ export async function scanVaultForPipes(
 }
 
 /**
- * Schreibt die Aliase — jede Datei einzeln und gegen ihren aktuellen Stand.
+ * Writes the aliases — each file separately and against its current state.
  *
- * Es wird bewusst *nicht* abgebrochen, wenn eine Datei sich geändert has.
- * Die Änderungen sind voneinander unabhängig; eine Notiz, die inzwischen
- * jemand anders angefasst has, wird ausgelassen und gemeldet, die übrigen
- * werden erledigt.
+ * It deliberately does *not* abort when a file has changed. The changes are
+ * independent of one another; a note somebody else has touched meanwhile is
+ * skipped and reported, and the rest are done.
  */
 export async function applyPipeMigration(
   app: App,
@@ -105,14 +103,14 @@ export async function applyPipeMigration(
   for (const hit of scan.affected) {
     const file = app.vault.getAbstractFileByPath(hit.path);
     if (!(file instanceof TFile)) {
-      // Zwischen Prüfung und Bestätigung gelöscht oder umbenannt.
+      // Deleted or renamed between the check and the confirmation.
       skipped.push(hit.path);
       continue;
     }
 
     let replacements2 = 0;
     await app.vault.process(file, (current) => {
-      // Neu gerechnet, auf dem Wortlaut, der jetzt in der Datei steht.
+      // Recomputed, on the wording now in the file.
       const { updated, replacements } = addPipesToMarkdown(current);
       replacements2 = replacements;
       if (replacements === 0) return current;
@@ -120,7 +118,7 @@ export async function applyPipeMigration(
     });
 
     if (replacements2 === 0) {
-      // Inzwischen from anderer Seite formatiert oder der Link ist fort.
+      // Formatted from elsewhere meanwhile, or the link is gone.
       skipped.push(hit.path);
       continue;
     }
