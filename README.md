@@ -2,7 +2,7 @@
 
 [![CI](https://img.shields.io/badge/CI-passing-brightgreen.svg?logo=githubactions&logoColor=white)](https://github.com/yvesdaeschle/bible-study-companion/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/badge/version-0.9.5-blue.svg)](https://github.com/yvesdaeschle/bible-study-companion/releases)
-[![Tests](https://img.shields.io/badge/tests-788%20passed-brightgreen.svg)](https://github.com/yvesdaeschle/bible-study-companion/actions/workflows/ci.yml)
+[![Tests](https://img.shields.io/badge/tests-841%20passed-brightgreen.svg)](https://github.com/yvesdaeschle/bible-study-companion/actions/workflows/ci.yml)
 [![Obsidian](https://img.shields.io/badge/Obsidian-%E2%89%A5%201.4.0-purple.svg)](https://obsidian.md)
 [![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
@@ -319,6 +319,13 @@ Auch Notizen **ohne Frontmatter** werden erkannt, sofern der Dateiname mit
 einer Bibelstelle beginnt — etwa von Hand angelegte oder solche aus einem
 Vorgänger-Plugin.
 
+### Seitenvorschau
+
+Über einem Kartentitel oder einem Wiki-Link in einer Karte zu schweben zeigt
+Obsidians eigene Seitenvorschau — dieselbe, die auch im Editor erscheint, mit
+denselben Einstellungen. Unter *Einstellungen → Seitenvorschau* lässt sich
+„Bible Study Companion" getrennt ein- und ausschalten.
+
 ### Erwähnungen im Vault
 
 Findet jede andere Notiz, die den Vers zitiert:
@@ -437,6 +444,15 @@ unter **Obsidian Mobile** (iOS & Android) optimiert.
 - **Touch-optimierte Klickzonen:** Alle Schaltflächen (Chevron, Stift, Löschen,
   WOL/JWL-Links, Formatierungstools) sind für Touchscreens auf 28 px bis 32 px
   vergrößert und nutzen `touch-action: manipulation` gegen Antipp-Verzögerungen.
+- **Fingergrosse Versnummern und Farbpunkte:** Die beiden Bedienelemente, die
+  beim Lesen am häufigsten getroffen werden, sind auf 34 px vergrössert — auf
+  dem Rechner bleiben sie klein, dort trifft die Maus einen Punkt. Passt das
+  Menü damit nicht mehr in eine Reihe, bricht es in zwei um: Farben oben,
+  Aktionen unten.
+- **Blättern mit dem Daumen:** Nach links wischen heisst vorwärts, nach rechts
+  zurück — über Buchgrenzen hinweg, wie beim gedruckten Buch. Wer Text markiert
+  hat, blättert nicht, und am Bildschirmrand bleibt die Geste bei Obsidian, das
+  dort seine Seitenleisten aufzieht.
 - **Tastatur- & Fokus-Erhalt:** Beim Antippen von Formatierknöpfen in der
   Toolbar des Mini-Editors bleibt die Bildschirmtastatur geöffnet und der
   Cursor an seiner exakten Stelle — kein lästiges Einklappen oder Flackern.
