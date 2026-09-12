@@ -50,11 +50,6 @@ function getLookup(): Map<string, BibleBook> {
   return map;
 }
 
-/** Nur für Tests: erzwingt den Neuaufbau nach Änderungen an den Daten. */
-export function resetBookLookup(): void {
-  lookup = null;
-}
-
 /**
  * Sucht ein Buch über Name, Kurzname oder Alias.
  *

@@ -109,12 +109,6 @@ function getPlainMuster(): RegExp {
   return plainMuster;
 }
 
-/** Nur für Tests: erzwingt den Neuaufbau nach Änderungen an den Daten. */
-export function resetMentionPatterns(): void {
-  buchMuster = null;
-  plainMuster = null;
-}
-
 /**
  * Zeichenposition jeder Zeile, einmal je Dokument.
  *
