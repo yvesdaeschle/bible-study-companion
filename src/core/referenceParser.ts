@@ -100,8 +100,8 @@ export function findBook(rawText: string): BibleBook | null {
  */
 /** Hyphen, en dash, em dash, hyphen (U+2010), non-breaking hyphen (U+2011), figure dash (U+2012), minus sign (U+2212). */
 const DASH_CHARS = "-–—\\u2010\\u2011\\u2012\\u2212";
-const DASH = `[${DASH_CHARS}]`;
-const TRAILING_SIGN = new RegExp(`[${DASH_CHARS}+]$`);
+export const DASH = `[${DASH_CHARS}]`;
+export const TRAILING_SIGN = new RegExp(`[${DASH_CHARS}+]$`);
 
 const REFERENZ = new RegExp(
   `^\\s*((?:\\d\\s*\\.?\\s*)?[^\\d]+?)\\s*(\\d+)(?:\\s*[:,.#]\\s*(\\d+)(?:\\s*(?:${DASH}\\s*(\\d+)\\s*[:#]\\s*(\\d+)|(${DASH}|,)\\s*(\\d+)))?)?\\s*$`,
@@ -261,6 +261,12 @@ export function formatRef(ref: ScriptureRef, short = false): string {
     return ref.book.chapters === 1 ? name : `${name} ${ref.chapter}`;
   }
 
+  if (ref.ranges && ref.ranges.length > 1) {
+    const body = ref.ranges
+      .map((r) => (r.start === r.end ? String(r.start) : `${r.start}-${r.end}`))
+      .join(", ");
+    return `${name} ${reference}${body}`;
+  }
   const end = ref.endVerse ?? ref.startVerse;
   if (ref.endChapter !== undefined && ref.endChapter > ref.chapter) {
     return `${name} ${ref.chapter}:${ref.startVerse}-${ref.endChapter}:${end}`;

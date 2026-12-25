@@ -1,4 +1,4 @@
-import type { BibleBook } from "./types";
+import type { BibleBook, VerseRange } from "./types";
 
 /**
  * Walking the verses of a passage that may cross a chapter boundary.
@@ -81,6 +81,24 @@ export function versesOf(span: VerseSpan, lastVerseOf?: LastVerseOf): { chapter:
     }
   }
   return verses;
+}
+
+/**
+ * Sorts verse ranges into reading order and merges overlapping or adjacent ones
+ * (e.g. `[{4,4}, {1,2}, {3,3}]` → `[{1,4}]`).
+ */
+export function mergeRanges(ranges: readonly VerseRange[]): VerseRange[] {
+  const sorted = [...ranges].sort((a, b) => a.start - b.start || a.end - b.end);
+  const merged: VerseRange[] = [];
+  for (const range of sorted) {
+    const prev = merged[merged.length - 1];
+    if (prev && range.start <= prev.end + 1) {
+      if (range.end > prev.end) prev.end = range.end;
+    } else {
+      merged.push({ start: range.start, end: range.end });
+    }
+  }
+  return merged;
 }
 
 /**

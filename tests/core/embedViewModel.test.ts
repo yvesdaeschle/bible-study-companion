@@ -68,4 +68,63 @@ describe("buildEmbedViewModel", () => {
     expect(everything).not.toContain("[[1. Mose 48]]");
     expect(everything).not.toContain("***");
   });
+
+  it("fetches disjoint comma-separated ranges without reporting skipped verses as missing", () => {
+    const psalm77 = [
+      "# Psalm 77",
+      "",
+      "###### 1",
+      "Vers eins.",
+      "",
+      "###### 2",
+      "Vers zwei.",
+      "",
+      "###### 3",
+      "Vers drei.",
+      "",
+      "###### 4",
+      "Vers vier.",
+    ].join("\n");
+
+    const model = vm("Psalm 77#1-2, 4", psalm77);
+    expect(model.verses.map((v) => v.number)).toEqual([1, 2, 4]);
+    expect(model.missing).toEqual([]);
+    expect(model.missingLater).toEqual([]);
+    expect(model.title).toBe("Psalm 77:1-2, 4");
+  });
+
+  it("updates the heading and reports missing verses inside disjoint ranges", () => {
+    const sparse = "###### 1\nEins.\n\n###### 3\nDrei.\n\n###### 4\nVier.\n";
+    const model = vm("Psalm 77#1-2, 4", sparse);
+    expect(model.verses.map((v) => v.number)).toEqual([1, 4]);
+    expect(model.missing).toEqual([2]);
+    expect(model.title).toBe("Psalm 77:1, 4");
+
+    const missingTail = vm("Psalm 77#1-2, 5", sparse);
+    expect(missingTail.verses.map((v) => v.number)).toEqual([1]);
+    expect(missingTail.missing).toEqual([2, 5]);
+    expect(missingTail.ref.ranges).toBeUndefined();
+    expect(missingTail.title).toBe("Psalm 77:1");
+
+    const empty = vm("Psalm 77#1-2, 4", "");
+    expect(empty.verses).toEqual([]);
+    expect(empty.missing).toEqual([1, 2, 4]);
+    expect(empty.title).toBe("Psalm 77:1-2, 4");
+  });
+
+  it("handles unsorted or overlapping ranges passed directly in a ScriptureRef", () => {
+    const ref = {
+      ...parseEmbedTarget("Psalm 77#1")!,
+      ranges: [
+        { start: 4, end: 4 },
+        { start: 1, end: 2 },
+        { start: 2, end: 2 },
+      ],
+    };
+    const psalm77 = "###### 1\nEins.\n\n###### 2\nZwei.\n\n###### 3\nDrei.\n\n###### 4\nVier.\n";
+    const model = buildEmbedViewModel(ref, psalm77);
+    expect(model.verses.map((v) => v.number)).toEqual([1, 2, 4]);
+    expect(model.missing).toEqual([]);
+    expect(model.title).toBe("Psalm 77:1-2, 4");
+  });
 });

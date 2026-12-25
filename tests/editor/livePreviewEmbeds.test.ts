@@ -89,6 +89,15 @@ describe("Live-Vorschau — Scripture-Karten", () => {
     expect(doc.slice(match.from, match.to)).toBe("![[1. Mose 49#14-15]]");
   });
 
+  it("replaces a comma-separated verse list embed as a block", () => {
+    const doc = "Vorher\n\n![[Psalm 77#1-2, 4]]\n\nNachher";
+    const [match, ...weitere] = decorations(doc);
+
+    expect(weitere).toHaveLength(0);
+    expect(match.block).toBe(true);
+    expect(doc.slice(match.from, match.to)).toBe("![[Psalm 77#1-2, 4]]");
+  });
+
   it("replaces an embed inside a paragraph inline", () => {
     const doc = "Siehe ![[1. Mose 49#14-15]] dazu.";
     const [match] = decorations(doc);

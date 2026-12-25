@@ -269,6 +269,37 @@ describe("formatRef", () => {
     expect(formatRef(ref(1, 1, 10), true)).toBe("1Mo 1:1-10");
   });
 
+  it("formats disjoint verse lists without changing two-verse single spans", () => {
+    const psalm = parseReference("Psalm 77")!.book;
+    expect(
+      formatRef({
+        book: psalm,
+        chapter: 77,
+        startVerse: 1,
+        endVerse: 2,
+        ranges: [
+          { start: 1, end: 2 },
+          { start: 4, end: 4 },
+        ],
+      }),
+    ).toBe("Psalm 77:1-2, 4");
+    expect(
+      formatRef(
+        {
+          book: psalm,
+          chapter: 77,
+          startVerse: 1,
+          endVerse: 2,
+          ranges: [
+            { start: 1, end: 2 },
+            { start: 4, end: 4 },
+          ],
+        },
+        true,
+      ),
+    ).toBe("Ps 77:1-2, 4");
+  });
+
   it("round-trips with parseReference", () => {
     for (const input of ["1. Mose 49:14", "1. Mose 49:14, 15", "1. Mose 1:1-3", "1. Mose 49"]) {
       const parsedYaml = parseReference(input);

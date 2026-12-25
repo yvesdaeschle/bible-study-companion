@@ -32,6 +32,12 @@ export interface BibleBook {
   abbreviations: string[];
 }
 
+/** A contiguous verse range within a single chapter (inclusive). */
+export interface VerseRange {
+  start: number;
+  end: number;
+}
+
 /**
  * A parsed scripture reference.
  *
@@ -44,6 +50,11 @@ export interface BibleBook {
  * Optional on purpose: almost every reference is built for one chapter, and
  * those places stay as they are. Whoever walks the verses of a reference uses
  * `chapterSegments` (core/refRange.ts) rather than `startVerse..endVerse`.
+ *
+ * `ranges` is set only for disjoint verse lists within a single chapter
+ * (e.g. `Psalm 77#1-2, 4`), sorted and merged into canonical reading order.
+ * `startVerse` and `endVerse` hold the first range so single-span callers
+ * (like jumping to the passage in the reader) land on the first excerpt.
  */
 export interface ScriptureRef {
   book: BibleBook;
@@ -51,4 +62,5 @@ export interface ScriptureRef {
   startVerse: number | null;
   endVerse: number | null;
   endChapter?: number;
+  ranges?: readonly VerseRange[];
 }

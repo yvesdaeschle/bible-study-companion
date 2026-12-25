@@ -90,3 +90,31 @@ describe("buildScriptureCard — across chapters", () => {
     expect(card?.verses.map((v) => `${v.chapter}:${v.number}`)).toEqual(["49:33", "50:1", "50:2"]);
   });
 });
+
+describe("buildScriptureCard — disjoint verse lists", () => {
+  it("renders only the requested verses with the combined title", () => {
+    const psalm = BIBLE_BOOKS.find((b) => b.number === 19)!;
+    const ref = {
+      book: psalm,
+      chapter: 77,
+      startVerse: 1,
+      endVerse: 2,
+      ranges: [
+        { start: 1, end: 2 },
+        { start: 4, end: 4 },
+      ],
+    };
+    const md = "###### 1\nEins.\n\n###### 2\nZwei.\n\n###### 3\nDrei.\n\n###### 4\nVier.\n";
+    const vm = buildEmbedViewModel(ref, md);
+    const target = new El();
+    const words = (el: El): string => [el.text, ...el.children.map(words)].filter(Boolean).join("");
+    let opened: unknown = null;
+
+    buildScriptureCard(target as any, vm, { openInReader: (r: unknown) => (opened = r) } as any);
+
+    expect(words(allByClass(target, "bsc-embed-title")[0])).toBe("Psalm 77:1-2, 4");
+    expect(words(allByClass(target, "bsc-embed-body")[0])).toBe("1Eins. 2Zwei. 4Vier. ");
+    (allByClass(target, "bsc-embed-title")[0].onclick as any)({ preventDefault() {} });
+    expect(opened).toEqual(vm.ref);
+  });
+});
