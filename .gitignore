@@ -1,0 +1,13 @@
+node_modules/
+dist/
+*.js.map
+.DS_Store
+
+# Bible sources and personal files never go in the repo
+files/
+*.epub
+*.jwpub
+*.jwlibrary
+
+# Local deploy target (npm run einrichten writes it; never committed)
+.deploy-target

@@ -1,0 +1,540 @@
+/* ============================================================
+   Bible references sidebar
+   ============================================================ */
+.bsc-refs-sidebar {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 12px 12px max(12px, calc(8px + env(safe-area-inset-bottom)));
+  overflow-y: auto;
+  background: var(--background-primary);
+  color: var(--text-normal);
+}
+
+.bsc-refs-header {
+  flex: 0 0 auto;
+  /* The note's name takes the first line, the two actions the next: side by
+     side, the kicker wrapped to two lines and the name shrank to „Studium J…“. */
+  flex-wrap: wrap;
+  row-gap: 6px;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+/* The tab already says „Bibelstellen in Notiz“; the note is the heading here
+   (as in the study pane, where the verse is). Kept for screen readers. */
+.bsc-refs-header .bsc-view-head-kicker {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.bsc-refs-header .bsc-view-head-labels {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.bsc-refs-title {
+  color: var(--text-normal);
+  /* A note's name can be long; the sidebar is narrow. The path is the tooltip. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bsc-refs-body {
+  flex: 1 1 auto;
+}
+
+.bsc-refs-empty-state {
+  color: var(--text-muted);
+  font-style: italic;
+  font-size: var(--font-ui-small, 0.875rem);
+  padding: 16px 8px;
+  text-align: center;
+}
+
+.bsc-refs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bsc-refs-row {
+  border-radius: var(--radius-s, 4px);
+  border: 1px solid transparent;
+}
+
+/*
+ * A lane header and a reference row are buttons (keyboard operation), drawn as
+ * the bars they always were. The reset comes before both rules, so the
+ * background, padding and colors those set win.
+ */
+.bsc-lane-header,
+.bsc-refs-item {
+  appearance: none;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  box-sizing: border-box;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  text-align: start;
+  font: inherit;
+  color: inherit;
+}
+
+.bsc-lane-header:focus-visible,
+.bsc-refs-item:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: -2px;
+}
+
+.bsc-refs-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--radius-s, 4px);
+  cursor: pointer;
+  user-select: none;
+  background: transparent;
+  transition: background var(--bsc-fast) ease;
+}
+
+.bsc-refs-item:hover {
+  background: var(--background-modifier-hover);
+}
+
+.bsc-refs-label {
+  font-weight: var(--font-medium, 500);
+  font-size: var(--font-ui-small, 0.875rem);
+  color: var(--text-normal);
+}
+
+.bsc-refs-count {
+  font-size: var(--font-ui-smaller, 0.75rem);
+  color: var(--text-muted);
+  background: var(--background-modifier-border);
+  padding: 2px 6px;
+  /* Normalized to var(--radius-round, 9999px) from hardcoded 12px */
+  border-radius: var(--radius-round, 9999px);
+  font-weight: var(--font-semibold, 600);
+  font-variant-numeric: tabular-nums;
+}
+
+.bsc-refs-notes-badge.is-empty {
+  display: none;
+}
+/* Only mentions or media: quieter; filled where there are notes of your own. */
+.bsc-refs-notes-badge:not(.has-own-notes) {
+  background: var(--background-modifier-hover);
+  color: var(--text-muted);
+}
+.bsc-refs-notes-badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 16px;
+  min-width: 16px;
+  padding: 0 5px;
+  /* Normalized to var(--radius-round, 9999px) from hardcoded 8px */
+  border-radius: var(--radius-round, 9999px);
+  background: color-mix(in srgb, var(--interactive-accent) 16%, transparent);
+  color: var(--bsc-accent-text);
+  font-size: 0.7em;
+  font-weight: var(--font-bold, 700);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  margin-left: auto;
+}
+
+.bsc-refs-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  flex: 0 0 auto;
+}
+
+/*
+ * Details panel: editorial indentation, no nested border box.
+ * Visual hierarchy comes from indent depth and the lane separator.
+ */
+.bsc-refs-details {
+  padding: 2px 6px 6px 20px;
+  border: none;
+  margin: 2px 0 0 0;
+}
+/* One disclosure per passage: closed, neither its text nor its study pane shows. */
+.bsc-refs-row:not(.is-expanded) .bsc-refs-details {
+  display: none;
+}
+
+/*
+ * The study pane under a passage: the same pane as beside the reader, but no
+ * column of its own — no fixed width, no side border, no scroll box (the
+ * sidebar scrolls), and its header is the quiet line that names the verse.
+ */
+.bsc-refs-study-host .bsc-study {
+  flex: none;
+  max-width: none;
+  border: 0;
+  border-top: 1px solid var(--background-modifier-border);
+  background: transparent;
+}
+.bsc-refs-study-host .bsc-study-head {
+  padding: 8px 0 6px;
+  border-bottom: 0;
+}
+/* Under its row the passage is named already: the study's own title is a quiet
+   label, not a heading larger than the row and the note's name above it
+   (critique 5.9). */
+.bsc-refs-study-host .bsc-study-head .bsc-view-head-title {
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+}
+.bsc-refs-study-host .bsc-study-scroll {
+  overflow: visible;
+  padding: 0 0 8px;
+}
+/* The verse is right above; the pane's own copy of it is not needed here. */
+.bsc-refs-study-host .bsc-study-verse-preview {
+  display: none;
+}
+
+.bsc-refs-details .bsc-section {
+  margin-bottom: 10px;
+}
+
+.bsc-refs-details .bsc-section:last-child {
+  margin-bottom: 0;
+}
+
+.bsc-refs-details .bsc-card:last-child {
+  margin-bottom: 0;
+}
+
+.bsc-refs-details .bsc-refs-scripture:last-child {
+  margin-bottom: 0;
+}
+
+/* ---------------------------------------------------------- References sidebar: scripture text */
+/*
+ * Scripture excerpt block: lighter editorial treatment.
+ * A left border accent signals "this is Bible text" without boxing it
+ * in a card-within-a-card.
+ */
+.bsc-refs-scripture {
+  margin-bottom: 10px;
+  padding: 6px 8px 6px 10px;
+  border: none;
+  border-left: 1px solid var(--background-modifier-border);
+  border-radius: 0;
+  background: transparent;
+  font-size: var(--font-ui-small, 0.875rem);
+  line-height: var(--line-height-normal, 1.5);
+}
+
+.bsc-refs-scripture-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.bsc-refs-scripture.is-collapsed .bsc-refs-scripture-head {
+  margin-bottom: 0;
+}
+
+.bsc-refs-scripture.is-collapsed .bsc-refs-scripture-body {
+  display: none;
+}
+
+.bsc-refs-scripture.is-collapsed .bsc-card-chevron svg {
+  transform: rotate(-90deg);
+}
+
+.bsc-refs-sidebar .bsc-refs-scripture-title {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+  font-weight: var(--font-semibold, 600);
+  font-size: var(--font-ui-smaller, 0.75rem);
+  /* DESIGN.md: never the raw accent as a text colour. */
+  color: var(--bsc-accent-text);
+  letter-spacing: 0.01em;
+}
+
+.bsc-refs-scripture-title:hover,
+.bsc-refs-scripture-title:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.bsc-refs-scripture-title:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 2px;
+}
+
+.bsc-refs-scripture-icon svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* The passage reads as in the reader: reading font, a little smaller for the narrow sidebar. */
+.bsc-refs-scripture-body {
+  color: var(--text-normal);
+  font-size: calc(var(--font-text-size) * 0.92);
+}
+
+/*
+ * In scripture passages of the sidebar, keep verse text clean without a grey
+ * background tint. The active verse is
+ * identified by its filled verse number badge.
+ */
+.bsc-refs-sidebar .bsc-passage .bsc-verse.is-active {
+  background: transparent;
+}
+
+.bsc-refs-sidebar .bsc-refs-scripture-study-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 2px 6px;
+  border-radius: var(--radius-s, 4px);
+  font: inherit;
+  cursor: pointer;
+  font-weight: var(--font-semibold, 600);
+  font-size: var(--font-ui-smaller, 0.75rem);
+  color: var(--text-muted);
+  letter-spacing: 0.01em;
+  transition: color var(--bsc-fast) ease, background var(--bsc-fast) ease;
+}
+
+.bsc-refs-sidebar .bsc-refs-scripture-study-btn:hover {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+
+.bsc-refs-sidebar .bsc-refs-scripture-study-btn.is-active {
+  color: var(--bsc-accent-text);
+  background: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
+}
+
+.bsc-refs-sidebar .bsc-refs-scripture-study-btn:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------- References sidebar: lanes */
+.bsc-refs-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1 0 100%;
+  justify-content: space-between;
+}
+
+/* Obsidian's `button:not(.clickable-icon)` (0,1,1) drew every row and the bulk
+   button as a grey box inside the grey lane bar; a list is not a stack of buttons. */
+.bsc-refs-sidebar button.bsc-refs-item,
+.bsc-refs-sidebar button.bsc-refs-bulk-action {
+  background-color: transparent;
+  box-shadow: none;
+}
+.bsc-refs-sidebar button.bsc-refs-item:hover,
+.bsc-refs-sidebar button.bsc-refs-bulk-action:hover {
+  background-color: var(--background-modifier-hover);
+}
+
+.bsc-refs-bulk-action {
+  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 3px 5px;
+  border: 0;
+  border-radius: var(--radius-s, 4px);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--font-ui-smaller, 0.75rem);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.bsc-refs-bulk-action:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.bsc-refs-bulk-action:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 1px;
+}
+
+.bsc-refs-bulk-action svg {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 auto;
+}
+
+.bsc-lane-row {
+  margin-bottom: 8px;
+}
+
+/*
+ * Lane header: safe background for light and dark themes.
+ * The old rgba(0,0,0,0.03) fallback was invisible on dark themes.
+ * --background-secondary is always opaque and always distinguishable.
+ * min-height 32px desktop; .is-mobile/.is-phone rules below push to 44px.
+ */
+.bsc-lane-header {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-2, 6px);
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: var(--radius-s, 4px);
+  cursor: pointer;
+  user-select: none;
+  font-weight: var(--font-semibold, 600);
+  font-size: var(--font-ui-small, 0.875rem);
+  color: var(--text-normal);
+  background: var(--background-secondary);
+}
+
+.bsc-lane-header:hover {
+  background: var(--background-modifier-hover);
+}
+
+.bsc-lane-chevron {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-muted);
+}
+
+.bsc-lane-chevron svg {
+  width: 12px;
+  height: 12px;
+}
+
+.bsc-lane-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bsc-lane-count {
+  font-size: var(--font-ui-smaller, 0.75rem);
+  color: var(--text-muted);
+  background: var(--background-modifier-border);
+  padding: 1px 6px;
+  /* Normalized to var(--radius-round, 9999px) from hardcoded 10px */
+  border-radius: var(--radius-round, 9999px);
+  font-variant-numeric: tabular-nums;
+}
+
+.bsc-lane--h3 {
+  padding-left: 12px;
+}
+
+.bsc-lane-body {
+  margin-left: 5px;
+  padding: 4px 0 0 10px;
+  border-left: 1px solid var(--background-modifier-border);
+}
+
+.bsc-lane-row.is-collapsed .bsc-lane-body {
+  display: none;
+}
+
+/* ---------------------------------------------------------- Mobile touch targets — References Sidebar */
+/*
+ * Lane headers and reference rows must meet the 44x44px minimum touch target
+ * on mobile and phone layouts. Desktop stays compact.
+ */
+.is-mobile .bsc-refs-sidebar .bsc-lane-header,
+.is-phone .bsc-refs-sidebar .bsc-lane-header {
+  min-height: 44px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.is-mobile .bsc-refs-sidebar .bsc-refs-item,
+.is-phone .bsc-refs-sidebar .bsc-refs-item {
+  min-height: 44px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.is-mobile .bsc-refs-sidebar .bsc-refs-bulk-action,
+.is-phone .bsc-refs-sidebar .bsc-refs-bulk-action {
+  min-height: 44px;
+}
+
+/* ---------------------------------------------------------- Accessibility: reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .bsc-verse.is-pulsing {
+    animation: none;
+    background-color: var(--text-selection);
+  }
+  .bsc-popover {
+    animation: none;
+  }
+  
+  .bsc-nav-arrow,
+  .bsc-nav-title,
+  .bsc-footer-nav-btn,
+  .bsc-footer-help-btn,
+  .bsc-card-act,
+  .bsc-card-tool-btn,
+  .bsc-study-empty-btn,
+  .bsc-quick-action,
+  .bsc-book-cell,
+  .bsc-chapter-cell,
+  .bsc-picker-back {
+    transition: none;
+    transform: none !important;
+  }
+}
+
+/* The „Rückgängig“ in a notice: a quiet text button beside the message. */
+.notice .bsc-notice-undo {
+  margin-left: var(--size-4-2);
+  background: none;
+  box-shadow: none;
+  color: var(--text-accent);
+  font-weight: 600;
+  padding: 0 var(--size-4-1);
+}
+.is-mobile .notice .bsc-notice-undo {
+  min-height: 44px;
+}
+

@@ -1,0 +1,1091 @@
+/* ============================================================
+   Persönliches Studium (study pane)
+   ============================================================ */
+.bsc-study {
+  /* The reader sets the dragged width; 330 px is the old fixed one. */
+  flex: 0 0 var(--bsc-study-width, 330px);
+  /* When the leaf gets narrower, the text keeps its 280 px (TEXT_MIN_WIDTH). */
+  max-width: calc(100% - 280px);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-left: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary-alt, var(--background-secondary));
+  /* The interface size, as Obsidian's own panes: themes that set the body to the
+     text size (Minimal) made every em in the pane grow with the reading text —
+     at 200 % a line chip stood 21 px tall beside an 11 px title. */
+  font-size: var(--font-ui-medium);
+}
+/* On a tablet the alternative secondary is the border colour itself (#333 in the
+   dark): the pane stood as a heavy grey block beside the black text, and its
+   edge and the outlined buttons in it vanished. */
+.is-tablet .bsc-study {
+  background: var(--background-secondary);
+}
+/* An upright iPad: 330 px left the text a narrow strip on the 12.9-inch and
+   took too much on the mini. 40 % of the width until one drags the edge (E22);
+   a dragged width (has-own-width) wins, as on the computer. */
+@media (orientation: portrait) {
+  .is-tablet .bsc-split:not(.has-own-width) .bsc-study {
+    flex-basis: 40%;
+  }
+}
+
+/*
+ * „Persönliches Studium“ in a leaf of its own.
+ *
+ * Obsidian only moves whole leaves, so when detached the pane gets one to itself
+ * and can be dragged to a second screen. There it is no longer the narrow column
+ * beside the text but fills the leaf: no fixed width, no side border, and the
+ * ordinary background — it borders nothing it would need to stand apart from.
+ */
+.bsc-study-solo {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+.bsc-study-solo .bsc-study {
+  flex: 1 1 auto;
+  max-width: none;
+  border-left: none;
+  background: var(--background-primary);
+}
+
+/*
+ * The header the study pane and the references view share: icon, small-caps kicker
+ * with the view's name, title. Declared once here; each view's own class keeps
+ * only the box around it.
+ */
+.bsc-view-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bsc-view-head-icon {
+  display: flex;
+  flex: 0 0 auto;
+  color: var(--bsc-accent-text);
+}
+.bsc-view-head-icon svg {
+  width: 14px;
+  height: 14px;
+}
+.bsc-view-head-labels {
+  min-width: 0;
+}
+.bsc-view-head-kicker {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-bold);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.bsc-view-head-title {
+  margin-top: 1px;
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+}
+
+.bsc-study-head {
+  padding: 12px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+/*
+ * Kicker on its own row, the "…" right behind the title. This was a two-column
+ * grid; the kicker spanned both columns and, being wider than the title, widened
+ * the title's column too, so the button floated mid-header.
+ */
+.bsc-study-head .bsc-view-head-labels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 6px;
+}
+/* The section heads name the pane's parts; the verse is the heading here. */
+.bsc-study-head .bsc-view-head-kicker {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* The verse is the pane's anchor: in the reading face, a clear step above everything below. */
+.bsc-study-head .bsc-view-head-title {
+  min-width: 0;
+  margin-top: 0;
+  font-family: var(--font-text);
+  font-size: var(--font-ui-large);
+  font-weight: var(--font-semibold);
+  line-height: 1.25;
+  letter-spacing: -0.005em;
+}
+.bsc-study-head .bsc-view-head-icon svg {
+  width: 16px;
+  height: 16px;
+}
+.bsc-study-head .bsc-study-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color var(--bsc-fast) ease, background-color var(--bsc-fast) ease;
+}
+.bsc-study-head .bsc-study-menu-btn:hover {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.bsc-study-head .bsc-study-menu-btn:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 1px;
+}
+.bsc-study-head .bsc-study-menu-btn.is-hidden {
+  display: none;
+}
+.bsc-study-head .bsc-study-menu-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.bsc-study-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 12px max(40px, calc(24px + env(safe-area-inset-bottom)));
+}
+.bsc-study-empty {
+  padding: 36px 16px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  line-height: 1.6;
+  text-align: center;
+}
+
+/* ---------------------------------------------------------- Empty verse */
+/* The same empty state in the study pane: tighter, left to the pane's own width. */
+/* In the pane the empty verse is a sentence and two buttons, not a dashed box. */
+
+/* A verse without own notes: one quiet line. */
+.bsc-study-start {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 10px;
+  padding: 6px 2px;
+}
+.bsc-study-start-text {
+  /* The words give way, not the buttons: they wrap within their own space. */
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.bsc-study .bsc-study-start-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: auto;
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: var(--bsc-cell-surface);
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+  transition: background var(--bsc-fast) ease, color var(--bsc-fast) ease;
+}
+.bsc-study .bsc-study-start-btn:hover {
+  background: var(--background-modifier-hover);
+}
+.bsc-study .bsc-study-start-btn:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 1px;
+}
+.bsc-study-start-icon {
+  display: inline-flex;
+}
+.bsc-study-start-icon svg {
+  width: 14px;
+  height: 14px;
+}
+.is-mobile .bsc-study .bsc-study-start-btn,
+.is-phone .bsc-study .bsc-study-start-btn {
+  min-height: 44px;
+  padding: 3px 14px;
+}
+
+.bsc-study-empty-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s, 4px);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-size: var(--font-ui-smaller);
+  cursor: pointer;
+  box-shadow: none;
+  transition: background var(--bsc-fast) ease, border-color var(--bsc-fast) ease;
+}
+
+.bsc-study-empty-btn:hover {
+  background: var(--background-modifier-hover);
+  border-color: var(--text-faint);
+}
+.bsc-study-empty-btn:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 1px;
+}
+.bsc-study-empty-btn:active {
+  transform: scale(0.97);
+}
+
+.bsc-study-empty-btn svg {
+  width: 13px;
+  height: 13px;
+  color: var(--text-muted);
+}
+
+.bsc-study-empty-btn.mod-cta {
+  background: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font-weight: var(--font-medium);
+}
+
+.bsc-study-empty-btn.mod-cta:hover {
+  background: var(--interactive-accent-hover, var(--interactive-accent));
+}
+
+.bsc-study-empty-btn.mod-cta svg {
+  color: var(--text-on-accent);
+}
+
+/* ---------------------------------------------------------- Verse preview (narrow layouts) */
+/*
+ * On narrow screens (<650px) the Bible text and the Study Pane sit in separate
+ * tabs. The user has no way to glance at the verse while typing a note without
+ * switching back. This sticky banner shows the active verse's plain text at the
+ * very top of the study scroll area.
+ *
+ * Hidden on wide layouts (side-by-side view) where the verse is already
+ * visible. Shown only when the reader is narrower than 650px (.is-narrow).
+ *
+ * `position: sticky; top: 0` pins it to the top of .bsc-study-scroll as the
+ * user scrolls down through notes.
+ */
+.bsc-study-verse-preview {
+  display: none; /* hidden on wide layouts */
+}
+.bsc-study-verse-preview.is-hidden {
+  visibility: hidden;
+}
+
+.is-narrow .bsc-study-verse-preview,
+.bsc-study-solo .bsc-study-verse-preview {
+  display: block;
+  position: sticky;
+  /* Up into the scroll padding it bleeds into: at 0 a 12 px strip stayed above
+     it where the notes showed through while scrolling. */
+  top: -12px;
+  z-index: 1;
+  margin: -12px -12px 12px; /* bleed to edge of scroll padding */
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+}
+
+/* Whatever scrolls into view under the banner (a section head reached with Tab,
+   the first card after „Weitere anzeigen“) stops below it, not hidden behind
+   its up to three lines (critique 5.6). */
+.is-narrow .bsc-study-scroll,
+.bsc-study-solo .bsc-study-scroll {
+  scroll-padding-top: 96px;
+}
+/* On the phone Obsidian's toolbar floats over the pane's last 80 px. */
+.is-phone .bsc-study-scroll {
+  scroll-padding-bottom: 88px;
+}
+
+/* The pane's header names the verse already, right above: the banner holds its
+   words only. The reference stays in the DOM for the banner's own label. */
+.bsc-study-verse-preview-ref {
+  display: none;
+  font-size: var(--font-ui-smaller, 0.75rem);
+  font-weight: var(--font-semibold, 600);
+  color: var(--bsc-accent-text);
+  letter-spacing: 0.01em;
+  margin-bottom: 2px;
+}
+
+.bsc-study-verse-preview-text {
+  display: block;
+  font-size: var(--font-ui-small, 0.875rem);
+  color: var(--text-muted);
+  line-height: 1.45;
+  /* Cap at 3 lines — enough context, not a full scripture panel. */
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.bsc-study-hint {
+  padding: 2px 3px 6px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+/* What a section answers, under its header: quiet, one line where it fits. */
+.bsc-section-hint {
+  margin: -2px 3px 8px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.4;
+}
+
+/* „Z. 3“ is a label, not a control (it shares the badge's look, not its affordance). */
+
+/*
+ * A folder outweighs the mentions.
+ *
+ * Stands above the cards, not as a card: it is not part of the material but says
+ * something about it. It appears only where something really is outweighed — a
+ * hint that always comes gets clicked away.
+ */
+.bsc-study-uebermacht {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s, 4px);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.5;
+}
+.bsc-study-uebermacht .bsc-card-icon {
+  color: var(--text-accent);
+  flex: 0 0 auto;
+}
+.bsc-study-uebermacht-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.bsc-study-uebermacht-ignore {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s, 4px);
+  padding: 3px 8px;
+  font-size: 0.8em;
+  color: var(--text-muted);
+  cursor: pointer;
+  box-shadow: none;
+  transition: background-color var(--bsc-fast, 120ms), color var(--bsc-fast, 120ms), border-color var(--bsc-fast, 120ms);
+}
+.bsc-study-uebermacht-ignore:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.bsc-study-uebermacht-ignore:focus-visible {
+  box-shadow: var(--bsc-focus-ring);
+  outline: none;
+}
+.bsc-study-uebermacht-ignore[disabled],
+.bsc-study-uebermacht .bsc-chip[disabled] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* ---------------------------------------------------------- Sections */
+.bsc-section {
+  margin-bottom: 18px;
+}
+.bsc-study .bsc-section-head,
+.bsc-refs-sidebar .bsc-section-head,
+button.bsc-section-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 3px 2px;
+  margin-bottom: 7px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-bold);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  cursor: pointer;
+  /* Obsidian centres a button's content on touch devices: a header longer than
+     the pane („ERWÄHNUNGEN DES KAPITELS“ at 330 px on the iPad) then spilled
+     out on both sides and every header sat at another place. Left, and wrapping. */
+  justify-content: flex-start;
+  text-align: start;
+  height: auto;
+}
+.bsc-section-head > span:not(.bsc-section-chevron):not(.bsc-section-count) {
+  min-width: 0;
+  white-space: normal;
+}
+.bsc-section-chevron,
+.bsc-section-count {
+  flex: 0 0 auto;
+}
+.bsc-section-head:hover {
+  color: var(--text-normal);
+}
+.bsc-study .bsc-section-head:focus-visible,
+.bsc-refs-sidebar .bsc-section-head:focus-visible,
+button.bsc-section-head:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 1px;
+  border-radius: var(--radius-s);
+}
+.bsc-section-chevron {
+  display: flex;
+  transition: transform var(--bsc-fast) ease;
+}
+.bsc-section-chevron svg {
+  width: 11px;
+  height: 11px;
+}
+.bsc-section.is-collapsed .bsc-section-chevron {
+  transform: rotate(-90deg);
+}
+.bsc-section.is-collapsed .bsc-section-body {
+  display: none;
+}
+.bsc-section-count {
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: var(--radius-round, 9999px);
+  /* Tinted from the text, so it shows on whichever surface the pane sits on. */
+  background: color-mix(in srgb, var(--text-normal) 9%, transparent);
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+/* ---------------------------------------------------------- Cards */
+.bsc-card {
+  position: relative;
+  contain: layout style;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m, 6px);
+  background: var(--background-secondary);
+}
+.bsc-card:hover {
+  border-color: var(--text-faint);
+}
+.bsc-card.is-editing {
+  border-color: var(--interactive-accent);
+  box-shadow: 0 0 0 1px var(--interactive-accent);
+}
+
+/* Mentions: distinct cards with clear borders and background separation. */
+.bsc-study .bsc-mention-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 68px;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s, 4px);
+  background: var(--background-secondary);
+  box-shadow: none;
+  transition: border-color var(--bsc-fast) ease, background var(--bsc-fast) ease;
+}
+.bsc-study .bsc-mention-card:last-child {
+  margin-bottom: 0;
+}
+.bsc-study .bsc-mention-card:hover {
+  border-color: var(--color-base-40, var(--text-faint));
+}
+.bsc-study .bsc-mention-card .bsc-card-head {
+  padding-bottom: 4px;
+  border-bottom: 1px solid color-mix(in srgb, var(--background-modifier-border) 60%, transparent);
+}
+.bsc-study .bsc-mention-card .bsc-card-icon {
+  color: var(--text-muted);
+}
+.bsc-study .bsc-mention-card .bsc-card-title {
+  color: var(--text-normal);
+  font-weight: var(--font-semibold, 600);
+}
+.bsc-study .bsc-mention-card .bsc-card-body {
+  padding: 4px 2px 2px;
+  font-size: var(--font-ui-small);
+  line-height: 1.5;
+  color: var(--text-normal);
+}
+.bsc-study .bsc-mention-card .bsc-card-act {
+  opacity: 0.8; /* 0.6 on muted icons fell below 3:1 */
+  transition: opacity var(--bsc-fast) ease;
+}
+.bsc-study .bsc-mention-card:focus-within .bsc-card-act,
+.bsc-study .bsc-mention-card:hover .bsc-card-act {
+  opacity: 1;
+}
+
+.bsc-card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+.bsc-card-icon {
+  display: flex;
+  flex: 0 0 auto;
+  color: var(--text-muted);
+}
+.bsc-card-icon svg {
+  width: 12px;
+  height: 12px;
+}
+.bsc-card-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-normal);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.bsc-card-title.is-clickable {
+  cursor: pointer;
+}
+/* In the pane the content leads; the file name is a label above it. */
+.bsc-study .bsc-card-title {
+  color: var(--text-muted);
+  font-weight: var(--font-medium);
+}
+.bsc-card-title.is-clickable:hover {
+  color: var(--bsc-accent-text);
+  text-decoration: underline;
+}
+/* The title is the card's first stop for Tab: its focus showed nothing. */
+.bsc-card-title.is-clickable:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+/* Container in the selector — see .bsc-nav-arrow. */
+.bsc-study .bsc-card-act,
+.bsc-refs-sidebar .bsc-card-act {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.bsc-card-act:first-of-type {
+  margin-left: auto;
+}
+.bsc-card-act:hover {
+  background: var(--background-modifier-hover);
+  color: var(--bsc-accent-text);
+}
+.bsc-card-act.is-ok {
+  color: var(--bsc-accent-text);
+}
+.bsc-card-act svg {
+  width: 12px;
+  height: 12px;
+}
+/* See .bsc-popover-btn.is-danger:hover — the same trap, the same fix. */
+.bsc-card-act.bsc-card-danger:hover {
+  background: color-mix(in srgb, var(--text-error, #e93147) 14%, transparent);
+  color: var(--text-error, #e93147);
+}
+.bsc-study .bsc-card-act:focus-visible,
+.bsc-refs-sidebar .bsc-card-act:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 1px;
+}
+.bsc-card-act:active {
+  transform: scale(0.92);
+}
+.bsc-card-chevron svg {
+  width: 11px;
+  height: 11px;
+  transition: transform var(--bsc-fast) ease;
+}
+.bsc-card.is-collapsed .bsc-card-content,
+.bsc-card.is-collapsed .bsc-card-body {
+  display: none;
+}
+.bsc-card.is-collapsed .bsc-card-chevron svg {
+  transform: rotate(-90deg);
+}
+
+/*
+ * Long words, URLs and paths wrap instead of bursting the card.
+ * `anywhere` (not `break-word`) also counts toward the minimum width, so flex
+ * and grid parents do not inflate the card.
+ */
+.bsc-card-quote,
+.bsc-card-body {
+  overflow-wrap: anywhere;
+}
+
+.bsc-card-quote {
+  margin: 0 0 6px;
+  padding: 2px 0 2px 8px;
+  border-left: 1px solid var(--text-faint);
+  color: var(--text-muted);
+  font-family: var(--font-text);
+  font-size: var(--font-ui-smaller);
+  font-style: italic;
+  line-height: 1.5;
+}
+
+.bsc-card-body {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  line-height: 1.55;
+}
+.bsc-card-body.is-empty {
+  font-style: italic;
+  opacity: 0.7;
+}
+
+/*
+ * Note and mention cards show rendered Markdown, not raw text.
+ *
+ * Hence no `white-space: pre-wrap` any more: the renderer builds paragraphs and
+ * lists itself, and the source's blank lines would otherwise stand in them as
+ * gaps. Spacing is condensed here — the card is a preview, not a document, and
+ * Obsidian's full paragraph spacing would burst it.
+ */
+.bsc-card-body.markdown-rendered > :first-child {
+  margin-top: 0;
+}
+.bsc-card-body.markdown-rendered > :last-child {
+  margin-bottom: 0;
+}
+.bsc-card-body.markdown-rendered p,
+.bsc-card-body.markdown-rendered ul,
+.bsc-card-body.markdown-rendered ol,
+.bsc-card-body.markdown-rendered blockquote {
+  margin: 0 0 0.4em;
+}
+.bsc-card-body.markdown-rendered ul,
+.bsc-card-body.markdown-rendered ol {
+  padding-inline-start: 1.3em;
+}
+.bsc-card-body.markdown-rendered h1,
+.bsc-card-body.markdown-rendered h2,
+.bsc-card-body.markdown-rendered h3,
+.bsc-card-body.markdown-rendered h4,
+.bsc-card-body.markdown-rendered h5,
+.bsc-card-body.markdown-rendered h6 {
+  margin: 0 0 0.3em;
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+  line-height: 1.4;
+}
+.bsc-card-body.markdown-rendered img {
+  max-width: 100%;
+  border-radius: var(--radius-s);
+}
+/* An embedded note inside an excerpt would burst the card. */
+.bsc-card-body.markdown-rendered .markdown-embed {
+  max-height: 140px;
+  overflow: hidden;
+}
+
+/*
+ * The excerpt is a cut-out — at the front, the back or both.
+ *
+ * As a class on the frame and not as „… “ in the text: an ellipsis in front of a
+ * list dash or a heading turned the paragraph into something else on rendering.
+ */
+.bsc-card-body.is-cut-before > :first-child::before,
+.bsc-card-body.is-cut-after > :last-child::after {
+  color: var(--text-faint);
+}
+.bsc-card-body.is-cut-before > :first-child::before {
+  content: "… ";
+}
+.bsc-card-body.is-cut-after > :last-child::after {
+  content: " …";
+}
+
+.bsc-mention {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--text-selection);
+  color: var(--bsc-accent-text);
+  font-weight: var(--font-semibold);
+}
+/* If the match is a wiki link, it stays a link — only highlighted. */
+a.bsc-mention,
+a.bsc-mention:hover {
+  color: var(--bsc-accent-text);
+  text-decoration: none;
+}
+
+.bsc-card-editor {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.bsc-card-edit-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 6px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-bottom: none;
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
+}
+
+.bsc-card-edit-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Container in the selector — see .bsc-nav-arrow. */
+.bsc-study .bsc-card-tool-btn,
+.bsc-refs-sidebar .bsc-card-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.bsc-card-tool-btn:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.bsc-study .bsc-card-tool-btn:focus-visible,
+.bsc-refs-sidebar .bsc-card-tool-btn:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 1px;
+}
+.bsc-card-tool-btn:active {
+  transform: scale(0.92);
+}
+
+.bsc-card-tool-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* A quiet sign, not a button: with a hover-coloured background it looked clickable. */
+.bsc-card-fm-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: calc(var(--font-ui-smaller) * 0.9);
+  color: var(--text-muted);
+  padding: 1px 4px;
+  user-select: none;
+}
+
+.bsc-card-fm-badge svg {
+  width: 12px;
+  height: 12px;
+  color: var(--bsc-accent-text);
+}
+/* The words wrapped onto two lines and pushed the toolbar to a second row; the
+   shield carries them as its label (aria-label, shown as Obsidian's tooltip). */
+.bsc-card-fm-badge > span {
+  display: none;
+}
+
+.bsc-card-edit-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.bsc-card-save-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  user-select: none;
+}
+.bsc-card-save-pill kbd.bsc-kbd {
+  font-size: calc(var(--font-ui-smaller) * 0.85);
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+}
+
+.bsc-card-edit {
+  display: block;
+  width: 100%;
+  min-height: 90px;
+  padding: 8px 10px;
+  border: 1px solid var(--background-modifier-border-hover);
+  border-radius: var(--radius-s);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-family: var(--font-text);
+  font-size: var(--font-ui-small);
+  line-height: 1.55;
+  resize: vertical;
+}
+/* Obsidian's --text-faint measured 2.3:1 here; the hint is the field's only label in sight. */
+.bsc-card-edit::placeholder {
+  color: var(--text-muted);
+  opacity: 0.85;
+}
+
+.bsc-card-editor .bsc-card-edit {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.bsc-card-edit:focus {
+  border-color: var(--interactive-accent);
+  outline: none;
+  box-shadow: 0 0 0 1px var(--interactive-accent);
+}
+
+.bsc-card-hint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 0.75em;
+}
+.bsc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary-alt, var(--background-secondary));
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: 0.8em;
+  cursor: pointer;
+}
+.bsc-chip:hover {
+  border-color: transparent;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+.bsc-chip svg {
+  width: 11px;
+  height: 11px;
+}
+
+.bsc-study .bsc-dashed,
+.bsc-refs-sidebar .bsc-dashed,
+button.bsc-dashed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 12px;
+  /* The plain border colour vanished on the dark pane; two thirds of the muted text colour shows the outline. */
+  border: 1.5px dashed color-mix(in srgb, var(--text-muted) 65%, transparent);
+  border-radius: var(--radius-m, 6px);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  cursor: pointer;
+}
+.bsc-dashed:hover {
+  border-color: var(--interactive-accent);
+  background: var(--background-modifier-hover);
+  color: var(--bsc-accent-text);
+}
+.bsc-dashed:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 1px;
+}
+.bsc-dashed svg {
+  width: 13px;
+  height: 13px;
+}
+.bsc-more-mentions {
+  margin-top: 6px;
+  margin-bottom: 6px;
+}
+
+/* ---------------------------------------------------------- Verse badges */
+.bsc-reader .bsc-verse-badge,
+.bsc-study .bsc-verse-badge,
+.bsc-refs-sidebar .bsc-verse-badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  /* Obsidian sizes buttons itself; without these the desktop badge became a
+     ringed circle taller than a line, and two neighbours touched. */
+  height: auto;
+  border: 0;
+  min-height: 16px;
+  padding: 0 4px;
+  border-radius: var(--radius-round, 9999px);
+  background: color-mix(in srgb, var(--interactive-accent) 16%, transparent);
+  box-shadow: none;
+  color: var(--bsc-accent-text);
+  font-size: 0.7em;
+  font-weight: var(--font-bold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.bsc-verse-badge:hover {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+.bsc-verse-badge:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 1px;
+}
+.bsc-verse-badge svg {
+  width: 9px;
+  height: 9px;
+}
+/* Mentions alone: outlined, not filled — the filled marker means notes of your own. */
+.bsc-reader .bsc-verse-badge.is-mentions-only {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--interactive-accent) 45%, transparent);
+}
+.bsc-reader .bsc-verse-badge.is-mentions-only:hover {
+  background: var(--interactive-accent);
+  box-shadow: none;
+  color: var(--text-on-accent);
+}
+/*
+ * Verses that share a margin marker: a dotted line under their numbers. In flowing
+ * text the marker sits on a line, not beside a verse; where a line holds several
+ * marked verses this says which ones. A single marked verse on its line needs no
+ * extra mark. A text decoration takes no room, so nothing re-wraps.
+ */
+.bsc-reader .bsc-verse-num.shares-marker,
+.bsc-passage .bsc-verse-num.shares-marker {
+  text-decoration: underline dotted color-mix(in srgb, var(--interactive-accent) 75%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+.bsc-reader .bsc-verse.is-active .bsc-verse-num.shares-marker,
+.bsc-reader .bsc-verse-num.shares-marker:hover,
+.bsc-passage .bsc-verse.is-active .bsc-verse-num.shares-marker,
+.bsc-passage .bsc-verse-num.shares-marker:hover {
+  text-decoration-color: transparent;
+}
+
+/*
+ * The reader's note markers: outside the Bible text column, in the chapter's
+ * left margin — not stacked under the verse number. `.bsc-note-gutter` is a zero-height strip
+ * pinned to the chapter's own top-left corner (see `.bsc-chapter`'s
+ * `position: relative`) and as wide as the chapter's left padding, so its right
+ * edge is the text's left edge. Each marker inside is positioned from that
+ * edge — right-aligned, a few pixels off the text — with `top` set in JS once
+ * `layoutNoteMarkers()` has measured where its verse's number actually landed
+ * in the flowing text. A verse without notes gets no marker and reserves no
+ * space here, and a marker's presence never touches the height of the text
+ * line it belongs to.
+ *
+ * The margin holds the note count and nothing else.
+ */
+.bsc-note-gutter {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--bsc-gutter-width);
+  height: 0;
+}
+.bsc-note-gutter .bsc-gutter-cell {
+  position: absolute;
+  right: 6px;
+  display: flex;
+  align-items: center;
+}
+.bsc-note-gutter .bsc-verse-badge {
+  max-width: 36px;
+  box-sizing: border-box;
+}
+
+/* A mention that embeds the verse: one quiet line, not the card again. */
+.bsc-study .bsc-card-body.is-embed {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+/*
+ * A draft kept in the browser store, offered back above the field (E13):
+ * one quiet row in the card's own tones — the choice is the user's, not an alarm.
+ */
+.bsc-draft-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--background-modifier-border-hover);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  font-size: var(--font-ui-small);
+}
+.bsc-draft-offer-text {
+  flex: 1 1 12em;
+  color: var(--text-normal);
+}
+/* The pane shows an older state after a failed redraw: said where it stands. */
+.bsc-study-stale {
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  border-left: 2px solid var(--text-error);
+  background: var(--background-modifier-hover);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}

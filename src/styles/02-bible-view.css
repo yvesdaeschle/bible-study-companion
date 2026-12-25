@@ -1,0 +1,928 @@
+/* ============================================================
+   Bible view
+   ============================================================ */
+.bsc-reader {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+.bsc-nav {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+}
+
+/*
+ * Buttons at rest: the container is part of the selector.
+ *
+ * Obsidian styles every ordinary button through `button:not(.clickable-icon)` —
+ * specificity (0,1,1), since `:not(…)` counts like a class — with a grey
+ * background, a shadow and `--text-color`. The plugin's resting rules had a
+ * single class, (0,1,0), and lost: pencil, open and trash sat in grey boxes, so
+ * did verse numbers and arrows, and the pale icon colours never arrived.
+ *
+ * With the container in front (`.bsc-reader`, `.bsc-study`, `.bsc-popover`) they
+ * are (0,2,0). That beats Obsidian — and weighs the same as the plugin's own
+ * hover and state rules, which stand *later* in the file and so still win.
+ * `tests/__tests__/buttonStyles.test.ts` guards both.
+ */
+.bsc-reader .bsc-nav-arrow {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background var(--bsc-fast) ease, color var(--bsc-fast) ease;
+}
+.bsc-nav-arrow:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.bsc-reader .bsc-nav-arrow:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 1px;
+}
+.bsc-nav-arrow:active {
+  transform: scale(0.94);
+}
+/* The arrow at 1. Mose 1 or Offenbarung 22 leads nowhere: it says so. */
+.bsc-reader .bsc-nav-arrow:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.bsc-reader .bsc-nav-arrow:disabled:hover {
+  background: transparent;
+  color: var(--text-muted);
+}
+.bsc-reader .bsc-nav-arrow:disabled:active {
+  transform: none;
+}
+/* „Zurück“ belongs to the history, not to the chapter arrows beside it. */
+.bsc-reader .bsc-nav-back {
+  margin-inline-end: var(--size-4-2, 8px);
+}
+.bsc-reader .bsc-nav-back.is-hidden {
+  display: none;
+}
+
+/* Container in the selector — see .bsc-nav-arrow. */
+.bsc-reader .bsc-nav-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 260px;
+  padding: 4px 8px;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  font-weight: var(--font-semibold);
+  font-size: var(--font-ui-small);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--bsc-fast) ease;
+}
+.bsc-nav-title span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bsc-nav-title:hover {
+  background: var(--background-modifier-hover);
+}
+.bsc-reader .bsc-nav-title:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 1px;
+}
+.bsc-nav-title:active {
+  transform: scale(0.97);
+}
+.bsc-nav-chevron {
+  display: flex;
+  /* The one sign that the title opens the picker: muted, not faint (2.3:1). */
+  color: var(--text-muted);
+}
+/* A steady place for ›: the title keeps a width of its own, so the arrow does
+   not move with „Psalm 9“ → „Psalm 10“ or at every book's end. */
+.bsc-reader:not(.is-compact-header) .bsc-nav-title {
+  min-width: 10em;
+  justify-content: center;
+}
+.bsc-nav-chevron svg {
+  width: 13px;
+  height: 13px;
+}
+
+.bsc-omnibox {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 80px;
+}
+.bsc-omnibox-icon {
+  position: absolute;
+  left: 8px;
+  display: flex;
+  pointer-events: none;
+  /* A working symbol, not decoration: muted keeps 3:1 (faint gave 2.3:1). */
+  color: var(--text-muted);
+}
+.bsc-omnibox-icon svg {
+  width: 14px;
+  height: 14px;
+}
+.bsc-omnibox input {
+  width: 100%;
+  padding-left: 28px;
+  padding-right: 32px;
+  font-size: var(--font-ui-small);
+  text-overflow: ellipsis;
+}
+
+.bsc-omnibox-badge {
+  position: absolute;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  transition: opacity var(--bsc-fast) ease;
+}
+.bsc-omnibox:focus-within .bsc-omnibox-badge,
+.bsc-omnibox.has-value .bsc-omnibox-badge {
+  opacity: 0;
+}
+
+/* Omnibox focus: a ring in the accent; the arrows and the title keep their places. */
+/* The placeholder is the box's only instruction; Obsidian's faint grey gave 2.1:1. */
+.bsc-omnibox input::placeholder {
+  color: var(--text-muted);
+}
+.bsc-omnibox input:focus {
+  border-color: var(--interactive-accent);
+  box-shadow: 0 0 0 1px var(--interactive-accent);
+}
+
+.bsc-omnibox-close {
+  display: none;
+}
+.bsc-omnibox.has-value .bsc-omnibox-close {
+  position: absolute;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background var(--bsc-fast) ease, color var(--bsc-fast) ease;
+}
+.bsc-omnibox.has-value .bsc-omnibox-close:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.bsc-omnibox.has-value .bsc-omnibox-close svg {
+  width: 12px;
+  height: 12px;
+}
+
+/*
+ * Intermediate widths (650px–800px) & narrow split panes:
+ * Collapse omnibox into a compact search icon button below 780px.
+ * Expands smoothly over the title bar when focused to give the input
+ * generous full width and prevent truncation of placeholder text.
+ */
+.is-compact-header .bsc-omnibox:not(:focus-within) {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 28px;
+  min-width: 0;
+  max-width: none;
+  gap: 6px;
+  padding: 0 8px;
+  margin-left: auto;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  box-shadow: none;
+  transition: background var(--bsc-fast) ease, color var(--bsc-fast) ease, transform var(--bsc-fast) ease;
+}
+.is-compact-header .bsc-omnibox:not(:focus-within):hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.is-compact-header .bsc-omnibox:not(:focus-within):active {
+  transform: scale(0.96);
+}
+.is-compact-header .bsc-omnibox:not(:focus-within) .bsc-omnibox-icon {
+  position: static;
+  color: inherit;
+}
+/* The collapsed omnibox says what it is; the label only exists there. */
+.bsc-omnibox-label {
+  display: none;
+  font-size: var(--font-ui-small);
+}
+.is-compact-header .bsc-omnibox:not(:focus-within) .bsc-omnibox-label {
+  display: inline;
+}
+.is-compact-header .bsc-omnibox:not(:focus-within) input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: transparent;
+}
+.is-compact-header .bsc-omnibox:not(:focus-within) .bsc-omnibox-badge,
+.is-compact-header .bsc-omnibox:not(:focus-within) .bsc-omnibox-close {
+  display: none;
+}
+
+/* Expanded state: smoothly overlays title bar */
+.is-compact-header .bsc-nav {
+  position: relative;
+}
+
+/* At most 360 px from the right edge (E5): the chapter title stays in view
+   beside the field, so one still sees where one is while typing. */
+.is-compact-header .bsc-omnibox:focus-within {
+  position: absolute;
+  left: auto;
+  right: 8px;
+  top: 6px;
+  bottom: 6px;
+  width: calc(100% - 16px);
+  max-width: 360px;
+  height: 32px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  background: var(--background-primary);
+  border-radius: var(--radius-s);
+  box-shadow: var(--shadow-s), 0 0 0 1px var(--interactive-accent);
+  animation: bsc-omni-expand 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes bsc-omni-expand {
+  0% {
+    opacity: 0;
+    transform: scale(0.97) translateX(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-compact-header .bsc-omnibox:focus-within,
+  .bsc-omnibox:focus-within {
+    animation: none;
+  }
+}
+
+.is-compact-header .bsc-omnibox:focus-within .bsc-omnibox-icon {
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--bsc-accent-text);
+  pointer-events: none;
+}
+
+.is-compact-header .bsc-omnibox:focus-within input {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  opacity: 1;
+  cursor: text;
+  padding-left: 32px;
+  padding-right: 32px;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+}
+
+.is-compact-header .bsc-omnibox:focus-within .bsc-omnibox-badge {
+  display: none;
+}
+
+.is-compact-header .bsc-omnibox:focus-within .bsc-omnibox-close {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background var(--bsc-fast) ease, color var(--bsc-fast) ease;
+}
+
+.is-compact-header .bsc-omnibox:focus-within .bsc-omnibox-close:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.is-compact-header .bsc-omnibox:focus-within .bsc-omnibox-close svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* Keyboard button in the reader header; on a tablet only once a key was pressed (see below) */
+.bsc-reader .bsc-nav-shortcuts {
+  color: var(--text-muted);
+}
+.is-narrow .bsc-nav-shortcuts {
+  display: none;
+}
+
+/* ---------------------------------------------------------- Chapter */
+.bsc-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 0 max(60px, calc(40px + env(safe-area-inset-bottom)));
+}
+
+.bsc-chapter {
+  /*
+   * The marker gutter's width, stated once — see .bsc-note-gutter. It is the
+   * chapter's left padding and the gutter's own width: the gutter ends exactly
+   * where the text begins, and a note marker is placed against that edge. Room
+   * for the widest note count (36) plus its gap (6) is 42; 44 keeps it clear.
+   */
+  --bsc-gutter-width: 44px;
+  position: relative;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 0 28px 0 var(--bsc-gutter-width);
+}
+
+/* A passage outside the reader (the excerpts in „Bibelstellen in Notiz“): the same type. */
+.bsc-passage {
+  font-family: var(--font-text);
+  line-height: var(--line-height-normal);
+}
+
+.bsc-chapter-title {
+  margin: 0 0 4px;
+  font-family: var(--font-text);
+  font-size: 1.7em;
+  font-weight: var(--font-semibold);
+  letter-spacing: -0.01em;
+}
+
+.bsc-chapter-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+/*
+ * ---------------------------------------------------------- Verse
+ *
+ * Inline, not a row of its own: consecutive `.bsc-verse` elements wrap
+ * together like the words of one paragraph, giving the chapter continuous
+ * flowing text instead of a stack of separate verse blocks — the same
+ * reading style the embedded chapter already has (`.bsc-embed-body`).
+ */
+.bsc-verse {
+  display: inline;
+  /* The verse sets the text size, so the number and markers (sized in em) grow
+     with Obsidian's font size; at 200 % they had stayed at interface size. */
+  font-size: var(--font-text-size);
+  padding: 2px 3px;
+  /* A few pixels between verses: neighbouring hover/active backgrounds no
+     longer touch, and the verses read as separate. */
+  margin-right: 3px;
+  border-radius: var(--radius-s);
+  /*
+   * One box cut into lines, not one box per line. With `clone` every wrapped
+   * line got its own padding, corners and shadow, and the active verse showed a
+   * bar on each of them. It is on every verse and not only the active one: the
+   * padding at the ends of a line counts toward its width, so a state that
+   * switched between the two modes would re-wrap the text under the reader.
+   */
+  -webkit-box-decoration-break: slice;
+  box-decoration-break: slice;
+  transition: background-color 70ms ease, box-shadow 70ms ease;
+  scroll-margin-top: 20px;
+}
+/*
+ * Lit by the class, never by :hover: :hover lights only the part under the pointer
+ * and lets go in the gap between two lines. The reader sets the class on every part
+ * of the verse and releases it a moment after the pointer left (VerseHover).
+ */
+.bsc-verse.is-hovered {
+  background: var(--background-modifier-hover);
+}
+/*
+ * The active verse: one tinted area over all of its lines and a filled number
+ * (below). The tint is neutral, from the text colour, not the accent. No edge,
+ * bar or border — those repeat on every wrapped line — and nothing that changes
+ * size or spacing.
+ */
+.bsc-verse.is-active {
+  background: color-mix(in srgb, var(--text-normal) 7%, transparent);
+}
+/* A touch lighter in the dark, where the same share reads stronger. */
+.theme-dark .bsc-verse.is-active {
+  background: color-mix(in srgb, var(--text-normal) 5%, transparent);
+}
+
+@keyframes bsc-pulse {
+  0%,
+  100% {
+    background-color: transparent;
+  }
+  18%,
+  55% {
+    background-color: var(--text-selection);
+  }
+}
+.bsc-verse.is-pulsing {
+  animation: bsc-pulse 1.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+/* Less motion: the flash of the verse jumped to stays, briefly. */
+@media (prefers-reduced-motion: reduce) {
+  .bsc-verse.is-pulsing {
+    animation-duration: 0.4s;
+  }
+}
+
+/*
+ * The verse number as a small in-line marker, styled like the embed's
+ * `.bsc-embed-vnum` — but a real button, not inert text: left-click activates
+ * the verse, right-click (or long-press on touch) opens the verse action menu.
+ * Keeps `.bsc-reader .bsc-verse-num`'s weight over Obsidian's own button rule
+ * (see buttonStyles.test.ts).
+ */
+.bsc-reader .bsc-verse-num,
+.bsc-passage .bsc-verse-num {
+  /*
+   * A raised number that adds nothing to its line. It used to be a fixed-height
+   * inline-flex box lifted with `vertical-align: super`: the box, not the digits,
+   * decided how tall its line became, so lines with a number were taller than
+   * lines without, and `min-width` made one-digit numbers wider than they need
+   * while three-digit ones overflowed it. Now it sits on the baseline, is
+   * raised with `position: relative`, which moves nothing else, and is exactly
+   * as wide as its digits (`tabular-nums` keeps them equally wide).
+   */
+  display: inline-block;
+  height: auto;
+  min-height: 0;
+  min-width: 0;
+  margin: 0 1px 0 0;
+  padding: 0 2px;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  /* The accent, pulled toward the text colour: it clears 4.5:1 on a theme whose
+     accent is close to the page, and stays pure on hover and when active. */
+  color: var(--bsc-accent-text);
+  font-family: var(--font-interface);
+  /* Never below 10 px, also at Obsidian's smallest text size. */
+  font-size: max(0.7em, 10px);
+  font-weight: var(--font-bold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-indent: 0;
+  vertical-align: baseline;
+  position: relative;
+  top: -0.45em;
+  cursor: pointer;
+  transition: background var(--bsc-fast) ease, color var(--bsc-fast) ease, transform var(--bsc-fast) ease, box-shadow var(--bsc-fast) ease;
+}
+/*
+ * The number is a menu button now, and about 14 px wide. An invisible area
+ * around it brings the target to 24 px on the desktop; the phone gets 44 px
+ * below. The number carries no neighbouring target within reach.
+ */
+.bsc-reader .bsc-verse-num::after,
+.bsc-passage .bsc-verse-num::after {
+  content: "";
+  position: absolute;
+  inset: -6px -5px;
+}
+.bsc-verse.is-hovered .bsc-verse-num {
+  background: color-mix(in srgb, var(--text-normal) 8%, transparent);
+}
+.bsc-verse-num:hover {
+  /* The accent toward the text colour with the page colour as text: white on a
+     bright accent (Minimal's green) measured 2.2:1; this clears 4.5:1 in light
+     and dark alike, because both sides follow the scheme. */
+  background: var(--bsc-accent-text);
+  color: var(--background-primary);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--interactive-accent) 40%, transparent);
+}
+.bsc-verse-num:active {
+  transform: scale(0.92);
+}
+.bsc-reader .bsc-verse-num:focus-visible,
+.bsc-passage .bsc-verse-num:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 1px;
+}
+/*
+ * The number of the active verse is filled: the cue that does not depend on
+ * telling two tints apart. The number is also the right-click target for the
+ * verse action menu. Scoped like the number's own rule so that it outweighs it.
+ */
+.bsc-reader .bsc-verse.is-active .bsc-verse-num,
+.bsc-passage .bsc-verse.is-active .bsc-verse-num {
+  background: var(--bsc-accent-text);
+  color: var(--background-primary);
+  /*
+   * A thin ring in the text colour. On an accent close to the background the fill
+   * and the tint vanish; the ring still draws the badge. A spread shadow takes no
+   * room, so nothing around the number moves.
+   */
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-normal) 45%, transparent);
+}
+
+/*
+ * Obsidian switches text selection off globally (app.css: `body { user-select: none }`)
+ * and only allows it again in specific places — contenteditable,
+ * .markdown-preview-view and a few special cases. A custom ItemView is none of them.
+ *
+ * Without this rule no verse text can be selected: window.getSelection() stays
+ * collapsed, checkSelection() returns silently, and the selection menu with
+ * „Notiz aus Auswahl“ and „Mit Quellenangabe kopieren“ is unreachable.
+ *
+ * Verse numbers and buttons stay unselectable — Obsidian's own button rule sets
+ * user-select: none there.
+ */
+.bsc-verse-text,
+.bsc-superscription,
+.bsc-study-scroll {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/*
+ * The psalm superscription.
+ *
+ * 124 chapters — 120 psalms and 4 in Lamentations — carry a line above verse 1
+ * such as „Ein Musikstück von David.“. JW Library sets it in italics above.
+ *
+ * It is not a verse and should not look like one: no number, no hover, no
+ * click. Selecting inside it deliberately opens no menu — `verseAt` finds no
+ * verse there.
+ *
+ * No indent of its own: since the verse text flows, there is no fixed number
+ * column to align with — it simply starts at the chapter edge like the title and
+ * subtitle.
+ */
+.bsc-superscription {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-family: var(--font-text);
+  font-size: var(--font-text-size);
+  font-style: italic;
+  line-height: var(--line-height-normal);
+}
+
+/*
+ * A stanza heading in the acrostics — „ב (Bet)“ in Psalm 119, Proverbs 31,
+ * Lamentations. The JW Library centres it, small and in italics, between the
+ * stanzas. The text comes from `data-stanza`: it is no part of the verse and
+ * never lands in a selection. A `span` inside a verse (Psalms 111, 112) is made
+ * a block so it takes a line of its own there too.
+ */
+.bsc-reader .bsc-stanza,
+.bsc-passage .bsc-stanza {
+  display: block;
+  margin: 10px 0 4px;
+  text-align: center;
+  text-indent: 0;
+  color: var(--text-muted);
+  font-family: var(--font-text);
+  font-size: 0.85em;
+  font-style: italic;
+  line-height: var(--line-height-normal);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.bsc-reader .bsc-stanza::before,
+.bsc-passage .bsc-stanza::before {
+  content: attr(data-stanza);
+}
+
+.bsc-verse-text {
+  font-family: var(--font-text);
+  font-size: var(--font-text-size);
+  line-height: var(--line-height-normal);
+}
+/*
+ * Space between verses: the source text carries none of its own. It hangs off
+ * the verse, not off each piece of its text — a verse is cut into pieces at its
+ * markers, and a space after every piece stood before each marker: a double gap,
+ * and a place to break, so a letter could open the next line alone. With
+ * `normal` the line may still break after a verse.
+ */
+.bsc-verse::after {
+  content: " ";
+  white-space: normal;
+}
+/*
+ * The number is an inline-block button, and a line may break after one: the
+ * number then ended a line while its verse began the next. A break between two
+ * elements follows the `white-space` of their nearest common ancestor — for the
+ * number and its first word that is `.bsc-verse`, so it does not wrap; the text
+ * inside wraps as before. (A word joiner does not stop Chromium here.)
+ */
+.bsc-verse {
+  white-space: nowrap;
+}
+.bsc-verse-text {
+  white-space: normal;
+}
+
+.bsc-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 36px 16px;
+  margin: 24px auto;
+  max-width: 480px;
+  border: 1px dashed var(--background-modifier-border);
+  border-radius: var(--radius-m, 6px);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  line-height: 1.5;
+  text-align: center;
+}
+.bsc-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  margin-bottom: 12px;
+  border-radius: 50%;
+  background: var(--background-modifier-hover);
+  color: var(--text-muted);
+}
+.bsc-empty-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.bsc-empty-title {
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+  margin-bottom: 6px;
+}
+.bsc-empty code {
+  display: inline-block;
+  margin: 8px 0;
+  padding: 2px 8px;
+  border-radius: var(--radius-s);
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  font-family: var(--font-monospace);
+  font-size: 0.88em;
+  word-break: break-all;
+}
+.bsc-empty .bsc-study-empty-btn {
+  margin-top: 12px;
+}
+
+.bsc-empty-hint {
+  font-size: 0.9em;
+  color: var(--text-muted);
+}
+
+/* ---------------------------------------------------------- Chapter footer */
+.bsc-chapter-footer {
+  margin-top: 56px;
+  padding-top: 24px;
+  border-top: 1px solid var(--background-modifier-border);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.bsc-chapter-footer-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.bsc-reader .bsc-footer-nav-btn > span:not(.bsc-footer-nav-icon) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bsc-reader .bsc-footer-nav-icon {
+  flex: 0 0 auto;
+}
+
+.bsc-footer-nav-spacer {
+  flex: 1 1 0;
+}
+
+.bsc-reader .bsc-footer-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  /* Two long names („1. Thessalonicher 5“) or a 320 px phone: the names shorten
+     with „…“ instead of pushing the next-chapter button past the edge. */
+  flex: 0 1 auto;
+  min-width: 0;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+  transition: background var(--bsc-fast) ease, border-color var(--bsc-fast) ease, color var(--bsc-fast) ease;
+}
+.bsc-reader .bsc-footer-nav-btn:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+  border-color: var(--interactive-accent);
+}
+.bsc-reader .bsc-footer-nav-btn:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 1px;
+}
+.bsc-reader .bsc-footer-nav-btn:active {
+  transform: scale(0.97);
+}
+.bsc-footer-nav-icon {
+  display: flex;
+  color: var(--text-muted);
+}
+.bsc-footer-nav-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* One quiet line under the chapter head, aligned with the text, not a centred toolbar. */
+.bsc-chapter-cues {
+  display: flex;
+  margin: -12px 0 18px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.bsc-reader .bsc-cues-close {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.bsc-reader .bsc-cues-close:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.bsc-reader .bsc-cues-close:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 1px;
+}
+.bsc-cues-close svg {
+  width: 12px;
+  height: 12px;
+}
+
+.bsc-footer-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  /* One line where it fits; on a 320 px phone it wraps rather than run past the edge. */
+  min-width: 0;
+  white-space: normal;
+}
+
+.bsc-reader .bsc-footer-help-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: auto;
+  padding: 2px 6px;
+  border: none;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
+  cursor: pointer;
+  transition: background var(--bsc-fast) ease, color var(--bsc-fast) ease, border-color var(--bsc-fast) ease;
+}
+.bsc-reader .bsc-footer-help-btn:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.bsc-reader .bsc-footer-help-btn:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 1px;
+}
+.bsc-reader .bsc-footer-help-btn:active {
+  transform: scale(0.96);
+}
+
+
+/*
+ * The last places under the empty „Springen“ field (E26): Obsidian's menu look,
+ * so it reads as the same „Verlauf“ that „Zurück“ opens.
+ */
+.bsc-omni-recent {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: var(--layer-popover, 30);
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m, 8px);
+  background: var(--background-primary);
+  box-shadow: var(--shadow-s);
+}
+.bsc-omni-recent.is-hidden {
+  display: none;
+}
+.bsc-omni-recent-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 4px 8px;
+  border-radius: var(--radius-s);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+}
+.bsc-omni-recent-item:hover,
+.bsc-omni-recent-item.is-active {
+  background: var(--background-modifier-hover);
+}
+.bsc-omni-recent-icon {
+  display: inline-flex;
+  color: var(--text-faint);
+}
+.bsc-omni-recent-icon svg {
+  width: 14px;
+  height: 14px;
+}
+.is-mobile .bsc-omni-recent-item,
+.is-phone .bsc-omni-recent-item {
+  min-height: 44px;
+}

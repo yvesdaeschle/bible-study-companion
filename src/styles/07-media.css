@@ -1,0 +1,105 @@
+/* ============================================================
+   Media
+   ============================================================ */
+
+/* Images are shown directly, not just as an icon row. */
+.bsc-media-card {
+  margin-bottom: 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m, 6px);
+  background: var(--background-secondary);
+  overflow: hidden;
+}
+.bsc-media-card:hover,
+.bsc-media-row:hover {
+  border-color: var(--interactive-accent);
+}
+.bsc-media-card img {
+  display: block;
+  width: 100%;
+  max-height: 150px;
+  object-fit: cover;
+  background: var(--background-secondary-alt, var(--background-secondary));
+  cursor: pointer;
+}
+.bsc-media-card img:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: -2px;
+}
+
+.bsc-media-row {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m, 6px);
+  background: var(--background-secondary);
+  overflow: hidden;
+}
+
+.bsc-media-cap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 9px;
+}
+.is-clickable .bsc-media-cap {
+  cursor: pointer;
+}
+.is-clickable .bsc-media-cap:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: -2px;
+}
+.bsc-media-meta {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.bsc-media-name {
+  overflow: hidden;
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.bsc-media-path {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.75em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* A missing file should stand out, not silently disappear. */
+.bsc-media-missing {
+  display: grid;
+  place-items: center;
+  gap: 4px;
+  min-height: 78px;
+  background: var(--background-secondary-alt, var(--background-secondary));
+  color: var(--text-muted);
+  font-size: 0.78em;
+}
+.bsc-media-missing svg {
+  width: 18px;
+  height: 18px;
+  opacity: 0.5;
+}
+
+/* Drop zone */
+.bsc-section-body.is-dragover .bsc-dashed,
+.is-dragover .bsc-dashed {
+  border-style: solid;
+  border-color: var(--interactive-accent);
+  background: var(--background-modifier-hover);
+  color: var(--bsc-accent-text);
+}
+
+/* Media picker */
+.bsc-media-suggestion-name {
+  font-size: var(--font-ui-small);
+}
+.bsc-media-suggestion-path {
+  color: var(--text-muted);
+  font-size: 0.8em;
+}
+

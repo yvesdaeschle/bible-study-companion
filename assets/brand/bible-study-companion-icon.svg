@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none" role="img" aria-label="Bible Study Companion Logo">
+  <rect x="2" y="2" width="92" height="92" rx="22" fill="#24211D" stroke="#3D3830" stroke-width="2"/>
+  <!-- Outer calm paper sheet -->
+  <rect x="13" y="16" width="70" height="64" rx="11" fill="#FAF8F3"/>
+  <!-- Left pane: Bible reader -->
+  <rect x="18" y="21" width="38" height="54" rx="6" fill="#FFFFFF" stroke="#E6E0D3" stroke-width="1"/>
+  <!-- Chapter heading -->
+  <rect x="23" y="27" width="22" height="4.4" rx="2.2" fill="#24211D"/>
+  <!-- Verse lines -->
+  <rect x="23" y="36" width="4" height="2.4" rx="1" fill="#24533B"/>
+  <rect x="29" y="36" width="22" height="2.4" rx="1.2" fill="#787268" opacity="0.65"/>
+  <rect x="23" y="41.5" width="28" height="2.4" rx="1.2" fill="#787268" opacity="0.5"/>
+  <!-- Active verse highlight -->
+  <rect x="21.5" y="46.8" width="31" height="11" rx="2.5" fill="#F4CE63" fill-opacity="0.45"/>
+  <rect x="23" y="49" width="4" height="2.4" rx="1" fill="#24533B"/>
+  <rect x="29" y="49" width="21" height="2.4" rx="1.2" fill="#24211D"/>
+  <rect x="23" y="53.5" width="26" height="2.2" rx="1.1" fill="#24211D" opacity="0.82"/>
+  <!-- Lower verse lines -->
+  <rect x="23" y="62" width="4" height="2.4" rx="1" fill="#24533B"/>
+  <rect x="29" y="62" width="20" height="2.4" rx="1.2" fill="#787268" opacity="0.55"/>
+  <rect x="23" y="67.5" width="25" height="2.4" rx="1.2" fill="#787268" opacity="0.42"/>
+  <!-- Right pane: Study panel -->
+  <rect x="59" y="21" width="19" height="54" rx="6" fill="#F3EFE6" stroke="#E6E0D3" stroke-width="1"/>
+  <!-- Reference chip -->
+  <rect x="62" y="26.5" width="13" height="3.2" rx="1.6" fill="#24533B"/>
+  <!-- Mention card 1 -->
+  <rect x="62" y="34" width="13" height="12" rx="2.5" fill="#FFFFFF" stroke="#E2DBD0" stroke-width="0.9"/>
+  <rect x="64" y="37" width="8.5" height="1.8" rx="0.9" fill="#24211D" opacity="0.85"/>
+  <rect x="64" y="41" width="9" height="1.6" rx="0.8" fill="#787268" opacity="0.55"/>
+  <!-- Mention card 2 -->
+  <rect x="62" y="49" width="13" height="11" rx="2.5" fill="#FFFFFF" stroke="#E2DBD0" stroke-width="0.9"/>
+  <rect x="64" y="52" width="7" height="1.8" rx="0.9" fill="#24211D" opacity="0.85"/>
+  <rect x="64" y="55.8" width="9" height="1.6" rx="0.8" fill="#787268" opacity="0.55"/>
+  <!-- Media attachment bar -->
+  <rect x="62" y="63.5" width="13" height="7.5" rx="2.2" fill="#E9EFEA" stroke="#24533B" stroke-opacity="0.4" stroke-width="0.9"/>
+  <circle cx="65.8" cy="67.2" r="1.4" fill="#24533B"/>
+  <rect x="68.5" y="66.3" width="4.5" height="1.8" rx="0.9" fill="#24533B" opacity="0.8"/>
+</svg>

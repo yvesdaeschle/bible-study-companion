@@ -1,0 +1,223 @@
+/* ============================================================
+   Book and chapter picker
+   ============================================================ */
+.bsc-picker-modal {
+  /* The cells' own surface. On the phone the modal itself is the secondary
+     background: in the dark the cells had no area of their own (critique 5.4). */
+  --bsc-cell-surface: var(--background-secondary);
+  width: min(760px, 92vw);
+  max-height: 78vh;
+}
+.is-mobile .bsc-picker-modal,
+.is-phone .bsc-picker-modal {
+  --bsc-cell-surface: color-mix(in srgb, var(--text-normal) 8%, var(--modal-background, var(--background-primary)));
+}
+.bsc-picker-modal .modal-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+}
+
+.bsc-picker-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px 10px;
+}
+.bsc-picker-modal .bsc-picker-search {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  height: var(--input-height, 30px);
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-form-field);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  box-shadow: none;
+  outline: none;
+  transition: border-color var(--bsc-fast) ease, box-shadow var(--bsc-fast) ease;
+}
+.bsc-picker-modal .bsc-picker-search:focus {
+  border-color: var(--interactive-accent);
+  box-shadow: 0 0 0 1px var(--interactive-accent);
+}
+
+/* Inset like the filter above it: the grids no longer run into the modal's
+   rounded edge, and a focus ring at the edge is not cut off. */
+.bsc-picker-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 4px 8px;
+}
+
+.bsc-testament,
+h2.bsc-testament {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 8px;
+  padding: 0;
+  border: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-bold);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.bsc-testament::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--background-modifier-border);
+}
+.bsc-testament:not(:first-child) {
+  margin-top: 18px;
+}
+
+.bsc-book-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--bsc-cell-width, 118px), 1fr));
+  gap: 6px;
+}
+
+/* Scoped to the picker: Obsidian's `button:not(.clickable-icon)` (0,1,1) beat a
+   single class, and the genre tints and the left alignment never showed.
+   Obsidian's button centres with `justify-content`; the names stand left, as on
+   the phone. */
+.bsc-picker-modal .bsc-book-cell {
+  justify-content: flex-start;
+  padding: 8px 10px;
+  border-radius: var(--radius-s);
+  background: var(--bsc-book-tint, var(--bsc-cell-surface));
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background var(--bsc-fast) ease, color var(--bsc-fast) ease, transform var(--bsc-fast) ease;
+}
+.bsc-picker-modal .bsc-book-cell:hover {
+  background: color-mix(in srgb, var(--interactive-accent) 52%, var(--bsc-cell-surface));
+}
+/* The book in view: a ring in the accent with a bar on its left edge, the tint
+   of its group stays. The bar tells it from the focus ring, which is a ring too;
+   the name keeps the text colour (in the accent it fell below 4.5:1). */
+.bsc-picker-modal .bsc-book-cell.is-active {
+  font-weight: var(--font-semibold);
+  box-shadow: inset 4px 0 0 var(--interactive-accent), inset 0 0 0 1.5px var(--interactive-accent);
+}
+.bsc-picker-modal .bsc-book-cell:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 1px;
+}
+.bsc-picker-modal .bsc-book-cell:active {
+  transform: scale(0.96);
+}
+
+/*
+ * Groups as tint steps of the theme's accent over the cell colour, as the JW
+ * Library shades its groups: Pentateuch and Gospels deepest, Prophets and
+ * Revelation lightest. Text stays in the text colour on every step. The steps
+ * were 22/14/8/3 %: neighbours measured 1.05–1.09 apart, poetic and prophetic
+ * looked alike (critique 5.4).
+ */
+.bsc-picker-modal .bsc-book-cell[data-category="pentateuch"],
+.bsc-picker-modal .bsc-book-cell[data-category="gospels"] {
+  --bsc-book-tint: color-mix(in srgb, var(--interactive-accent) 38%, var(--bsc-cell-surface));
+}
+.bsc-picker-modal .bsc-book-cell[data-category="historical"],
+.bsc-picker-modal .bsc-book-cell[data-category="acts"] {
+  --bsc-book-tint: color-mix(in srgb, var(--interactive-accent) 24%, var(--bsc-cell-surface));
+}
+.bsc-picker-modal .bsc-book-cell[data-category="poetic"],
+.bsc-picker-modal .bsc-book-cell[data-category="letters"] {
+  --bsc-book-tint: color-mix(in srgb, var(--interactive-accent) 13%, var(--bsc-cell-surface));
+}
+.bsc-picker-modal .bsc-book-cell[data-category="prophetic"],
+.bsc-picker-modal .bsc-book-cell[data-category="revelation"] {
+  --bsc-book-tint: color-mix(in srgb, var(--interactive-accent) 4%, var(--bsc-cell-surface));
+}
+
+.bsc-chapter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  gap: 6px;
+}
+.bsc-picker-modal .bsc-chapter-cell {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: var(--radius-s);
+  background: var(--bsc-cell-surface);
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background var(--bsc-fast) ease, color var(--bsc-fast) ease, transform var(--bsc-fast) ease;
+}
+/* Hover a tint, the chapter in view the full accent: the two no longer look alike. */
+.bsc-picker-modal .bsc-chapter-cell:hover {
+  background: color-mix(in srgb, var(--interactive-accent) 30%, var(--bsc-cell-surface));
+  color: var(--text-normal);
+}
+.bsc-picker-modal .bsc-chapter-cell.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+.bsc-picker-modal .bsc-chapter-cell:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 1px;
+}
+.bsc-picker-modal .bsc-chapter-cell:active {
+  transform: scale(0.94);
+}
+
+/* „Alle Bücher“ and the book's name stay at the top while 150 chapters scroll. */
+.bsc-chapter-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--modal-background, var(--background-primary));
+}
+.bsc-picker-modal .bsc-picker-back {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 4px 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+  transition: color var(--bsc-fast) ease;
+}
+.bsc-picker-modal .bsc-picker-back:hover {
+  color: var(--text-normal);
+}
+.bsc-picker-modal .bsc-picker-back:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 1px;
+}
+.bsc-picker-modal .bsc-picker-back:active {
+  transform: scale(0.97);
+}
+.bsc-picker-modal .bsc-picker-back svg {
+  width: 13px;
+  height: 13px;
+}
+

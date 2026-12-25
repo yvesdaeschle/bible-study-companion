@@ -1,0 +1,10 @@
+{
+  "packages": {
+    "esbuild": {
+      "postinstall": true
+    },
+    "fsevents": {
+      "install": true
+    }
+  }
+}

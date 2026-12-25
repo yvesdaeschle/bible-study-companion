@@ -1,0 +1,132 @@
+import { describe, it, expect, afterEach } from "vitest";
+import { BibleReaderView } from "../../src/views/BibleReaderView";
+import { BIBLE_BOOKS } from "../../src/data/bibleBooks";
+import { makeServices } from "../__tests__/support/services";
+import { fakeWindow } from "../__tests__/support/fakedom";
+import { TFile } from "obsidian";
+
+/**
+ * Turning pages with your thumb.
+ *
+ * The pure reading of the gesture lives in `tests/core/swipe.test.ts`. This is
+ * about what only the view can know: the wiring, and the refusals that need
+ * its state (screen edge, selection). The rest (two fingers, cancel, vertical)
+ * is covered in `tests/views/swipeGesture.test.ts`.
+ */
+
+const MOSE = BIBLE_BOOKS[0];        // 1. Mose, 50 Chapter
+const REVELATION = BIBLE_BOOKS[65]; // Offenbarung, 22 Chapter
+
+const app: any = {
+  vault: {
+    on: () => ({}),
+    getAbstractFileByPath: (p: string) => {
+      const f = new TFile();
+      f.path = p;
+      return f;
+    },
+    cachedRead: () => Promise.resolve("# X\n\n***\n\n###### 1\nEin Vers.\n"),
+  },
+  metadataCache: { getFirstLinkpathDest: () => null },
+  workspace: { requestSaveLayout: () => {} },
+};
+
+const indexer: any = {
+  countFor: () => 0,
+  notesFor: () => [],
+  chapterMentionsFor: () => [], mentionsFor: () => [],
+  onUpdate: () => () => {},
+};
+const media: any = { forVerse: () => [], resolve: () => null };
+
+function touch(x: number, y: number) {
+  return { clientX: x, clientY: y };
+}
+
+async function buildView() {
+  const leaf: any = { app };
+  const view = new BibleReaderView(leaf, makeServices({ indexer, media }));
+  (view as any).app = app;
+  await view.onOpen();
+  return view;
+}
+
+/** Spielt eine vollständige Wischgeste ab. */
+async function wische(
+  view: BibleReaderView,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+) {
+  const v = view as any;
+  v.fireDomEvent("touchstart", { touches: [touch(from.x, from.y)], stopPropagation: () => {} });
+  v.fireDomEvent("touchend", { changedTouches: [touch(to.x, to.y)] });
+  // gotoPosition ist asynchron.
+  await new Promise((r) => setTimeout(r, 0));
+}
+
+const originalSelection = fakeWindow.getSelection;
+afterEach(() => {
+  fakeWindow.getSelection = originalSelection;
+});
+
+describe("BibleReaderView — Wischgesten", () => {
+  it("registers touchstart, touchend and touchcancel", async () => {
+    const view = await buildView();
+    const typen = ((view as any).domEreignisse as { typ: string }[]).map((e) => e.typ);
+    expect(typen).toContain("touchstart");
+    expect(typen).toContain("touchend");
+    // Without touchcancel, a phone call in the middle of the gesture would
+    // leave a half-finished swipe standing and the next touch would page.
+    expect(typen).toContain("touchcancel");
+  });
+
+  it("left pages forward", async () => {
+    const view = await buildView();
+    await view.gotoPosition(MOSE, 5, null);
+    await wische(view, { x: 300, y: 400 }, { x: 160, y: 404 });
+    expect((view as any).chapter).toBe(6);
+  });
+
+  it("right pages back", async () => {
+    const view = await buildView();
+    await view.gotoPosition(MOSE, 5, null);
+    await wische(view, { x: 160, y: 400 }, { x: 300, y: 396 });
+    expect((view as any).chapter).toBe(4);
+  });
+
+  it("pages across the book boundary", async () => {
+    const view = await buildView();
+    await view.gotoPosition(MOSE, 50, null);
+    await wische(view, { x: 300, y: 400 }, { x: 160, y: 400 });
+    expect((view as any).book.number).toBe(2);
+    expect((view as any).chapter).toBe(1);
+  });
+
+  it("stops at the end of the Bible", async () => {
+    const view = await buildView();
+    await view.gotoPosition(REVELATION, 22, null);
+    await wische(view, { x: 300, y: 400 }, { x: 160, y: 400 });
+    expect((view as any).book.number).toBe(66);
+    expect((view as any).chapter).toBe(22);
+  });
+
+  it("does not page when the gesture starts at the screen edge", async () => {
+    // Dort zieht Obsidian seine Seitenleiste auf.
+    const view = await buildView();
+    await view.gotoPosition(MOSE, 5, null);
+    await wische(view, { x: 6, y: 400 }, { x: 200, y: 400 });
+    expect((view as any).chapter).toBe(5);
+  });
+
+  it("does not page while text is selected", async () => {
+    const view = await buildView();
+    await view.gotoPosition(MOSE, 5, null);
+    fakeWindow.getSelection = () => ({
+      isCollapsed: false,
+      toString: () => "ein Esel",
+    });
+    await wische(view, { x: 300, y: 400 }, { x: 160, y: 400 });
+    expect((view as any).chapter).toBe(5);
+  });
+
+});

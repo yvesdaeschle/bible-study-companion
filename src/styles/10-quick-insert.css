@@ -1,0 +1,251 @@
+/* ============================================================
+   Quick-insert modal
+   ============================================================ */
+.bsc-quick-modal {
+  width: min(600px, 93vw);
+}
+.bsc-quick-modal .modal-content {
+  padding: 0;
+}
+
+.bsc-quick-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.bsc-quick-input-icon {
+  position: absolute;
+  left: 15px;
+  display: flex;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+.bsc-quick-input-icon svg {
+  width: 16px;
+  height: 16px;
+}
+.bsc-quick-input input {
+  width: 100%;
+  padding: 14px 15px 14px 42px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: 1.1em;
+}
+.bsc-quick-input input:focus {
+  box-shadow: none;
+}
+/* The field's focus: the line under it in the accent (it showed only the caret). */
+.bsc-quick-input:focus-within {
+  border-bottom-color: var(--interactive-accent);
+  box-shadow: 0 1px 0 var(--interactive-accent);
+}
+/* --text-faint measured 2.3:1. */
+.bsc-quick-input input::placeholder {
+  color: var(--text-muted);
+}
+
+.bsc-quick-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 15px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary-alt, var(--background-secondary));
+  font-size: var(--font-ui-smaller);
+}
+.bsc-quick-status code {
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: 0.9em;
+}
+.bsc-quick-ok {
+  color: var(--bsc-accent-text);
+  font-weight: var(--font-bold);
+}
+.bsc-quick-bad {
+  color: var(--text-error, #e93147);
+  font-weight: var(--font-semibold);
+}
+/* The error red on the light bar measured 4.1:1 at 12 px. */
+.theme-light .bsc-quick-bad {
+  color: color-mix(in srgb, var(--text-error, #e93147) 82%, black);
+}
+.bsc-quick-hint {
+  color: var(--text-muted);
+}
+
+.bsc-quick-preview {
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 14px 17px;
+  font-family: var(--font-text);
+  font-size: var(--font-text-size);
+  line-height: var(--line-height-normal);
+}
+.bsc-quick-vnum {
+  margin-right: 3px;
+  color: var(--bsc-accent-text);
+  font-family: var(--font-interface);
+  font-size: 0.72em;
+  font-weight: 700;
+  vertical-align: super;
+}
+.bsc-quick-none {
+  padding: 14px 0;
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  text-align: center;
+}
+
+.bsc-quick-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary-alt, var(--background-secondary));
+}
+.bsc-quick-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m, 6px);
+  /* Obsidian's button surface: on the dark bar the secondary colour left the
+     buttons as bare text, unlike in light mode (critique 5.12). */
+  background: var(--interactive-normal);
+  box-shadow: var(--input-shadow);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  text-align: left;
+  cursor: pointer;
+}
+.bsc-quick-action:hover {
+  border-color: var(--interactive-accent);
+  background: var(--background-modifier-hover);
+}
+.bsc-quick-action:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 1px;
+}
+.bsc-quick-action:not(.is-disabled):active {
+  transform: scale(0.98);
+}
+/* No passage recognised yet: the actions wait, the filled one too. */
+.bsc-quick-actions.is-waiting .bsc-quick-action {
+  opacity: 0.55;
+  cursor: default;
+}
+.bsc-quick-action.is-primary {
+  border-color: transparent;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+.bsc-quick-action.is-primary:hover {
+  background: var(--interactive-accent-hover);
+}
+.bsc-quick-action.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.bsc-quick-action.is-disabled:hover {
+  border-color: var(--background-modifier-border);
+  background: var(--background-secondary);
+}
+.bsc-quick-action svg {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+}
+.bsc-quick-key {
+  margin-left: auto;
+  padding: 1px 4px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 0.78em;
+  opacity: 0.72;
+  white-space: nowrap;
+}
+/* On the filled button the faded hint measured 2.5:1: full strength there. */
+.bsc-quick-action.is-primary .bsc-quick-key {
+  opacity: 1;
+}
+
+/* Two columns are too tight on narrow windows. */
+@media (max-width: 500px) {
+  .bsc-quick-actions {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Multi-line settings field (excluded folders). */
+.bsc-setting-textarea {
+  width: 100%;
+  min-width: 220px;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  resize: vertical;
+}
+
+/*
+ * „Erweitert“ at the end of the settings: paths almost nobody changes, folded
+ * away. The summary looks like Obsidian's own setting headings.
+ */
+/* „Erweitert“: a row of its own, set off from „Notizen“ above by a line. */
+.bsc-settings-advanced-head {
+  margin-top: var(--size-4-6);
+  border-top: 1px solid var(--background-modifier-border);
+}
+.bsc-settings-advanced-head .setting-item-name {
+  font-weight: var(--font-semibold);
+}
+
+.bsc-settings-warning .setting-item-description.is-error {
+  color: var(--text-error);
+}
+/* Obsidian's error red on white measured 4.0:1 at 12 px; a little deeper in light mode. */
+.theme-light .bsc-settings-warning .setting-item-description.is-error {
+  color: color-mix(in srgb, var(--text-error) 82%, black);
+}
+.bsc-settings-warning-icon {
+  display: inline-flex;
+  margin-right: 6px;
+  color: var(--text-error);
+  vertical-align: -2px;
+}
+.bsc-settings-warning-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* A consequence the reader must not miss: the text's own weight, not a muted footnote. */
+.bsc-modal-warning {
+  margin-top: 4px;
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
+/*
+ * Scripture card in live preview.
+ *
+ * The editor provides no block element around it — the card sits directly in a
+ * CodeMirror line and needs its own spacing.
+ */
+.cm-editor .bsc-embed-host.cm-embed-block {
+  display: block;
+  margin: var(--size-4-2) 0;
+}
+.cm-editor .bsc-embed-host.is-inline {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+}
+

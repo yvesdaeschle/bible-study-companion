@@ -1,0 +1,22 @@
+
+/*
+ * „gefunden“ / „nicht da“ beside a typed path (E19): a quiet word before the
+ * field, muted when found, in the error colour with a sign when missing — so
+ * the state never rests on colour alone.
+ */
+.bsc-path-status {
+  flex: 0 0 auto;
+  margin-right: 8px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+}
+.bsc-path-status:empty {
+  display: none;
+}
+.bsc-path-status.is-missing {
+  color: var(--text-error);
+}
+.bsc-path-status.is-missing::before {
+  content: "⚠︎ ";
+}

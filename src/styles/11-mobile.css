@@ -1,0 +1,710 @@
+/* ============================================================
+   Mobile and touchscreen adjustments (Obsidian Mobile)
+   ============================================================ */
+/*
+ * Touch targets in the card header.
+ *
+ * Verse number and menu buttons are 44 px — the minimum Apple and Android name.
+ * These buttons were 28 px, and they are the consequential ones: save and
+ * discard stand right next to each other in the card's header.
+ *
+ * A full 44 px width does not fit for all of them here: when reading, the header
+ * carries four buttons (collapse, pencil, open, delete), and 4 × 44 px plus the
+ * title do not fit side by side on a 375 px display. Width and hit area are
+ * therefore split: 36 px visible, extended to 44 px above and below via
+ * `::after`. Vertically, not horizontally — otherwise neighbouring buttons' areas
+ * overlap and the thumb hits the wrong one.
+ */
+.is-mobile .bsc-card-act,
+.is-phone .bsc-card-act {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  opacity: 1;
+  touch-action: manipulation;
+}
+.is-mobile .bsc-card-act::after,
+.is-phone .bsc-card-act::after {
+  content: "";
+  position: absolute;
+  /* (44 − 36) / 2 = 4 */
+  inset: -4px 0;
+}
+/* The "…" in the study head: the only way to the verse's actions in the study tab. */
+.is-mobile .bsc-study-head .bsc-study-menu-btn,
+.is-phone .bsc-study-head .bsc-study-menu-btn {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  touch-action: manipulation;
+}
+.is-mobile .bsc-study-head .bsc-study-menu-btn::after,
+.is-phone .bsc-study-head .bsc-study-menu-btn::after {
+  content: "";
+  position: absolute;
+  /* (44 − 32) / 2 = 6 */
+  inset: -6px;
+}
+.is-mobile .bsc-study-head .bsc-study-menu-btn svg,
+.is-phone .bsc-study-head .bsc-study-menu-btn svg {
+  width: 18px;
+  height: 18px;
+}
+.is-mobile .bsc-card-act svg,
+.is-phone .bsc-card-act svg {
+  width: 17px;
+  height: 17px;
+}
+
+/*
+ * Save and discard get the full 44 px.
+ *
+ * While editing only these two stand in the header — the room is there. And they
+ * need it most: a slip onto discard asks at best, and costs the draft without
+ * changes. The gap between them is deliberate, so the two areas do not touch.
+ */
+.is-mobile .bsc-card-act.is-ok,
+.is-phone .bsc-card-act.is-ok,
+.is-mobile .bsc-card-act.is-ok + .bsc-card-act,
+.is-phone .bsc-card-act.is-ok + .bsc-card-act {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+.is-mobile .bsc-card-act.is-ok + .bsc-card-act,
+.is-phone .bsc-card-act.is-ok + .bsc-card-act {
+  margin-left: 8px;
+}
+.is-mobile .bsc-card-act.is-ok svg,
+.is-phone .bsc-card-act.is-ok svg,
+.is-mobile .bsc-card-act.is-ok + .bsc-card-act svg,
+.is-phone .bsc-card-act.is-ok + .bsc-card-act svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* The formatting buttons may wrap instead of shrinking. */
+.is-mobile .bsc-card-edit-tools,
+.is-phone .bsc-card-edit-tools {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.is-mobile .bsc-card-tool-btn,
+.is-phone .bsc-card-tool-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+.is-mobile .bsc-study .bsc-card-tool-btn svg,
+.is-phone .bsc-study .bsc-card-tool-btn svg,
+.is-mobile .bsc-refs-sidebar .bsc-card-tool-btn svg,
+.is-phone .bsc-refs-sidebar .bsc-card-tool-btn svg,
+.is-mobile .bsc-card-tool-btn svg,
+.is-phone .bsc-card-tool-btn svg {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  flex: none;
+}
+
+/* Scripture embed cards on touch screens: comfortable hit targets & clear separation */
+.is-mobile .bsc-embed-title,
+.is-phone .bsc-embed-title {
+  min-height: 44px;
+  padding: 4px 6px;
+  margin: -4px -6px;
+  touch-action: manipulation;
+}
+.is-mobile .bsc-embed-title:active,
+.is-phone .bsc-embed-title:active {
+  background-color: var(--background-modifier-hover);
+}
+
+.is-mobile .bsc-tab,
+.is-phone .bsc-tab {
+  padding: 8px 12px;
+  min-height: 44px;
+  touch-action: manipulation;
+  font-size: var(--font-ui-medium);
+}
+.is-mobile .bsc-tab-icon svg,
+.is-phone .bsc-tab-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+/*
+ * On the iPad and the phone the cue row keeps only the touch hint and the close
+ * button, and the keyboard button in the bar goes: without a keyboard both are
+ * ballast. The first key press marks the reader `has-keyboard` and brings the
+ * keyboard button and the key cue back (an iPad with a Magic Keyboard).
+ */
+.bsc-chapter-cues .bsc-cue-touch {
+  display: none;
+}
+.is-mobile .bsc-chapter-cues .bsc-cue-touch {
+  display: inline-flex;
+}
+.is-mobile .bsc-chapter-cues .bsc-cue-pointer,
+.is-mobile .bsc-reader:not(.has-keyboard) .bsc-chapter-cues .bsc-cue-keys,
+.is-mobile .bsc-reader:not(.has-keyboard) .bsc-nav-shortcuts {
+  display: none;
+}
+
+/* Hide physical keyboard shortcuts on phones */
+.is-phone .bsc-card-hint,
+.is-phone .bsc-card-save-pill,
+.is-phone .bsc-quick-key,
+.is-phone .bsc-omnibox-badge {
+  display: none;
+}
+.is-phone .bsc-omnibox input {
+  padding-right: 10px;
+}
+
+/*
+ * The verse number stays small at every width now — inline in flowing text,
+ * matching the embed, it no longer has a column of its own to grow into.
+ * Enlarging it to a 44-pixel target on mobile would put a fingertip-sized
+ * button in the middle of a sentence. It keeps working as a precision tap;
+ * the coarse, fingertip-sized target for "activate this verse" is now the
+ * verse's whole run of text (`.bsc-verse`, wired in `drawVerse`'s click
+ * handler), which was never the case when only the row counted.
+ *
+ * The note marker is the one mobile target enlarged here, the same way the
+ * note-card buttons already are elsewhere: it is a standalone control in the
+ * margin, not part of the sentence it marks.
+ */
+.is-mobile .bsc-chapter,
+.is-phone .bsc-chapter {
+  /* A two-digit count on the phone pill is about 28 px wide; plus the 6 px gap. */
+  --bsc-gutter-width: 40px;
+}
+
+/*
+ * Compact indicator, full-size tap area.
+ *
+ * It used to be a 44 px pill. Now the visible symbol is small — a 14 px pill —
+ * and the 44 px target is a transparent `::after` around it, the same split the
+ * card buttons use.
+ */
+
+.is-mobile .bsc-note-gutter .bsc-verse-badge,
+.is-phone .bsc-note-gutter .bsc-verse-badge {
+  position: relative;
+  min-width: 14px;
+  max-width: none;
+  /* Obsidian sizes every mobile button 44 px tall with a border; on the iPad the
+     markers of neighbouring lines then overlapped (R6). The 44 px are the ::after. */
+  height: auto;
+  border: 0;
+  min-height: 14px;
+  padding: 0 3px;
+  border-radius: var(--radius-round, 9999px);
+  font-size: 0.6em;
+  touch-action: manipulation;
+}
+.is-mobile .bsc-note-gutter .bsc-verse-badge::after,
+.is-phone .bsc-note-gutter .bsc-verse-badge::after {
+  content: "";
+  position: absolute;
+  /* (44 − 14) / 2 = 15 above and below; a little to each side */
+  inset: -15px -4px;
+}
+.is-mobile .bsc-note-gutter .bsc-verse-badge svg,
+.is-phone .bsc-note-gutter .bsc-verse-badge svg {
+  width: 8px;
+  height: 8px;
+}
+
+/* Obsidian's own mobile button sizing must not fatten the raised verse number. */
+.is-mobile .bsc-reader .bsc-verse-num,
+.is-phone .bsc-reader .bsc-verse-num,
+.is-mobile .bsc-refs-sidebar .bsc-passage .bsc-verse-num,
+.is-phone .bsc-refs-sidebar .bsc-passage .bsc-verse-num {
+  height: auto;
+  min-height: 0;
+  min-width: 0;
+  margin: 0 1px 0 0;
+  padding: 0 2px;
+}
+
+/* 14 px symbol + 2 × 15 = 44 px tall; 18 px wide + 2 × 13 = 44 px. The
+   sidebar's passages too: their verse number is the one way to the verse menu. */
+.is-mobile .bsc-reader .bsc-verse-num::after,
+.is-phone .bsc-reader .bsc-verse-num::after,
+.is-mobile .bsc-refs-sidebar .bsc-passage .bsc-verse-num::after,
+.is-phone .bsc-refs-sidebar .bsc-passage .bsc-verse-num::after {
+  inset: -17px -17px;
+}
+
+.is-mobile .bsc-nav-arrow,
+.is-phone .bsc-nav-arrow {
+  width: 44px;
+  height: 44px;
+  touch-action: manipulation;
+}
+
+.is-mobile .is-compact-header .bsc-omnibox:not(:focus-within),
+.is-phone .is-compact-header .bsc-omnibox:not(:focus-within) {
+  /* A pill, not a square: icon and label need their own width. */
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 44px;
+  min-width: 44px;
+  max-width: none;
+  padding: 0 12px;
+  touch-action: manipulation;
+}
+
+/*
+ * On the phone the label cost the chapter title its room: „Johannes 3“ showed
+ * as „Jo…“, and scrolled down the header is the only place that says where one
+ * is. The magnifier alone, as in JW Library; the input keeps its aria-label.
+ */
+.is-phone .is-compact-header .bsc-omnibox:not(:focus-within) {
+  justify-content: center;
+  padding: 0;
+}
+.is-phone .is-compact-header .bsc-omnibox:not(:focus-within) .bsc-omnibox-label {
+  display: none;
+}
+
+.is-mobile .is-compact-header .bsc-omnibox:focus-within,
+.is-phone .is-compact-header .bsc-omnibox:focus-within {
+  height: 44px;
+  top: 4px;
+  bottom: 4px;
+}
+/* On the phone the field keeps the whole header: the title is short there and
+   the place being typed matters most. */
+.is-phone .is-compact-header .bsc-omnibox:focus-within {
+  left: 8px;
+  max-width: none;
+}
+
+/* The clear button keeps its look but takes a 44 px touch, as the verse number does. */
+.is-mobile .bsc-omnibox.has-value .bsc-omnibox-close::after,
+.is-phone .bsc-omnibox.has-value .bsc-omnibox-close::after {
+  content: "";
+  position: absolute;
+  inset: -13px;
+}
+
+.is-mobile .is-compact-header .bsc-omnibox:focus-within .bsc-omnibox-close,
+.is-phone .is-compact-header .bsc-omnibox:focus-within .bsc-omnibox-close {
+  width: 32px;
+  height: 32px;
+  right: 6px;
+}
+
+.is-mobile .bsc-reader .bsc-nav-title,
+.is-phone .bsc-reader .bsc-nav-title {
+  min-height: 44px;
+  padding: 8px 12px;
+  touch-action: manipulation;
+}
+.is-phone .bsc-reader .bsc-nav-title {
+  max-width: 170px;
+}
+/* Tighter on the phone: at 320 px the gaps left the title „J.“ even in its
+   short form; five 44-pixel buttons and the title need every pixel. */
+.is-phone .bsc-reader .bsc-nav {
+  gap: 4px;
+  padding-inline: 8px;
+}
+.is-phone .bsc-reader .bsc-nav-back {
+  margin-inline-end: 4px;
+}
+/* The smallest phones (320 px): the title's dropdown mark gives way to the
+   title itself — „Ps 119“ was cut; the title still opens the picker. */
+@media (max-width: 360px) {
+  .is-phone .bsc-reader .bsc-nav-chevron {
+    display: none;
+  }
+}
+/*
+ * The menu may wrap.
+ *
+ * At finger size the verse menu carries three word pills and one 44-pixel
+ * button — about 340 pixels, one row on a 390-pixel phone. Narrower still, the
+ * bar wraps instead of running off screen (`positionBar` can only shift, not shrink).
+ */
+.is-mobile .bsc-popover,
+.is-phone .bsc-popover {
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: calc(100vw - 24px);
+  gap: 4px;
+  padding: 6px;
+  border-radius: 20px;
+}
+
+.is-mobile .bsc-popover-btn,
+.is-phone .bsc-popover-btn {
+  width: 44px;
+  height: 44px;
+  margin: 2px 0; /* the horizontal spacing is the bar's gap */
+  touch-action: manipulation;
+}
+.is-mobile .bsc-popover .bsc-popover-btn.has-text,
+.is-phone .bsc-popover .bsc-popover-btn.has-text {
+  width: auto;
+  min-width: 44px;
+  padding: 0 12px 0 10px;
+  border-radius: 9999px;
+}
+
+/* The study pane's section headers and the verse net's rows: a finger's height.
+   At 3 px padding a header was about 20 px tall, and on the phone the headers
+   are how one moves through the pane. */
+.is-mobile .bsc-section-head,
+.is-phone .bsc-section-head {
+  min-height: 44px;
+}
+.is-mobile .bsc-net-row,
+.is-phone .bsc-net-row {
+  min-height: 44px;
+}
+
+/* „In der Bibel öffnen“ above each passage in the sidebar: 24 px was too small for a finger. */
+.is-mobile .bsc-refs-sidebar .bsc-refs-scripture-title,
+.is-phone .bsc-refs-sidebar .bsc-refs-scripture-title {
+  min-height: 44px;
+}
+
+/* Keep the properties badge compact on very narrow displays */
+@media (max-width: 420px) {
+  .bsc-card-fm-badge span {
+    display: none;
+  }
+}
+
+/* Chapter footer on mobile devices */
+.is-mobile .bsc-chapter-footer,
+.is-phone .bsc-chapter-footer {
+  margin-top: 36px;
+  gap: 14px;
+}
+.is-mobile .bsc-reader .bsc-footer-nav-btn,
+.is-phone .bsc-reader .bsc-footer-nav-btn {
+  min-height: 44px;
+  padding: 10px 16px;
+  touch-action: manipulation;
+  font-size: var(--font-ui-medium);
+}
+
+/* Book and chapter picker (BookPickerModal) on touch and mobile devices */
+@media (max-width: 520px) {
+  .bsc-picker-modal {
+    width: 100vw;
+    max-width: 100vw;
+    max-height: 94vh;
+    max-height: 94dvh;
+  }
+  .bsc-picker-top {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-bottom: 8px;
+  }
+  .bsc-picker-search {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+}
+
+/* Full-viewport drawer on phones: prevents soft-keyboard from cramping book/chapter lists */
+.is-phone .bsc-picker-modal,
+.is-phone .modal.bsc-picker-modal {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  max-width: 100vw;
+  height: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+  background: var(--modal-background, var(--background-primary));
+  display: flex;
+  flex-direction: column;
+}
+
+.is-phone .bsc-picker-modal .modal-content {
+  flex: 1 1 0%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+}
+
+.is-phone .bsc-picker-modal .bsc-picker-top {
+  flex: none;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--modal-background, var(--background-primary));
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.is-phone .bsc-picker-modal .bsc-picker-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px 12px max(24px, env(safe-area-inset-bottom));
+}
+
+.is-mobile .bsc-picker-top,
+.is-phone .bsc-picker-top {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.is-mobile .bsc-picker-search,
+.is-phone .bsc-picker-search {
+  flex: 1 1 100%;
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  font-size: 16px;
+}
+
+.is-mobile .bsc-picker-modal .bsc-book-cell,
+.is-phone .bsc-picker-modal .bsc-book-cell {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  touch-action: manipulation;
+}
+.is-mobile .bsc-chapter-grid,
+.is-phone .bsc-chapter-grid {
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 6px;
+}
+.is-mobile .bsc-picker-modal .bsc-chapter-cell,
+.is-phone .bsc-picker-modal .bsc-chapter-cell {
+  min-height: 44px;
+  min-width: 44px;
+  touch-action: manipulation;
+}
+.is-mobile .bsc-picker-modal .bsc-picker-back,
+.is-phone .bsc-picker-modal .bsc-picker-back {
+  min-height: 44px;
+  padding: 8px 6px;
+  touch-action: manipulation;
+}
+
+/* Quick insert & modals on touch devices */
+.is-mobile .bsc-quick-action,
+.is-phone .bsc-quick-action {
+  min-height: 44px;
+  padding: 10px 14px;
+  touch-action: manipulation;
+}
+.is-mobile .bsc-quick-input input,
+.is-phone .bsc-quick-input input {
+  font-size: 16px;
+  min-height: 46px;
+}
+.is-mobile .bsc-dashed,
+.is-phone .bsc-dashed {
+  min-height: 44px;
+  padding: 11px;
+  touch-action: manipulation;
+}
+.is-mobile .bsc-media-delete-btn,
+.is-phone .bsc-media-delete-btn {
+  min-height: 44px;
+  padding: 10px 14px;
+  touch-action: manipulation;
+  width: 100%;
+  justify-content: center;
+}
+.is-mobile .bsc-confirm-modal .setting-item-control button,
+.is-phone .bsc-confirm-modal .setting-item-control button {
+  min-height: 44px;
+  padding: 10px 16px;
+  touch-action: manipulation;
+}
+
+@media (max-width: 560px) {
+  .bsc-shortcuts-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .bsc-shortcuts-row {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .bsc-shortcuts-desc {
+    text-align: left;
+    width: 100%;
+  }
+}
+
+/* Avoid iOS Safari & WebView auto-zoom (font size at least 16px) */
+.is-mobile input[type="text"],
+.is-mobile input[type="search"],
+.is-mobile textarea,
+.is-phone input[type="text"],
+.is-phone input[type="search"],
+.is-phone textarea {
+  font-size: 16px;
+}
+.is-mobile .bsc-card-edit,
+.is-phone .bsc-card-edit {
+  font-size: 16px;
+}
+/* The field grew with every line and pushed ✓ in the card's head out of sight
+   above the keyboard; there is no ⌘↵ on a phone. Past 40 % of the screen it
+   scrolls inside itself. */
+.is-mobile .bsc-card-edit,
+.is-phone .bsc-card-edit {
+  max-height: 40vh;
+  overflow-y: auto;
+}
+/* The title opens the note: a finger-sized strip instead of 17 px of text. */
+.is-mobile .bsc-card-title.is-clickable,
+.is-phone .bsc-card-title.is-clickable {
+  padding-block: 14px;
+}
+.is-mobile .bsc-omnibox input,
+.is-phone .bsc-omnibox input,
+/* The compact field set var(--font-ui-small) at (0,3,1) and won over the line
+   above: under 16 px iOS zooms into the page when it is tapped. */
+.is-mobile .is-compact-header .bsc-omnibox:focus-within input,
+.is-phone .is-compact-header .bsc-omnibox:focus-within input {
+  font-size: 16px;
+  min-height: 44px;
+}
+
+/* Touchscreens without hover: keep controls visible, and press feedback */
+@media (hover: none) {
+  .bsc-study .bsc-mention-card .bsc-card-act {
+    opacity: 0.9;
+  }
+  .bsc-picker-modal .bsc-book-cell:active,
+  .bsc-picker-modal .bsc-chapter-cell:active,
+  .bsc-reader .bsc-footer-nav-btn:active,
+  .bsc-tab:active,
+  .bsc-quick-action:active,
+  .bsc-dashed:active {
+    opacity: 0.8;
+    transform: scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-compact-header .bsc-omnibox:not(:focus-within):active,
+  .bsc-picker-modal .bsc-book-cell:active,
+  .bsc-picker-modal .bsc-chapter-cell:active,
+  .bsc-reader .bsc-footer-nav-btn:active,
+  .bsc-tab:active,
+  .bsc-quick-action:active,
+  .bsc-quick-action:not(.is-disabled):active,
+  .bsc-dashed:active {
+    transform: none;
+  }
+}
+
+/*
+ * On the phone Obsidian's toolbar floats over the bottom ~50 px of the view, and
+ * on the device it rises further by the home indicator. The end of the chapter and
+ * of the study pane has to scroll clear of it, with a little air.
+ */
+.is-phone .bsc-body {
+  /* The tab strip above already sets the text apart (E22). */
+  padding-top: 4px;
+  padding-bottom: calc(84px + env(safe-area-inset-bottom));
+}
+.is-phone .bsc-study-scroll {
+  padding-bottom: calc(84px + env(safe-area-inset-bottom));
+}
+
+/* Wider drag edge for the split handle on touchscreens */
+@media (hover: none), (pointer: coarse) {
+  .bsc-split-handle {
+    width: 20px;
+    margin-right: -20px;
+  }
+}
+
+/* Modal: remove a medium (unlink vs. unlink + delete) */
+.bsc-media-delete-modal .bsc-media-delete-info {
+  margin-bottom: 16px;
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+}
+.bsc-media-delete-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.bsc-media-delete-option {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m, 6px);
+}
+.bsc-media-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  font-weight: var(--font-medium);
+}
+.bsc-media-delete-btn .bsc-btn-icon {
+  display: inline-flex;
+  align-items: center;
+}
+.bsc-media-delete-hint {
+  font-size: 0.85em;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+
+/*
+ * Less head before the first verse on the phone (E22).
+ */
+.is-phone .bsc-chapter-title {
+  margin-bottom: 2px;
+}
+.is-phone .bsc-chapter-sub {
+  align-items: flex-start;
+  gap: 4px 8px;
+  margin-bottom: 14px;
+}
+.is-phone .bsc-chapter-group {
+  flex: 1 1 0;
+  min-width: 12em;
+  line-height: 1.35;
+}
+.is-phone .bsc-chapter-cues {
+  margin: -8px 0 12px;
+}
+
+/*
+ * E22 again: the first verse within 260 px of the view's top. The 44 px tabs stay;
+ * what goes is the view's own top padding and the gaps around the tab strip.
+ */
+.is-phone .bsc-reader.view-content {
+  padding-top: 0;
+}
+.is-phone .bsc-reader.is-narrow .bsc-tabs {
+  padding-bottom: 4px;
+}

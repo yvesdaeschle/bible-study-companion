@@ -1,0 +1,87 @@
+/* ============================================================
+   Keyboard shortcuts modal
+   ============================================================ */
+.bsc-shortcuts-modal {
+  width: min(680px, 94vw);
+  max-height: 82vh;
+}
+.bsc-shortcuts-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+/* The dialog's content takes the focus when it opens (for a screen reader); no ring for that. */
+.bsc-shortcuts-modal .modal-content:focus {
+  outline: none;
+}
+.bsc-shortcuts-header h2 {
+  margin: 0;
+  font-size: var(--font-ui-large);
+  font-weight: var(--font-semibold);
+}
+.bsc-shortcuts-header-icon {
+  display: flex;
+  color: var(--bsc-accent-text);
+}
+.bsc-shortcuts-header-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.bsc-shortcuts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 18px;
+}
+.bsc-shortcuts-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m, 6px);
+  background: var(--background-secondary);
+}
+.bsc-shortcuts-sec-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bsc-shortcuts-sec-head h3 {
+  margin: 0;
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+}
+.bsc-shortcuts-sec-icon {
+  display: flex;
+  color: var(--bsc-accent-text);
+}
+.bsc-shortcuts-sec-icon svg {
+  width: 14px;
+  height: 14px;
+}
+.bsc-shortcuts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bsc-shortcuts-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--font-ui-smaller);
+}
+.bsc-shortcuts-keys {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.bsc-shortcuts-desc {
+  color: var(--text-muted);
+  text-align: right;
+  line-height: 1.3;
+}
+

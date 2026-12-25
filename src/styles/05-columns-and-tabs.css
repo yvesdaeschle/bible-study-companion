@@ -1,0 +1,181 @@
+/* ============================================================
+   Two-column layout and tabs for narrow columns
+   ============================================================ */
+.bsc-split {
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;
+}
+
+/*
+ * The Bible / study switch.
+ *
+ * A segmented control, not file tabs. As tabs with a border and rounded top
+ * corners the active one sat as a light block above an edge it connected to
+ * nowhere — white on grey in the light theme, almost black on grey in the dark
+ * one, and out of place in both.
+ */
+.bsc-tabs {
+  display: none;
+  flex: 0 0 auto;
+}
+
+.is-narrow .bsc-nav {
+  border-bottom: none;
+  padding-bottom: 2px;
+}
+
+.is-narrow .bsc-tabs {
+  display: flex;
+  margin: 0;
+  padding: 0 12px 8px;
+  background: var(--background-primary);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.bsc-tab-track {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-m, 8px);
+  background: color-mix(in srgb, var(--text-normal) 6%, var(--background-secondary));
+  border: 1px solid var(--background-modifier-border);
+}
+
+/* Container in the selector — see .bsc-nav-arrow. */
+.bsc-reader .bsc-tab {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: none;
+  border-radius: calc(var(--radius-m, 8px) - 3px);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-medium, 500);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, box-shadow 120ms ease;
+}
+.bsc-tab-icon {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  color: inherit;
+  transition: color 120ms ease;
+}
+.bsc-tab-icon svg {
+  width: 13px;
+  height: 13px;
+}
+.bsc-tab:hover {
+  color: var(--text-normal);
+  background: color-mix(in srgb, var(--text-normal) 6%, transparent);
+}
+.bsc-tab.is-active {
+  background: var(--background-primary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.05);
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+.bsc-tab.is-active .bsc-tab-icon {
+  color: var(--interactive-accent);
+}
+/* In the dark the primary background is the darkest one (black on a phone): the
+   active segment sat as a hole in the grey bar (1.7:1). Lighter than the bar, as
+   iOS draws its own segmented controls. */
+.theme-dark .bsc-tab.is-active {
+  background: color-mix(in srgb, var(--text-normal) 22%, var(--background-secondary));
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.bsc-tab.is-active:hover {
+  color: var(--text-normal);
+}
+.bsc-tab:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bsc-tab {
+    transition: none;
+  }
+}
+
+/* Narrow column: tabs instead of side by side. */
+.is-narrow .bsc-study {
+  flex: 1 1 auto;
+  max-width: none;
+  border-left: none;
+  background: var(--background-primary);
+}
+
+/*
+ * The divider between the Bible text and the study pane.
+ *
+ * The study pane used to be a fixed 330 px. On a wide screen the notes stayed
+ * cramped while the text had room to spare. Now the edge can be dragged; a
+ * double-click resets it, and with focus the arrow keys work too.
+ *
+ * The handle lies over the study pane's left edge and takes no space: it reaches
+ * in with a negative margin exactly as wide as it is. It only shows on hover —
+ * an accent line on the border that is there anyway.
+ */
+.bsc-split-handle {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 1;
+  width: 8px;
+  margin-right: -8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.bsc-split-handle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  background: transparent;
+  transition: background 120ms ease;
+}
+.bsc-split-handle:hover::after,
+.bsc-split-handle:focus-visible::after,
+.bsc-split.is-resizing .bsc-split-handle::after {
+  background: var(--interactive-accent);
+}
+.bsc-split-handle:focus-visible {
+  outline: none;
+}
+/* While dragging: the drag cursor everywhere, and no text selection. */
+.bsc-split.is-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bsc-split-handle::after {
+    transition: none;
+  }
+}
+/* As tabs, nothing with a width stands beside the text. */
+.is-narrow .bsc-split-handle {
+  display: none;
+}
+.is-narrow .bsc-split[data-pane="bible"] .bsc-study {
+  display: none;
+}
+.is-narrow .bsc-split[data-pane="study"] .bsc-body {
+  display: none;
+}
+.is-narrow .bsc-chapter {
+  padding: 0 16px 0 var(--bsc-gutter-width);
+}
+

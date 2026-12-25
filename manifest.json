@@ -1,0 +1,9 @@
+{
+  "id": "bible-study-companion",
+  "name": "Bible Study Companion",
+  "version": "1.0.0",
+  "minAppVersion": "1.7.2",
+  "description": "Ablenkungsfreier Bibelleser für lokale Markdown-Kapiteldateien mit Versnavigation, Erwähnungen im Vault, Medien und Scripture-Karten.",
+  "author": "Yves",
+  "isDesktopOnly": false
+}

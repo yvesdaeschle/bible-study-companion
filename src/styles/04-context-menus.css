@@ -1,0 +1,80 @@
+/* ============================================================
+   Context menus (verse · selection)
+   ============================================================ */
+.bsc-popover {
+  position: fixed;
+  z-index: var(--layer-popover, 30);
+  display: flex;
+  /* One row: the menu is three or four actions, two of them words („Notiz“,
+     „Mehr“, and „Studium“ where the pane is hidden). A 264 px cap from the
+     time of one pill wrapped the overflow word onto a row of its own. */
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: center;
+  max-width: calc(100vw - 24px);
+  gap: 4px;
+  padding: 6px 5px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m, 8px);
+  background: var(--background-secondary);
+  box-shadow: var(--shadow-l);
+  animation: bsc-popover-in 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes bsc-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Container in the selector — see .bsc-nav-arrow. */
+.bsc-popover .bsc-popover-btn {
+  display: grid;
+  place-items: center;
+  /* In a 320 px window the copy button shrank to 15 px; it keeps its size and the bar wraps. */
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  margin: 1px 4px;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color var(--bsc-fast) ease, color var(--bsc-fast) ease, transform var(--bsc-fast) ease;
+}
+/* „Notiz“ is the action people look for: icon and word, as a pill. */
+.bsc-popover .bsc-popover-btn.has-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: auto;
+  padding: 0 10px 0 8px;
+  border-radius: 9999px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-normal);
+  white-space: nowrap;
+}
+.bsc-popover-btn:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.bsc-popover .bsc-popover-btn:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 1px;
+}
+.bsc-popover-btn:active {
+  transform: scale(0.92);
+}
+.bsc-popover-btn svg {
+  width: 15px;
+  height: 15px;
+}
+

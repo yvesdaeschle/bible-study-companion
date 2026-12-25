@@ -1,0 +1,107 @@
+/* ============================================================
+   Scripture cards for verse ranges
+   ============================================================ */
+
+/*
+ * Obsidian's own embed wrapper is muted, not removed. The class stays, so themes
+ * and Obsidian itself can keep relying on it; only our card is visible.
+ */
+.internal-embed.bsc-embed-host {
+  display: block;
+  border: none;
+  background: none;
+}
+.internal-embed.bsc-embed-host > :not(.bsc-scripture-embed) {
+  display: none !important;
+}
+.internal-embed.bsc-embed-host .markdown-embed-title,
+.internal-embed.bsc-embed-host .markdown-embed-link {
+  display: none !important;
+}
+
+.bsc-scripture-embed {
+  margin: 8px 0 12px;
+  padding: 10px 14px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-left: 2.5px solid var(--interactive-accent);
+  border-radius: var(--radius-m, 6px);
+  background: var(--background-secondary-alt, var(--background-secondary));
+}
+/*
+ * On the dark card (secondary-alt, lighter than the page) the shared accent
+ * text measured 4.4:1 (critique 5.10). The card takes a lighter one.
+ */
+.theme-dark .bsc-scripture-embed {
+  --bsc-accent-text: color-mix(in srgb, var(--interactive-accent) 50%, var(--text-normal));
+}
+/* Head grows with the note's text: at 22 px text it stayed 12 px. */
+.bsc-scripture-embed .bsc-embed-title {
+  font-size: max(var(--font-ui-smaller), 0.72em);
+}
+.bsc-scripture-embed.is-missing {
+  border-left-color: var(--text-error, #e93147);
+}
+
+.bsc-embed-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* No rule under the title: the accent bar and the title say „scripture“ already. */
+  margin-bottom: 6px;
+}
+
+.bsc-embed-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--bsc-accent-text);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-bold);
+  text-decoration: none;
+  cursor: pointer;
+  border-radius: var(--radius-s);
+  transition: color var(--bsc-fast, 0.12s) ease, background-color var(--bsc-fast, 0.12s) ease;
+}
+.bsc-embed-title:hover {
+  text-decoration: underline;
+}
+.bsc-embed-title:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-s);
+}
+.bsc-embed-title svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.bsc-embed-body {
+  padding: 4px 0 2px;
+  font-family: var(--font-text);
+  font-size: var(--font-text-size);
+  line-height: var(--line-height-normal);
+}
+
+/* Verse numbers as small raised accents without distorting line-height. */
+.bsc-embed-vnum {
+  display: inline-block;
+  line-height: 1;
+  vertical-align: baseline;
+  position: relative;
+  top: -0.42em;
+  margin-right: 0.28em;
+  color: var(--bsc-accent-text);
+  font-family: var(--font-interface);
+  font-size: 0.78em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.bsc-embed-empty {
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
+  font-style: italic;
+}
+

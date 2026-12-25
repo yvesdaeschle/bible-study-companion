@@ -1,0 +1,99 @@
+/*
+ * Bible Study Companion — styles
+ *
+ * Written in parts under src/styles/, one per view; the build joins them in
+ * file-name order into dist/styles.css (scripts/styles.mjs). Edit the parts.
+ *
+ * Built on Obsidian's own variables throughout, so every theme and both colour
+ * schemes follow without special cases. The book picker's groups are tint steps
+ * of the user's accent colour rather than colours of their own — otherwise the
+ * grid fights the theme.
+ */
+
+/* ============================================================
+   Shared values
+   ============================================================ */
+.theme-light,
+.theme-dark {
+  /* One focus ring and one hover/press duration for every control. */
+  --bsc-focus-ring: 2px solid var(--interactive-accent);
+  --bsc-fast: 0.12s;
+  /* Accent as text: pulled toward the text colour, so small accent text and
+     counts clear 4.5:1 on the page and on an accent tint, also with a bright
+     accent (measured: a green accent on its own 16 % tint gave 1.9:1). */
+  --bsc-accent-text: color-mix(in srgb, var(--interactive-accent) 65%, var(--text-normal));
+}
+
+/* „Weniger Bewegung“: hover and press changes snap instead of fading. */
+@media (prefers-reduced-motion: reduce) {
+  .theme-light,
+  .theme-dark {
+    --bsc-fast: 0s;
+  }
+}
+
+/* ---------------------------------------------------------- Text selection & caret */
+.bsc-reader ::selection,
+.bsc-study ::selection,
+.bsc-refs-sidebar ::selection,
+.bsc-popover ::selection,
+.bsc-shortcuts-modal ::selection,
+.bsc-picker-modal ::selection,
+.bsc-quick-modal ::selection {
+  background-color: var(--text-selection);
+  color: var(--text-normal);
+}
+
+.bsc-card-edit,
+.bsc-omnibox input,
+.bsc-picker-search,
+.bsc-quick-input input {
+  caret-color: var(--interactive-accent);
+}
+
+/* ---------------------------------------------------------- Scrollbars & text underline */
+.bsc-study-scroll,
+.bsc-refs-sidebar,
+.bsc-picker-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb-bg) transparent;
+}
+
+.bsc-refs-scripture-title:hover,
+.bsc-card-title.is-clickable:hover {
+  text-underline-offset: 3px;
+}
+
+
+/* Read by a screen reader, not seen (the status announcements of ui/announce.ts). */
+.bsc-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Keyboard shortcut badge */
+kbd.bsc-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  box-shadow: 0 1px 0 var(--background-modifier-border);
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: calc(var(--font-ui-smaller) * 0.9);
+  font-weight: 500;
+  line-height: 1;
+}
+

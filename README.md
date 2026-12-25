@@ -1,0 +1,228 @@
+<div align="center">
+
+<img src="assets/brand/bible-study-companion-icon.svg" width="84" height="84" alt="Bible Study Companion Icon">
+
+# Bible Study Companion für Obsidian
+
+**Ablenkungsfreier Bibelleser für lokale Markdown-Kapitel — mit Versnavigation, Erwähnungen im Vault, Medienanhängen und Scripture-Karten.**
+
+<p>
+  <a href="https://github.com/yvesdaeschle/bible-study-companion/releases/latest"><img src="https://img.shields.io/github/v/release/yvesdaeschle/bible-study-companion?label=Release&color=F4CE63&labelColor=24211D&style=flat" alt="Aktuelles Release"></a>
+  <a href="https://github.com/yvesdaeschle/bible-study-companion/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/yvesdaeschle/bible-study-companion/ci.yml?branch=main&label=CI&labelColor=24211D&logo=githubactions&logoColor=white&style=flat" alt="CI Status"></a>
+  <a href="manifest.json"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fyvesdaeschle%2Fbible-study-companion%2Fmain%2Fmanifest.json&query=%24.minAppVersion&prefix=%E2%89%A5%20&label=Obsidian&color=7C3AED&labelColor=24211D&logo=obsidian&logoColor=white&style=flat" alt="Mindestversion von Obsidian"></a>
+  <img src="https://img.shields.io/badge/Plattform-Desktop%20%26%20Mobil-24533B?labelColor=24211D&style=flat" alt="Desktop und Mobil">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/yvesdaeschle/bible-study-companion?label=Lizenz&color=193D68&labelColor=24211D&style=flat" alt="MIT-Lizenz"></a>
+</p>
+
+<p>
+  <a href="#vorschau">Vorschau</a> ·
+  <a href="#highlights">Highlights</a> ·
+  <a href="#schnellstart">Schnellstart</a> ·
+  <a href="#funktionen">Funktionen</a> ·
+  <a href="#befehle">Befehle</a> ·
+  <a href="#einstellungen">Einstellungen</a> ·
+  <a href="#installation-und-entwicklung">Entwicklung</a>
+</p>
+
+</div>
+
+---
+
+## Vorschau
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/hero-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/hero-light.png">
+  <img src="assets/screenshots/hero-light.png" width="100%" alt="Bible Study Companion auf Desktop und Smartphone mit Beispielnotiz">
+</picture>
+
+<p align="center">
+  <sub>Beispieltexte aus der gemeinfreien <em>Elberfelder Bibel 1905</em> (via <a href="https://eBible.org/deuelo/">eBible.org</a>) · Beispielnotiz: <a href="examples/demo-notiz.md"><code>demo-notiz.md</code></a> · Einzelansichten: <a href="assets/screenshots/hero-light.png">Hell</a> · <a href="assets/screenshots/hero-dark.png">Dunkel</a></sub>
+</p>
+
+Das Plugin **liest** deine Kapiteldateien und schreibt nie hinein.
+
+### Bibelstellen in Notiz & Scripture-Karten
+
+![Seitenleiste Bibelstellen in Notiz neben gerenderten Scripture-Karten](assets/screenshots/sidebar-cards-showcase.png)
+
+### Schnelleinfügen & mobile Zwei-Reiter-Ansicht
+
+![Schnelleinfügen-Dialog neben der mobilen Zwei-Reiter-Ansicht](assets/screenshots/mobile-quickinsert-showcase.png)
+
+---
+
+## Highlights
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Ablenkungsfreier Bibelleser</strong><br>
+      Schlichter Kapiteltext mit fließender Versnavigation, Buch- und Kapitelraster, fehlertoleranter Omnibox (<code>/</code>), Verlaufsliste und Psalmen-Überschriften.
+    </td>
+    <td width="50%" valign="top">
+      <strong>Erwähnungen im Vault</strong><br>
+      Zeigt im Bereich <strong>Persönliches Studium</strong> jede Notiz, die einen Vers nennt — als Wiki-Link, im Fließtext (auch Ketten und Kapitelwechsel) oder in Frontmatter-Eigenschaften.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Medien zum Vers</strong><br>
+      Bilder, Audio und PDFs direkt an einen Vers hängen, ziehen und ablegen — sauber verwaltet in einer eigenen Index-Datei, ohne leere Notizen anzulegen.
+    </td>
+    <td width="50%" valign="top">
+      <strong>Bibelstellen in Notiz</strong><br>
+      Eigene Seitenleiste mit allen Stellen der aktiven Notiz, gruppiert nach H2/H3-Überschriften, inklusive Verstext und direktem Zugriff auf das Studium.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Scripture-Karten &amp; Schnelleinfügen</strong><br>
+      <code>![[Psalm 23#1-3]]</code> wird in Leseansicht und Live-Vorschau zur ruhigen Karte — ganz ohne Fremdlinks oder Badges. Per Dialog schnell Link, Zitat oder Einbettung setzen.
+    </td>
+    <td width="50%" valign="top">
+      <strong>Desktop, iPad &amp; iPhone</strong><br>
+      Unter 650 px wechseln die zwei Spalten automatisch auf die Reiter <strong>Text</strong> und <strong>Studium</strong>. Auf dem iPhone spart der <strong>Schlanke Modus</strong> standardmäßig Akku und Ladezeit.
+    </td>
+  </tr>
+</table>
+
+---
+
+## Schnellstart
+
+1. **Bibeltext im Vault ablegen:** Das Plugin bringt selbst keine Bibeltexte mit. Lege deine Kapiteldateien einer beliebigen Übersetzung (z. B. einer gemeinfreien Ausgabe wie der *Elberfelder Bibel 1905*, *Menge 1939* oder *Luther 1912*) in einen Ordner deines Vaults — standardmäßig `_System/Bibel`.
+2. **Format prüfen:** Pro Buch ein Ordner (`01 1. Mose/` …), pro Kapitel eine Datei (`1. Mose 1.md`), jeder Vers als `###### <Nummer>`. Einkapitel-Bücher (`Obadja.md`, `Judas.md`) heißen wie das Buch. Das vollständige Format steht in [docs/BIBLE_FORMAT.md](docs/BIBLE_FORMAT.md).
+3. **Plugin installieren & aktivieren:** Release-Dateien (`manifest.json`, `main.js`, `styles.css`) nach `.obsidian/plugins/bible-study-companion/` kopieren und unter **Community-Plugins** aktivieren.
+4. **Lesen starten:** Über das Buchsymbol in der Seitenleiste oder per Befehl **Bibel öffnen** (`⌘P` / `Ctrl+P`).
+
+```text
+_System/Bibel/01 1. Mose/1. Mose 1.md       ← ###### 1 + Verstext
+_System/Medien/medien-index.md              ← Medien je Vers
+```
+
+> [!TIP]
+> macOS legt Umlaute teilweise zerlegt (NFD) ab. Das Plugin sucht Pfade automatisch in NFC und NFD.
+
+---
+
+## Funktionen
+
+### Bibel (Leser)
+
+Öffnen über das Buchsymbol oder **Bibel öffnen**. `‹ ›` blättern über Buchgrenzen, auf dem Telefon auch per Wischgeste. Der Titel öffnet das Buch- und Kapitelraster, die **Omnibox** (`/`) springt an jede Stelle (`1Mo 49:14`, `ps 23`, `offenb 21:3`; Umlaute, Punkte und Groß-/Kleinschreibung spielen keine Rolle). „Zurück“ kennt den Verlauf der letzten Stellen.
+
+**Versmenü.** Ein Klick auf die Versnummer öffnet das Menü: **Mit Quellenangabe kopieren** sowie unter **Mehr** **Datei oder Bild anhängen** und **Link kopieren**. Markierst du Text — auch über mehrere Verse — erscheint ebenfalls **Mit Quellenangabe kopieren**. Ein Marker am linken Rand zeigt die Anzahl der Erwähnungen im Vault. Alle Tastenkürzel zeigt `?` im Leser.
+
+### Persönliches Studium
+
+Direkt neben dem Bibeltext (in der Breite ziehbar, unter 650 px als eigener Reiter **Studium**) liegen zwei einklappbare Bereiche:
+
+- **Erwähnungen im Vault:** Findet Wiki-Links, Fließtext-Stellen (`1Mo 49:14`, `Joh. 3:16`, Ketten mit `;`, auch über Kapitelgrenzen) und konfigurierte Frontmatter-Eigenschaften. Codeblöcke, Inline-Code und reguläres Frontmatter bleiben ausgenommen; mehrdeutige Kurzformen (`Mi`, `Ob`, `Job`) zählen nur mit Doppelpunkt. Umfangreiche Archivordner lassen sich über die Einstellungen ausnehmen.
+- **Medien zum Vers:** Bilder, Audio und PDFs per Dateiwahl, Drag-and-Drop oder aus dem Versmenü anhängen. Verwaltet in einer separaten Markdown-Datei (`_System/Medien/medien-index.md`), geschrieben ausschließlich nach vorheriger Prüfung des Frontmatters.
+
+### Bibelstellen in Notiz
+
+Die Seitenleiste (**Bibelstellen in Notiz anzeigen**) bündelt alle Stellen der aktiven Notiz, gruppiert nach H2/H3-Überschriften, mit Verstext und dem **Persönlichen Studium** direkt darunter.
+
+### Scripture-Karten
+
+`![[Psalm 23#1-3]]` oder `![[1Mo 49:33-50:2]]` wird in Leseansicht und Live-Vorschau als ruhige Karte mit Verstext dargestellt. Ein Klick auf den Titel öffnet die Stelle im Leser. Einbettungen ohne Vers, Notizen, Bilder und Code bleiben unberührt.
+
+### Bibelstelle suchen / einfügen
+
+Über **Bibelstelle suchen / einfügen** suchst du von überall im Vault nach einer Stelle (kein Standardkürzel vorbelegt): Link (`↵`), Zitat (`⇧↵`), Einbettung (`⌘↵`) oder im Leser öffnen (`⌘G`).
+
+---
+
+## Befehle
+
+| Befehl | Wirkung |
+| --- | --- |
+| **Bibel öffnen** | Öffnet den Leser |
+| **Persönliches Studium öffnen** | Zeigt das Studienpanel neben dem Text (schmal: im Reiter) |
+| **Bibelstellen in Notiz anzeigen** | Öffnet die Seitenleiste zur aktiven Notiz |
+| **Bibelstelle suchen / einfügen** | Link, Zitat oder Einbettung an der Cursorposition |
+| **Markierte Bibelstelle in der Bibel öffnen** | Öffnet die markierte Stelle (aktiv bei gültiger Auswahl) |
+| **Bibelstellen in Wiki-Links umwandeln (aktive Notiz)** | `1Mo 49:14` → `[[1. Mose 49#14\|1Mo 49:14]]` |
+| **Bibelstellen in Wiki-Links umwandeln (ganzer Vault)** | Dasselbe für alle Notizen außerhalb des Bibelordners und ausgenommener Ordner |
+| **Bibelstellen-Links mit Kurznamen versehen (aktive Notiz)** | Ergänzt Kurznamen-Aliase an bestehenden Bibel-Links |
+| **Bibelstellen-Links mit Kurznamen versehen (ganzer Vault)** | Dasselbe für den gesamten Vault |
+
+Massen-Umwandlungen zeigen vorab Anzahl und Beispiele und bitten um Bestätigung; Uhrzeiten, bestehende Links, Codeblöcke und Überschriften bleiben unberührt.
+
+---
+
+## Einstellungen
+
+Wichtigste Vorgaben:
+
+- **Ordner der Bibel:** `_System/Bibel` (Anzeige „gefunden“ / „nicht da“ direkt neben dem Feld)
+- **Medien-Index:** `_System/Medien/medien-index.md` (bewusst außerhalb des Bibelordners, damit ein Austausch der Bibeldateien keine Anhänge löscht)
+- **Wo die Bibel aufgeht:** `Automatisch` (Desktop: rechte Seitenleiste, iPad/iPhone: Hauptbereich)
+- **Schlanker Modus:** `Automatisch am iPhone` (deaktiviert Vault-Indexierung und eigene Bibel-/Studienansichten; Scripture-Karten, Schnelleinfügen und Links bleiben erhalten)
+
+Ungültige Werte fallen sicher auf ihre Vorgabe zurück; eine beschädigte `data.json` wird als `data.beschaedigt-<Datum>.json` im Plugin-Ordner gesichert.
+
+---
+
+## Installation und Entwicklung
+
+<p>
+  <img src="https://img.shields.io/badge/Node.js-%E2%89%A5%2022-339933?labelColor=24211D&logo=nodedotjs&logoColor=white&style=flat" alt="Node.js 22 oder neuer">
+  <img src="https://img.shields.io/badge/TypeScript-5-3178C6?labelColor=24211D&logo=typescript&logoColor=white&style=flat" alt="TypeScript">
+  <img src="https://img.shields.io/badge/Vitest-5-6E9F18?labelColor=24211D&logo=vitest&logoColor=white&style=flat" alt="Vitest">
+</p>
+
+> [!IMPORTANT]
+> Fertige Dateien findest du unter **[GitHub Releases](https://github.com/yvesdaeschle/bible-study-companion/releases/latest)**. Eine vorhandene `data.json` mit deinen Einstellungen bleibt beim Aktualisieren erhalten.
+
+**Plugin entfernen:** Ausschalten und deinstallieren. Bibeltext und Medien-Index bleiben unberührt. Nur Links auf einen Versbereich (`[[Johannes 3#16-17]]`) führen ohne Plugin ins Kapitel statt zum Bereich.
+
+### Lokal bauen & einrichten
+
+Voraussetzung: Node.js ≥ 22 und npm.
+
+```bash
+npm ci
+npm run einrichten -- --vault ~/Pfad/zum/Vault
+```
+
+Alternativ kannst du auf macOS `einrichten.command` doppelklicken. Das Ziel wird lokal in `.deploy-target` (von git ignoriert) gespeichert.
+
+| Befehl | Wirkung |
+| --- | --- |
+| `npm run dev` | Bundle im Beobachtungsmodus |
+| `npm run build` | Typprüfung (`src/` und `tests/`) und optimiertes Bundle in `dist/` |
+| `npm test` | Build + alle Unit- und Adapter-Tests (Vitest) |
+| `npm run test:only` | Nur Tests ohne erneuten Build |
+| `npm run test:perf` | Performance-Tests für Suche und Umwandlung |
+| `npm run check:obsidian-min` | Prüft Kompatibilität gegen `minAppVersion` aus `manifest.json` |
+| `npm run installieren` | Bauen und in den Vault aus `.deploy-target` kopieren |
+| `npm run deploy` | Patch-Version erhöhen, bauen und lokal installieren |
+| `npm run release -- patch` | Tests, Versions-Bump, Tag, Push und Deploy (`--dry-run` zeigt nur den Plan) |
+
+<details>
+<summary><strong>Architektur, Tests & Fehlerbehebung</strong></summary>
+
+**Aufbau.** `src/core/` enthält reine Logik ohne Obsidian-Abhängigkeiten (`architecture.test.ts` erzwingt diese Trennung). `src/views/`, `src/indexers/`, `src/obsidian/`, `src/editor/` und `src/modals/` sind dünne Adapter. `src/styles/` wird beim Build zu `dist/styles.css` zusammengefügt. Bücher und Abkürzungen liegen zentral in `src/data/bibleBooks.ts`.
+
+**Tests mit synthetischem Vault.** Standardmäßig erzeugt ein Testhelfer einen vollständigen Vault aus erfundenen Texten (66 Bücher, 1189 Kapitel, Umlaute, zerlegtes Unicode, Psalmen-Überschriften). Mit `VAULT_PATH=/pfad/zum/vault npm run test:only` lässt sich zusätzlich ein eigener Vault schreibgeschützt prüfen (`npm run test:vault`).
+
+**Typische Probleme:**
+- **„… wurde nicht gefunden“ statt Bibeltext:** Einstellungen → „Ordner der Bibel“ auf den Ordner mit den Buchordnern (`01 1. Mose`, …) setzen.
+- **`npm run installieren` fragt „Wohin?“:** Einmal `npm run einrichten -- --vault <Pfad>` ausführen.
+- **Neue Version wirkt nicht:** Plugin aus- und wieder einschalten (iPad: Sync abwarten und Obsidian komplett neu starten).
+- **Eine Stelle zählt nicht bei Erwähnungen:** Sie steht in Code, im regulären Frontmatter oder in einem ausgenommenen Ordner.
+
+Wartungshinweise (Obsidian-Updates, neues Gerät): [docs/WARTUNG.md](docs/WARTUNG.md).
+
+</details>
+
+---
+
+## Lizenz
+
+Der Quellcode von **Bible Study Companion** steht unter der [MIT-Lizenz](LICENSE).
+
+Die MIT-Lizenz gilt ausschließlich für den Plugin-Code, nicht für Bibeltexte, die du selbst in deinem Vault verwendest. Die in den Screenshots und in [examples/demo-notiz.md](examples/demo-notiz.md) gezeigten Bibelverse stammen aus der gemeinfreien *Elberfelder Bibel 1905* (Übersetzung: Julius Anton von Poseck, Carl Brockhaus und John Nelson Darby; Quelle: [eBible.org](https://eBible.org/deuelo/), Public Domain).

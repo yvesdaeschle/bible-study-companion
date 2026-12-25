@@ -1,0 +1,89 @@
+name: Release Bible Study Companion
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'assets/**', 'examples/**', 'LICENSE']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.version.outputs.publish }}
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./manifest.json').version")
+          tag="v$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists; nothing to publish."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  release:
+    needs: check
+    if: needs.check.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check release version files
+        env:
+          TAG: ${{ needs.check.outputs.tag }}
+        run: node scripts/check-release-version.mjs "$TAG"
+      - run: npm test
+      - name: Check tag matches manifest version
+        if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ needs.check.outputs.tag }}
+        run: test "$GITHUB_REF_NAME" = "$TAG"
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            gh release create "$TAG" --draft --verify-tag --title "Bible Study Companion $VERSION" --generate-notes
+          else
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Bible Study Companion $VERSION" --generate-notes
+          fi
+          gh release upload "$TAG" \
+            dist/main.js \
+            dist/manifest.json \
+            dist/styles.css \
+            --clobber
+          gh release edit "$TAG" --draft=false
+      - name: Keep only the two newest releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --limit 100 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | startswith("v"))] | sort_by(.createdAt) | reverse | .[2:] | .[].tagName' |
+          while IFS= read -r old; do
+            [ -n "$old" ] || continue
+            gh release delete "$old" --yes --cleanup-tag || true
+          done

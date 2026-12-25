@@ -1,0 +1,122 @@
+import { setIcon, type App } from "obsidian";
+import { buildEmbedViewModel, type ScriptureEmbedVM } from "../core/embedViewModel";
+import type { BibleStudySettings } from "../core/settings";
+import type { ScriptureRef } from "../core/types";
+import { chapterPath } from "../core/pathResolver";
+import { endChapterOf } from "../core/refRange";
+import { readChapter } from "../obsidian/vaultAccess";
+
+/**
+ * The scripture card as DOM.
+ *
+ * Deliberately one single place: the card is produced in two locations — in
+ * the Markdown post-processor for reading view and in the CodeMirror plugin
+ * for live preview. Two sets of build instructions side by side would
+ * inevitably drift apart.
+ *
+ * What *is* on the card is decided by `core/embedViewModel.ts`. Here it is
+ * only built.
+ */
+
+interface CardHandler {
+  /** Jumps to the reference in the Bible reader. */
+  openInReader: (ref: ScriptureRef) => void;
+}
+
+/**
+ * Reads what a card needs — the chapter, and for a passage across chapters
+ * the following ones. `null` when the first chapter is not in the vault.
+ *
+ * One place for reading view and live preview, which used to read for
+ * themselves.
+ */
+export async function loadScriptureCard(
+  app: App,
+  reference: ScriptureRef,
+  settings: BibleStudySettings,
+): Promise<ScriptureEmbedVM | null> {
+  const markdown = await readChapter(app, reference.book, reference.chapter, settings.bibleFolder);
+  if (markdown === null) return null;
+
+  const laterChapters = new Map<number, string | null>();
+  for (let chapter = reference.chapter + 1; chapter <= endChapterOf(reference); chapter++) {
+    laterChapters.set(chapter, await readChapter(app, reference.book, chapter, settings.bibleFolder));
+  }
+  return buildEmbedViewModel(reference, markdown, laterChapters);
+}
+
+export function buildScriptureCard(
+  target: HTMLElement,
+  vm: ScriptureEmbedVM,
+  handler: CardHandler,
+): void {
+  // A named group: to a screen reader the card was loose links (critique 5.10).
+  const card = target.createDiv({ cls: "bsc-scripture-embed", attr: { role: "group", "aria-label": `Bibelstelle ${vm.title}` } });
+
+  const header = card.createDiv({ cls: "bsc-embed-meta" });
+
+  const title = header.createEl("a", {
+    cls: "bsc-embed-title",
+    attr: {
+      href: "#",
+      // Obsidian shows the aria-label as the tooltip; a `title` as well made two.
+      "aria-label": `${vm.title} in der Bibel öffnen`,
+    },
+  });
+  setIcon(title.createSpan(), "book-open");
+  title.createSpan({ text: vm.title });
+  title.onclick = (event) => {
+    event.preventDefault();
+    handler.openInReader(vm.ref);
+  };
+
+  const body = card.createDiv({ cls: "bsc-embed-body" });
+
+  if (vm.verses.length === 0) {
+    body.createSpan({
+      cls: "bsc-embed-empty",
+      text: `Vers ${vm.missing.join(", ")} steht nicht in ${vm.ref.book.name} ${vm.ref.chapter}.`,
+    });
+  } else {
+    let previousChapter = vm.ref.chapter;
+    for (const verse of vm.verses) {
+      // Where the passage enters the next chapter, the number names it: „50:1“.
+      const enters = verse.chapter !== previousChapter;
+      previousChapter = verse.chapter;
+      body.createSpan({
+        cls: enters ? "bsc-embed-vnum is-chapter-start" : "bsc-embed-vnum",
+        text: enters ? `${verse.chapter}:${verse.number}` : String(verse.number),
+      });
+      body.createSpan({ text: `${verse.text} ` });
+    }
+
+    if (vm.missing.length > 0) {
+      body.createSpan({
+        cls: "bsc-embed-empty",
+        text: ` (Vers ${vm.missing.join(", ")} nicht gefunden)`,
+      });
+    }
+    if (vm.missingLater.length > 0) {
+      body.createSpan({
+        cls: "bsc-embed-empty",
+        text: ` (${vm.missingLater.join(", ")} nicht gefunden)`,
+      });
+    }
+  }
+}
+
+/** The card for a chapter that was not found in the vault. */
+export function buildMissingCard(
+  target: HTMLElement,
+  reference: ScriptureRef,
+  settings: BibleStudySettings,
+): void {
+  const missingEl = target.createDiv({ cls: "bsc-scripture-embed is-missing" });
+  missingEl.createDiv({
+    cls: "bsc-embed-body",
+    text: `${reference.book.name} ${reference.chapter} wurde nicht gefunden.`,
+  });
+  missingEl.createEl("code", {
+    text: chapterPath(reference.book, reference.chapter, settings.bibleFolder),
+  });
+}
