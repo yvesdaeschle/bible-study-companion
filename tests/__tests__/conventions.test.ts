@@ -265,7 +265,6 @@ describe("the interface's vocabulary", () => {
       "DESIGN.md",
       "manifest.json",
       "package.json",
-      "versions.json",
     ];
     const offenders = targets.filter((f) => pattern.test(readFileSync(f, "utf8")));
     expect(offenders).toEqual([]);

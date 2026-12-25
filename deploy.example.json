@@ -1,0 +1,9 @@
+{
+  "vault": "Notes",
+  "vaults": {},
+  "check": true,
+  "test": true,
+  "backup": true,
+  "reload": true,
+  "cli": "obsidian"
+}

@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: release
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -50,11 +50,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Check release version files
-        env:
-          TAG: ${{ needs.check.outputs.tag }}
-        run: node scripts/check-release-version.mjs "$TAG"
-      - run: npm test
+      - run: npm run verify
       - name: Check tag matches manifest version
         if: github.ref_type == 'tag'
         env:
@@ -66,20 +62,16 @@ jobs:
           VERSION: ${{ needs.check.outputs.version }}
           TAG: ${{ needs.check.outputs.tag }}
         run: |
-          zip -j -X "dist/bible-study-companion-$VERSION.zip" \
-            dist/main.js \
-            dist/manifest.json \
-            dist/styles.css
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
             gh release create "$TAG" --draft --verify-tag --title "Bible Study Companion $VERSION" --generate-notes
           else
             gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Bible Study Companion $VERSION" --generate-notes
           fi
           gh release upload "$TAG" \
+            "releases/bible-study-companion-$VERSION.zip" \
             dist/main.js \
             dist/manifest.json \
             dist/styles.css \
-            "dist/bible-study-companion-$VERSION.zip" \
             --clobber
           gh release edit "$TAG" --draft=false
       - name: Keep only the two newest releases

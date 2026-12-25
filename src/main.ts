@@ -242,6 +242,24 @@ export default class BibleStudyCompanionPlugin extends Plugin {
       });
     }
 
+    if (typeof this.registerObsidianProtocolHandler === "function") {
+      this.registerObsidianProtocolHandler("bible-study-companion-reload", () => {
+        const id = this.manifest.id;
+        const plugins = (this.app as unknown as {
+          plugins?: {
+            disablePlugin: (id: string) => Promise<void>;
+            enablePlugin: (id: string) => Promise<void>;
+          };
+        }).plugins;
+        if (!plugins) return;
+        void (async () => {
+          await plugins.disablePlugin(id);
+          await plugins.enablePlugin(id);
+          new Notice("Bible Study Companion neu geladen.");
+        })();
+      });
+    }
+
     // Rewrites multi-verse link anchors (e.g. "Matthäus 5#1-3" -> "Matthäus 5#1")
     // for Obsidian's native page-preview plugin, so hovering verse ranges finds the
     // existing first-verse heading instead of failing with "Heading not found".

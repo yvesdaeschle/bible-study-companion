@@ -9,5 +9,7 @@ files/
 *.jwpub
 *.jwlibrary
 
-# Local deploy target (npm run einrichten writes it; never committed)
+# Local deploy config and release/backup archives (never committed)
+deploy.local.json
+releases/
 .deploy-target

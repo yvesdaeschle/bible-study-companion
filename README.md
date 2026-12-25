@@ -8,7 +8,7 @@
 
 <p>
   <a href="https://github.com/yvesdaeschle/bible-study-companion/releases/latest"><img src="https://img.shields.io/github/v/release/yvesdaeschle/bible-study-companion?label=Release&color=F4CE63&labelColor=24211D&style=flat" alt="Aktuelles Release"></a>
-  <a href="https://github.com/yvesdaeschle/bible-study-companion/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/yvesdaeschle/bible-study-companion/ci.yml?branch=main&label=CI&labelColor=24211D&logo=githubactions&logoColor=white&style=flat" alt="CI Status"></a>
+  <a href="https://github.com/yvesdaeschle/bible-study-companion/actions/workflows/verify.yml"><img src="https://img.shields.io/github/actions/workflow/status/yvesdaeschle/bible-study-companion/verify.yml?branch=main&label=Verify&labelColor=24211D&logo=githubactions&logoColor=white&style=flat" alt="Verify Status"></a>
   <a href="manifest.json"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fyvesdaeschle%2Fbible-study-companion%2Fmain%2Fmanifest.json&query=%24.minAppVersion&prefix=%E2%89%A5%20&label=Obsidian&color=7C3AED&labelColor=24211D&logo=obsidian&logoColor=white&style=flat" alt="Mindestversion von Obsidian"></a>
   <img src="https://img.shields.io/badge/Plattform-Desktop%20%26%20Mobil-24533B?labelColor=24211D&style=flat" alt="Desktop und Mobil">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/yvesdaeschle/bible-study-companion?label=Lizenz&color=193D68&labelColor=24211D&logo=opensourceinitiative&logoColor=white&style=flat" alt="MIT-Lizenz"></a>
@@ -100,7 +100,7 @@ Das Plugin **liest** deine Kapiteldateien ausschließlich und schreibt nie hinei
 > Fertige Dateien findest du unter **[GitHub Releases](https://github.com/yvesdaeschle/bible-study-companion/releases/latest)** — als ZIP-Paket oder einzeln. Das Plugin bringt selbst keine Bibeltexte mit — es liest lokale Markdown-Dateien aus deinem Vault.
 
 1. **Bibeltext bereitstellen:** Lege Kapiteldateien einer Übersetzung deiner Wahl (z. B. gemeinfrei: *Elberfelder Bibel 1905*, *Menge 1939* oder *Luther 1912*) in deinen Vault — standardmäßig nach `_System/Bibel`.
-2. **Plugin installieren:** Entpacke das ZIP aus dem neuesten Release — oder kopiere `manifest.json`, `main.js` und `styles.css` einzeln — in `.obsidian/plugins/bible-study-companion/`. Eine bestehende `data.json` bleibt beim Aktualisieren erhalten.
+2. **Plugin installieren:** Entpacke das ZIP aus dem neuesten Release direkt in `.obsidian/plugins/` — oder kopiere `manifest.json`, `main.js` und `styles.css` einzeln in `.obsidian/plugins/bible-study-companion/`. Eine bestehende `data.json` bleibt beim Aktualisieren erhalten.
 3. **Aktivieren & öffnen:** Schalte **Bible Study Companion** unter **Einstellungen → Community-Plugins** ein und starte über das Buchsymbol oder **Bibel öffnen** (`⌘P` / `Ctrl+P`).
 
 ```text
@@ -230,19 +230,20 @@ npm ci
 npm run einrichten -- --vault ~/Pfad/zum/Vault
 ```
 
-Alternativ kannst du auf macOS `einrichten.command` doppelklicken. Das Ziel wird lokal in `.deploy-target` (von git ignoriert) gespeichert.
+Alternativ kannst du auf macOS `einrichten.command` doppelklicken. Das Ziel wird lokal in `deploy.local.json` (von git ignoriert; Vorlage: `deploy.example.json`) gespeichert.
 
 | Befehl | Wirkung |
 | --- | --- |
-| `npm run dev` | Bundle im Beobachtungsmodus |
+| `npm run dev` | Beobachtungsmodus: baut und lädt Änderungen direkt in Obsidian nach |
 | `npm run build` | Typprüfung (`src/` und `tests/`) und optimiertes Bundle in `dist/` |
-| `npm test` | Build + alle Unit- und Adapter-Tests (Vitest) |
+| `npm run test` | Build + alle Unit- und Adapter-Tests (Vitest) |
 | `npm run test:only` | Nur Tests ohne erneuten Build |
 | `npm run test:perf` | Performance-Tests für Suche und Umwandlung |
+| `npm run verify` | Tests + Build + Release-ZIP (`releases/bible-study-companion-<version>.zip`) |
+| `npm run bump -- patch` | Erhöht die Version ausschließlich in `manifest.json` (`patch`, `minor`, `major` oder `x.y.z`) |
+| `npm run deploy` | Baut, legt ein Backup an, installiert atomar und lädt das Plugin in Obsidian neu |
+| `npm run rollback` | Stellt die letzte lokale Backup-Version im Vault wieder her |
 | `npm run check:obsidian-min` | Prüft Kompatibilität gegen `minAppVersion` aus `manifest.json` |
-| `npm run installieren` | Bauen und in den Vault aus `.deploy-target` kopieren |
-| `npm run deploy` | Patch-Version erhöhen, bauen und lokal installieren |
-| `npm run release -- patch` | Tests, Versions-Bump, Tag, Push und Deploy (`--dry-run` zeigt nur den Plan) |
 
 <details>
 <summary><strong>Architektur, Tests & Fehlerbehebung</strong></summary>
@@ -253,7 +254,7 @@ Alternativ kannst du auf macOS `einrichten.command` doppelklicken. Das Ziel wird
 
 **Typische Probleme:**
 - **„… wurde nicht gefunden“ statt Bibeltext:** Einstellungen → „Ordner der Bibel“ auf den Ordner mit den Buchordnern (`01 1. Mose`, …) setzen.
-- **`npm run installieren` fragt „Wohin?“:** Einmal `npm run einrichten -- --vault <Pfad>` ausführen.
+- **Deploy trifft nicht den gewünschten Vault:** Einmal `npm run einrichten -- --vault <Pfad>` ausführen oder `deploy.local.json` (Vorlage: `deploy.example.json`) anlegen.
 - **Neue Version wirkt nicht:** Plugin aus- und wieder einschalten (iPad: Sync abwarten und Obsidian komplett neu starten).
 - **Eine Stelle zählt nicht bei Erwähnungen:** Sie steht in Code, im regulären Frontmatter oder in einem ausgenommenen Ordner.
 

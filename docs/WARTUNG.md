@@ -37,11 +37,10 @@ Vault nur, schreibt nichts). Rote Tests zeigen meist, welche Obsidian-Schnittste
 geändert hat. Die Einstiegspunkte stehen in `src/main.ts`.
 
 Ändert Obsidian seine Mindestversion für Plugins oder fällt eine Schnittstelle weg, die
-Mindestversion in `manifest.json` und `versions.json` anheben. Ob der Code mit der
+Mindestversion in `manifest.json` anheben. Ob der Code mit der
 versprochenen Mindestversion auskommt, prüft **⌨ Terminal** `npm run check:obsidian-min`:
 es kompiliert gegen die Typdefinitionen genau dieser Obsidian-Version und nennt jede
-Schnittstelle, die es dort noch nicht gibt (beim ersten Lauf mit Netz). `npm run release`
-lässt die Prüfung selbst laufen.
+Schnittstelle, die es dort noch nicht gibt (beim ersten Lauf mit Netz).
 
 **Prüfstellen, die zuerst brechen** (interne Obsidian-Schnittstellen, kein Teil der
 offiziellen API):
@@ -70,7 +69,7 @@ Obsidian weder in Tests noch im Release.
 3. Das Projekt an einen festen Ort holen (`git clone …`), etwa
    `~/Documents/dev/bible-study-companion`.
 4. Im Projektordner **`einrichten.command` doppelklicken**, den Vault-Ordner ins Fenster
-   ziehen, Eingabetaste. Es merkt den Vault für `npm run installieren`, prüft, ob der Vault
+   ziehen, Eingabetaste. Es merkt den Vault für `npm run deploy`, prüft, ob der Vault
    den Bibeltext hat, und kopiert das Plugin in den Vault.
 5. In Obsidian das Plugin aus- und einschalten.
 6. Einmal ⌘P → „Bibel öffnen“: steht das Kapitel da?
@@ -90,13 +89,13 @@ Obsidian weder in Tests noch im Release.
 **⌨ Terminal:**
 
 ```bash
-npm test
-```
-
-```bash
+npm run bump -- patch
+npm run verify
 npm run deploy
 ```
 
-`deploy` hebt die Patch-Version, baut und kopiert in den Vault aus `.deploy-target`
-(`npm run installieren` dasselbe ohne neue Versionsnummer). Danach das Plugin aus- und
-einschalten. Für eine richtige Version mit Tag: `npm run release` (siehe README).
+`bump` erhöht die Version ausschließlich in `manifest.json` (`package.json` und
+`package-lock.json` bleiben auf `0.0.0`). `deploy` baut, legt ein Backup an, installiert
+atomar in den Vault (Default `Notes` oder `deploy.local.json`) und lädt das Plugin in
+Obsidian neu. Ein Push auf `main` veröffentlicht neue Manifest-Versionen automatisch als
+GitHub-Release inkl. ZIP und behält nur die zwei neuesten Releases.

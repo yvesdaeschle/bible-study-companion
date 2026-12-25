@@ -4,8 +4,8 @@
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { PLUGIN_ID } from "./deploy-target.mjs";
 
+export const PLUGIN_ID = "bible-study-companion";
 export const DEFAULT_BIBLE_FOLDER = "_System/Bibel";
 
 /** `--vault <path>` (or `--vault=<path>`) and the switches einrichten knows. */
