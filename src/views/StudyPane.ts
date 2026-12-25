@@ -77,6 +77,7 @@ export class StudyPane extends Component {
       excludeFolder,
       this.settings,
       this.options.ignoreArchiveFolder,
+      this.options.persistSettings,
     );
     this.rootEl = container.createDiv({ cls: "bsc-study" });
     this.buildScaffold();
@@ -154,11 +155,30 @@ export class StudyPane extends Component {
     };
   }
 
+  override onunload(): void {
+    this.drawRun++;
+    this.renderHost = null;
+    super.onunload();
+  }
+
+  private async saveSettingsSafely(): Promise<void> {
+    if (!this.options.persistSettings) return;
+    try {
+      await this.options.persistSettings();
+    } catch (error) {
+      console.warn("[Bible Study Companion] Settings could not be saved:", error);
+    }
+  }
+
   private async draw(): Promise<void> {
     const run = ++this.drawRun;
     const reference = this.reference();
 
     if (!reference || !this.book || this.verse === null) {
+      if (this.renderHost) {
+        this.removeChild(this.renderHost);
+        this.renderHost = null;
+      }
       this.titleEl.setText("Kein Vers ausgewählt");
       this.menuBtn.addClass("is-hidden");
       this.versePreviewRefEl.setText("");
@@ -177,7 +197,8 @@ export class StudyPane extends Component {
     const mentions = this.indexer.mentionsFor(this.book, this.chapter, this.verse).filter((m) => m.sourcePath !== excluded);
     const target: VerseRef = { book: this.book, chapter: this.chapter, verse: this.verse };
 
-    const stream = createDiv();
+    const doc = this.rootEl.ownerDocument;
+    const stream = typeof doc?.createElement === "function" ? doc.createElement("div") : createDiv();
     const host = new Component();
     this.addChild(host);
 
@@ -196,7 +217,7 @@ export class StudyPane extends Component {
       if (mentions.length > 0) {
         await this.mentionList.draw(stream, host, mentions, this.settings().mentionsCollapsed, (collapsed) => {
           this.settings().mentionsCollapsed = collapsed;
-          void this.options.persistSettings?.();
+          void this.saveSettingsSafely();
         });
         if (run !== this.drawRun) return discardHost();
       }
@@ -205,7 +226,7 @@ export class StudyPane extends Component {
         this.mediaArea.drawInto(
           section(stream, SECTION_NAMES.media, allMedia.length, this.settings().mediaCollapsed, (collapsed) => {
             this.settings().mediaCollapsed = collapsed;
-            void this.options.persistSettings?.();
+            void this.saveSettingsSafely();
           }),
           allMedia,
           target,

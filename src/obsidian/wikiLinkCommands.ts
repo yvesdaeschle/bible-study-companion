@@ -21,6 +21,7 @@ import {
  */
 
 const TITLE = "Bibelstellen in Wiki-Links umwandeln";
+let vaultConversionRunning = false;
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -96,7 +97,9 @@ async function writeActiveNote(
   announced: number,
 ): Promise<void> {
   let written = 0;
-  if (info.file?.path === file.path) {
+  const cmDom = (editor as unknown as { cm?: { dom?: { isConnected?: boolean } } }).cm?.dom;
+  const editorUsable = info.file?.path === file.path && cmDom?.isConnected !== false;
+  if (editorUsable) {
     // Recomputed on what the editor holds now.
     const { conversions } = convertMentionsToWikiLinks(editor.getValue());
     written = conversions.length;
@@ -133,11 +136,25 @@ function editorChanges(editor: Editor, conversions: readonly LinkConversion[]) {
 
 /** The whole vault: counted from the cache, written file by file against the current state. */
 export async function convertVault(app: App, folders: ConversionFolders): Promise<void> {
-  const scan = await withProgressNotice("Vault wird nach Bibelstellen durchsucht …", () =>
-    scanVaultForWikiLinks(app, folders),
-  );
+  if (vaultConversionRunning) {
+    new Notice("Eine Umwandlung läuft bereits.");
+    return;
+  }
+  vaultConversionRunning = true;
+  let scan;
+  try {
+    scan = await withProgressNotice("Vault wird nach Bibelstellen durchsucht …", () =>
+      scanVaultForWikiLinks(app, folders),
+    );
+  } catch (error) {
+    vaultConversionRunning = false;
+    console.warn("[Bible Study Companion] Could not scan vault for wiki links:", error);
+    new Notice("Der Vault konnte nicht durchsucht werden — nichts geändert.", 0);
+    return;
+  }
 
   if (scan.total === 0) {
+    vaultConversionRunning = false;
     new Notice("Im Vault wurden keine Bibelstellen im Fließtext gefunden, die noch kein Link sind.");
     return;
   }
@@ -158,6 +175,9 @@ export async function convertVault(app: App, folders: ConversionFolders): Promis
       confirmText: "Jetzt umwandeln",
     },
     () => void runVault(scan.total, () => applyWikiLinkConversion(app, scan)),
+    () => {
+      vaultConversionRunning = false;
+    },
   ).open();
 }
 
@@ -165,7 +185,16 @@ async function runVault(
   total: number,
   apply: () => ReturnType<typeof applyWikiLinkConversion>,
 ): Promise<void> {
-  const result = await withProgressNotice(`${plural(total, "Bibelstelle wird", "Bibelstellen werden")} umgewandelt …`, apply);
+  let result;
+  try {
+    result = await withProgressNotice(`${plural(total, "Bibelstelle wird", "Bibelstellen werden")} umgewandelt …`, apply);
+  } catch (error) {
+    console.warn("[Bible Study Companion] Vault wiki link conversion failed:", error);
+    new Notice("Die Umwandlung konnte nicht abgeschlossen werden.", 0);
+    return;
+  } finally {
+    vaultConversionRunning = false;
+  }
 
   if (result.written === 0) {
     new Notice(

@@ -1,6 +1,8 @@
 import type { ScriptureRef } from "./types";
 import { formatRef, parseReference } from "./referenceParser";
 import { compareEnds } from "./refRange";
+import { blankFences, blankInlineCode, blankPaired, View } from "./codeSpans";
+import { frontmatterLength } from "./snippetExtractor";
 import { isTableRow } from "./tableRow";
 
 /**
@@ -65,93 +67,96 @@ export function addPipesToMarkdown(markdown: string): { updated: string; replace
 
   let replacements = 0;
 
-  // 1. Temporarily protect frontmatter, code blocks and inline code
-  const codeBlocks: string[] = [];
-  const placeholder = (idx: number) => `\u0000BSC_CODE_${idx}\u0000`;
+  // 1. Build a same-length mask hiding frontmatter, code and paired comments.
+  const view = new View(markdown);
+  view.blank(0, frontmatterLength(markdown));
+  blankFences(view);
+  blankInlineCode(view);
+  blankPaired(view, "<!--", "-->");
+  blankPaired(view, "%%", "%%");
+  const mask = view.text();
 
-  // Frontmatter: only at the very start, closed by a line of `---` alone
-  let text = markdown.replace(/^---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?=\r?\n|$)/, (match) => {
-    const idx = codeBlocks.length;
-    codeBlocks.push(match);
-    return placeholder(idx);
-  });
-
-  // Fenced code blocks: ```...``` or ~~~...~~~
-  text = text.replace(/(```[\s\S]*?```|~~~[\s\S]*?~~~)/g, (match) => {
-    const idx = codeBlocks.length;
-    codeBlocks.push(match);
-    return placeholder(idx);
-  });
-
-  // Inline code: `...`
-  text = text.replace(/(`[^`\n]+`)/g, (match) => {
-    const idx = codeBlocks.length;
-    codeBlocks.push(match);
-    return placeholder(idx);
-  });
+  const edits: { from: number; to: number; replacement: string }[] = [];
 
   // 2. Find wiki links without a pipe: [[target]] but NOT ![[target]]
-  text = text.replace(/(?<!\!)\[\[([^\[\]\|\n]+)\]\]/g, (wholeMatch, content: string, offset: number, whole: string) => {
+  for (const match of mask.matchAll(/(?<!\!)\[\[([^\[\]\|\n]+)\]\]/g)) {
+    const wholeMatch = match[0];
+    const content = match[1];
+    const offset = match.index ?? 0;
     const target = content.trim();
     const ref = parseBibleLink(target);
-    if (!ref) return wholeMatch;
+    if (!ref) continue;
     // An anchor that names no verse points at a heading or block: leave it alone.
-    if (target.includes("#") && ref.startVerse === null) return wholeMatch;
+    if (target.includes("#") && ref.startVerse === null) continue;
 
     const shortLabel = formatRef(ref, true);
     // If the target already matches the short name exactly, change nothing
-    if (target === shortLabel) return wholeMatch;
+    if (target === shortLabel) continue;
 
-    replacements++;
-    return `[[${target}${isTableRow(whole, offset) ? "\\|" : "|"}${shortLabel}]]`;
-  });
+    edits.push({
+      from: offset,
+      to: offset + wholeMatch.length,
+      replacement: `[[${target}${isTableRow(markdown, offset) ? "\\|" : "|"}${shortLabel}]]`,
+    });
+  }
 
-  // Markdown links already have a label rather than a pipe alias. Shorten
+  // 3. Markdown links already have a label rather than a pipe alias. Shorten
   // only labels that identify the same passage as the destination.
-  text = text.replace(
-    /(?<!!)\[([^\]\n]+?)\]\(([^)\n]+?)\)/g,
-    (wholeMatch, label: string, target: string) => {
-      const targetRef = parseBibleLink(target.trim());
-      const labelRef = parseReference(label.trim());
-      if (
-        !targetRef ||
-        !labelRef ||
-        targetRef.book.number !== labelRef.book.number ||
-        targetRef.chapter !== labelRef.chapter ||
-        targetRef.startVerse !== labelRef.startVerse
-      ) {
-        return wholeMatch;
+  for (const match of mask.matchAll(/(?<!!)\[([^\]\n]+?)\]\(([^)\n]+?)\)/g)) {
+    const wholeMatch = match[0];
+    const label = match[1];
+    const target = match[2];
+    const offset = match.index ?? 0;
+    const targetRef = parseBibleLink(target.trim());
+    const labelRef = parseReference(label.trim());
+    if (
+      !targetRef ||
+      !labelRef ||
+      targetRef.book.number !== labelRef.book.number ||
+      targetRef.chapter !== labelRef.chapter ||
+      targetRef.startVerse !== labelRef.startVerse
+    ) {
+      continue;
+    }
+
+    let ref = targetRef;
+    if (targetRef.startVerse !== null) {
+      if (labelRef.startVerse === null) continue;
+      // Chapter-aware: a label may run into the next chapter („1Mo 49:33-50:2“).
+      const order = compareEnds(labelRef, targetRef);
+      if (order < 0) continue;
+      if (order > 0) {
+        ref = { ...targetRef, endVerse: labelRef.endVerse ?? labelRef.startVerse };
+        if (labelRef.endChapter !== undefined) ref.endChapter = labelRef.endChapter;
       }
+    }
 
-      let ref = targetRef;
-      if (targetRef.startVerse !== null) {
-        if (labelRef.startVerse === null) return wholeMatch;
-        // Chapter-aware: a label may run into the next chapter („1Mo 49:33-50:2“).
-        const order = compareEnds(labelRef, targetRef);
-        if (order < 0) return wholeMatch;
-        if (order > 0) {
-          ref = { ...targetRef, endVerse: labelRef.endVerse ?? labelRef.startVerse };
-          if (labelRef.endChapter !== undefined) ref.endChapter = labelRef.endChapter;
-        }
-      }
+    const shortLabel = formatRef(ref, true);
+    if (shortLabel === label.trim()) continue;
+    edits.push({
+      from: offset,
+      to: offset + wholeMatch.length,
+      replacement: `[${shortLabel}](${target})`,
+    });
+  }
 
-      const shortLabel = formatRef(ref, true);
-      if (shortLabel === label.trim()) return wholeMatch;
-      replacements++;
-      return `[${shortLabel}](${target})`;
-    },
-  );
-
-  // 4. Restore the code blocks
-  text = text.replace(/\u0000BSC_CODE_(\d+)\u0000/g, (_, idxStr) => {
-    const idx = Number(idxStr);
-    return codeBlocks[idx] ?? "";
-  });
+  // 4. Apply replacements from back to front so offsets stay valid.
+  edits.sort((a, b) => b.from - a.from);
+  let text = markdown;
+  let lastFrom = markdown.length;
+  for (const edit of edits) {
+    if (edit.to > lastFrom) continue;
+    text = text.slice(0, edit.from) + edit.replacement + text.slice(edit.to);
+    lastFrom = edit.from;
+    replacements++;
+  }
 
   return { updated: text, replacements };
 }
 
 /** `3557` → `"3 557"` with a narrow no-break space, as in German typesetting. */
 export function groupDigits(n: number): string {
-  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  const [intPart, fracPart] = String(n).split(".");
+  const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  return fracPart === undefined ? grouped : `${grouped}.${fracPart}`;
 }

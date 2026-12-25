@@ -43,10 +43,13 @@ interface ReaderNav {
   next: HTMLButtonElement;
   title: HTMLElement;
   omnibox: HTMLInputElement;
+  cleanup?: () => void;
 }
 
 /** How long a press on the back arrow lasts before it opens the history list. */
 const LONG_PRESS_MS = 500;
+/** Brief delay before hiding recent places on blur so touch taps register first. */
+const BLUR_HIDE_DELAY_MS = 150;
 
 export function drawReaderNav(bar: HTMLElement, host: ReaderNavHost): ReaderNav {
   // „Zurück“ to where the reader came from — after a link or a jump.
@@ -147,13 +150,17 @@ export function drawReaderNav(bar: HTMLElement, host: ReaderNavHost): ReaderNav 
     attr: { "aria-label": "Suche schließen", type: "button", tabindex: "-1" },
   });
   setIcon(closeBtn, "x");
-  closeBtn.addEventListener("mousedown", (event) => {
+  const keepFocus = (event: Event) => {
     event.preventDefault();
-  });
+  };
+  closeBtn.addEventListener("pointerdown", keepFocus);
+  closeBtn.addEventListener("mousedown", keepFocus);
   closeBtn.onclick = (event) => {
     event.stopPropagation();
+    recent.cancelHide();
     omni.value = "";
     omniWrapper.removeClass("has-value");
+    recent.sync();
     omni.blur();
   };
 
@@ -175,6 +182,7 @@ export function drawReaderNav(bar: HTMLElement, host: ReaderNavHost): ReaderNav 
   setIcon(shortcutsBtn, "keyboard");
   shortcutsBtn.onclick = () => host.openShortcuts();
   omni.addEventListener("keydown", (event) => {
+    if (event.isComposing || event.keyCode === 229) return;
     if (recent.handleKey(event)) return;
     if ((event.metaKey || event.ctrlKey) && (event.key?.toLowerCase() === "k" || event.code === "KeyK")) {
       event.preventDefault();
@@ -204,7 +212,19 @@ export function drawReaderNav(bar: HTMLElement, host: ReaderNavHost): ReaderNav 
     omni.blur();
   });
 
-  return { back: backBtn, previous: back, next: vor, title: titleText, omnibox: omni };
+  const win = host.win();
+  const cleanup = () => {
+    cancelPress();
+    recent.cancelHide();
+    if (typeof win.removeEventListener === "function") {
+      win.removeEventListener("pagehide", cleanup);
+    }
+  };
+  if (typeof win.addEventListener === "function") {
+    win.addEventListener("pagehide", cleanup);
+  }
+
+  return { back: backBtn, previous: back, next: vor, title: titleText, omnibox: omni, cleanup };
 }
 
 /**
@@ -223,18 +243,32 @@ function drawRecentPlaces(wrapper: HTMLElement, input: HTMLInputElement, host: R
   input.setAttribute("aria-expanded", "false");
   let places: RecentPlace[] = [];
   let active = -1;
+  let blurTimer: number | null = null;
+
+  const cancelHide = () => {
+    if (blurTimer !== null) {
+      host.win().clearTimeout(blurTimer);
+      blurTimer = null;
+    }
+  };
 
   const items = () => Array.from(list.children) as HTMLElement[];
   const mark = (index: number) => {
     active = index;
-    items().forEach((item, i) => {
+    const allItems = items();
+    allItems.forEach((item, i) => {
       item.toggleClass("is-active", i === index);
       item.setAttribute("aria-selected", String(i === index));
     });
-    if (index >= 0) input.setAttribute("aria-activedescendant", `${id}-${index}`);
-    else input.removeAttribute("aria-activedescendant");
+    if (index >= 0) {
+      input.setAttribute("aria-activedescendant", `${id}-${index}`);
+      allItems[index]?.scrollIntoView?.({ block: "nearest" });
+    } else {
+      input.removeAttribute("aria-activedescendant");
+    }
   };
   const hide = () => {
+    cancelHide();
     list.addClass("is-hidden");
     input.setAttribute("aria-expanded", "false");
     mark(-1);
@@ -245,6 +279,7 @@ function drawRecentPlaces(wrapper: HTMLElement, input: HTMLInputElement, host: R
     host.goBackSteps(place.steps);
   };
   const show = () => {
+    cancelHide();
     places = host.recentPlaces(RECENT_IN_FIELD);
     if (input.value.trim() !== "" || places.length === 0) return hide();
     list.empty();
@@ -252,8 +287,13 @@ function drawRecentPlaces(wrapper: HTMLElement, input: HTMLInputElement, host: R
       const item = list.createDiv({ cls: "bsc-omni-recent-item", attr: { id: `${id}-${i}`, role: "option", "aria-selected": "false" } });
       setIcon(item.createSpan({ cls: "bsc-omni-recent-icon", attr: { "aria-hidden": "true" } }), "history");
       item.createSpan({ text: place.label });
-      // Keeps the focus in the field, so the click still finds the list.
-      item.addEventListener("mousedown", (event: MouseEvent) => event.preventDefault());
+      // Keeps the focus in the field on desktop and touch so the click still finds the list.
+      const keepFocus = (event: Event) => {
+        event.preventDefault();
+        cancelHide();
+      };
+      item.addEventListener("pointerdown", keepFocus);
+      item.addEventListener("mousedown", keepFocus);
       item.addEventListener("click", (event: MouseEvent) => {
         event.stopPropagation();
         go(place);
@@ -269,22 +309,43 @@ function drawRecentPlaces(wrapper: HTMLElement, input: HTMLInputElement, host: R
   input.addEventListener("click", () => {
     if (list.hasClass("is-hidden")) show();
   });
-  input.addEventListener("blur", hide);
+  input.addEventListener("blur", (event: FocusEvent) => {
+    const related = event?.relatedTarget as Node | null | undefined;
+    if (related && wrapper.contains(related)) return;
+    cancelHide();
+    blurTimer = host.win().setTimeout(() => {
+      blurTimer = null;
+      hide();
+    }, BLUR_HIDE_DELAY_MS);
+  });
 
   return {
+    cancelHide,
     /** After typing: the list goes with the first letter and comes back on an empty field. */
     sync(): void {
       if (input.value.trim() === "") show();
       else hide();
     },
-    /** Takes ↑ ↓ and Enter while the list is open; true when the key was its. */
+    /** Takes ↑ ↓, Home/End and Enter while the list is open; true when the key was its. */
     handleKey(event: KeyboardEvent): boolean {
+      if (event.isComposing || event.keyCode === 229) return false;
       if (list.hasClass("is-hidden")) return false;
       const count = items().length;
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
+        if (count === 0) return true;
         const step = event.key === "ArrowDown" ? 1 : -1;
         mark(active < 0 ? (step > 0 ? 0 : count - 1) : (active + step + count) % count);
+        return true;
+      }
+      if (event.key === "Home") {
+        event.preventDefault();
+        if (count > 0) mark(0);
+        return true;
+      }
+      if (event.key === "End") {
+        event.preventDefault();
+        if (count > 0) mark(count - 1);
         return true;
       }
       if (event.key === "Enter" && active >= 0) {

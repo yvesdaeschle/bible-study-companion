@@ -1,5 +1,6 @@
 import type { ScriptureRef } from "./types";
 import { parseEmbedTarget } from "./embedParser";
+import { blankInlineCode, blankPaired, View } from "./codeSpans";
 
 /**
  * Finds Bible embeds in a document's text.
@@ -35,7 +36,7 @@ interface EmbedHit {
  * at least as long, and nothing else stands on the line.
  */
 export function fenceToggle(lineText: string, openFence: string | null): string | null {
-  const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(lineText);
+  const match = /^(?: {0,3}>[ \t>]*)*(?: {0,3}(?:[-*+] |\d+[.)] )[ \t]*)? {0,3}(`{3,}|~{3,})([^\n]*)$/.exec(lineText);
   if (!match) return openFence;
 
   const fence = match[1];
@@ -53,30 +54,23 @@ export function fenceToggle(lineText: string, openFence: string | null): string 
 }
 
 /**
- * The stretches of a line that sit inside `backticks`.
- *
- * Per CommonMark a run of n backticks opens a span that the next run of
- * *exactly* n backticks closes. With no counterpart it is not code.
+ * Blanks paired HTML comments (`<!-- ... -->`), Obsidian comments (`%% ... %%`)
+ * and display math (`$$ ... $$`), preserving length and line breaks. Unclosed
+ * openers are left untouched so e.g. `# 100%%` does not swallow the document.
  */
-function codeSpans(lineText: string): [number, number][] {
-  const runs: [number, number][] = [];
-  const pattern = /`+/g;
-  let match: RegExpExecArray | null;
-  while ((match = pattern.exec(lineText)) !== null) {
-    runs.push([match.index, match[0].length]);
-  }
+export function blankCommentsAndMath(text: string): string {
+  if (!text.includes("<!--") && !text.includes("%%") && !text.includes("$$")) return text;
+  const view = new View(text);
+  blankPaired(view, "<!--", "-->");
+  blankPaired(view, "%%", "%%");
+  blankPaired(view, "$$", "$$");
+  return view.text();
+}
 
-  const spanList: [number, number][] = [];
-  for (let i = 0; i < runs.length; i++) {
-    const [start, len] = runs[i];
-    for (let j = i + 1; j < runs.length; j++) {
-      if (runs[j][1] !== len) continue;
-      spanList.push([start, runs[j][0] + len]);
-      i = j;
-      break;
-    }
-  }
-  return spanList;
+function isEscaped(text: string, index: number): boolean {
+  let backslashes = 0;
+  for (let i = index - 1; i >= 0 && text[i] === "\\"; i--) backslashes++;
+  return backslashes % 2 === 1;
 }
 
 /**
@@ -99,15 +93,21 @@ export function findScriptureEmbeds(text: string): EmbedHit[] {
   const hits: EmbedHit[] = [];
   if (!text) return hits;
 
-  const spanList = codeSpans(text);
+  const view = new View(text);
+  blankInlineCode(view);
+  blankPaired(view, "<!--", "-->");
+  blankPaired(view, "%%", "%%");
+  blankPaired(view, "$$", "$$");
+  const masked = view.text();
+
   const pattern = /!\[\[([^\]\n]+)\]\]/g;
   let match: RegExpExecArray | null;
 
-  while ((match = pattern.exec(text)) !== null) {
+  while ((match = pattern.exec(masked)) !== null) {
+    const from = match.index;
+    if (isEscaped(text, from)) continue;
     const ref = parseEmbedTarget(match[1]);
     if (!ref) continue;
-    const from = match.index;
-    if (spanList.some(([a, b]) => from >= a && from < b)) continue;
     hits.push({
       ref,
       from: from,

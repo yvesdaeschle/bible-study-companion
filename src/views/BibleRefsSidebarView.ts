@@ -34,6 +34,9 @@ import { RefsSelectionMenu, selectedVerses, showRefsVerseMenu, type RefsMenuHost
 
 export const BIBLE_REFS_SIDEBAR_VIEW_TYPE = "bible-refs-sidebar-view";
 
+/** Numbers each sidebar instance so multiple open panes never share DOM IDs. */
+let sidebarSerial = 0;
+
 /** One reference row of the list on screen, kept from the draw so nothing has to find it again. */
 interface DrawnRow {
   laneKey: string;
@@ -42,6 +45,7 @@ interface DrawnRow {
   row: HTMLElement;
   item: HTMLElement;
   countEl: HTMLElement;
+  countBtn: HTMLButtonElement | null;
   passageHost: HTMLElement;
   studyHost: HTMLElement;
   /** Counts loads of the passage; a load belongs to one. */
@@ -63,7 +67,9 @@ interface DrawnRow {
  * open editors on the same verse would write over each other's baseline.
  */
 export class BibleRefsSidebarView extends ItemView {
+  private readonly instanceId = String(++sidebarSerial);
   private scanRun = 0;
+  private focusRun = 0;
   private pendingTimer: number | null = null;
   private unsubs: (() => void)[] = [];
   private currentFile: TFile | null = null;
@@ -83,6 +89,11 @@ export class BibleRefsSidebarView extends ItemView {
   private stateOwner: string | null = null;
   private resizeObserver?: ResizeObserver;
   private onScrollBound?: () => void;
+  private onMouseDownBound?: (e: MouseEvent) => void;
+  private onMouseUpBound?: () => void;
+  private expandAllBtn: HTMLButtonElement | null = null;
+  private isExpandingAll = false;
+  private isCollapsingAll = false;
   private readonly stateCache: RefsViewStateCache;
 
   /** Every reference row of the list on screen, by host key; replaced whole at each draw. */
@@ -243,23 +254,21 @@ export class BibleRefsSidebarView extends ItemView {
 
     // Save state eagerly on any link click inside the sidebar: the active leaf
     // changes to this view itself then, and the rescan that would save is skipped.
-    this.contentEl.addEventListener(
-      "mousedown",
-      (e: MouseEvent) => {
-        if (e.button !== 0) return;
-        const target = e.target as Element | null;
-        if (!target) return;
-        const link = target.closest("a.internal-link, a[data-href], .metadata-link-inner[data-href]");
-        if (link && this.currentFile) {
-          this.saveCurrentState();
-        }
-      },
-      { capture: true },
-    );
+    this.onMouseDownBound = (e: MouseEvent) => {
+      if (e.button !== 0) return;
+      const target = e.target as Element | null;
+      if (!target) return;
+      const link = target.closest("a.internal-link, a[data-href], .metadata-link-inner[data-href]");
+      if (link && this.currentFile) {
+        this.saveCurrentState();
+      }
+    };
+    this.contentEl.addEventListener("mousedown", this.onMouseDownBound, { capture: true });
 
     // A selection in a passage opens the same menu as in the reader. The mouse
     // release ends it on a computer; on a tablet only `selectionchange` reports.
-    this.contentEl.addEventListener("mouseup", () => this.scheduleSelectionCheck(0));
+    this.onMouseUpBound = () => this.scheduleSelectionCheck(0);
+    this.contentEl.addEventListener("mouseup", this.onMouseUpBound);
     const doc = this.contentEl.ownerDocument;
     if (doc?.addEventListener) {
       const onSelectionChange = () => this.scheduleSelectionCheck(300);
@@ -304,21 +313,31 @@ export class BibleRefsSidebarView extends ItemView {
 
   override async onClose(): Promise<void> {
     if (this.pendingTimer !== null) {
-      window.clearTimeout(this.pendingTimer);
+      this.win.clearTimeout(this.pendingTimer);
       this.pendingTimer = null;
     }
-    if (this.selectionTimer !== null) window.clearTimeout(this.selectionTimer);
+    if (this.selectionTimer !== null) {
+      this.win.clearTimeout(this.selectionTimer);
+      this.selectionTimer = null;
+    }
     if (this.onScrollBound) {
       this.contentEl.removeEventListener("scroll", this.onScrollBound);
       this.onScrollBound = undefined;
+    }
+    if (this.onMouseDownBound) {
+      this.contentEl.removeEventListener("mousedown", this.onMouseDownBound, { capture: true });
+      this.onMouseDownBound = undefined;
+    }
+    if (this.onMouseUpBound) {
+      this.contentEl.removeEventListener("mouseup", this.onMouseUpBound);
+      this.onMouseUpBound = undefined;
     }
     this.resizeObserver?.disconnect();
     this.resizeObserver = undefined;
     for (const unsub of this.unsubs) unsub();
     this.unsubs = [];
     this.saveCurrentState();
-    // A draft in the study pane is saved — or filed beside its note — before the view goes.
-    await this.closeStudy();
+    this.closeStudy();
     this.stateOwner = null;
     this.discardDrawn();
     this.collapsedLanes.clear();
@@ -332,8 +351,13 @@ export class BibleRefsSidebarView extends ItemView {
     this.lastScannedHeadings = null;
     this.drawnShape = null;
     this.drawnPath = null;
+    this.contentEl.style.minHeight = "";
     hidePopover();
     this.contentEl.empty();
+  }
+
+  private get win(): Window {
+    return this.contentEl.ownerDocument?.defaultView ?? window;
   }
 
   private isVisible(): boolean {
@@ -430,11 +454,15 @@ export class BibleRefsSidebarView extends ItemView {
   /**
    * The list on screen is about to be replaced (or is gone): its row records
    * are dropped, and every load still running for it loses its claim on the tree.
-   * The study pane must have been closed before (`closeStudy`, which is async).
+   * The study pane must have been closed before (`closeStudy`).
    */
   private discardDrawn(): void {
     this.renderGeneration++;
+    this.focusRun++;
     this.rows.clear();
+    this.expandAllBtn = null;
+    this.isExpandingAll = false;
+    this.isCollapsingAll = false;
   }
 
   /**
@@ -475,9 +503,9 @@ export class BibleRefsSidebarView extends ItemView {
 
   private scheduleDebouncedRescan(targetFile?: TFile | null): void {
     if (this.pendingTimer !== null) {
-      window.clearTimeout(this.pendingTimer);
+      this.win.clearTimeout(this.pendingTimer);
     }
-    this.pendingTimer = window.setTimeout(() => {
+    this.pendingTimer = this.win.setTimeout(() => {
       this.pendingTimer = null;
       void this.rescan(false, targetFile);
     }, 250);
@@ -492,7 +520,7 @@ export class BibleRefsSidebarView extends ItemView {
    */
   async rescan(immediate = true, targetFile?: TFile | null, force = false): Promise<void> {
     if (immediate && this.pendingTimer !== null) {
-      window.clearTimeout(this.pendingTimer);
+      this.win.clearTimeout(this.pendingTimer);
       this.pendingTimer = null;
     }
 
@@ -501,7 +529,7 @@ export class BibleRefsSidebarView extends ItemView {
     const file = this.resolveActiveFile(targetFile);
     if (!file || file.extension !== "md") {
       this.saveCurrentState();
-      await this.closeStudy();
+      this.closeStudy();
       if (run !== this.scanRun) return;
       this.collapsedLanes.clear();
       this.expandedRefs.clear();
@@ -582,9 +610,8 @@ export class BibleRefsSidebarView extends ItemView {
       return;
     }
 
-    // The study pane goes first: an open draft is saved (or filed) while its
-    // field still exists.
-    await this.closeStudy();
+    // Close the study pane before replacing the list.
+    this.closeStudy();
     if (run !== this.scanRun) return;
 
     this.drawnShape = shape;
@@ -623,6 +650,14 @@ export class BibleRefsSidebarView extends ItemView {
   /** The number beside a passage (see `refsCounts.ts`). */
   private updateCount(drawn: DrawnRow): void {
     this.counts.update(drawn.countEl, drawn.ref);
+    if (drawn.countBtn) {
+      const empty = drawn.countEl.hasClass("is-empty");
+      drawn.countBtn.hidden = empty;
+      const label = drawn.countEl.getAttribute("aria-label") ?? "";
+      drawn.countBtn.setAttribute("aria-label", label ? `${label} — Studium öffnen` : "Studium öffnen");
+      if (empty) drawn.countBtn.setAttribute("tabindex", "-1");
+      else drawn.countBtn.removeAttribute("tabindex");
+    }
   }
 
   // ------------------------------------------------------------------ states
@@ -654,6 +689,7 @@ export class BibleRefsSidebarView extends ItemView {
     this.drawnPath = null;
     this.discardDrawn();
     const root = this.contentEl;
+    root.style.minHeight = "";
     root.empty();
     root.addClass("bsc-refs-sidebar");
 
@@ -669,6 +705,7 @@ export class BibleRefsSidebarView extends ItemView {
   private renderEmptyState(file: TFile): void {
     this.discardDrawn();
     const root = this.contentEl;
+    root.style.minHeight = "";
     root.empty();
     root.addClass("bsc-refs-sidebar");
 
@@ -685,7 +722,9 @@ export class BibleRefsSidebarView extends ItemView {
 
   private async renderLanes(file: TFile, lanes: Lane[]): Promise<void> {
     this.discardDrawn();
+    const generation = this.renderGeneration;
     const root = this.contentEl;
+    root.style.minHeight = "";
     root.empty();
     root.addClass("bsc-refs-sidebar");
 
@@ -715,6 +754,7 @@ export class BibleRefsSidebarView extends ItemView {
       cls: "bsc-refs-bulk-action",
       attr: { type: "button", "aria-label": "Bibeltexte anzeigen" },
     });
+    this.expandAllBtn = expandAllBtn;
     setIcon(expandAllBtn, "chevrons-down");
     expandAllBtn.createSpan({ text: "Bibeltexte anzeigen" });
     expandAllBtn.onclick = (e: MouseEvent) => {
@@ -747,7 +787,7 @@ export class BibleRefsSidebarView extends ItemView {
         const laneRow = list.createDiv({ cls: "bsc-lane-row" });
         laneRow.dataset.laneKey = lKey;
         if (lane.level === 3) laneRow.addClass("bsc-lane--h3");
-        const laneBodyId = `bsc-refs-lane-${this.renderGeneration}-${laneIndex}`;
+        const laneBodyId = `bsc-refs-lane-${this.instanceId}-${generation}-${laneIndex}`;
         const laneHead = laneRow.createEl("button", {
           cls: "bsc-lane-header",
           attr: { type: "button", "aria-controls": laneBodyId },
@@ -769,7 +809,7 @@ export class BibleRefsSidebarView extends ItemView {
       }
 
       for (const [refIndex, ref] of lane.refs.entries()) {
-        const drawn = this.drawRow(laneBody, lKey, ref, `${this.renderGeneration}-${laneIndex}-${refIndex}`);
+        const drawn = this.drawRow(laneBody, lKey, ref, `${this.instanceId}-${generation}-${laneIndex}-${refIndex}`);
         if (this.isRefExpanded(lKey, drawn.refKey)) pendingLoads.push(this.openRow(drawn, { focus: false }));
       }
     }
@@ -779,15 +819,20 @@ export class BibleRefsSidebarView extends ItemView {
     if (focus) {
       const drawn = this.rows.get(this.hostKey(focus.lane, focus.ref));
       if (drawn) {
+        const priorLoads = [...pendingLoads];
         pendingLoads.push(
-          Promise.all(pendingLoads).then(() => this.focusRow(drawn, focus.chapter ?? drawn.ref.chapter, focus.verse)),
+          Promise.allSettled(priorLoads).then(() => {
+            if (generation !== this.renderGeneration) return;
+            if (!this.rows.has(this.hostKey(drawn.laneKey, drawn.refKey))) return;
+            if (!this.isRefExpanded(drawn.laneKey, drawn.refKey)) return;
+            return this.focusRow(drawn, focus.chapter ?? drawn.ref.chapter, focus.verse);
+          }),
         );
       }
     }
 
     // Rehydrate scroll position cleanly without layout shift
     const targetScroll = this.targetScrollTop;
-    const generation = this.renderGeneration;
     if (targetScroll > 0) {
       this.isRestoringScroll = true;
       root.scrollTop = targetScroll;
@@ -800,7 +845,9 @@ export class BibleRefsSidebarView extends ItemView {
           root.scrollTop = targetScroll;
         }
       }
-      this.isRestoringScroll = false;
+      if (generation === this.renderGeneration) {
+        this.isRestoringScroll = false;
+      }
     } else {
       root.scrollTop = 0;
       if (pendingLoads.length > 0) await Promise.allSettled(pendingLoads);
@@ -816,7 +863,8 @@ export class BibleRefsSidebarView extends ItemView {
     row.dataset.refLabel = label;
     row.dataset.laneKey = laneKey;
 
-    const item = row.createEl("button", {
+    const itemRow = row.createDiv({ cls: "bsc-refs-item-row" });
+    const item = itemRow.createEl("button", {
       cls: "bsc-refs-item",
       attr: { type: "button", "aria-controls": `bsc-refs-details-${id}` },
     });
@@ -830,7 +878,14 @@ export class BibleRefsSidebarView extends ItemView {
         attr: { role: "img", "aria-label": `${ref.occurrenceCount}-mal in der Notiz` },
       });
     }
-    const countEl = item.createSpan({ cls: "bsc-refs-notes-badge is-empty" });
+    const interactiveBadge = Boolean(this.indexer && this.media && this.settings);
+    const countBtn = interactiveBadge
+      ? itemRow.createEl("button", {
+          cls: "bsc-refs-notes-badge-btn",
+          attr: { type: "button" },
+        })
+      : null;
+    const countEl = (countBtn ?? itemRow).createSpan({ cls: "bsc-refs-notes-badge is-empty" });
 
     const details = row.createDiv({ cls: "bsc-refs-details", attr: { id: `bsc-refs-details-${id}` } });
     const passageHost = details.createDiv({ cls: "bsc-refs-scripture-host" });
@@ -843,6 +898,7 @@ export class BibleRefsSidebarView extends ItemView {
       row,
       item,
       countEl,
+      countBtn,
       passageHost,
       studyHost,
       passageRun: 0,
@@ -852,20 +908,22 @@ export class BibleRefsSidebarView extends ItemView {
     this.setRowOpen(drawn, this.isRefExpanded(laneKey, refKey));
     this.updateCount(drawn);
 
-    const openStudyDirectly = (e: MouseEvent) => {
-      e.stopPropagation();
-      if (!this.isRefExpanded(laneKey, refKey)) {
-        void this.openRow(drawn, { focus: true });
-      } else if (this.paneRow === drawn) {
-        void this.closeStudy();
-        this.focused = null;
-        this.markActiveVerse(drawn, ref.chapter, null);
-        this.saveCurrentState();
-      } else {
-        void this.focusRow(drawn, ref.chapter, ref.startVerse);
-      }
-    };
-    countEl.onclick = openStudyDirectly;
+    if (countBtn) {
+      const openStudyDirectly = (e: MouseEvent) => {
+        e.stopPropagation();
+        if (!this.isRefExpanded(laneKey, refKey)) {
+          void this.openRow(drawn, { focus: true });
+        } else if (this.paneRow === drawn) {
+          this.closeStudy();
+          this.focused = null;
+          this.markActiveVerse(drawn, ref.chapter, null);
+          this.saveCurrentState();
+        } else {
+          void this.focusRow(drawn, ref.chapter, ref.startVerse);
+        }
+      };
+      countBtn.onclick = openStudyDirectly;
+    }
 
     // The promise is handed back so whoever clicks can wait for the passage.
     item.onclick = () =>
@@ -896,17 +954,27 @@ export class BibleRefsSidebarView extends ItemView {
 
   /** Opens a passage: its text, and — when asked — the study pane below it. */
   private async openRow(drawn: DrawnRow, options: { focus: boolean }): Promise<void> {
+    const generation = this.renderGeneration;
     this.setRefExpanded(drawn.laneKey, drawn.refKey, true);
     this.setRowOpen(drawn, true);
     this.saveCurrentState();
-    await this.loadPassage(drawn);
+    const loading = this.loadPassage(drawn);
+    const run = drawn.passageRun;
+    await loading;
+    if (
+      generation !== this.renderGeneration ||
+      run !== drawn.passageRun ||
+      !this.rows.has(this.hostKey(drawn.laneKey, drawn.refKey))
+    ) {
+      return;
+    }
     if (!this.isRefExpanded(drawn.laneKey, drawn.refKey)) return;
     if (options.focus) await this.focusRow(drawn, drawn.ref.chapter, drawn.ref.startVerse);
   }
 
-  private async closeRow(drawn: DrawnRow): Promise<void> {
+  private closeRow(drawn: DrawnRow): void {
     if (this.paneRow === drawn) {
-      await this.closeStudy();
+      this.closeStudy();
       this.focused = null;
     }
     this.setRefExpanded(drawn.laneKey, drawn.refKey, false);
@@ -918,36 +986,51 @@ export class BibleRefsSidebarView extends ItemView {
 
   /** „Bibeltexte anzeigen“: every passage's text, without moving the study pane. */
   private async expandAll(): Promise<void> {
-    if (!this.currentFile || this.currentLanes.length === 0) return;
-    this.collapsedLanes.clear();
-    for (const laneRow of Array.from(this.contentEl.querySelectorAll<HTMLElement>(".bsc-lane-row"))) {
-      this.setLaneOpen(laneRow, true);
+    if (!this.currentFile || this.currentLanes.length === 0 || this.isExpandingAll) return;
+    const generation = this.renderGeneration;
+    this.isExpandingAll = true;
+    if (this.expandAllBtn) this.expandAllBtn.disabled = true;
+    try {
+      this.collapsedLanes.clear();
+      for (const laneRow of Array.from(this.contentEl.querySelectorAll<HTMLElement>(".bsc-lane-row"))) {
+        this.setLaneOpen(laneRow, true);
+      }
+      const loads: Promise<void>[] = [];
+      for (const drawn of this.rows.values()) {
+        if (!this.isRefExpanded(drawn.laneKey, drawn.refKey)) loads.push(this.openRow(drawn, { focus: false }));
+      }
+      this.saveCurrentState();
+      await Promise.allSettled(loads);
+    } finally {
+      if (generation === this.renderGeneration) {
+        this.isExpandingAll = false;
+        if (this.expandAllBtn) this.expandAllBtn.disabled = false;
+      }
     }
-    const loads: Promise<void>[] = [];
-    for (const drawn of this.rows.values()) {
-      if (!this.isRefExpanded(drawn.laneKey, drawn.refKey)) loads.push(this.openRow(drawn, { focus: false }));
-    }
-    this.saveCurrentState();
-    await Promise.all(loads);
   }
 
-  private async collapseAll(): Promise<void> {
-    if (!this.currentFile || this.currentLanes.length === 0) return;
-    // The list folds at once; the study pane is taken away after (it may save a draft).
-    const closing = this.closeStudy();
-    this.focused = null;
-    for (const drawn of this.rows.values()) {
-      this.setRefExpanded(drawn.laneKey, drawn.refKey, false);
-      drawn.passageRun++;
-      drawn.passageHost.empty();
-      this.setRowOpen(drawn, false);
+  private collapseAll(): void {
+    if (!this.currentFile || this.currentLanes.length === 0 || this.isCollapsingAll) return;
+    this.isCollapsingAll = true;
+    try {
+      this.isExpandingAll = false;
+      if (this.expandAllBtn) this.expandAllBtn.disabled = false;
+      this.closeStudy();
+      this.focused = null;
+      for (const drawn of this.rows.values()) {
+        this.setRefExpanded(drawn.laneKey, drawn.refKey, false);
+        drawn.passageRun++;
+        drawn.passageHost.empty();
+        this.setRowOpen(drawn, false);
+      }
+      for (const lane of this.currentLanes) this.collapsedLanes.add(this.laneKey(lane));
+      for (const laneRow of Array.from(this.contentEl.querySelectorAll<HTMLElement>(".bsc-lane-row"))) {
+        this.setLaneOpen(laneRow, false);
+      }
+      this.saveCurrentState();
+    } finally {
+      this.isCollapsingAll = false;
     }
-    for (const lane of this.currentLanes) this.collapsedLanes.add(this.laneKey(lane));
-    for (const laneRow of Array.from(this.contentEl.querySelectorAll<HTMLElement>(".bsc-lane-row"))) {
-      this.setLaneOpen(laneRow, false);
-    }
-    this.saveCurrentState();
-    await closing;
   }
 
   // ------------------------------------------------------------------ the text
@@ -986,7 +1069,7 @@ export class BibleRefsSidebarView extends ItemView {
       isStudyOpen: () => this.paneRow === drawn,
       toggleStudy: () => {
         if (this.paneRow === drawn) {
-          void this.closeStudy();
+          this.closeStudy();
           this.focused = null;
           this.markActiveVerse(drawn, ref.chapter, null);
           this.saveCurrentState();
@@ -1021,9 +1104,13 @@ export class BibleRefsSidebarView extends ItemView {
    */
   private async focusRow(drawn: DrawnRow, chapter: number, verse: number): Promise<void> {
     if (!this.indexer || !this.media || !this.settings) return;
+    const generation = this.renderGeneration;
+    const passageRun = drawn.passageRun;
+    const hostKey = this.hostKey(drawn.laneKey, drawn.refKey);
+    if (!this.rows.has(hostKey)) return;
     if (this.paneRow !== drawn) {
       this.closeStudy();
-      if (!this.rows.has(this.hostKey(drawn.laneKey, drawn.refKey))) return;
+      if (generation !== this.renderGeneration || passageRun !== drawn.passageRun || !this.rows.has(hostKey)) return;
       const pane = new StudyPane(
         this.app,
         drawn.studyHost,
@@ -1043,8 +1130,19 @@ export class BibleRefsSidebarView extends ItemView {
       this.paneRow = drawn;
       drawn.row.addClass("has-study");
     }
+    const fRun = ++this.focusRun;
     this.focused = { lane: drawn.laneKey, ref: drawn.refKey, verse, chapter };
-    await this.pane?.setVerse(drawn.ref.book, chapter, verse);
+    const pane = this.pane;
+    await pane?.setVerse(drawn.ref.book, chapter, verse);
+    if (
+      generation !== this.renderGeneration ||
+      fRun !== this.focusRun ||
+      passageRun !== drawn.passageRun ||
+      this.pane !== pane ||
+      this.paneRow !== drawn
+    ) {
+      return;
+    }
     this.markActiveVerse(drawn, chapter, verse);
     this.updateStudyButtons();
     this.saveCurrentState();
@@ -1052,6 +1150,7 @@ export class BibleRefsSidebarView extends ItemView {
 
   /** Removes the study pane from the row that holds it. */
   private closeStudy(): void {
+    this.focusRun++;
     const pane = this.pane;
     const row = this.paneRow;
     if (!pane) return;
@@ -1101,8 +1200,8 @@ export class BibleRefsSidebarView extends ItemView {
   }
 
   private scheduleSelectionCheck(delay: number): void {
-    if (this.selectionTimer !== null) window.clearTimeout(this.selectionTimer);
-    this.selectionTimer = window.setTimeout(() => {
+    if (this.selectionTimer !== null) this.win.clearTimeout(this.selectionTimer);
+    this.selectionTimer = this.win.setTimeout(() => {
       this.selectionTimer = null;
       this.checkSelection();
     }, delay);

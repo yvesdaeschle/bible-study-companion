@@ -5,8 +5,14 @@ import type { LanguageCode } from "../core/languageService";
 import type { LiteModeSetting, OpenLocationSetting } from "../core/settings";
 import { DEFAULT_SETTINGS, cleanFolderList, cleanPropertyList, normalizeFolder, normalizeFilePath } from "../core/settings";
 import { findAbstractFile } from "../obsidian/vaultAccess";
+import { failureNotice } from "../ui/failureNotice";
+
+let advancedSectionCounter = 0;
+let descCounter = 0;
 
 export class BibleStudySettingTab extends PluginSettingTab {
+  private observers: MutationObserver[] = [];
+
   constructor(
     app: App,
     private readonly plugin: BibleStudyCompanionPlugin,
@@ -14,9 +20,28 @@ export class BibleStudySettingTab extends PluginSettingTab {
     super(app, plugin);
   }
 
+  private disconnectObservers(): void {
+    for (const observer of this.observers) observer.disconnect();
+    this.observers = [];
+  }
+
+  private async saveSettings(): Promise<void> {
+    try {
+      await this.plugin.saveSettings();
+    } catch (error) {
+      failureNotice(
+        "Die Einstellungen konnten nicht gespeichert werden.",
+        error,
+        "Versuche es erneut oder prüfe, ob der Vault beschreibbar ist.",
+      );
+    }
+  }
+
   override display(): void {
+    this.disconnectObservers();
     const { containerEl } = this;
     containerEl.empty();
+    containerEl.addClass("bsc-settings-pane");
 
     new Setting(containerEl).setName("Bibel").setHeading();
 
@@ -31,7 +56,7 @@ export class BibleStudySettingTab extends PluginSettingTab {
         }
         selection.setValue(this.plugin.settings.language).onChange(async (value) => {
           this.plugin.settings.language = value as LanguageCode;
-          await this.plugin.saveSettings();
+          await this.saveSettings();
         });
       });
 
@@ -57,7 +82,7 @@ export class BibleStudySettingTab extends PluginSettingTab {
           .setValue(this.plugin.settings.defaultOpenLocation)
           .onChange(async (value) => {
             this.plugin.settings.defaultOpenLocation = value as OpenLocationSetting;
-            await this.plugin.saveSettings();
+            await this.saveSettings();
           });
       });
 
@@ -71,7 +96,7 @@ export class BibleStudySettingTab extends PluginSettingTab {
           .setValue(this.plugin.settings.openLinksInBibleView)
           .onChange(async (value) => {
             this.plugin.settings.openLinksInBibleView = value;
-            await this.plugin.saveSettings();
+            await this.saveSettings();
           });
       });
 
@@ -90,7 +115,7 @@ export class BibleStudySettingTab extends PluginSettingTab {
           .setValue(this.plugin.settings.liteMode)
           .onChange(async (value) => {
             this.plugin.settings.liteMode = value as LiteModeSetting;
-            await this.plugin.saveSettings();
+            await this.saveSettings();
           });
       });
 
@@ -124,7 +149,7 @@ export class BibleStudySettingTab extends PluginSettingTab {
           .onChange(async (value) => {
             // The field keeps the typed text; only the stored list is cleaned.
             this.plugin.settings.excludedFolders = cleanFolderList(value.split("\n"));
-            await this.plugin.saveSettings();
+            await this.saveSettings();
           });
       });
 
@@ -143,7 +168,7 @@ export class BibleStudySettingTab extends PluginSettingTab {
           .setValue(this.plugin.settings.ignoredArchiveHintFolders.join("\n"))
           .onChange(async (value) => {
             this.plugin.settings.ignoredArchiveHintFolders = cleanFolderList(value.split("\n"));
-            await this.plugin.saveSettings();
+            await this.saveSettings();
           });
       });
 
@@ -162,24 +187,31 @@ export class BibleStudySettingTab extends PluginSettingTab {
           .setValue(this.plugin.settings.referenceProperties.join("\n"))
           .onChange(async (value) => {
             this.plugin.settings.referenceProperties = cleanPropertyList(value.split("\n"));
-            await this.plugin.saveSettings();
+            await this.saveSettings();
           });
       });
 
     this.advancedSection(containerEl);
-    nameControls(containerEl);
+    nameControls(containerEl, this.observers);
+  }
+
+  override hide(): void {
+    this.disconnectObservers();
+    const baseHide = (PluginSettingTab.prototype as unknown as { hide?: () => void }).hide;
+    baseHide?.call(this);
   }
 
   /**
    * Paths almost nobody changes, folded away: the media index.
    */
   private advancedSection(containerEl: HTMLElement): void {
-    const box = createDiv({ cls: "bsc-settings-advanced", attr: { id: "bsc-settings-advanced" } });
+    const advancedId = `bsc-settings-advanced-${++advancedSectionCounter}`;
     let open = false;
     let toggle: ButtonComponent | null = null;
+    let box: HTMLElement | null = null;
     const setOpen = (value: boolean): void => {
       open = value;
-      box.toggle(open);
+      box?.toggle(open);
       toggle?.setButtonText(open ? "Ausblenden" : "Anzeigen");
       toggle?.buttonEl.setAttr("aria-expanded", String(open));
     };
@@ -189,10 +221,10 @@ export class BibleStudySettingTab extends PluginSettingTab {
       .setClass("bsc-settings-advanced-head")
       .addButton((button) => {
         toggle = button;
-        button.buttonEl.setAttr("aria-controls", "bsc-settings-advanced");
+        button.buttonEl.setAttr("aria-controls", advancedId);
         button.onClick(() => setOpen(!open));
       });
-    containerEl.appendChild(box);
+    box = containerEl.createDiv({ cls: "bsc-settings-advanced", attr: { id: advancedId } });
     setOpen(false);
 
     this.pathField(
@@ -236,7 +268,7 @@ export class BibleStudySettingTab extends PluginSettingTab {
         .onChange(async (value) => {
           write(normalize(value, fallback));
           check();
-          await this.plugin.saveSettings();
+          await this.saveSettings();
         }),
     );
     check();
@@ -244,10 +276,10 @@ export class BibleStudySettingTab extends PluginSettingTab {
 }
 
 /**
- * Gives every control the name its row shows, and every section head the role
- * of a heading.
+ * Gives every control the name its row shows, links descriptions, and gives
+ * every section head the role of a heading.
  */
-function nameControls(containerEl: HTMLElement): void {
+function nameControls(containerEl: HTMLElement, observers: MutationObserver[]): void {
   for (const item of Array.from(containerEl.querySelectorAll<HTMLElement>(".setting-item"))) {
     const nameEl = item.querySelector<HTMLElement>(".setting-item-name");
     const name = nameEl?.textContent?.trim();
@@ -259,16 +291,33 @@ function nameControls(containerEl: HTMLElement): void {
     }
     const control = item.querySelector<HTMLElement>(".setting-item-control");
     if (!control) continue;
+    const descEl = item.querySelector<HTMLElement>(".setting-item-description");
+    let descId: string | null = null;
+    if (descEl && descEl.textContent?.trim()) {
+      descId = descEl.getAttribute("id") || `bsc-setting-desc-${++descCounter}`;
+      descEl.setAttribute("id", descId);
+    }
     for (const field of Array.from(control.querySelectorAll<HTMLElement>("select, input[type='text'], input[type='range'], textarea"))) {
       if (!field.hasAttribute("aria-label")) field.setAttribute("aria-label", name);
+      if (descId && !field.hasAttribute("aria-describedby")) field.setAttribute("aria-describedby", descId);
     }
     for (const toggle of Array.from(control.querySelectorAll<HTMLElement>(".checkbox-container"))) {
-      toggle.setAttribute("role", "switch");
-      toggle.setAttribute("aria-label", name);
-      const sync = (): void => toggle.setAttribute("aria-checked", String(toggle.hasClass("is-enabled")));
+      const input = toggle.querySelector<HTMLInputElement>("input");
+      const target = input ?? toggle;
+      if (input) {
+        toggle.removeAttribute("role");
+        toggle.removeAttribute("aria-label");
+        toggle.removeAttribute("aria-checked");
+        input.removeAttribute("aria-hidden");
+      }
+      target.setAttribute("role", "switch");
+      target.setAttribute("aria-label", name);
+      if (descId && !target.hasAttribute("aria-describedby")) target.setAttribute("aria-describedby", descId);
+      const sync = (): void => target.setAttribute("aria-checked", String(toggle.hasClass("is-enabled")));
       sync();
-      new MutationObserver(sync).observe(toggle, { attributes: true, attributeFilter: ["class"] });
-      toggle.querySelector("input")?.setAttribute("aria-hidden", "true");
+      const observer = new MutationObserver(sync);
+      observer.observe(toggle, { attributes: true, attributeFilter: ["class"] });
+      observers.push(observer);
     }
   }
 }

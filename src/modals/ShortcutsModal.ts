@@ -1,4 +1,5 @@
 import { App, Modal, Platform, setIcon } from "obsidian";
+import { nameDialog } from "../ui/dialog";
 
 interface ShortcutEntry {
   keys: string[];
@@ -51,6 +52,9 @@ export function shortcutSections(mac: boolean): ShortcutSection[] {
 }
 
 export class ShortcutsModal extends Modal {
+  private focusTimer: number | null = null;
+  private onTrapKeydown: ((event: KeyboardEvent) => void) | null = null;
+
   constructor(app: App) {
     super(app);
   }
@@ -62,22 +66,51 @@ export class ShortcutsModal extends Modal {
 
     const head = contentEl.createDiv({ cls: "bsc-shortcuts-header" });
     setIcon(head.createSpan({ cls: "bsc-shortcuts-header-icon" }), "keyboard");
-    const title = head.createEl("h2", { text: "Tastenkürzel", attr: { id: "bsc-shortcuts-title" } });
+    const title = head.createEl("h2", { text: "Tastenkürzel" });
     // A dialog by name, with the focus in it: it opened onto the page behind.
-    modalEl.setAttribute("role", "dialog");
-    modalEl.setAttribute("aria-modal", "true");
-    modalEl.setAttribute("aria-labelledby", title.id);
+    nameDialog(modalEl, title);
     contentEl.setAttribute("tabindex", "-1");
-    window.setTimeout(() => contentEl.focus({ preventScroll: true }), 0);
-    // Nothing in it takes the focus: Tab sent it out to the page behind
-    // (critique 5.12). It stays here; Esc closes as before.
-    modalEl.addEventListener("keydown", (event: KeyboardEvent) => {
-      if (event.key !== "Tab") return;
-      event.preventDefault();
+    if (this.focusTimer !== null) window.clearTimeout(this.focusTimer);
+    this.focusTimer = window.setTimeout(() => {
+      this.focusTimer = null;
       contentEl.focus({ preventScroll: true });
-    });
+    }, 0);
+    // Keep Tab inside the dialog while letting reachable controls (like the close button) take focus.
+    if (this.onTrapKeydown) modalEl.removeEventListener("keydown", this.onTrapKeydown);
+    this.onTrapKeydown = (event: KeyboardEvent) => {
+      if (event.key !== "Tab" || event.isComposing || event.keyCode === 229) return;
+      const focusables = Array.from(
+        modalEl.querySelectorAll<HTMLElement>("button, [href], input, select, textarea, .modal-close-button, [tabindex]"),
+      ).filter((el) => {
+        if (el === contentEl || el.hidden || el.getAttribute("aria-hidden") === "true") return false;
+        if ((el as HTMLButtonElement).disabled || el.getAttribute("disabled") !== null) return false;
+        const tabIndex = el.getAttribute("tabindex");
+        if (tabIndex !== null && Number.parseInt(tabIndex, 10) < 0) return false;
+        if (el.style?.display === "none" || el.style?.visibility === "hidden") return false;
+        return true;
+      });
+      if (focusables.length === 0) {
+        event.preventDefault();
+        contentEl.focus({ preventScroll: true });
+        return;
+      }
+      const active = modalEl.ownerDocument?.activeElement as HTMLElement | null;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey) {
+        if (!active || active === contentEl || active === first || !modalEl.contains(active)) {
+          event.preventDefault();
+          last.focus?.({ preventScroll: true });
+        }
+      } else if (!active || active === contentEl || active === last || !modalEl.contains(active)) {
+        event.preventDefault();
+        first.focus?.({ preventScroll: true });
+      }
+    };
+    modalEl.addEventListener("keydown", this.onTrapKeydown);
 
-    const sections = shortcutSections(Platform.isMacOS);
+    const p = Platform as { isMacOS?: boolean; isIosApp?: boolean; isPhone?: boolean };
+    const sections = shortcutSections(Boolean(p.isMacOS || (p.isIosApp && !p.isPhone)));
 
     const grid = contentEl.createDiv({ cls: "bsc-shortcuts-grid" });
     for (const section of sections) {
@@ -97,6 +130,14 @@ export class ShortcutsModal extends Modal {
   }
 
   override onClose(): void {
+    if (this.focusTimer !== null) {
+      window.clearTimeout(this.focusTimer);
+      this.focusTimer = null;
+    }
+    if (this.onTrapKeydown) {
+      this.modalEl.removeEventListener("keydown", this.onTrapKeydown);
+      this.onTrapKeydown = null;
+    }
     this.contentEl.empty();
   }
 }

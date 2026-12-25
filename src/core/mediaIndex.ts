@@ -47,7 +47,10 @@ const VIDEO = ["mp4", "mkv", "mov", "webm", "avi"];
 
 /** Classifies a file by its extension. */
 export function mediaKind(path: string): MediaKind {
-  const extension = path.split(".").pop()?.toLowerCase() ?? "";
+  const slash = path.lastIndexOf("/");
+  const dot = path.lastIndexOf(".");
+  if (dot <= slash || dot === path.length - 1) return "other";
+  const extension = path.slice(dot + 1).toLowerCase();
   if (IMAGE.includes(extension)) return "image";
   if (AUDIO.includes(extension)) return "audio";
   if (VIDEO.includes(extension)) return "video";
@@ -61,7 +64,23 @@ export function fallbackTitle(path: string): string {
   return name.replace(/\.[^.]+$/, "");
 }
 
-const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(\r?\n|$)/;
+const FRONTMATTER = /^---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(\r?\n|$)/;
+
+const VERSE_KEY_LINE =
+  /^(\s+)("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|(?!-\s)(?!#)\S.*?)[ \t]*:[ \t]*(?:#.*)?$/;
+
+const INLINE_VERSE_KEY_LINE =
+  /^(\s+)("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|(?!-\s)(?!#)\S.*?)[ \t]*:[ \t]+(\S.*)$/;
+
+/** The non-comment value right of `media_attachments:`, or `null` on other lines. */
+function mediaBlockRight(line: string): string | null {
+  const match = /^media_attachments[ \t]*:(.*)$/.exec(line);
+  if (!match) return null;
+  const raw = match[1].trim();
+  if (!raw || raw.startsWith("#")) return "";
+  if (raw.startsWith('"') || raw.startsWith("'")) return raw;
+  return raw.replace(/[ \t]+#.*$/, "").trim();
+}
 
 // Quoting and unquoting are not the media index's business but that of the
 // rule by which YAML is written here at all — see core/yaml.ts.
@@ -79,13 +98,14 @@ export function frontmatterOf(markdown: string): string | null {
 }
 
 /** Splits frontmatter from body. */
-function parts(markdown: string): { yaml: string; body: string; hasFrontmatter: boolean } {
+function parts(markdown: string): { yaml: string; body: string; hasFrontmatter: boolean; eol: string } {
   const match = FRONTMATTER.exec(markdown);
-  if (!match) return { yaml: "", body: markdown, hasFrontmatter: false };
+  if (!match) return { yaml: "", body: markdown, hasFrontmatter: false, eol: markdown.includes("\r\n") ? "\r\n" : "\n" };
   return {
-    yaml: match[1],
+    yaml: match[1] ?? "",
     body: markdown.slice(match[0].length),
     hasFrontmatter: true,
+    eol: match[0].includes("\r\n") ? "\r\n" : "\n",
   };
 }
 
@@ -167,7 +187,10 @@ const CHAR_IDENTICAL: KeyComparison = (a, b) => a === b;
 /** Is the file already listed under a key that means this verse? */
 /** A bare filename in the index means the same file as its full vault path. */
 export function sameFile(a: string, b: string): boolean {
-  return a === b || (!a.includes("/") && b.endsWith(`/${a}`)) || (!b.includes("/") && a.endsWith(`/${b}`));
+  const na = a.normalize("NFC");
+  const nb = b.normalize("NFC");
+  if (!na || !nb) return false;
+  return na === nb || (!na.includes("/") && nb.endsWith(`/${na}`)) || (!nb.includes("/") && na.endsWith(`/${nb}`));
 }
 
 export function hasMediaEntry(
@@ -218,7 +241,7 @@ export function addMediaEntry(
 
   const fallback = linesFor("  ", "    ");
 
-  const { yaml, body, hasFrontmatter } = parts(markdown);
+  const { yaml, body, hasFrontmatter, eol } = parts(markdown);
 
   /*
    * Case 1: no frontmatter at all — bolted shut.
@@ -242,16 +265,13 @@ export function addMediaEntry(
       ...fallback.entry,
       "---",
       "",
-    ].join("\n");
-    return markdown.trim() === "" ? header : `${header}\n${markdown}`;
+    ].join(eol);
+    return markdown.trim() === "" ? header : `${header}${eol}${markdown}`;
   }
 
-  const lines = yaml.split(/\r?\n/);
-  // Keep the file's line endings. A file written with CRLF should not end up
-  // with mixed endings just because a line is added here.
-  const eol = yaml.includes("\r\n") ? "\r\n" : "\n";
+  const lines = yaml === "" ? [] : yaml.split(/\r?\n/);
   const reassemble = (z: string[]) => `---${eol}${z.join(eol)}${eol}---${eol}${body}`;
-  const blockStart = lines.findIndex((z) => /^media_attachments\s*:/.test(z));
+  const blockStart = lines.findIndex((z) => mediaBlockRight(z) !== null);
 
   // Case 2: frontmatter without media_attachments.
   if (blockStart < 0) {
@@ -263,7 +283,7 @@ export function addMediaEntry(
   // mapping but a flow mapping ("media_attachments: {}"). An indented line
   // beneath it would then be invalid YAML — and would destroy the file's
   // entire frontmatter, every other field with it.
-  const valueRight = /^media_attachments\s*:(.*)$/.exec(lines[blockStart])?.[1].trim() ?? "";
+  const valueRight = mediaBlockRight(lines[blockStart]) ?? "";
   if (valueRight !== "") {
     // The empty flow mapping means the same as an empty block and may
     // therefore be rewritten. Everything else stays untouched.
@@ -271,10 +291,10 @@ export function addMediaEntry(
     lines[blockStart] = "media_attachments:";
   }
 
-  // Find the end of the block: the first unindented line after it.
+  // Find the end of the block: the first unindented non-comment line after it.
   let blockEnd = lines.length;
   for (let i = blockStart + 1; i < lines.length; i++) {
-    if (lines[i].trim() !== "" && !/^\s/.test(lines[i])) {
+    if (lines[i].trim() !== "" && !/^\s/.test(lines[i]) && !lines[i].startsWith("#")) {
       blockEnd = i;
       break;
     }
@@ -286,28 +306,49 @@ export function addMediaEntry(
   // beside it, and the same file would then appear twice in the study pane.
   let keyLine = -1;
   for (let i = blockStart + 1; i < blockEnd; i++) {
-    const match = /^\s{1,4}(".*?"|'.*?'|\S.*?)\s*:\s*$/.exec(lines[i]);
-    if (match && sameVerse(strip(match[1]), key)) {
+    const match = VERSE_KEY_LINE.exec(lines[i]);
+    if (match && sameVerse(strip(match[2]), key)) {
       keyLine = i;
       break;
+    }
+    const inlineMatch = INLINE_VERSE_KEY_LINE.exec(lines[i]);
+    if (inlineMatch && sameVerse(strip(inlineMatch[2]), key)) {
+      // Inline scalar/flow value for this verse cannot be extended line-by-line safely.
+      return markdown;
     }
   }
 
   if (keyLine >= 0) {
+    const keyIndent = VERSE_KEY_LINE.exec(lines[keyLine])?.[1] ?? "  ";
     let insertRef = keyLine + 1;
     // Adopt the indentation of the existing entries. Someone who wrote six
     // spaces by hand would otherwise get a list with two different
     // indentations — and hence invalid YAML.
     let entryIndent: string | null = null;
+    const contentLines: number[] = [];
     for (let i = keyLine + 1; i < blockEnd; i++) {
-      // Another verse key ends this section.
-      if (/^\s{1,4}(".*?"|'.*?'|\S.*?)\s*:\s*$/.test(lines[i])) break;
+      // Another sibling verse key ends this section.
+      const nextKey = VERSE_KEY_LINE.exec(lines[i]);
+      if (nextKey && nextKey[1].length <= keyIndent.length) break;
       if (lines[i].trim() === "") break;
       const dash = /^(\s+)-\s/.exec(lines[i]);
       if (dash && entryIndent === null) entryIndent = dash[1];
+      if (!/^\s*#/.test(lines[i])) contentLines.push(i);
       insertRef = i + 1;
     }
-    const keyIndent = /^(\s*)/.exec(lines[keyLine])?.[1] ?? "  ";
+    if (entryIndent === null && contentLines.length > 0) {
+      // Existing single mapping without `- `: refuse flow syntax, otherwise
+      // promote the block mapping to a one-item list before appending.
+      const firstContent = contentLines[0];
+      const firstTrim = lines[firstContent].trim();
+      if (firstTrim.startsWith("{") || firstTrim.startsWith("[")) return markdown;
+      const contentIndent = /^(\s*)/.exec(lines[firstContent])?.[1] ?? `${keyIndent}  `;
+      lines[firstContent] = `${contentIndent}- ${lines[firstContent].slice(contentIndent.length)}`;
+      for (const idx of contentLines.slice(1)) {
+        lines[idx] = `  ${lines[idx]}`;
+      }
+      entryIndent = contentIndent;
+    }
     const selected = linesFor(keyIndent, entryIndent ?? `${keyIndent}  `);
     lines.splice(insertRef, 0, ...selected.entry);
   } else {
@@ -317,8 +358,8 @@ export function addMediaEntry(
     let entryIndent: string | null = null;
     for (let i = blockStart + 1; i < blockEnd; i++) {
       if (keyIndent === null) {
-        const key = /^(\s{1,4})(".*?"|'.*?'|\S.*?)\s*:\s*$/.exec(lines[i]);
-        if (key) keyIndent = key[1];
+        const keyMatch = VERSE_KEY_LINE.exec(lines[i]);
+        if (keyMatch) keyIndent = keyMatch[1];
       }
       if (entryIndent === null) {
         const dash = /^(\s+)-\s/.exec(lines[i]);
@@ -341,7 +382,7 @@ export function addMediaEntry(
  * unfinished one would end up in the middle of the body.
  */
 export function hasStartedFrontmatter(markdown: string): boolean {
-  if (!/^---\r?\n/.test(markdown)) return false;
+  if (!/^---[ \t]*\r?\n/.test(markdown)) return false;
   return !FRONTMATTER.test(markdown);
 }
 
@@ -360,9 +401,8 @@ export function isFlowMapping(markdown: string): boolean {
   const { yaml, hasFrontmatter } = parts(markdown);
   if (!hasFrontmatter) return false;
   for (const line of yaml.split(/\r?\n/)) {
-    const match = /^media_attachments\s*:(.*)$/.exec(line);
-    if (!match) continue;
-    const right = match[1].trim();
+    const right = mediaBlockRight(line);
+    if (right === null) continue;
     return right !== "" && right !== "{}";
   }
   return false;
@@ -399,36 +439,36 @@ export function removeMediaEntry(
 ): string {
   if (!hasMediaEntry(existing, key, file, sameVerse)) return markdown;
 
-  const { yaml, body, hasFrontmatter } = parts(markdown);
+  const { yaml, body, hasFrontmatter, eol } = parts(markdown);
   if (!hasFrontmatter) return markdown;
 
-  const lines = yaml.split(/\r?\n/);
-  const eol = yaml.includes("\r\n") ? "\r\n" : "\n";
+  const lines = yaml === "" ? [] : yaml.split(/\r?\n/);
   const reassemble = (z: string[]) => `---${eol}${z.join(eol)}${eol}---${eol}${body}`;
 
-  const blockStart = lines.findIndex((z) => /^media_attachments\s*:/.test(z));
+  const blockStart = lines.findIndex((z) => mediaBlockRight(z) !== null);
   if (blockStart < 0) return markdown;
 
   // Find the end of the block
   let blockEnd = lines.length;
   for (let i = blockStart + 1; i < lines.length; i++) {
-    if (lines[i].trim() !== "" && !/^\s/.test(lines[i])) {
+    if (lines[i].trim() !== "" && !/^\s/.test(lines[i]) && !lines[i].startsWith("#")) {
       blockEnd = i;
       break;
     }
   }
 
-  const isKey = (line: string) => /^\s{1,4}(".*?"|'.*?'|\S.*?)\s*:\s*$/.test(line);
   // Every key that means this verse: one written by hand („1. Mose 49:14“) can
   // stand beside the plugin's own („1Mo 49:14“), and the file may be under either.
   for (let keyLine = blockStart + 1; keyLine < blockEnd; keyLine++) {
-    const match = /^\s{1,4}(".*?"|'.*?'|\S.*?)\s*:\s*$/.exec(lines[keyLine]);
-    if (!match || !sameVerse(strip(match[1]), key)) continue;
+    const match = VERSE_KEY_LINE.exec(lines[keyLine]);
+    if (!match || !sameVerse(strip(match[2]), key)) continue;
+    const keyIndent = match[1];
 
     // Find this verse's range
     let verseEnd = blockEnd;
     for (let i = keyLine + 1; i < blockEnd; i++) {
-      if (isKey(lines[i])) {
+      const nextKey = VERSE_KEY_LINE.exec(lines[i]);
+      if (nextKey && nextKey[1].length <= keyIndent.length) {
         verseEnd = i;
         break;
       }
@@ -512,43 +552,147 @@ export function rewriteMediaPaths(
   markdown: string,
   moves: ReadonlyMap<string, string>,
 ): { text: string; rewritten: number } {
+  if (hasStartedFrontmatter(markdown)) return { text: markdown, rewritten: 0 };
   const lines = markdown.split(/(?<=\n)/);
+  const normMoves = new Map<string, string>();
   const byName = new Map<string, string>();
   const named = new Map<string, number>();
   for (const [from, to] of moves) {
-    const name = from.split("/").pop() ?? from;
+    const normFrom = from.normalize("NFC");
+    normMoves.set(normFrom, to);
+    const name = normFrom.split("/").pop() ?? normFrom;
     named.set(name, (named.get(name) ?? 0) + 1);
     byName.set(name, to);
   }
   for (const [name, count] of named) if (count > 1) byName.delete(name);
   let inFrontmatter = false;
   let inMediaBlock = false;
+  let mediaChildIndent: number | null = null;
   let fences = 0;
   let rewritten = 0;
   const out = lines.map((line, index) => {
     const bare = line.replace(/\r?\n$/, "");
-    if (bare === "---" && fences < 2 && (index === 0 || inFrontmatter)) {
+    if (/^---[ \t]*$/.test(bare) && fences < 2 && (index === 0 || inFrontmatter)) {
       fences++;
       inFrontmatter = fences === 1;
       return line;
     }
     if (!inFrontmatter) return line;
-    if (/^\S/.test(bare)) inMediaBlock = /^media_attachments\s*:/.test(bare);
-    const match = MEDIA_VALUE_LINE.exec(bare);
-    if (!match) return line;
-    const value =
-      match[2] !== undefined
-        ? match[2].replace(/\\(["\\])/g, "$1")
-        : match[3] !== undefined
-          ? match[3].replace(/''/g, "'")
-          : match[4];
-    const target = moves.get(value) ?? (inMediaBlock ? byName.get(value) : undefined);
+    if (/^\S/.test(bare) && !bare.startsWith("#")) {
+      inMediaBlock = mediaBlockRight(bare) !== null;
+      mediaChildIndent = null;
+      return line;
+    }
+    if (!inMediaBlock) return line;
+    const trimmed = bare.trim();
+    if (!trimmed || trimmed.startsWith("#")) return line;
+    const indent = /^[ \t]*/.exec(bare)?.[0].length ?? 0;
+    if (mediaChildIndent === null) mediaChildIndent = indent;
+
+    const parsed = parseMediaValueLine(bare, indent);
+    if (!parsed) return line;
+    // Rewrite `file:` values, bare list items, and inline verse-key string values;
+    // never rewrite `title:` or other arbitrary nested fields.
+    const allowed =
+      parsed.key === "file" ||
+      (parsed.isListItem && parsed.key === null) ||
+      (!parsed.isListItem && indent === mediaChildIndent);
+    if (!allowed) return line;
+
+    const normValue = parsed.value.normalize("NFC");
+    const target = normMoves.get(normValue) ?? byName.get(normValue);
     if (target === undefined) return line;
     rewritten++;
-    return `${match[1]}${quote(target)}${line.slice(bare.length)}`;
+    return `${parsed.prefix}${quote(target)}${parsed.suffix}${line.slice(bare.length)}`;
   });
   return { text: out.join(""), rewritten };
 }
 
-const MEDIA_VALUE_LINE =
-  /^(\s*(?:-\s+)?(?:(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^\s"'#-][^#]*?)\s*:\s+)?)(?:"((?:[^"\\]|\\.)*)"|'((?:[^']|'')*)'|(\S.*?))\s*$/;
+interface ParsedMediaLine {
+  prefix: string;
+  key: string | null;
+  value: string;
+  isListItem: boolean;
+  suffix: string;
+}
+
+/**
+ * Linear-time parser for a single YAML value line inside `media_attachments`.
+ * Avoids regex backtracking on arbitrary hand-edited lines.
+ */
+function parseMediaValueLine(bare: string, indent: number): ParsedMediaLine | null {
+  const lead = /^[ \t]*(?:-[ \t]+)?/.exec(bare)?.[0] ?? "";
+  const isListItem = lead.trimStart().startsWith("-");
+  let pos = lead.length;
+  if (pos >= bare.length || bare[pos] === "#") return null;
+
+  let key: string | null = null;
+  // Try reading an optional mapping key followed by `: ` (or `:\t`).
+  const keyEnd = readOptionalKeyEnd(bare, pos);
+  if (keyEnd !== null) {
+    key = strip(bare.slice(pos, keyEnd.colon));
+    pos = keyEnd.after;
+    if (pos >= bare.length || bare[pos] === "#") return null;
+  }
+
+  let value: string;
+  let suffix = "";
+  const ch = bare[pos];
+  if (ch === '"' || ch === "'") {
+    const close = findQuotedEnd(bare, pos, ch);
+    if (close < 0) return null;
+    value = strip(bare.slice(pos, close + 1));
+    suffix = bare.slice(close + 1);
+    if (suffix.trim() !== "" && !/^[ \t]+#/.test(suffix)) return null;
+  } else {
+    const raw = bare.slice(pos);
+    const commentIdx = raw.search(/[ \t]+#/);
+    const body = commentIdx >= 0 ? raw.slice(0, commentIdx) : raw;
+    suffix = commentIdx >= 0 ? raw.slice(commentIdx) : "";
+    const trimmed = body.trimEnd();
+    if (!trimmed) return null;
+    value = trimmed;
+  }
+
+  void indent;
+  return { prefix: bare.slice(0, pos), key, value, isListItem, suffix };
+}
+
+function readOptionalKeyEnd(text: string, start: number): { colon: number; after: number } | null {
+  const ch = text[start];
+  if (ch === '"' || ch === "'") {
+    const close = findQuotedEnd(text, start, ch);
+    if (close < 0) return null;
+    let i = close + 1;
+    while (i < text.length && (text[i] === " " || text[i] === "\t")) i++;
+    if (text[i] !== ":") return null;
+    const colon = i;
+    i++;
+    if (i >= text.length || (text[i] !== " " && text[i] !== "\t")) return null;
+    while (i < text.length && (text[i] === " " || text[i] === "\t")) i++;
+    return { colon, after: i };
+  }
+  const sep = text.indexOf(": ", start);
+  const sepTab = text.indexOf(":\t", start);
+  const colon =
+    sep < 0 ? sepTab : sepTab < 0 ? sep : Math.min(sep, sepTab);
+  if (colon < 0) return null;
+  let after = colon + 1;
+  while (after < text.length && (text[after] === " " || text[after] === "\t")) after++;
+  return { colon, after };
+}
+
+function findQuotedEnd(text: string, start: number, quoteChar: '"' | "'"): number {
+  for (let i = start + 1; i < text.length; i++) {
+    if (quoteChar === '"' && text[i] === "\\") {
+      i++;
+      continue;
+    }
+    if (quoteChar === "'" && text[i] === "'" && text[i + 1] === "'") {
+      i++;
+      continue;
+    }
+    if (text[i] === quoteChar) return i;
+  }
+  return -1;
+}

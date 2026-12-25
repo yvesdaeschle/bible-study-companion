@@ -65,10 +65,15 @@ export function verseMenu(m: VerseMenu): PopoverEntry[] {
         if (m.copyQuoteCmd) {
           m.copyQuoteCmd();
         } else if (m.verseText) {
-          m.copyToClipboard(
-            quoteWithSource(m.verseText, m.reference),
-            `Vers ${m.reference.startVerse} mit Quellenangabe kopiert.`,
-          );
+          const isRange =
+            m.reference.startVerse !== null &&
+            ((m.reference.endChapter !== undefined && m.reference.endChapter > m.reference.chapter) ||
+              (m.reference.endVerse !== null && m.reference.endVerse > m.reference.startVerse));
+          const notice =
+            m.reference.startVerse === null || isRange
+              ? `${formatRef(m.reference)} mit Quellenangabe kopiert.`
+              : `Vers ${m.reference.startVerse} mit Quellenangabe kopiert.`;
+          m.copyToClipboard(quoteWithSource(m.verseText, m.reference), notice);
         } else {
           m.copyToClipboard(
             formatRef(m.reference),

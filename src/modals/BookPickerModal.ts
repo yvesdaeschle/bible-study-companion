@@ -1,8 +1,10 @@
-import { App, Modal, setIcon } from "obsidian";
+import { App, Modal, Platform, setIcon } from "obsidian";
 import type { BibleBook } from "../core/types";
 import { BIBLE_BOOKS } from "../data/bibleBooks";
 import { findBook, normalizeBookKey, parseReference } from "../core/referenceParser";
 import { TESTAMENT_LABELS } from "../core/chapterViewModel";
+import { nameDialog } from "../ui/dialog";
+import { announce } from "../ui/announce";
 /**
  * Book and chapter picker in the style of JW Library.
  *
@@ -20,6 +22,11 @@ export class BookPickerModal extends Modal {
   private searchInputEl?: HTMLInputElement;
   private observer: ResizeObserver | null = null;
   private cachedModalWidth: number | null = null;
+  private selected = false;
+  private lastAnnouncedBook: number | null = null;
+  private timers = new Set<number>();
+  private cleanupViewport: (() => void) | null = null;
+  private onTrapKeydown: ((event: KeyboardEvent) => void) | null = null;
 
   constructor(
     app: App,
@@ -38,8 +45,16 @@ export class BookPickerModal extends Modal {
 
   override onOpen(): void {
     const { contentEl, modalEl } = this;
+    this.selected = false;
+    this.lastAnnouncedBook = null;
+    this.cleanupViewport?.();
+    this.cleanupViewport = bindVisualViewportHeight(modalEl);
+
     modalEl.addClass("bsc-picker-modal");
     contentEl.empty();
+
+    const dialogTitle = contentEl.createEl("h2", { cls: "bsc-sr-only", text: "Buch oder Kapitel wählen" });
+    nameDialog(modalEl, dialogTitle);
 
     const header = contentEl.createDiv({ cls: "bsc-picker-top" });
 
@@ -49,6 +64,7 @@ export class BookPickerModal extends Modal {
         type: "text",
         placeholder: "Buch oder Stelle filtern …  z. B. 1mo · mat 24 · psalm",
         "aria-label": "Buch oder Bibelstelle filtern",
+        enterkeyhint: "search",
       },
     });
     this.searchInputEl = searchInput;
@@ -62,11 +78,12 @@ export class BookPickerModal extends Modal {
       const hasChapterPart = /\d/.test(this.filter.trim().replace(/^\D+/, ""));
       this.selectedBook = reference && hasChapterPart ? reference.book : null;
       this.filterChapter = this.selectedBook ? reference!.chapter : null;
+      if (!this.selectedBook) this.lastAnnouncedBook = null;
       this.redraw();
     });
 
     searchInput.addEventListener("keydown", (event) => {
-      if (event.key !== "Enter") return;
+      if (event.isComposing || event.keyCode === 229 || event.key !== "Enter") return;
       /*
        * Without this the same key press is not over when the modal closes:
        * Obsidian hands the focus back to the title button in the header, the
@@ -77,20 +94,22 @@ export class BookPickerModal extends Modal {
       event.preventDefault();
       const reference = parseReference(searchInput.value);
       if (reference) {
-        this.onSelect(reference.book, reference.chapter, reference.startVerse);
-        this.close();
+        this.commitSelection(reference.book, reference.chapter, reference.startVerse);
         return;
       }
       // With no chapter given: open the first matching book.
       const book = findBook(searchInput.value);
       if (book) {
         this.selectedBook = book;
+        this.filterChapter = null;
         this.redraw();
+        this.focusChapterEntry();
       }
     });
 
     // The grids answer the arrow keys, Home and End.
     this.bodyEl.addEventListener("keydown", (event: KeyboardEvent) => {
+      if (event.isComposing || event.keyCode === 229) return;
       const target = event.target as HTMLElement | null;
       if (!target?.matches?.(".bsc-book-cell, .bsc-chapter-cell")) return;
       const cells = Array.from(this.bodyEl.querySelectorAll<HTMLElement>(".bsc-book-cell, .bsc-chapter-cell"));
@@ -108,7 +127,7 @@ export class BookPickerModal extends Modal {
     });
     // ↓ in the filter leads into the grid.
     searchInput.addEventListener("keydown", (event: KeyboardEvent) => {
-      if (event.key !== "ArrowDown") return;
+      if (event.isComposing || event.keyCode === 229 || event.key !== "ArrowDown") return;
       // To the grid's tab stop: the book or chapter in view, or the one the filter names.
       const cells = this.cells();
       const stop = cells.find((cell) => cell.getAttribute("tabindex") === "0") ?? cells[0];
@@ -117,8 +136,15 @@ export class BookPickerModal extends Modal {
       stop.focus();
     });
 
+    if (this.onTrapKeydown) modalEl.removeEventListener("keydown", this.onTrapKeydown);
+    this.onTrapKeydown = (event: KeyboardEvent) => {
+      if (event.key !== "Tab" || event.isComposing || event.keyCode === 229) return;
+      trapTab(modalEl, event);
+    };
+    modalEl.addEventListener("keydown", this.onTrapKeydown);
+
     this.draw();
-    window.setTimeout(() => searchInput.focus(), 0);
+    this.schedule(() => searchInput.focus(), 0);
 
     // The available space decides the name form. The observer is held in a
     // field — without a retained reference it can be collected and then never
@@ -134,10 +160,41 @@ export class BookPickerModal extends Modal {
   }
 
   override onClose(): void {
+    for (const id of this.timers) window.clearTimeout(id);
+    this.timers.clear();
+    if (this.onTrapKeydown) {
+      this.modalEl.removeEventListener("keydown", this.onTrapKeydown);
+      this.onTrapKeydown = null;
+    }
+    this.cleanupViewport?.();
+    this.cleanupViewport = null;
     this.observer?.disconnect();
     this.observer = null;
     this.cachedModalWidth = null;
     this.contentEl.empty();
+  }
+
+  private schedule(fn: () => void, ms: number): void {
+    const id = window.setTimeout(() => {
+      this.timers.delete(id);
+      fn();
+    }, ms);
+    this.timers.add(id);
+  }
+
+  private commitSelection(book: BibleBook, chapter: number, verse: number | null): void {
+    if (this.selected) return;
+    this.selected = true;
+    this.close();
+    this.onSelect(book, chapter, verse);
+  }
+
+  private focusChapterEntry(): void {
+    const target =
+      this.bodyEl.querySelector<HTMLElement>(".bsc-chapter-cell[tabindex='0']") ??
+      this.bodyEl.querySelector<HTMLElement>(".bsc-chapter-cell") ??
+      this.bodyEl.querySelector<HTMLElement>(".bsc-picker-back");
+    target?.focus?.({ preventScroll: true });
   }
 
   /** The chapter a filter such as „ps 23“ names: the chapter grid's tab stop. */
@@ -146,7 +203,11 @@ export class BookPickerModal extends Modal {
   /** Short names as soon as there is no longer room for full ones. */
   private useShortNames(): boolean {
     const width = this.cachedModalWidth ?? this.modalEl.getBoundingClientRect().width;
-    return width < 470;
+    if (width > 0) return width < 470;
+    if (Platform.isPhone) return true;
+    const winWidth = this.modalEl.ownerDocument?.defaultView?.innerWidth ?? (typeof window !== "undefined" ? window.innerWidth : 0);
+    if (typeof winWidth === "number" && winWidth > 0) return winWidth < 470;
+    return false;
   }
 
   /** Draws even when the signature has not changed. */
@@ -207,15 +268,16 @@ export class BookPickerModal extends Modal {
       const grid = this.bodyEl.createDiv({ cls: "bsc-book-grid" });
 
       for (const book of books) {
+        const label = short ? book.shortName : book.name;
         const cell = grid.createEl("button", {
           cls: "bsc-book-cell",
-          text: short ? book.shortName : book.name,
           attr: {
             "data-category": book.category,
             "data-book": String(book.number),
             "aria-label": `${book.name} · ${book.chapters} Kapitel`,
           },
         });
+        cell.createSpan({ cls: "bsc-book-cell-label", text: label });
         if (this.currentBook?.number === book.number) {
           cell.addClass("is-active");
           cell.setAttribute("aria-current", "true");
@@ -223,12 +285,13 @@ export class BookPickerModal extends Modal {
         cell.onclick = () => {
           // Single-chapter books need no second choice.
           if (book.chapters === 1) {
-            this.onSelect(book, 1, null);
-            this.close();
+            this.commitSelection(book, 1, null);
             return;
           }
           this.selectedBook = book;
+          this.filterChapter = null;
           this.redraw();
+          this.focusChapterEntry();
         };
       }
     }
@@ -238,6 +301,7 @@ export class BookPickerModal extends Modal {
         cls: "bsc-empty",
         text: `Kein Buch gefunden für „${this.filter}“. Ein Buchname oder eine Abkürzung wie „1mo“ oder „mat 24“ findet es.`,
       });
+      announce(`Kein Buch gefunden für „${this.filter}“.`);
       return;
     }
     rove(this.cells());
@@ -255,6 +319,7 @@ export class BookPickerModal extends Modal {
    * modal's scope comes after its own and never ran.
    */
   onEscapeKey(event?: KeyboardEvent): void {
+    if (event && (event.isComposing || event.keyCode === 229)) return;
     if (this.selectedBook) {
       event?.preventDefault();
       this.showAllBooks();
@@ -271,6 +336,7 @@ export class BookPickerModal extends Modal {
     const from = this.selectedBook;
     // The filter that led here („ps 23“) names no book on its own; it goes too.
     this.selectedBook = null;
+    this.lastAnnouncedBook = null;
     this.filterChapter = null;
     this.filter = "";
     if (this.searchInputEl) this.searchInputEl.value = "";
@@ -285,6 +351,10 @@ export class BookPickerModal extends Modal {
   }
 
   private drawChapter(book: BibleBook): void {
+    if (this.lastAnnouncedBook !== book.number) {
+      this.lastAnnouncedBook = book.number;
+      announce(`${book.name} · ${book.chapters} Kapitel`);
+    }
     // The way back and the book's name stay in sight above 150 chapters.
     const head = this.bodyEl.createDiv({ cls: "bsc-chapter-head" });
     const back = head.createEl("button", { cls: "bsc-picker-back" });
@@ -311,16 +381,68 @@ export class BookPickerModal extends Modal {
         cell.setAttribute("aria-current", "true");
         // Psalm 119 sits below the fold of 150 chapters: bring it into the middle,
         // not to the bottom edge, so the rows around it show too.
-        window.setTimeout(() => cell.scrollIntoView?.({ block: "center" }), 0);
+        this.schedule(() => cell.scrollIntoView?.({ block: "center" }), 0);
       }
       cell.onclick = () => {
-        this.onSelect(book, chapter, null);
-        this.close();
+        this.commitSelection(book, chapter, null);
       };
     }
     const cells = this.cells();
     rove(cells, this.filterChapter ? cells[this.filterChapter - 1] : undefined);
   }
+}
+
+const FOCUSABLE_SELECTOR = "button, [href], input, select, textarea, .modal-close-button, [tabindex]";
+
+function visibleFocusables(modalEl: HTMLElement): HTMLElement[] {
+  return Array.from(modalEl.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter((el) => {
+    if (el.hidden || el.getAttribute("aria-hidden") === "true") return false;
+    if ((el as HTMLButtonElement).disabled || el.getAttribute("disabled") !== null) return false;
+    const tabIndex = el.getAttribute("tabindex");
+    if (tabIndex !== null && Number.parseInt(tabIndex, 10) < 0) return false;
+    if (el.style?.display === "none" || el.style?.visibility === "hidden") return false;
+    let node: HTMLElement | null = el.parentElement;
+    while (node && node !== modalEl) {
+      if (node.hidden || node.style?.display === "none" || node.style?.visibility === "hidden") return false;
+      node = node.parentElement;
+    }
+    return true;
+  });
+}
+
+function trapTab(modalEl: HTMLElement, event: KeyboardEvent): void {
+  const focusables = visibleFocusables(modalEl);
+  if (focusables.length === 0) {
+    event.preventDefault();
+    return;
+  }
+  const active = modalEl.ownerDocument?.activeElement as HTMLElement | null;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  if (event.shiftKey) {
+    if (!active || active === first || !modalEl.contains(active)) {
+      event.preventDefault();
+      last.focus?.({ preventScroll: true });
+    }
+  } else if (!active || active === last || !modalEl.contains(active)) {
+    event.preventDefault();
+    first.focus?.({ preventScroll: true });
+  }
+}
+
+function bindVisualViewportHeight(modalEl: HTMLElement): () => void {
+  const win = modalEl.ownerDocument?.defaultView ?? (typeof window !== "undefined" ? window : undefined);
+  const vv = win?.visualViewport;
+  if (!vv || typeof vv.addEventListener !== "function") return () => {};
+  const sync = (): void => {
+    modalEl.style.setProperty("--bsc-vvh", `${Math.round(vv.height)}px`);
+  };
+  sync();
+  vv.addEventListener("resize", sync);
+  return () => {
+    vv.removeEventListener("resize", sync);
+    modalEl.style.removeProperty?.("--bsc-vvh");
+  };
 }
 
 /**

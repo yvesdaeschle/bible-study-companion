@@ -84,7 +84,7 @@ export function groupMentionsByLane(
       const refs = buildNoteReferences(bucket.mentions);
       if (refs.length > 0) {
         lanes.push({
-          heading: bucket.heading.text,
+          heading: bucket.heading.text.trim() || null,
           level: bucket.heading.level,
           refs,
         });

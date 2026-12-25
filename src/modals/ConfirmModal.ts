@@ -20,6 +20,7 @@ interface ConfirmPrompt {
 
 export class ConfirmModal extends Modal {
   private confirmed = false;
+  private focusTimer: number | null = null;
 
   constructor(
     app: App,
@@ -32,6 +33,7 @@ export class ConfirmModal extends Modal {
 
   override onOpen(): void {
     const { contentEl, modalEl } = this;
+    this.confirmed = false;
     modalEl.addClass("bsc-confirm-modal");
     contentEl.empty();
 
@@ -42,7 +44,13 @@ export class ConfirmModal extends Modal {
     // Enter presses the focused button. Where the step deletes or discards,
     // that is „Abbrechen“ (E20): a reflexive Enter must not lose anything.
     // A harmless step keeps Enter on its action.
-    const focusLater = (el: HTMLElement) => window.setTimeout(() => el.focus(), 0);
+    const focusLater = (el: HTMLElement) => {
+      if (this.focusTimer !== null) window.clearTimeout(this.focusTimer);
+      this.focusTimer = window.setTimeout(() => {
+        this.focusTimer = null;
+        el.focus();
+      }, 0);
+    };
     new Setting(contentEl)
       .addButton((button) => {
         button.setButtonText("Abbrechen").onClick(() => this.close());
@@ -60,6 +68,10 @@ export class ConfirmModal extends Modal {
   }
 
   override onClose(): void {
+    if (this.focusTimer !== null) {
+      window.clearTimeout(this.focusTimer);
+      this.focusTimer = null;
+    }
     this.contentEl.empty();
     // Only after closing: otherwise the next action's menu would sit behind a
     // modal that is still disappearing.

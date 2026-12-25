@@ -1,4 +1,7 @@
-import { atEdge, readSwipe, type SwipeDirection } from "../core/swipe";
+import { readSwipe, SWIPE_MAX_DRIFT, type SwipeDirection } from "../core/swipe";
+
+/** Edge zone wide enough to leave iOS/iPadOS system back-swipe and Split View edges untouched. */
+const ELEMENT_EDGE_ZONE = 32;
 
 /**
  * Turning pages with your thumb, wired to an element.
@@ -33,7 +36,7 @@ export function listenForSwipe(o: SwipeGestureOptions): void {
   let start: { x: number; y: number; time: number } | null = null;
 
   /*
-   * `passive: true` on all three: the gesture is only read, never cancelled.
+   * `passive: true` on all listeners: the gesture is only read, never cancelled.
    * A non-passive listener on `touchstart` makes scrolling noticeably janky
    * on every phone.
    */
@@ -47,17 +50,36 @@ export function listenForSwipe(o: SwipeGestureOptions): void {
         return;
       }
       const touch = event.touches[0];
-      // At the edge Obsidian pulls out its sidebars; the gesture is its own.
-      if (atEdge(touch.clientX, o.windowWidth())) {
+      // Respect the reader pane's own edges (and system back-swipe / Split View edges).
+      const rect = o.el.getBoundingClientRect?.();
+      const nearEdge =
+        rect && rect.width > 0
+          ? touch.clientX - rect.left < ELEMENT_EDGE_ZONE || rect.right - touch.clientX < ELEMENT_EDGE_ZONE
+          : touch.clientX < ELEMENT_EDGE_ZONE || touch.clientX > o.windowWidth() - ELEMENT_EDGE_ZONE;
+      if (nearEdge) {
         start = null;
         return;
       }
-      start = { x: touch.clientX, y: touch.clientY, time: Date.now() };
-      // Obsidian's mobile workspace pulls out a sidebar on a horizontal swipe
-      // anywhere below it, so a page turn opened the backlinks as well. The text
-      // keeps its touches; the edge above stays Obsidian's. Capture listeners on
-      // the document (the reader's own included) have already run.
+      // Keep non-edge touches from triggering Obsidian's mobile sidebar drawer swipe.
       event.stopPropagation();
+      start = { x: touch.clientX, y: touch.clientY, time: Date.now() };
+    },
+    { passive: true },
+  );
+
+  o.listen(
+    o.el,
+    "touchmove",
+    (event: TouchEvent) => {
+      if (!start) return;
+      if (event.touches.length !== 1) {
+        start = null;
+        return;
+      }
+      const touch = event.touches[0];
+      if (Math.abs(touch.clientY - start.y) > SWIPE_MAX_DRIFT) {
+        start = null;
+      }
     },
     { passive: true },
   );

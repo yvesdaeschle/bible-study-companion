@@ -1,4 +1,4 @@
-import { App, TFile, type EventRef } from "obsidian";
+import { App, Notice, TFile, type EventRef } from "obsidian";
 import type { BibleBook } from "../core/types";
 import type { BibleStudySettings } from "../core/settings";
 import { findMentions, mentionKeys, verseKey, type Mention } from "../core/mentionScanner";
@@ -51,7 +51,7 @@ export class VaultVerseIndexer {
       this.pendingTimer = null;
       this.batchStartedAt = null;
       this.changedPaths.clear();
-      this.changedDuringBuild = [];
+      this.changedDuringBuild.clear();
       this.buildRunning = false;
       this.mentions.clear();
       this.fileKeys.clear();
@@ -102,18 +102,19 @@ export class VaultVerseIndexer {
   /** Builds the index once, in full. */
   async buildAll(): Promise<void> {
     if (this.disabled || this.disposed) return;
-    this.queue = this.queue.then(() => this.buildEverything()).catch(logQueueError);
+    const run = ++this.buildRun;
+    this.queue = this.queue.then(() => this.buildEverything(run)).catch(logQueueError);
     await this.queue;
   }
 
-  private changedDuringBuild: string[] = [];
+  private changedDuringBuild = new Set<string>();
   private buildRunning = false;
+  private lastFailureNotice = 0;
 
-  private async buildEverything(): Promise<void> {
-    if (this.disposed) return;
-    const run = ++this.buildRun;
+  private async buildEverything(run: number): Promise<void> {
+    if (this.disposed || this.disabled || run !== this.buildRun) return;
     this.buildRunning = true;
-    this.changedDuringBuild = [];
+    this.changedDuringBuild.clear();
     this.failedPaths = [];
 
     try {
@@ -136,14 +137,15 @@ export class VaultVerseIndexer {
       this.fileKeys = fileKeys;
       this.buildRunning = false;
 
-      for (const path of this.changedDuringBuild) {
+      const changed = [...this.changedDuringBuild];
+      this.changedDuringBuild.clear();
+      for (const path of changed) {
         if (run !== this.buildRun || this.disabled || this.disposed) return;
         const file = this.app.vault.getAbstractFileByPath(path);
         this.remove(path);
         if (file instanceof TFile && file.extension === "md") await this.indexFile(file);
         if (run !== this.buildRun || this.disabled || this.disposed) return;
       }
-      this.changedDuringBuild = [];
       this.initialBuildCompleted = true;
       this.reportFailures();
       this.notifyListeners();
@@ -188,13 +190,13 @@ export class VaultVerseIndexer {
     this.pendingTimer = null;
     this.batchStartedAt = null;
     this.changedPaths.clear();
-    this.changedDuringBuild = [];
+    this.changedDuringBuild.clear();
     this.buildRunning = false;
     this.listeners.clear();
   }
 
   private rememberForBuild(path: string): void {
-    if (this.buildRunning) this.changedDuringBuild.push(path);
+    if (this.buildRunning) this.changedDuringBuild.add(path);
   }
 
   private enqueue(path: string): void {
@@ -205,6 +207,7 @@ export class VaultVerseIndexer {
     if (Date.now() - this.batchStartedAt >= 5000) {
       if (this.pendingTimer !== null) window.clearTimeout(this.pendingTimer);
       this.pendingTimer = null;
+      this.batchStartedAt = null;
       this.schedule();
       return;
     }
@@ -284,6 +287,14 @@ export class VaultVerseIndexer {
       `[Bible Study Companion] ${paths.length} file(s) could not be read and are missing from the index: ` +
         `${shown}${paths.length > 5 ? ", …" : ""}`,
     );
+    if (Date.now() - this.lastFailureNotice > 60_000) {
+      this.lastFailureNotice = Date.now();
+      new Notice(
+        `${paths.length} Notiz${paths.length === 1 ? "" : "en"} konnte${paths.length === 1 ? "" : "n"} ` +
+          `nicht gelesen werden und fehl${paths.length === 1 ? "t" : "en"} im Index: ${shown}${paths.length > 5 ? ", …" : ""}`,
+        0,
+      );
+    }
   }
 
   private async indexFileInto(file: TFile, { mentions, fileKeys }: Stores): Promise<void> {

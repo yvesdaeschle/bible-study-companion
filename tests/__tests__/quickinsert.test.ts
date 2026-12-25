@@ -101,15 +101,32 @@ describe("QuickInsertModal — confirmed at once, before the file is read", () =
 
   it("link and embed do not need the wording and still go immediately", async () => {
     const { app, inserted } = buildApp(5, null);
-    const modal = openPicker(app, "1Mo 49:14-15");
+    const linkModal = openPicker(app, "1Mo 49:14-15");
+    await (linkModal as any).runAction("link");
 
-    await (modal as any).runAction("link");
-    await (modal as any).runAction("embed");
+    const embedModal = openPicker(app, "1Mo 49:14-15");
+    await (embedModal as any).runAction("embed");
 
     expect(inserted).toEqual([
       "[[1. Mose 49#14|1Mo 49:14, 15]]",
       "![[1. Mose 49#14-15]]",
     ]);
+  });
+
+  it("ignores double-submit and actions after close", async () => {
+    const { app, inserted } = buildApp(50, "# 1. Mose 49\n\n###### 14\nỊssachar.\n\n###### 15\nRuheort.\n");
+    const doubleModal = openPicker(app, "1Mo 49:14-15");
+    await Promise.all([
+      (doubleModal as any).runAction("link"),
+      (doubleModal as any).runAction("embed"),
+    ]);
+    expect(inserted).toHaveLength(1);
+
+    const closedModal = openPicker(app, "1Mo 49:14-15");
+    const pending = (closedModal as any).runAction("quote");
+    closedModal.close();
+    await pending;
+    expect(inserted).toHaveLength(1);
   });
 
   it("falls back to 'open' on Enter with no editor open", async () => {

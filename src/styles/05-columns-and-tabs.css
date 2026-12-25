@@ -28,7 +28,7 @@
 .is-narrow .bsc-tabs {
   display: flex;
   margin: 0;
-  padding: 0 12px 8px;
+  padding: 0 max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
   background: var(--background-primary);
   border-bottom: 1px solid var(--background-modifier-border);
 }
@@ -86,7 +86,7 @@
   font-weight: var(--font-semibold);
 }
 .bsc-tab.is-active .bsc-tab-icon {
-  color: var(--interactive-accent);
+  color: var(--bsc-accent-text);
 }
 /* In the dark the primary background is the darkest one (black on a phone): the
    active segment sat as a hole in the grey bar (1.7:1). Lighter than the bar, as
@@ -158,6 +158,7 @@
 /* While dragging: the drag cursor everywhere, and no text selection. */
 .bsc-split.is-resizing {
   cursor: col-resize;
+  -webkit-user-select: none;
   user-select: none;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -177,5 +178,7 @@
 }
 .is-narrow .bsc-chapter {
   padding: 0 16px 0 var(--bsc-gutter-width);
+  padding-left: max(var(--bsc-gutter-width), env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
 }
 

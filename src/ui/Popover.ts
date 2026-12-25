@@ -85,7 +85,7 @@ export function showPopover(
     if (entry.kind === "overflow") {
       const button = bar.createEl("button", {
         cls: "bsc-popover-btn bsc-popover-overflow",
-        attr: { "aria-label": entry.label, "aria-haspopup": "true" },
+        attr: { "aria-label": entry.label, "aria-haspopup": "true", "aria-expanded": "false" },
       });
       setIcon(button, entry.icon ?? "more-horizontal");
       if (entry.text) {
@@ -94,6 +94,7 @@ export function showPopover(
       }
       button.onclick = (event) => {
         event.stopPropagation();
+        button.setAttribute("aria-expanded", "true");
         // Measured before the bar goes: a button that has left the page measures
         // nothing, and the menu opened from the keyboard sat in the window's corner.
         const rect = button.getBoundingClientRect();
@@ -113,6 +114,10 @@ export function showPopover(
             });
           });
         }
+        const hideable = menu as Menu & { onHide?: (cb: () => void) => void };
+        if (typeof hideable.onHide === "function") {
+          hideable.onHide(() => button.setAttribute("aria-expanded", "false"));
+        }
         // Under its button, also for a click: at the pointer it stood apart from
         // the bar that had just gone.
         menu.showAtPosition({ x: rect.left, y: rect.bottom + 4 });
@@ -125,7 +130,7 @@ export function showPopover(
       attr: { "aria-label": entry.label },
     });
     // The single keys the bar answers (see onKey below), for a screen reader too.
-    const key = entry.icon === "notebook-pen" ? "n" : entry.icon === "copy" ? "c" : null;
+    const key = shortcutFor(entry);
     if (key) button.setAttribute("aria-keyshortcuts", key);
     setIcon(button, entry.icon);
     if (entry.text) {
@@ -143,6 +148,7 @@ export function showPopover(
 
   // Escape closes the menu; n, c, Tab and the arrows work inside it.
   const onKey = (event: KeyboardEvent) => {
+    if (event.isComposing || event.keyCode === 229) return;
     if (event.key === "Escape") {
       hidePopover();
       return;
@@ -158,7 +164,7 @@ export function showPopover(
 
     // Shortcut 'n' for Note action
     if (event.key === "n" || event.key === "N") {
-      const noteEntry = entries.find((e): e is PopoverAction => e.kind === "icon" && e.icon === "notebook-pen");
+      const noteEntry = entries.find((e): e is PopoverAction => e.kind === "icon" && shortcutFor(e) === "n");
       if (noteEntry) {
         event.preventDefault();
         event.stopPropagation();
@@ -170,7 +176,7 @@ export function showPopover(
 
     // Shortcut 'c' for Copy citation action
     if (event.key === "c" || event.key === "C") {
-      const copyEntry = entries.find((e): e is PopoverAction => e.kind === "icon" && e.icon === "copy");
+      const copyEntry = entries.find((e): e is PopoverAction => e.kind === "icon" && shortcutFor(e) === "c");
       if (copyEntry) {
         event.preventDefault();
         event.stopPropagation();
@@ -243,7 +249,11 @@ function armClosing(el: HTMLElement, doc: Document, onKey: (event: KeyboardEvent
   let userScrolledAt = -Infinity;
   const onScrollIntent = (event: Event) => {
     if (el.contains(event.target as Node)) return;
-    if (event.type === "keydown" && !SCROLL_KEYS.has((event as KeyboardEvent).key)) return;
+    if (event.type === "keydown") {
+      const keyEvent = event as KeyboardEvent;
+      if (keyEvent.isComposing || keyEvent.keyCode === 229) return;
+      if (!SCROLL_KEYS.has(keyEvent.key)) return;
+    }
     userScrolledAt = Date.now();
   };
   const onScroll = (event: Event) => {
@@ -259,15 +269,18 @@ function armClosing(el: HTMLElement, doc: Document, onKey: (event: KeyboardEvent
   // the focus in a bar outside every leaf it handed the focus to the last note
   // — the next keys were typed into it. A scope of the bar's own takes Esc
   // while it is open and gives the focus back where it came from.
-  const keymap = (win as Window & { app?: { keymap?: { pushScope(s: Scope): void; popScope(s: Scope): void }; scope?: Scope } }).app;
+  type AppWithKeymap = { keymap?: { pushScope?(s: Scope): void; popScope?(s: Scope): void }; scope?: Scope };
+  const winApp = (win as Window & { app?: AppWithKeymap })?.app;
+  const fallbackApp = (typeof window !== "undefined" ? (window as Window & { app?: AppWithKeymap })?.app : undefined);
+  const appObj = winApp ?? fallbackApp;
   let scope: Scope | null = null;
-  if (keymap?.keymap && typeof keymap.keymap.pushScope === "function") {
-    scope = new Scope(keymap.scope);
+  if (appObj?.keymap && typeof appObj.keymap.pushScope === "function" && typeof appObj.keymap.popScope === "function") {
+    scope = new Scope(appObj.scope);
     scope.register([], "Escape", () => {
       hidePopover();
       return false;
     });
-    keymap.keymap.pushScope(scope);
+    appObj.keymap.pushScope(scope);
   }
 
   // Only start listening on the next tick, otherwise the click that opened
@@ -288,7 +301,7 @@ function armClosing(el: HTMLElement, doc: Document, onKey: (event: KeyboardEvent
   }, 0);
 
   return () => {
-    if (scope) keymap?.keymap?.popScope(scope);
+    if (scope) appObj?.keymap?.popScope?.(scope);
     win.clearTimeout(registered);
     doc.removeEventListener("mousedown", onOutsideClick, true);
     doc.removeEventListener("touchstart", onOutsideClick, true);
@@ -297,10 +310,55 @@ function armClosing(el: HTMLElement, doc: Document, onKey: (event: KeyboardEvent
     doc.removeEventListener("touchmove", onScrollIntent, true);
     doc.removeEventListener("keydown", onScrollIntent, true);
     win.removeEventListener("scroll", onScroll, true);
-    if (triggerEl && typeof triggerEl.focus === "function" && el.contains(doc.activeElement as Node)) {
-      triggerEl.focus();
+    if (
+      triggerEl &&
+      triggerEl.isConnected !== false &&
+      typeof triggerEl.focus === "function" &&
+      el.contains(doc.activeElement as Node)
+    ) {
+      triggerEl.focus({ preventScroll: true });
     }
   };
+}
+
+function shortcutFor(entry: PopoverAction): "n" | "c" | null {
+  const explicit = (entry as PopoverAction & { shortcut?: string }).shortcut?.toLowerCase();
+  if (explicit === "n" || explicit === "c") return explicit;
+  const label = entry.label.toLowerCase();
+  if (entry.icon === "notebook-pen" || label.includes("notiz")) return "n";
+  if (entry.icon === "copy" || (label.includes("kopier") && !label.includes("link"))) return "c";
+  return null;
+}
+
+function readSafeAreaInsets(doc: Document): { top: number; right: number; bottom: number; left: number } {
+  const zero = { top: 0, right: 0, bottom: 0, left: 0 };
+  const win = doc.defaultView ?? (typeof window !== "undefined" ? window : undefined);
+  if (!doc.body || typeof doc.createElement !== "function" || typeof win?.getComputedStyle !== "function") {
+    return zero;
+  }
+  let probe: HTMLElement | null = null;
+  try {
+    probe = doc.createElement("div");
+    probe.style.position = "fixed";
+    probe.style.visibility = "hidden";
+    probe.style.pointerEvents = "none";
+    probe.style.paddingTop = "env(safe-area-inset-top, 0px)";
+    probe.style.paddingRight = "env(safe-area-inset-right, 0px)";
+    probe.style.paddingBottom = "env(safe-area-inset-bottom, 0px)";
+    probe.style.paddingLeft = "env(safe-area-inset-left, 0px)";
+    doc.body.appendChild(probe);
+    const computed = win.getComputedStyle(probe);
+    return {
+      top: Number.parseFloat(computed.paddingTop) || 0,
+      right: Number.parseFloat(computed.paddingRight) || 0,
+      bottom: Number.parseFloat(computed.paddingBottom) || 0,
+      left: Number.parseFloat(computed.paddingLeft) || 0,
+    };
+  } catch {
+    return zero;
+  } finally {
+    probe?.remove();
+  }
 }
 
 function positionBar(bar: HTMLElement, anchor: DOMRect, doc: Document, bounds?: DOMRect, below = false): void {
@@ -313,22 +371,37 @@ function positionBar(bar: HTMLElement, anchor: DOMRect, doc: Document, bounds?: 
     height: bar.offsetHeight > 0 ? bar.offsetHeight : drawn.height,
   };
   const margin = 8;
-  const width = doc.defaultView?.innerWidth ?? window.innerWidth;
-  // Inside the view where there is room for the bar, else inside the window.
+  const win = doc.defaultView ?? window;
+  const vv = win.visualViewport;
+  const vpLeft = vv?.offsetLeft ?? 0;
+  const vpTop = vv?.offsetTop ?? 0;
+  const vpWidth = vv?.width ?? win.innerWidth;
+  const vpHeight = vv?.height ?? win.innerHeight;
+  const insets = readSafeAreaInsets(doc);
+  const body = doc.body as HTMLElement & { hasClass?: (c: string) => boolean };
+  const isPhone = Boolean(body?.hasClass?.("is-phone") || body?.classList?.contains?.("is-phone"));
+  // Leave room for Obsidian's floating bottom toolbar on phones (~56 px above the bottom safe area).
+  const phoneToolbar = isPhone ? 56 : 0;
+
+  const safeLeft = vpLeft + insets.left + margin;
+  const safeRight = vpLeft + vpWidth - insets.right - margin;
+  const safeTop = vpTop + insets.top + margin;
+  const safeBottom = vpTop + vpHeight - insets.bottom - phoneToolbar - margin;
+
+  // Inside the view where there is room for the bar, else inside the visible viewport.
   const fits = bounds !== undefined && bounds.width >= rect.width + 2 * margin;
-  const minLeft = fits ? Math.max(margin, bounds.left + margin) : margin;
-  const maxLeft = fits ? Math.min(width, bounds.right) - rect.width - margin : width - rect.width - margin;
+  const minLeft = fits ? Math.max(safeLeft, bounds.left + margin) : safeLeft;
+  const maxLeft = fits ? Math.min(safeRight, bounds.right - margin) - rect.width : safeRight - rect.width;
 
   let left = anchor.left + anchor.width / 2 - rect.width / 2;
-  left = Math.max(minLeft, Math.min(left, maxLeft));
+  left = maxLeft >= minLeft ? Math.max(minLeft, Math.min(left, maxLeft)) : minLeft;
 
-  const viewport = doc.defaultView?.innerHeight ?? window.innerHeight;
   // Above the anchor only inside the view's reading area: a verse right under
   // the header put the bar over the chapter title and the search box.
-  const topLimit = bounds ? Math.max(margin, bounds.top + margin) : margin;
+  const topLimit = bounds ? Math.max(safeTop, bounds.top + margin) : safeTop;
   let top = anchor.top - rect.height - 9;
   if (top < topLimit) top = anchor.bottom + 9;
-  if (below && anchor.bottom + 9 + rect.height + margin <= viewport) top = anchor.bottom + 9;
+  if (below && anchor.bottom + 9 + rect.height <= safeBottom) top = anchor.bottom + 9;
 
   /*
    * Downwards was never checked.
@@ -342,8 +415,10 @@ function positionBar(bar: HTMLElement, anchor: DOMRect, doc: Document, bounds?: 
    * the bar is taller than the window, the top edge wins: from there it is at
    * least reachable.
    */
-  const height = doc.defaultView?.innerHeight ?? window.innerHeight;
-  if (height > 0) top = Math.max(margin, Math.min(top, height - rect.height - margin));
+  if (vpHeight > 0) {
+    const maxTop = safeBottom - rect.height;
+    top = maxTop >= safeTop ? Math.max(safeTop, Math.min(top, maxTop)) : safeTop;
+  }
 
   bar.style.left = `${Math.round(left)}px`;
   bar.style.top = `${Math.round(top)}px`;

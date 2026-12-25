@@ -98,7 +98,27 @@ export function registerCommands(host: CommandHost): void {
         new Notice("Keine Bibelstellen ohne Kurznamen gefunden.");
         return;
       }
-      editor.setValue(updated);
+      let prefix = 0;
+      const minLen = Math.min(content.length, updated.length);
+      while (prefix < minLen && content.charCodeAt(prefix) === updated.charCodeAt(prefix)) {
+        prefix++;
+      }
+      let suffix = 0;
+      while (
+        suffix < minLen - prefix &&
+        content.charCodeAt(content.length - 1 - suffix) === updated.charCodeAt(updated.length - 1 - suffix)
+      ) {
+        suffix++;
+      }
+      editor.transaction({
+        changes: [
+          {
+            from: editor.offsetToPos(prefix),
+            to: editor.offsetToPos(content.length - suffix),
+            text: updated.slice(prefix, updated.length - suffix),
+          },
+        ],
+      });
       new Notice(
         `${replacements} Bibelstellen-Link${replacements > 1 ? "e" : ""} mit Kurznamen versehen.`,
       );

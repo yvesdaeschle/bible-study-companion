@@ -18,6 +18,10 @@
   /* One focus ring and one hover/press duration for every control. */
   --bsc-focus-ring: 2px solid var(--interactive-accent);
   --bsc-fast: 0.12s;
+  /* Shared cell surface (overridden in mobile book picker modal for contrast). */
+  --bsc-cell-surface: var(--background-secondary);
+  /* Fallback for engines without color-mix() (e.g. iOS < 16.2). */
+  --bsc-accent-text: var(--text-accent, var(--interactive-accent));
   /* Accent as text: pulled toward the text colour, so small accent text and
      counts clear 4.5:1 on the page and on an accent tint, also with a bright
      accent (measured: a green accent on its own 16 % tint gave 1.9:1). */
@@ -74,6 +78,7 @@
   padding: 0;
   overflow: hidden;
   clip: rect(0 0 0 0);
+  clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
 }

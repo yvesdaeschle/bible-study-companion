@@ -132,7 +132,7 @@ export const BIBLE_BOOKS: BibleBook[] = [
     abbreviations: ["hab", "habakuk"] },
   { number: 36, name: "Zephanja", shortName: "Zeph", folder: "36 Zephanja",
     chapters: 3, testament: "OT", category: "prophetic",
-    abbreviations: ["zeph", "zep", "ze", "zephanja"] },
+    abbreviations: ["zeph", "zep", "zef", "ze", "zephanja"] },
   { number: 37, name: "Haggai", shortName: "Hag", folder: "37 Haggai",
     chapters: 2, testament: "OT", category: "prophetic",
     abbreviations: ["hag", "haggai"] },

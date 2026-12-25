@@ -1,5 +1,6 @@
 import { App, Modal, Setting, TFile, setIcon } from "obsidian";
 import { nameDialog } from "../ui/dialog";
+import { failureNotice } from "../ui/failureNotice";
 import type { VerseRef } from "../views/StudyMedia";
 import type { MediaHit } from "../indexers/MediaIndexManager";
 
@@ -11,6 +12,9 @@ export type MediaDeleteAction = "unlink" | "delete";
  * 2. Unlink and delete the file (where it goes is Obsidian's setting)
  */
 export class MediaDeleteModal extends Modal {
+  private handled = false;
+  private focusTimer: number | null = null;
+
   constructor(
     app: App,
     private readonly medium: MediaHit,
@@ -25,6 +29,7 @@ export class MediaDeleteModal extends Modal {
 
   override onOpen(): void {
     const { contentEl, modalEl } = this;
+    this.handled = false;
     modalEl.addClass("bsc-media-delete-modal");
     contentEl.empty();
 
@@ -55,12 +60,13 @@ export class MediaDeleteModal extends Modal {
       text: "Entfernt die Zuordnung zu diesem Vers. Die Datei bleibt im Vault erhalten.",
     });
 
-    unlinkButton.onclick = () => {
-      this.close();
-      void this.onAction("unlink");
-    };
+    unlinkButton.onclick = () => this.runAction("unlink");
     // The safe choice has the focus, so Enter never reaches „Datei löschen“.
-    window.setTimeout(() => unlinkButton.focus(), 0);
+    if (this.focusTimer !== null) window.clearTimeout(this.focusTimer);
+    this.focusTimer = window.setTimeout(() => {
+      this.focusTimer = null;
+      unlinkButton.focus();
+    }, 0);
 
     // Option 2: unlink and delete the file (only when the file really exists)
     if (fileExists) {
@@ -84,10 +90,7 @@ export class MediaDeleteModal extends Modal {
         });
       }
 
-      deleteButton.onclick = () => {
-        this.close();
-        void this.onAction("delete");
-      };
+      deleteButton.onclick = () => this.runAction("delete");
     }
 
     new Setting(contentEl).addButton((b) =>
@@ -95,7 +98,32 @@ export class MediaDeleteModal extends Modal {
     );
   }
 
+  private runAction(action: MediaDeleteAction): void {
+    if (this.handled) return;
+    this.handled = true;
+    this.close();
+    const handleError = (error: unknown) => {
+      console.error("[Bible Study Companion] Medien-Aktion fehlgeschlagen:", error);
+      failureNotice(
+        action === "delete"
+          ? "Das Medium konnte nicht gelöscht werden."
+          : "Die Verknüpfung konnte nicht aufgehoben werden.",
+        error,
+        "Versuche es erneut.",
+      );
+    };
+    try {
+      void Promise.resolve(this.onAction(action)).catch(handleError);
+    } catch (error) {
+      handleError(error);
+    }
+  }
+
   override onClose(): void {
+    if (this.focusTimer !== null) {
+      window.clearTimeout(this.focusTimer);
+      this.focusTimer = null;
+    }
     this.contentEl.empty();
   }
 }

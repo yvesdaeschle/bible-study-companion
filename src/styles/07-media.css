@@ -43,6 +43,10 @@
   gap: 7px;
   padding: 7px 9px;
 }
+.is-mobile .bsc-media-cap,
+.is-phone .bsc-media-cap {
+  min-height: 44px;
+}
 .is-clickable .bsc-media-cap {
   cursor: pointer;
 }
@@ -96,9 +100,17 @@
 
 /* Media picker */
 .bsc-media-suggestion-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--font-ui-small);
 }
 .bsc-media-suggestion-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--text-muted);
   font-size: 0.8em;
 }

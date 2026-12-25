@@ -22,6 +22,7 @@
 }
 .bsc-confirm-modal .setting-item-control {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   justify-content: flex-end;
 }

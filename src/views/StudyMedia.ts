@@ -12,8 +12,11 @@ import { mediaKind, fallbackTitle } from "../core/mediaIndex";
 import { verseKey } from "../core/mentionScanner";
 import { MediaPickerModal } from "../modals/MediaPickerModal";
 import { MediaDeleteModal, type MediaDeleteAction } from "../modals/MediaDeleteModal";
-import { ensureFolder } from "../obsidian/vaultAccess";
+import { ensureFolder, findAbstractFile } from "../obsidian/vaultAccess";
 import { failureNotice } from "../ui/failureNotice";
+
+/** Warn and skip dropped files above 50 MB to avoid exhausting memory. */
+const MAX_DROP_FILE_BYTES = 50 * 1024 * 1024;
 
 /** The verse currently in question. */
 export interface VerseRef {
@@ -30,6 +33,8 @@ export interface VerseRef {
  * are not duplicated here.
  */
 export class StudyMedia {
+  private dropInFlight = false;
+
   constructor(
     private readonly app: App,
     private readonly settings: () => BibleStudySettings,
@@ -156,10 +161,22 @@ export class StudyMedia {
     if (action === "delete" && medium.resolved instanceof TFile) {
       try {
         await this.app.fileManager.trashFile(medium.resolved);
-        new Notice(`Verknüpfung aufgehoben und „${title}“ gelöscht.`);
+        new Notice(
+          outcome === "absent"
+            ? `Verknüpfung war bereits entfernt; „${title}“ gelöscht.`
+            : `Verknüpfung aufgehoben und „${title}“ gelöscht.`,
+        );
       } catch (error) {
-        failureNotice(`Verknüpfung aufgehoben, aber „${title}“ ließ sich nicht löschen.`, error, "Die Datei liegt noch im Vault; von Hand löschen.");
+        failureNotice(
+          outcome === "absent"
+            ? `Verknüpfung war bereits entfernt, aber „${title}“ ließ sich nicht löschen.`
+            : `Verknüpfung aufgehoben, aber „${title}“ ließ sich nicht löschen.`,
+          error,
+          "Die Datei liegt noch im Vault; von Hand löschen.",
+        );
       }
+    } else if (outcome === "absent") {
+      new Notice("Verknüpfung war bereits entfernt.");
     } else {
       new Notice(`Verknüpfung mit ${target.book.shortName} ${target.chapter}:${target.verse} aufgehoben.`);
     }
@@ -185,8 +202,13 @@ export class StudyMedia {
   pickMedium(target: VerseRef): void {
     new MediaPickerModal(this.app, (file) => {
       void (async () => {
-        await this.media.linkMedium(target.book, target.chapter, target.verse, file);
-        await this.onChange();
+        try {
+          await this.media.linkMedium(target.book, target.chapter, target.verse, file);
+          await this.onChange();
+        } catch (error) {
+          console.warn("[Bible Study Companion] Could not link medium:", error);
+          failureNotice("Das Medium konnte nicht verknüpft werden.", error, "Versuche es erneut.");
+        }
       })();
     }).open();
   }
@@ -199,50 +221,73 @@ export class StudyMedia {
    * case is an empty note created.
    */
   private makeDroppable(area: HTMLElement, target: VerseRef): void {
+    let dragDepth = 0;
+    area.addEventListener("dragenter", (event) => {
+      event.preventDefault();
+      dragDepth++;
+      area.addClass("is-dragover");
+    });
     area.addEventListener("dragover", (event) => {
       event.preventDefault();
       area.addClass("is-dragover");
     });
-    area.addEventListener("dragleave", () => area.removeClass("is-dragover"));
+    area.addEventListener("dragleave", () => {
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) area.removeClass("is-dragover");
+    });
 
     area.addEventListener("drop", (event) => {
       event.preventDefault();
+      dragDepth = 0;
       area.removeClass("is-dragover");
       void this.takeDropped(event, target);
     });
   }
 
   private async takeDropped(event: DragEvent, target: VerseRef): Promise<void> {
-    // Case 1: dragged from the vault — the path is in the payload.
-    const text = event.dataTransfer?.getData("text/plain")?.trim();
-    if (text) {
-      const linkTarget = text.replace(/^!?\[\[|\]\]$/g, "").split("|")[0];
-      const file = this.media.resolve(linkTarget);
-      if (file && mediaKind(file.path) !== "other") {
-        await this.media.linkMedium(target.book, target.chapter, target.verse, file);
-        await this.onChange();
+    if (this.dropInFlight) return;
+    this.dropInFlight = true;
+    try {
+      // Case 1: dragged from the vault — the path is in the payload.
+      const text = event.dataTransfer?.getData("text/plain")?.trim();
+      if (text) {
+        const linkTarget = text.replace(/^!?\[\[|\]\]$/g, "").split("|")[0];
+        const file = this.media.resolve(linkTarget);
+        if (file && mediaKind(file.path) !== "other") {
+          await this.media.linkMedium(target.book, target.chapter, target.verse, file);
+          await this.onChange();
+          return;
+        }
+      }
+
+      // Case 2: from outside — fetch into the vault first, then link.
+      const files = event.dataTransfer?.files;
+      if (!files || files.length === 0) {
+        new Notice("Damit konnte nichts verknüpft werden.\nZiehe eine Datei aus dem Vault oder vom Computer auf den Vers.", 0);
         return;
       }
-    }
 
-    // Case 2: from outside — fetch into the vault first, then link.
-    const files = event.dataTransfer?.files;
-    if (!files || files.length === 0) {
-      new Notice("Damit konnte nichts verknüpft werden.\nZiehe eine Datei aus dem Vault oder vom Computer auf den Vers.", 0);
-      return;
-    }
-
-    for (const file of Array.from(files)) {
-      if (mediaKind(file.name) === "other") {
-        new Notice(`${file.name}: kein bekanntes Medienformat.\nUnterstützt sind Bilder, Audio, Video und PDF.`, 0);
-        continue;
+      for (const file of Array.from(files)) {
+        if (mediaKind(file.name) === "other") {
+          new Notice(`${file.name}: kein bekanntes Medienformat.\nUnterstützt sind Bilder, Audio, Video und PDF.`, 0);
+          continue;
+        }
+        if (typeof file.size === "number" && file.size > MAX_DROP_FILE_BYTES) {
+          new Notice(`${file.name} ist größer als 50 MB und konnte nicht übernommen werden.`, 0);
+          continue;
+        }
+        const created = await this.fetchIntoVault(file);
+        if (created) {
+          await this.media.linkMedium(target.book, target.chapter, target.verse, created);
+        }
       }
-      const created = await this.fetchIntoVault(file);
-      if (created) {
-        await this.media.linkMedium(target.book, target.chapter, target.verse, created);
-      }
+      await this.onChange();
+    } catch (error) {
+      console.warn("[Bible Study Companion] Could not handle dropped media:", error);
+      failureNotice("Die abgelegte Datei konnte nicht verknüpft werden.", error, "Versuche es erneut.");
+    } finally {
+      this.dropInFlight = false;
     }
-    await this.onChange();
   }
 
   /**
@@ -266,9 +311,9 @@ export class StudyMedia {
     }
 
     let target = obsidianNormalizePath(`${folder}/${file.name}`);
-    // Do not overwrite what is already there.
+    // Do not overwrite what is already there (NFC/NFD-safe).
     let counter = 2;
-    while (this.app.vault.getAbstractFileByPath(target)) {
+    while (findAbstractFile(this.app, target)) {
       const dot = file.name.lastIndexOf(".");
       const stem = dot > 0 ? file.name.slice(0, dot) : file.name;
       const extension = dot > 0 ? file.name.slice(dot) : "";

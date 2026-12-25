@@ -1,5 +1,5 @@
 import type { BibleBook, ScriptureRef } from "./types";
-import { withoutCode } from "./codeSpans";
+import { blankPaired, View, withoutCode } from "./codeSpans";
 import { BIBLE_BOOKS } from "../data/bibleBooks";
 import { parseReference } from "./referenceParser";
 import { parseBibleLink } from "./pipeMigration";
@@ -100,8 +100,11 @@ function passageOf(reference: ScriptureRef & { startVerse: number }): Pick<
  */
 const GAP = "[ \\t\\u00a0\\u2009\\u202f]";
 
-/** A range's dash: hyphen, en dash, em dash — and the non-breaking hyphen (U+2011) typeset text uses. */
-const DASH = "[-–—\\u2011]";
+/** A range's dash: hyphen, en dash, em dash, hyphen (U+2010), non-breaking hyphen (U+2011), figure dash (U+2012), minus sign (U+2212). */
+const DASH_CHARS = "-–—\\u2010\\u2011\\u2012\\u2212";
+const DASH = `[${DASH_CHARS}]`;
+
+const flexSpaces = (text: string): string => escapeRegex(text).replace(/ +/g, `${GAP}+`);
 
 /**
  * One designation as a pattern.
@@ -113,10 +116,10 @@ const DASH = "[-–—\\u2011]";
  */
 function designationPattern(word: string): string {
   const numbered = /^([1-5])\.?\s*(\S.*)$/u.exec(word);
-  if (!numbered) return escapeRegex(word);
+  if (!numbered) return flexSpaces(word);
   // „1\. Mose“: Obsidian escapes the full stop of a number at the start of a
   // line, so it is not read as a list. Counted in the real vault: 35 references.
-  return `${numbered[1]}\\\\?\\.?${GAP}?${escapeRegex(numbered[2])}`;
+  return `${numbered[1]}\\\\?\\.?${GAP}*${flexSpaces(numbered[2])}`;
 }
 
 /** A reference as `parseReference` reads it: an escaped book number („1\.“) unescaped. */
@@ -200,8 +203,8 @@ let plainPattern: RegExp | null = null;
 function getPlainPattern(): RegExp {
   if (!plainPattern) {
     plainPattern = new RegExp(
-      `(?<![\\w\\]])(${getBookPattern()})(\\.?)${GAP}*(\\d{1,3})${GAP}*([:,])${GAP}*(\\d{1,3})(?:${GAP}*(?:${DASH}|,)${GAP}*(\\d{1,3})(?:(?<=${DASH}${GAP}*\\d{1,3})${GAP}*:${GAP}*(\\d{1,3}))?)?`,
-      "gi",
+      `(?<![\\p{L}\\p{N}_\\]])(${getBookPattern()})(\\.?)${GAP}*(\\d{1,3})${GAP}*([:,])${GAP}*(\\d{1,3})(?!\\d)(?:${GAP}*(?:${DASH}${GAP}*(\\d{1,3})(?!\\d)(?:${GAP}*:${GAP}*(\\d{1,3})(?!\\d))?|,${GAP}*(\\d{1,3})(?![\\p{L}\\d])))?`,
+      "giu",
     );
   }
   plainPattern.lastIndex = 0;
@@ -237,19 +240,9 @@ function readPlainMatch(m: RegExpExecArray): { reference: ScriptureRef; matchTex
 
   const whole = parseWritten(matched);
   if (whole) {
-    if (m[6] !== undefined && matched.includes(",")) {
-      const commaMatch = /,\s*(\d{1,3})$/.exec(matched);
-      if (commaMatch && whole.startVerse !== null && whole.endVerse !== null) {
-        if (whole.endVerse !== whole.startVerse + 1) {
-          const single = matched.replace(RANGE_TAIL, "");
-          const ref = parseWritten(single);
-          return ref ? { reference: ref, matchText: single } : null;
-        }
-      }
-    }
     return { reference: whole, matchText: matched };
   }
-  if (m[6] === undefined) return null;
+  if (m[6] === undefined && m[8] === undefined) return null;
   const single = matched.replace(RANGE_TAIL, "");
   const reference = parseWritten(single);
   return reference ? { reference, matchText: single } : null;
@@ -407,13 +400,14 @@ function propertyRanges(text: string, frontmatterEnd: number, names: readonly st
   let current: string | null = null;
   let position = 0;
   for (const line of text.slice(0, frontmatterEnd).split("\n")) {
-    const key = /^([^\s:#][^:]*?)[ \t]*:(?=[ \t]|$)/.exec(line);
+    const cleanLine = line.replace(/\r$/, "");
+    const key = /^([^\s:#][^:]*?)[ \t]*:(?=[ \t]|$)/.exec(cleanLine);
     if (key) {
       current = wanted.has(key[1]) ? key[1] : null;
-      if (current !== null) ranges.push({ from: position + key[0].length, to: position + line.length, name: current });
-    } else if (current !== null && /^[ \t]+-[ \t]/.test(line)) {
-      ranges.push({ from: position, to: position + line.length, name: current });
-    } else if (!/^[ \t]/.test(line)) {
+      if (current !== null) ranges.push({ from: position + key[0].length, to: position + cleanLine.length, name: current });
+    } else if (current !== null && /^[ \t]+-[ \t]/.test(cleanLine)) {
+      ranges.push({ from: position, to: position + cleanLine.length, name: current });
+    } else if (!/^[ \t]/.test(cleanLine)) {
       current = null;
     }
     position += line.length + 1;
@@ -433,13 +427,23 @@ function propertyRanges(text: string, frontmatterEnd: number, names: readonly st
  */
 export function findMentions(source: string, options: FindMentionsOptions = {}): Mention[] {
   if (!source) return [];
-  // A reference in code is an example, not a mention (see `codeSpans.ts`) —
-  // unless the code holds nothing but the reference. Same length, so every
-  // position below still points into `source`.
-  const text = withoutCode(source, soleReference);
+  // A reference in code or comments is an example or hidden, not a mention
+  // (see `codeSpans.ts`) — unless inline code holds nothing but the reference.
+  // Frontmatter is separated first so a ``` inside YAML cannot blank the body.
+  // Same length, so every position below still points into `source`.
+  const fmLen = frontmatterLength(source);
+  const bodyFrom = options.skipFrontmatter ? fmLen : 0;
+  const bodyRaw = fmLen > 0 ? source.slice(fmLen) : source;
+  let bodyText = withoutCode(bodyRaw, soleReference);
+  if (bodyText.includes("<!--") || bodyText.includes("%%")) {
+    const bodyView = new View(bodyText);
+    blankPaired(bodyView, "<!--", "-->");
+    blankPaired(bodyView, "%%", "%%");
+    bodyText = bodyView.text();
+  }
+  const text = fmLen > 0 ? source.slice(0, fmLen) + bodyText : bodyText;
   const match: Mention[] = [];
   const taken: [number, number][] = [];
-  const bodyFrom = options.skipFrontmatter ? frontmatterLength(text) : 0;
   const starts = lineStarts(text);
   const propertyAt = (() => {
     const ranges = propertyRanges(text, bodyFrom, options.properties ?? []);
@@ -453,9 +457,12 @@ export function findMentions(source: string, options: FindMentionsOptions = {}):
   };
 
   // 1) Wiki links. Target and anchor are read together.
-  const wikiPattern = /\[\[([^\]|#\n]{1,300}?)(?:#([^\]|\n]{1,100}?))?(?:\|([^\]\n]{0,300}?))?\]\]/g;
+  const wikiPattern = /\[\[([^\]|#\n]{1,300}?)(?:#([^\]|\n]{1,100}?))?(?:\\?\|([^\]\n]{0,300}?))?\]\]/g;
   let m: RegExpExecArray | null;
   while ((m = wikiPattern.exec(text)) !== null) {
+    // Reserve every wiki link (including non-Bible note titles) so later
+    // passes never extract plain references from inside `[[...]]`.
+    taken.push([m.index, m.index + m[0].length]);
     const target = m[1].trim();
     const anchor = m[2]?.trim();
     const targetReference = parseReference(anchor ? `${target}#${anchor}` : target);
@@ -471,7 +478,6 @@ export function findMentions(source: string, options: FindMentionsOptions = {}):
       offset: m.index,
       form: "wikilink",
     });
-    taken.push([m.index, m.index + m[0].length]);
 
     for (const next of readContinuations(text, m.index + m[0].length, reference.book).found) {
       match.push(continuationMention(next, starts));
@@ -556,10 +562,15 @@ export function findMentions(source: string, options: FindMentionsOptions = {}):
       continue;
     }
     /*
-     * A colon rules out a list, not a clock: „am 9:15“, „Am 5:10 Uhr“. A book is
-     * capitalised; written small, these forms are the ordinary words.
+     * A colon rules out a list, not a clock: „am 9:15“, „Am 5:10 Uhr“, „Am 08:15“.
+     * A book is capitalised; written small, these forms are the ordinary words.
      */
-    if (ambiguous && (m[1] === m[1].toLowerCase() || CLOCK_AHEAD.test(text.slice(m.index + m[0].length, m.index + m[0].length + 8)))) {
+    if (
+      ambiguous &&
+      (m[1] === m[1].toLowerCase() ||
+        /^0\d/.test(m[3]) ||
+        CLOCK_AHEAD.test(text.slice(m.index + m[0].length, m.index + m[0].length + 20)))
+    ) {
       continue;
     }
 
@@ -570,7 +581,7 @@ export function findMentions(source: string, options: FindMentionsOptions = {}):
      */
     let reading: { reference: ScriptureRef; matchText: string } | null;
     CHAPTER_COLON_AHEAD.lastIndex = m.index + m[0].length;
-    if (m[6] !== undefined && /,\s*\d{1,3}$/.test(m[0]) && CHAPTER_COLON_AHEAD.test(text)) {
+    if (m[8] !== undefined && CHAPTER_COLON_AHEAD.test(text)) {
       const single = m[0].replace(RANGE_TAIL, "");
       const ref = parseWritten(single);
       reading = ref ? { reference: ref, matchText: single } : null;
@@ -611,7 +622,7 @@ export function findMentions(source: string, options: FindMentionsOptions = {}):
      */
     let chain = readContinuations(text, m.index + matchText.length, reference.book);
     const droppedComma = m[0].slice(matchText.length);
-    if (chain.found.length === 0 && /^\s*,/.test(droppedComma)) {
+    if (chain.found.length === 0 && new RegExp(`^${GAP}*,${GAP}*\\d{1,3}$`).test(droppedComma)) {
       chain = readContinuations(text, m.index + m[0].length, reference.book);
     }
     for (const next of chain.found) match.push(continuationMention(next, starts));
@@ -628,7 +639,7 @@ export function findMentions(source: string, options: FindMentionsOptions = {}):
   }
 
   // 4) Single-chapter books without a chapter: „Jud 5“, „Phlm 10“.
-  for (const mention of findSingleChapterMentions(text, match, starts)) {
+  for (const mention of findSingleChapterMentions(text, match, taken, starts)) {
     if (counts(mention.offset)) match.push(mention);
   }
 
@@ -651,7 +662,11 @@ const SINGLE_CHAPTER_VERSES: Record<number, number> = { 31: 21, 57: 25, 63: 13, 
  */
 function wordLike(designation: string, book: BibleBook): boolean {
   const bare = designation.replace(/[.\s\\]/g, "").toLowerCase();
-  return AMBIGUOUS_SHORT_FORMS.has(bare) || bare === book.name.replace(/[.\s]/g, "").toLowerCase();
+  return (
+    AMBIGUOUS_SHORT_FORMS.has(bare) ||
+    bare === "jude" ||
+    bare === book.name.replace(/[.\s]/g, "").toLowerCase()
+  );
 }
 
 let singleChapterPattern: RegExp | null = null;
@@ -668,8 +683,8 @@ function getSingleChapterPattern(): RegExp {
     const alternation = [...new Set([...labels].map(designationPattern))].sort((a, b) => b.length - a.length).join("|");
     // Groups: 1 book, 2 its full stop, 3 verse, 4 end of a range, 5 a comma verse.
     singleChapterPattern = new RegExp(
-      `(?<![\\w\\]])(${alternation})(\\.?)${GAP}+(\\d{1,2})(?:${GAP}*[-–—‑]${GAP}*(\\d{1,2})|${GAP}*,${GAP}*(\\d{1,2}))?(?![\\d‑-]|${GAP}*:)`,
-      "gi",
+      `(?<![\\p{L}\\p{N}_\\]])(${alternation})(\\.?)${GAP}+(\\d{1,2})(?:${GAP}*${DASH}${GAP}*(\\d{1,2})|${GAP}*,${GAP}*(\\d{1,2}))?(?![${DASH_CHARS}\\d]|${GAP}*:)`,
+      "giu",
     );
   }
   singleChapterPattern.lastIndex = 0;
@@ -683,11 +698,17 @@ function getSingleChapterPattern(): RegExp {
  * `[[Judas#5]]` count once. „Ob“ keeps its capital and every hit is checked
  * against the book's verse count.
  */
-function findSingleChapterMentions(text: string, found: readonly Mention[], starts: number[]): Mention[] {
+function findSingleChapterMentions(
+  text: string,
+  found: readonly Mention[],
+  taken: readonly [number, number][],
+  starts: number[],
+): Mention[] {
   // Sorted, and the matches below arrive in order: one moving pointer.
-  const spans = found
-    .map((mention) => [mention.offset, mention.offset + mention.matchText.length] as const)
-    .sort((a, b) => a[0] - b[0]);
+  const spans = [
+    ...taken,
+    ...found.map((mention) => [mention.offset, mention.offset + mention.matchText.length] as const),
+  ].sort((a, b) => a[0] - b[0]);
   let spanFrom = 0;
   const result: Mention[] = [];
   const pattern = getSingleChapterPattern();
@@ -696,6 +717,8 @@ function findSingleChapterMentions(text: string, found: readonly Mention[], star
     const from = m.index;
     while (spanFrom < spans.length && spans[spanFrom][1] <= from) spanFrom++;
     if (spanFrom < spans.length && spans[spanFrom][0] < from + m[0].length) continue;
+    // Dotted abbreviation before a comma list („Jud. 5, 6“) stays quiet, matching Pass 3.
+    if (m[2] === "." && m[5] !== undefined) continue;
     const designation = m[1];
     const book = parseWritten(`${designation} 1:1`)?.book;
     if (!book || book.chapters !== 1) continue;
@@ -711,12 +734,16 @@ function findSingleChapterMentions(text: string, found: readonly Mention[], star
     } else if (m[5] !== undefined && Number(m[5]) === start + 1) {
       end = start + 1;
     } else if (m[4] !== undefined || m[5] !== undefined) {
-      matchText = matchText.replace(RANGE_TAIL, "").replace(new RegExp(`${GAP}*[-–—‑]${GAP}*\\d{1,2}$`), "");
+      matchText = matchText.replace(RANGE_TAIL, "").replace(new RegExp(`${GAP}*${DASH}${GAP}*\\d{1,2}$`), "");
     }
     const behind = text.slice(from + matchText.length, from + matchText.length + 40);
     if (wordLike(designation, book) && /^[ \t\u00a0\u2009\u202f]+\p{Lu}/u.test(behind)) continue;
-    // „Ob 3 von ihnen“ at the start of a sentence opens a clause; „und Ob 3 dazu“ names the book. „Judas 3 mal“ counts.
-    const opensSentence = /(?:^|\n|[.!?:]\s*)$/.test(text.slice(Math.max(0, from - 3), from));
+    // „Ob 3 von ihnen“ at the start of a sentence (including blockquote/list lines) opens a clause; „und Ob 3 dazu“ names the book. „Judas 3 mal“ counts.
+    const lineStart = text.lastIndexOf("\n", from - 1) + 1;
+    const beforeOnLine = text.slice(lineStart, from);
+    const opensSentence =
+      /^[ \t]*(?:>[ \t]*)*(?:(?:[-*+]|\d+[.)])[ \t]+)?$/.test(beforeOnLine) ||
+      /[.!?:][ \t\u00a0\u2009\u202f]*$/.test(beforeOnLine);
     if (/^ob$/i.test(designation) && opensSentence && /^[ \t\u00a0\u2009\u202f]+\p{L}/u.test(behind)) continue;
     if (wordLike(designation, book) && /^[ \t\u00a0\u2009\u202f]+mal\b/u.test(behind)) continue;
 
@@ -744,7 +771,7 @@ function findSingleChapterMentions(text: string, found: readonly Mention[], star
  */
 export function linkTarget(matchText: string): string | null {
   const trimmed = matchText.trim();
-  const wikiMatch = /^!?\[\[([^\]|]+)(?:\|[^\]]*)?\]\]$/.exec(trimmed);
+  const wikiMatch = /^!?\[\[([^\]|]+?)(?:\\?\|[^\]]*)?\]\]$/.exec(trimmed);
   if (wikiMatch) return wikiMatch[1].trim();
 
   const mdMatch = /^\[([^\]\n]*)\]\(([^)\n]+)\)$/.exec(trimmed);

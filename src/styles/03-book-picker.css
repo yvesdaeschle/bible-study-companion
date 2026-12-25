@@ -7,6 +7,7 @@
   --bsc-cell-surface: var(--background-secondary);
   width: min(760px, 92vw);
   max-height: 78vh;
+  max-height: min(78dvh, var(--bsc-vvh, 78dvh));
 }
 .is-mobile .bsc-picker-modal,
 .is-phone .bsc-picker-modal {
@@ -23,7 +24,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 2px 4px 10px;
+  padding: 2px 36px 10px 4px;
 }
 .bsc-picker-modal .bsc-picker-search {
   -webkit-appearance: none;
@@ -33,6 +34,7 @@
   min-width: 0;
   width: 100%;
   height: var(--input-height, 30px);
+  min-height: 30px;
   margin: 0;
   padding: 0 10px;
   border: 1px solid var(--background-modifier-border);
@@ -55,6 +57,7 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0 4px 8px;
 }
 
@@ -106,6 +109,12 @@ h2.bsc-testament {
   text-overflow: ellipsis;
   cursor: pointer;
   transition: background var(--bsc-fast) ease, color var(--bsc-fast) ease, transform var(--bsc-fast) ease;
+}
+.bsc-book-cell-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .bsc-picker-modal .bsc-book-cell:hover {
   background: color-mix(in srgb, var(--interactive-accent) 52%, var(--bsc-cell-surface));

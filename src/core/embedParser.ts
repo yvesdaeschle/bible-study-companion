@@ -28,7 +28,7 @@ import { parseReference } from "./referenceParser";
 export function parseEmbedTarget(target: string): ScriptureRef | null {
   if (!target) return null;
 
-  const withoutAlias = target.split("|")[0].trim();
+  const withoutAlias = target.split(/\\?\|/)[0].trim();
   if (!withoutAlias) return null;
 
   const reference = parseReference(withoutAlias);

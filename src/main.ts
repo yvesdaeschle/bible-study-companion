@@ -1,4 +1,5 @@
 import { withProgressNotice } from "./ui/progressNotice";
+import { failureNotice } from "./ui/failureNotice";
 import { removeAnnouncers } from "./ui/announce";
 import { registerCommands } from "./commands";
 import {
@@ -12,9 +13,7 @@ import {
   type TAbstractFile,
   type WorkspaceLeaf,
 } from "obsidian";
-import { EditorView } from "@codemirror/view";
 import type { BibleBook, ScriptureRef } from "./core/types";
-import { BIBLE_BOOKS } from "./data/bibleBooks";
 import {
   cleanFolderList,
   followRename,
@@ -25,8 +24,8 @@ import {
   type BibleStudySettings,
   type OpenLocation,
 } from "./core/settings";
-import { chapterOfPath, isInsideBibleFolder, normalizePath } from "./core/pathResolver";
-import { parseReference, selectedReference } from "./core/referenceParser";
+import { chapterOfPath, isInsideBibleFolder } from "./core/pathResolver";
+import { selectedReference } from "./core/referenceParser";
 import { BibleReaderView, BIBLE_VIEW_TYPE } from "./views/BibleReaderView";
 import { BibleRefsSidebarView, BIBLE_REFS_SIDEBAR_VIEW_TYPE } from "./views/BibleRefsSidebarView";
 import { BibleStudySettingTab } from "./settings/SettingsTab";
@@ -52,6 +51,7 @@ import {
 import { ConfirmModal } from "./modals/ConfirmModal";
 import { spansChapters } from "./core/refRange";
 import { chapterLastVerse, findChapterFile } from "./obsidian/vaultAccess";
+import { EditorView } from "@codemirror/view";
 import { HOVER_SOURCE } from "./views/hoverPreview";
 import { RefsViewStateCache } from "./core/refsViewStateCache";
 import { COMMAND_NAMES, VIEW_NAMES } from "./core/uiNames";
@@ -74,6 +74,8 @@ export default class BibleStudyCompanionPlugin extends Plugin {
   private viewsRegistered = false;
   private linkInterceptionRegistered = false;
   private chapterOfferRegistered = false;
+  private wasLite = false;
+  private pipeFormatRunning = false;
   private readonly linkedDocs = new WeakSet<Document>();
 
   override async onload(): Promise<void> {
@@ -82,6 +84,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     this.lastDrawn = this.viewRelevantSettings();
 
     const lite = isLiteMode(this.settings, Platform.isPhone);
+    this.wasLite = lite;
     this.indexer = new VaultVerseIndexer(this.app, () => this.settings, { disabled: lite });
     if (!lite) {
       this.registerIndexerEvents();
@@ -189,7 +192,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
         if (isLiteMode(this.settings, Platform.isPhone)) return;
         if (!(file instanceof TFile)) return;
         if (!isInsideBibleFolder(file.path, this.settings.bibleFolder)) return;
-        const position = this.refFromPath(file.path);
+        const position = chapterOfPath(file.path, this.settings.bibleFolder);
         if (!position) return;
 
         menu.addItem((entry) =>
@@ -404,7 +407,8 @@ export default class BibleStudyCompanionPlugin extends Plugin {
 
   async loadSettings(): Promise<void> {
     const data = await this.loadData();
-    if (data === null || data === undefined) await this.keepUnreadableSettings();
+    const isPlainObject = data !== null && typeof data === "object" && !Array.isArray(data);
+    if (!isPlainObject) await this.keepUnreadableSettings();
     this.settings = mergeSettings(data);
   }
 
@@ -423,8 +427,8 @@ export default class BibleStudyCompanionPlugin extends Plugin {
       const raw = await adapter.read(path);
       if (!raw.trim()) return;
       try {
-        JSON.parse(raw);
-        return;
+        const parsed: unknown = JSON.parse(raw);
+        if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) return;
       } catch {
         // unreadable: keep it below
       }
@@ -482,6 +486,9 @@ export default class BibleStudyCompanionPlugin extends Plugin {
       for (const leaf of this.app.workspace.getLeavesOfType(BIBLE_VIEW_TYPE)) {
         if (leaf.view instanceof BibleReaderView) void leaf.view.refresh();
       }
+      for (const leaf of this.app.workspace.getLeavesOfType(BIBLE_REFS_SIDEBAR_VIEW_TYPE)) {
+        if (leaf.view instanceof BibleRefsSidebarView) void leaf.view.rescan(true, undefined, true);
+      }
       this.redrawEmbeds();
       this.offerReaderForChapterFiles();
     }
@@ -494,9 +501,16 @@ export default class BibleStudyCompanionPlugin extends Plugin {
         this.detachCustomLeaves();
         this.unregisterIndexerEvents();
         this.indexer.setDisabled(true);
+        this.media.dispose();
+        this.wasLite = true;
         this.offerReaderForChapterFiles();
         this.removeRibbonIcon();
       } else {
+        if (this.wasLite) {
+          this.media = new MediaIndexManager(this.app, () => this.settings);
+          this.services.media = this.media;
+          this.wasLite = false;
+        }
         this.indexer.setDisabled(false);
         this.ensureCustomViews();
         this.ensureRibbonIcon();
@@ -516,6 +530,9 @@ export default class BibleStudyCompanionPlugin extends Plugin {
   private refreshStudyPanes(): void {
     for (const leaf of this.app.workspace.getLeavesOfType(BIBLE_VIEW_TYPE)) {
       if (leaf.view instanceof BibleReaderView) void leaf.view.refreshStudy();
+    }
+    for (const leaf of this.app.workspace.getLeavesOfType(BIBLE_REFS_SIDEBAR_VIEW_TYPE)) {
+      if (leaf.view instanceof BibleRefsSidebarView) void leaf.view.refreshExpanded();
     }
   }
 
@@ -537,7 +554,13 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     if (changed.ignoredArchiveHintFolders !== undefined) {
       this.settings.ignoredArchiveHintFolders = changed.ignoredArchiveHintFolders;
     }
-    await this.saveSettings();
+    try {
+      await this.saveSettings();
+    } catch (error) {
+      console.warn("[Bible Study Companion] Could not persist renamed settings path:", error);
+      failureNotice("Die geänderten Ordnerpfade konnten nicht gespeichert werden.", error, "Prüfe die Einstellungen von Hand.");
+      return;
+    }
     const lines = keys.map((key) => `${PATH_SETTINGS[key]}: ${changed[key]}`);
     if (changed.excludedFolders !== undefined) {
       lines.push(`Ausgenommene Ordner: ${changed.excludedFolders.join(", ")}`);
@@ -737,7 +760,13 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     const [clean] = cleanFolderList([folder]);
     if (!clean || this.settings.excludedFolders.includes(clean)) return;
     this.settings.excludedFolders = [...this.settings.excludedFolders, clean];
-    await this.saveSettings();
+    try {
+      await this.saveSettings();
+    } catch (error) {
+      console.warn("[Bible Study Companion] Could not persist renamed settings path:", error);
+      failureNotice("Die geänderten Ordnerpfade konnten nicht gespeichert werden.", error, "Prüfe die Einstellungen von Hand.");
+      return;
+    }
     new Notice(
       `${clean} wird nicht mehr nach Bibelstellen durchsucht. ` +
         `Rückgängig unter Einstellungen → Bible Study Companion.`,
@@ -752,7 +781,13 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     const [clean] = cleanFolderList([folder]);
     if (!clean || this.settings.ignoredArchiveHintFolders.includes(clean)) return;
     this.settings.ignoredArchiveHintFolders = [...this.settings.ignoredArchiveHintFolders, clean];
-    await this.saveSettings();
+    try {
+      await this.saveSettings();
+    } catch (error) {
+      console.warn("[Bible Study Companion] Could not persist renamed settings path:", error);
+      failureNotice("Die geänderten Ordnerpfade konnten nicht gespeichert werden.", error, "Prüfe die Einstellungen von Hand.");
+      return;
+    }
     new Notice(
       `Hinweis für „${clean}“ wird nicht mehr angezeigt. ` +
         `Rückgängig unter Einstellungen → Bible Study Companion.`,
@@ -802,22 +837,6 @@ export default class BibleStudyCompanionPlugin extends Plugin {
   }
 
   /**
-   * Derives the scripture reference from a vault path.
-   *
-   * The filename already carries it ("1. Mose 49.md"); for single-chapter
-   * books only the book name stands there.
-   */
-  private refFromPath(path: string): { book: BibleBook; chapter: number } | null {
-    const name = normalizePath(path).split("/").pop()?.replace(/\.md$/i, "") ?? "";
-    const reference = parseReference(name);
-    if (reference) return { book: reference.book, chapter: reference.chapter };
-
-    // No chapter number in the name: a single-chapter book or a book overview.
-    const match = BIBLE_BOOKS.find((b) => normalizePath(b.name) === name);
-    return match ? { book: match, chapter: 1 } : null;
-  }
-
-  /**
    * Looks for an open leaf holding the Bible view.
    * Prefers the sidebars (left or right), otherwise falls back to the first
    * open leaf.
@@ -828,6 +847,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     if (leaves.length === 0) return null;
 
     const inSidebar = leaves.find((leaf) => {
+      if (typeof leaf.getRoot !== "function") return false;
       const root = leaf.getRoot();
       return root === this.app.workspace.leftSplit || root === this.app.workspace.rightSplit;
     });
@@ -940,9 +960,14 @@ export default class BibleStudyCompanionPlugin extends Plugin {
 
     const editor = EditorView.findFromDOM(linkEl);
     if (!editor) return null;
-    const pos = editor.posAtDOM(linkEl);
-    const line = editor.state.doc.lineAt(pos);
-    return wikiLinkTargetAt(line.text, pos - line.from);
+    try {
+      const pos = editor.posAtDOM(linkEl);
+      const line = editor.state.doc.lineAt(pos);
+      return wikiLinkTargetAt(line.text, pos - line.from);
+    } catch (error) {
+      console.warn("[Bible Study Companion] Could not resolve editor link position:", error);
+      return null;
+    }
   }
 
   /**
@@ -954,11 +979,24 @@ export default class BibleStudyCompanionPlugin extends Plugin {
    * `obsidian/pipeMigrationRunner.ts`.
    */
   private async formatBibleLinksInVault(): Promise<void> {
-    const hit = await withProgressNotice("Vault wird nach Bibelstellen durchsucht …", () =>
-      scanVaultForPipes(this.app, this.settings),
-    );
+    if (this.pipeFormatRunning) {
+      new Notice("Eine Formatierung läuft bereits.");
+      return;
+    }
+    this.pipeFormatRunning = true;
+    let hit: MigrationScan;
+    try {
+      hit = await withProgressNotice("Vault wird nach Bibelstellen durchsucht …", () =>
+        scanVaultForPipes(this.app, this.settings),
+      );
+    } catch (error) {
+      this.pipeFormatRunning = false;
+      failureNotice("Der Vault konnte nicht durchsucht werden.", error, "Versuche es erneut.");
+      return;
+    }
 
     if (hit.total === 0) {
+      this.pipeFormatRunning = false;
       new Notice("Im Vault wurden keine Bibelstellen ohne Kurznamen gefunden.");
       return;
     }
@@ -978,14 +1016,25 @@ export default class BibleStudyCompanionPlugin extends Plugin {
         confirmText: "Formatieren",
       },
       () => void this.runFormatting(hit),
+      () => {
+        this.pipeFormatRunning = false;
+      },
     ).open();
   }
 
   /** Writes the confirmed formatting and reports what came of it. */
   private async runFormatting(hit: MigrationScan): Promise<void> {
-    const result = await withProgressNotice(`${hit.total} Bibelstellen-Links werden formatiert …`, () =>
-      applyPipeMigration(this.app, hit),
-    );
+    let result;
+    try {
+      result = await withProgressNotice(`${hit.total} Bibelstellen-Links werden formatiert …`, () =>
+        applyPipeMigration(this.app, hit),
+      );
+    } catch (error) {
+      failureNotice("Die Formatierung konnte nicht abgeschlossen werden.", error, "Versuche es erneut.");
+      return;
+    } finally {
+      this.pipeFormatRunning = false;
+    }
 
     if (result.written === 0) {
       new Notice(

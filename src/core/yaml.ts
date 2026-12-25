@@ -22,7 +22,10 @@ export function quote(value: string): string {
     .replace(/"/g, '\\"')
     .replace(/\r/g, "\\r")
     .replace(/\n/g, "\\n")
-    .replace(/\t/g, "\\t");
+    .replace(/\t/g, "\\t")
+    .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\u2028\u2029]/g, (ch) =>
+      `\\u${ch.charCodeAt(0).toString(16).padStart(4, "0")}`,
+    );
   return `"${escaped}"`;
 }
 
@@ -40,15 +43,31 @@ export function strip(value: string): string {
   const single = trimmed.startsWith("'") && trimmed.endsWith("'") && trimmed.length > 1;
   if (!double && !single) return trimmed;
 
-  const inner = trimmed.slice(1, -1);
-  // Single-quoted YAML has no backslash escaping; there `''` stands for one
-  // quote character.
-  if (single) return inner.replace(/''/g, "'");
+  if (single) {
+    for (let i = 1; i < trimmed.length; i++) {
+      if (trimmed[i] !== "'") continue;
+      if (trimmed[i + 1] === "'") {
+        i++;
+        continue;
+      }
+      if (i !== trimmed.length - 1) return trimmed;
+    }
+    return trimmed.slice(1, -1).replace(/''/g, "'");
+  }
 
-  return inner.replace(/\\(["\\rnt])/g, (_whole, char: string) => {
-    if (char === "r") return "\r";
-    if (char === "n") return "\n";
-    if (char === "t") return "\t";
-    return char;
+  for (let i = 1; i < trimmed.length; i++) {
+    if (trimmed[i] === "\\") {
+      i++;
+      continue;
+    }
+    if (trimmed[i] === '"' && i !== trimmed.length - 1) return trimmed;
+  }
+
+  return trimmed.slice(1, -1).replace(/\\(u[0-9a-fA-F]{4}|["\\rnt])/g, (_whole, token: string) => {
+    if (token === "r") return "\r";
+    if (token === "n") return "\n";
+    if (token === "t") return "\t";
+    if (token.startsWith("u")) return String.fromCharCode(parseInt(token.slice(1), 16));
+    return token;
   });
 }

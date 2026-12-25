@@ -47,6 +47,14 @@ export const SWIPE_MAX_DURATION = 600;
 export const SWIPE_EDGE_ZONE = 24;
 
 export function readSwipe(gesture: SwipeGesture): SwipeDirection {
+  if (
+    !Number.isFinite(gesture.dx) ||
+    !Number.isFinite(gesture.dy) ||
+    !Number.isFinite(gesture.durationMs) ||
+    gesture.durationMs < 0
+  ) {
+    return null;
+  }
   if (gesture.durationMs > SWIPE_MAX_DURATION) return null;
   if (Math.abs(gesture.dy) > SWIPE_MAX_DRIFT) return null;
   if (Math.abs(gesture.dx) < SWIPE_MIN_DISTANCE) return null;

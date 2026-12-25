@@ -72,6 +72,7 @@ export function findBook(rawText: string): BibleBook | null {
   const map = getLookup();
   const exact = map.get(key);
   if (exact) return exact;
+  if (key.length < 2) return null;
 
   let match: BibleBook | null = null;
   let bestLength = Number.POSITIVE_INFINITY;
@@ -97,8 +98,14 @@ export function findBook(rawText: string): BibleBook | null {
  * The book part is deliberately lazy (`[^\d]+?`): it may take leading digits
  * along ("1. Mose") but has to end before the chapter.
  */
-const REFERENZ =
-  /^\s*((?:\d\s*\.?\s*)?[^\d]+?)\s*(\d+)(?:\s*[:,.#]\s*(\d+)(?:\s*(?:[-–—\u2011]\s*(\d+)\s*:\s*(\d+)|(?:[-–—\u2011]|,)\s*(\d+)))?)?\s*$/;
+/** Hyphen, en dash, em dash, hyphen (U+2010), non-breaking hyphen (U+2011), figure dash (U+2012), minus sign (U+2212). */
+const DASH_CHARS = "-–—\\u2010\\u2011\\u2012\\u2212";
+const DASH = `[${DASH_CHARS}]`;
+const TRAILING_SIGN = new RegExp(`[${DASH_CHARS}+]$`);
+
+const REFERENZ = new RegExp(
+  `^\\s*((?:\\d\\s*\\.?\\s*)?[^\\d]+?)\\s*(\\d+)(?:\\s*[:,.#]\\s*(\\d+)(?:\\s*(?:${DASH}\\s*(\\d+)\\s*[:#]\\s*(\\d+)|(${DASH}|,)\\s*(\\d+)))?)?\\s*$`,
+);
 
 /*
  * MAX_VERSE (core/refRange.ts): the highest verse number in the Bible.
@@ -122,8 +129,9 @@ const REFERENZ =
  * „1. Mose 49-14“ would suddenly be a chapter range instead of a typo. Here
  * the result is discarded as soon as the book has more than one chapter.
  */
-const SINGLE_CHAPTER_RANGE =
-  /^\s*((?:\d\s*\.?\s*)?[^\d]+?)\s*(\d+)\s*(?:[-–—\u2011]|,)\s*(\d+)\s*$/;
+const SINGLE_CHAPTER_RANGE = new RegExp(
+  `^\\s*((?:\\d\\s*\\.?\\s*)?[^\\d]+?)\\s*(\\d+)\\s*(${DASH}|,)\\s*(\\d+)\\s*$`,
+);
 
 function singleChapterRange(input: string): ScriptureRef | null {
   const match = SINGLE_CHAPTER_RANGE.exec(input);
@@ -133,8 +141,9 @@ function singleChapterRange(input: string): ScriptureRef | null {
   if (!book || book.chapters !== 1) return null;
 
   const startVerse = Number(match[2]);
-  const readEnd = Number(match[3]);
-  if (startVerse < 1 || startVerse > MAX_VERSE || readEnd > MAX_VERSE) return null;
+  const readEnd = Number(match[4]);
+  if (startVerse < 1 || startVerse > MAX_VERSE || readEnd < 1 || readEnd > MAX_VERSE) return null;
+  if (match[3] === "," && readEnd !== startVerse + 1) return null;
 
   return {
     book,
@@ -163,7 +172,8 @@ export function selectedReference(selection: string): ScriptureRef | null {
 export function parseReference(input: string): ScriptureRef | null {
   if (!input || !input.trim()) return null;
 
-  const eingedampft = input.replace(/\s+/g, " ");
+  const eingedampft = input.replace(/[\u200B\uFEFF]/g, "").replace(/\s+/g, " ");
+  if (!eingedampft.trim()) return null;
 
   const match = REFERENZ.exec(eingedampft);
   if (!match) return singleChapterRange(eingedampft);
@@ -173,7 +183,7 @@ export function parseReference(input: string): ScriptureRef | null {
   // Without this check "1. Mose -1:1" would become "1. Mose 1:1", because
   // normalisation simply strips the minus — a typo must not silently turn into
   // a different reference.
-  if (/[-–—\u2011+]$/.test(bookText)) return null;
+  if (TRAILING_SIGN.test(bookText)) return null;
 
   const book = findBook(bookText);
   if (!book) return null;
@@ -221,10 +231,14 @@ export function parseReference(input: string): ScriptureRef | null {
     return { book, chapter, startVerse, endVerse, endChapter };
   }
 
-  let endVerse = match[6] === undefined ? startVerse : Number(match[6]);
-  if (endVerse > MAX_VERSE) return null;
+  if (match[7] === undefined) {
+    return { book, chapter, startVerse, endVerse: startVerse };
+  }
+  const readEnd = Number(match[7]);
+  if (readEnd < 1 || readEnd > MAX_VERSE) return null;
+  if (match[6] === "," && readEnd !== startVerse + 1) return null;
   // Reversed ranges ("49:15-14") are typos, not a reason to fail.
-  if (endVerse < startVerse) endVerse = startVerse;
+  const endVerse = readEnd < startVerse ? startVerse : readEnd;
 
   return { book, chapter, startVerse, endVerse };
 }

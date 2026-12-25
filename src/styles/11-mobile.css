@@ -157,7 +157,9 @@
   display: none;
 }
 
-/* Hide physical keyboard shortcuts on phones */
+/* Hide physical keyboard shortcuts on phones and tablets without a keyboard */
+.is-mobile .bsc-reader:not(.has-keyboard) .bsc-omnibox-badge,
+.is-tablet:not(.has-keyboard) .bsc-quick-key,
 .is-phone .bsc-card-hint,
 .is-phone .bsc-card-save-pill,
 .is-phone .bsc-quick-key,
@@ -165,7 +167,10 @@
   display: none;
 }
 .is-phone .bsc-omnibox input {
-  padding-right: 10px;
+  padding-right: 36px;
+}
+.is-phone .bsc-omnibox.has-value input {
+  padding-right: 40px;
 }
 
 /*
@@ -231,7 +236,7 @@
   height: auto;
   min-height: 0;
   min-width: 0;
-  margin: 0 1px 0 0;
+  margin: 0 0.22em 0 0;
   padding: 0 2px;
 }
 
@@ -241,7 +246,7 @@
 .is-phone .bsc-reader .bsc-verse-num::after,
 .is-mobile .bsc-refs-sidebar .bsc-passage .bsc-verse-num::after,
 .is-phone .bsc-refs-sidebar .bsc-passage .bsc-verse-num::after {
-  inset: -17px -17px;
+  inset: -15px -13px;
 }
 
 .is-mobile .bsc-nav-arrow,
@@ -268,10 +273,12 @@
  * as „Jo…“, and scrolled down the header is the only place that says where one
  * is. The magnifier alone, as in JW Library; the input keeps its aria-label.
  */
+.is-narrow.is-compact-header .bsc-omnibox:not(:focus-within),
 .is-phone .is-compact-header .bsc-omnibox:not(:focus-within) {
   justify-content: center;
   padding: 0;
 }
+.is-narrow.is-compact-header .bsc-omnibox:not(:focus-within) .bsc-omnibox-label,
 .is-phone .is-compact-header .bsc-omnibox:not(:focus-within) .bsc-omnibox-label {
   display: none;
 }
@@ -279,13 +286,21 @@
 .is-mobile .is-compact-header .bsc-omnibox:focus-within,
 .is-phone .is-compact-header .bsc-omnibox:focus-within {
   height: 44px;
-  top: 4px;
-  bottom: 4px;
+  top: 0;
+  bottom: 0;
+  margin-block: auto;
 }
-/* On the phone the field keeps the whole header: the title is short there and
-   the place being typed matters most. */
+/* On the phone and narrow split views the field keeps the whole header: the title
+   is short there and the place being typed matters most. */
 .is-phone .is-compact-header .bsc-omnibox:focus-within {
   left: 8px;
+  left: max(8px, env(safe-area-inset-left));
+  right: max(8px, env(safe-area-inset-right));
+  max-width: none;
+}
+.is-mobile .is-narrow.is-compact-header .bsc-omnibox:focus-within {
+  left: max(8px, env(safe-area-inset-left));
+  right: max(8px, env(safe-area-inset-right));
   max-width: none;
 }
 
@@ -303,6 +318,10 @@
   height: 32px;
   right: 6px;
 }
+.is-mobile .is-compact-header .bsc-omnibox:focus-within .bsc-omnibox-close::after,
+.is-phone .is-compact-header .bsc-omnibox:focus-within .bsc-omnibox-close::after {
+  inset: -6px;
+}
 
 .is-mobile .bsc-reader .bsc-nav-title,
 .is-phone .bsc-reader .bsc-nav-title {
@@ -317,7 +336,8 @@
    short form; five 44-pixel buttons and the title need every pixel. */
 .is-phone .bsc-reader .bsc-nav {
   gap: 4px;
-  padding-inline: 8px;
+  padding-left: max(8px, env(safe-area-inset-left));
+  padding-right: max(8px, env(safe-area-inset-right));
 }
 .is-phone .bsc-reader .bsc-nav-back {
   margin-inline-end: 4px;
@@ -429,6 +449,7 @@
   height: 100%;
   height: 100dvh;
   max-height: 100dvh;
+  max-height: min(100dvh, var(--bsc-vvh, 100dvh));
   margin: 0;
   padding: 0;
   border-radius: 0;
@@ -454,7 +475,7 @@
   top: 0;
   z-index: 2;
   background: var(--modal-background, var(--background-primary));
-  padding: 8px 12px;
+  padding: max(8px, env(safe-area-inset-top)) max(48px, calc(env(safe-area-inset-right) + 40px)) 8px max(12px, env(safe-area-inset-left));
   border-bottom: 1px solid var(--background-modifier-border);
 }
 
@@ -462,8 +483,8 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  padding: 10px 12px max(24px, env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
+  padding: 10px max(12px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
 }
 
 .is-mobile .bsc-picker-top,
@@ -485,6 +506,7 @@
   min-height: 44px;
   display: flex;
   align-items: center;
+  overflow: hidden;
   touch-action: manipulation;
 }
 .is-mobile .bsc-chapter-grid,
@@ -553,13 +575,13 @@
   }
 }
 
-/* Avoid iOS Safari & WebView auto-zoom (font size at least 16px) */
-.is-mobile input[type="text"],
-.is-mobile input[type="search"],
-.is-mobile textarea,
-.is-phone input[type="text"],
-.is-phone input[type="search"],
-.is-phone textarea {
+/* Avoid iOS Safari & WebView auto-zoom (font size at least 16px), scoped to BSC containers */
+.is-mobile :is(.bsc-reader, .bsc-study, .bsc-refs-sidebar, .bsc-picker-modal, .bsc-quick-modal, .bsc-settings-pane) :is(input[type="text"], input[type="search"], input[type="number"], input[type="email"], input[type="url"], input[type="password"], select, textarea, [contenteditable="true"]),
+.is-phone :is(.bsc-reader, .bsc-study, .bsc-refs-sidebar, .bsc-picker-modal, .bsc-quick-modal, .bsc-settings-pane) :is(input[type="text"], input[type="search"], input[type="number"], input[type="email"], input[type="url"], input[type="password"], select, textarea, [contenteditable="true"]),
+.is-mobile .bsc-picker-search,
+.is-phone .bsc-picker-search,
+.is-mobile .bsc-setting-textarea,
+.is-phone .bsc-setting-textarea {
   font-size: 16px;
 }
 .is-mobile .bsc-card-edit,
@@ -572,6 +594,7 @@
 .is-mobile .bsc-card-edit,
 .is-phone .bsc-card-edit {
   max-height: 40vh;
+  max-height: min(40dvh, calc(var(--bsc-vvh, 100dvh) * 0.45));
   overflow-y: auto;
 }
 /* The title opens the note: a finger-sized strip instead of 17 px of text. */
@@ -587,6 +610,101 @@
 .is-phone .is-compact-header .bsc-omnibox:focus-within input {
   font-size: 16px;
   min-height: 44px;
+}
+
+/* Additional 44×44 touch targets on mobile, phone and coarse-pointer devices */
+.is-mobile .bsc-reader .bsc-cues-close,
+.is-phone .bsc-reader .bsc-cues-close {
+  position: relative;
+  touch-action: manipulation;
+}
+.is-mobile .bsc-reader .bsc-cues-close::after,
+.is-phone .bsc-reader .bsc-cues-close::after {
+  content: "";
+  position: absolute;
+  inset: -11px;
+}
+.is-mobile .bsc-reader .bsc-footer-help-btn,
+.is-phone .bsc-reader .bsc-footer-help-btn,
+.is-mobile .bsc-study-empty-btn,
+.is-phone .bsc-study-empty-btn,
+.is-mobile .bsc-study-uebermacht-ignore,
+.is-phone .bsc-study-uebermacht-ignore,
+.is-mobile .bsc-chip,
+.is-phone .bsc-chip,
+.is-mobile .bsc-refs-sidebar .bsc-refs-scripture-study-btn,
+.is-phone .bsc-refs-sidebar .bsc-refs-scripture-study-btn {
+  min-height: 44px;
+  touch-action: manipulation;
+}
+.is-mobile .bsc-reader .bsc-footer-help-btn,
+.is-phone .bsc-reader .bsc-footer-help-btn,
+.is-mobile .bsc-study-uebermacht-ignore,
+.is-phone .bsc-study-uebermacht-ignore,
+.is-mobile .bsc-chip,
+.is-phone .bsc-chip {
+  padding: 8px 12px;
+}
+.is-mobile .bsc-study .bsc-verse-badge,
+.is-phone .bsc-study .bsc-verse-badge,
+.is-mobile .bsc-refs-sidebar .bsc-verse-badge,
+.is-phone .bsc-refs-sidebar .bsc-verse-badge {
+  position: relative;
+  touch-action: manipulation;
+}
+.is-mobile .bsc-study .bsc-verse-badge::after,
+.is-phone .bsc-study .bsc-verse-badge::after,
+.is-mobile .bsc-refs-sidebar .bsc-verse-badge::after,
+.is-phone .bsc-refs-sidebar .bsc-verse-badge::after {
+  content: "";
+  position: absolute;
+  inset: -14px -8px;
+}
+.is-phone .notice .bsc-notice-undo {
+  min-height: 44px;
+}
+@media (pointer: coarse) {
+  :is(.bsc-reader, .bsc-study, .bsc-refs-sidebar, .bsc-picker-modal, .bsc-quick-modal, .bsc-settings-pane) :is(input[type="text"], input[type="search"], input[type="number"], input[type="email"], input[type="url"], input[type="password"], select, textarea, [contenteditable="true"]),
+  .bsc-picker-search,
+  .bsc-quick-input input,
+  .bsc-card-edit,
+  .bsc-omnibox input,
+  .bsc-setting-textarea {
+    font-size: 16px;
+  }
+  .bsc-reader .bsc-cues-close {
+    position: relative;
+    touch-action: manipulation;
+  }
+  .bsc-reader .bsc-cues-close::after {
+    content: "";
+    position: absolute;
+    inset: -11px;
+  }
+  .bsc-reader .bsc-footer-help-btn,
+  .bsc-study-uebermacht-ignore,
+  .bsc-chip {
+    min-height: 44px;
+    padding: 8px 12px;
+    touch-action: manipulation;
+  }
+  .bsc-study-empty-btn,
+  .bsc-refs-sidebar .bsc-refs-scripture-study-btn,
+  .bsc-media-cap {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+  .bsc-study .bsc-verse-badge,
+  .bsc-refs-sidebar .bsc-verse-badge {
+    position: relative;
+    touch-action: manipulation;
+  }
+  .bsc-study .bsc-verse-badge::after,
+  .bsc-refs-sidebar .bsc-verse-badge::after {
+    content: "";
+    position: absolute;
+    inset: -14px -8px;
+  }
 }
 
 /* Touchscreens without hover: keep controls visible, and press feedback */
@@ -626,9 +744,17 @@
   /* The tab strip above already sets the text apart (E22). */
   padding-top: 4px;
   padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
 }
 .is-phone .bsc-study-scroll {
   padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
+}
+.is-phone .bsc-refs-sidebar {
+  padding-left: max(12px, env(safe-area-inset-left));
+  padding-right: max(12px, env(safe-area-inset-right));
+  padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
 }
 
 /* Wider drag edge for the split handle on touchscreens */

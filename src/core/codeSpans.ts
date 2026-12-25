@@ -37,21 +37,64 @@ export function blankAll(view: View, pattern: RegExp): void {
   }
 }
 
+/** Blanks paired delimiter spans (e.g. `<!-- ... -->`, `%% ... %%`, `$$ ... $$`), leaving unclosed openers alone. */
+export function blankPaired(view: View, open: string, close: string): void {
+  const text = view.text();
+  if (!text.includes(open)) return;
+  let start = text.indexOf(open);
+  while (start !== -1) {
+    const end = text.indexOf(close, start + open.length);
+    if (end === -1) break;
+    view.blank(start, end + close.length);
+    start = text.indexOf(open, end + close.length);
+  }
+}
+
+function isEscaped(text: string, index: number): boolean {
+  let backslashes = 0;
+  for (let i = index - 1; i >= 0 && text[i] === "\\"; i--) backslashes++;
+  return backslashes % 2 === 1;
+}
+
+function countQuoteDepth(prefix: string): number {
+  let depth = 0;
+  for (let i = 0; i < prefix.length; i++) {
+    if (prefix[i] === ">") depth++;
+  }
+  return depth;
+}
+
 /**
  * Fenced code blocks, line by line: a fence of three or more backticks or
  * tildes opens, a fence of the same character at least as long closes. An
  * unclosed fence runs to the end, as Obsidian renders it. Fences inside a
- * quote or a list (`> ```…`) count too.
+ * quote or a list (`> ```…`) count too; leaving the quote closes the fence.
  */
 export function blankFences(view: View): void {
   const text = view.text();
-  let open: { char: string; length: number; from: number } | null = null;
+  let open: { char: string; length: number; from: number; quoteDepth: number } | null = null;
   let position = 0;
   for (const line of text.split("\n")) {
-    const fence = /^[ \t>]*(?:(?:[-*+] |\d+[.)] )[ \t]*)?(`{3,}|~{3,})/.exec(line);
+    const quotePrefix = /^[ \t>]*/.exec(line)?.[0] ?? "";
+    const lineQuoteDepth = countQuoteDepth(quotePrefix);
+    if (open !== null && lineQuoteDepth < open.quoteDepth) {
+      view.blank(open.from, position);
+      open = null;
+    }
+
+    const fence = /^[ \t>]*(?:(?:[-*+] |\d+[.)] )[ \t]*)?(`{3,}|~{3,})([^\n]*)$/.exec(line);
     if (open === null && fence) {
-      open = { char: fence[1][0], length: fence[1].length, from: position };
-    } else if (open !== null && fence && fence[1][0] === open.char && fence[1].length >= open.length) {
+      // Per CommonMark, a backtick fence cannot contain backticks in its info string.
+      if (!(fence[1][0] === "`" && fence[2].includes("`"))) {
+        open = { char: fence[1][0], length: fence[1].length, from: position, quoteDepth: lineQuoteDepth };
+      }
+    } else if (
+      open !== null &&
+      fence &&
+      fence[1][0] === open.char &&
+      fence[1].length >= open.length &&
+      /^[ \t\r]*$/.test(fence[2])
+    ) {
       view.blank(open.from, position + line.length);
       open = null;
     }
@@ -62,8 +105,8 @@ export function blankFences(view: View): void {
 
 /**
  * Inline code: a run of backticks up to the next run of the same length, on
- * one line — the same pairing `embedScanner` uses. A span whose content
- * `keep` accepts stays as it is.
+ * one line — the same pairing `embedScanner` uses. Escaped opening backticks
+ * (`\``) do not open a span. A span whose content `keep` accepts stays as it is.
  */
 export function blankInlineCode(view: View, keep?: (content: string) => boolean): void {
   let position = 0;
@@ -71,6 +114,7 @@ export function blankInlineCode(view: View, keep?: (content: string) => boolean)
     const runs = [...line.matchAll(/`+/g)].map((m) => [m.index ?? 0, m[0].length] as const);
     for (let i = 0; i < runs.length; i++) {
       const [start, length] = runs[i];
+      if (isEscaped(line, start)) continue;
       for (let j = i + 1; j < runs.length; j++) {
         if (runs[j][1] !== length) continue;
         if (!keep?.(line.slice(start + length, runs[j][0]))) {

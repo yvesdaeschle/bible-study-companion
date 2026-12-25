@@ -11,6 +11,7 @@ import type { MentionHit } from "../indexers/VaultVerseIndexer";
 import { openNote, openAtLine } from "../obsidian/noteManager";
 import { hoverPreviewInArea, hoverPreviewFor } from "./hoverPreview";
 import { section } from "./studySection";
+import { failureNotice } from "../ui/failureNotice";
 
 /** Numbers the mention cards for their titles' ids. */
 let mentionCount = 0;
@@ -33,6 +34,7 @@ export class MentionList {
     private readonly excludeFolder: (folder: string) => Promise<void>,
     private readonly settings?: () => BibleStudySettings,
     private readonly ignoreArchiveFolder?: (folder: string) => Promise<void>,
+    private readonly persistSettings?: () => Promise<void>,
   ) {}
 
   private static readonly INITIAL_LIMIT = 30;
@@ -54,21 +56,35 @@ export class MentionList {
       return;
     }
 
+    let unloaded = false;
+    host.register?.(() => {
+      unloaded = true;
+    });
+    const isCancelled = () => unloaded || area.isConnected === false;
+
     this.showOverflow(area, mentions);
-    await this.drawCards(area, host, mentions);
+    await this.drawCards(area, host, mentions, 0, isCancelled);
   }
 
   /**
    * The cards a page at a time, and a button for the next page. All the rest at
    * once was one Markdown render after another — hundreds for an imported archive.
    */
-  private async drawCards(area: HTMLElement, host: Component, mentions: MentionHit[], from = 0): Promise<HTMLElement | null> {
+  private async drawCards(
+    area: HTMLElement,
+    host: Component,
+    mentions: MentionHit[],
+    from = 0,
+    isCancelled: () => boolean = () => area.isConnected === false,
+  ): Promise<HTMLElement | null> {
     const page = mentions.slice(from, from + MentionList.INITIAL_LIMIT);
     const left = mentions.length - from - page.length;
 
     let first: HTMLElement | null = null;
     for (const match of page) {
+      if (isCancelled()) return null;
       const card = await this.drawMentionCard(area, host, match);
+      if (isCancelled()) return null;
       first ??= card;
     }
 
@@ -82,9 +98,17 @@ export class MentionList {
       setIcon(moreBtn.createSpan(), "chevron-down");
       moreBtn.createSpan({ text: label });
       moreBtn.onclick = async () => {
+        if (isCancelled()) return;
         moreBtn.remove();
-        const firstNewCard = await this.drawCards(area, host, mentions, from + page.length);
-        firstNewCard?.querySelector<HTMLElement>(".bsc-card-title, button")?.focus();
+        try {
+          const firstNewCard = await this.drawCards(area, host, mentions, from + page.length, isCancelled);
+          if (!isCancelled() && firstNewCard && firstNewCard.isConnected !== false) {
+            firstNewCard.querySelector<HTMLElement>(".bsc-card-title, button")?.focus();
+          }
+        } catch (error) {
+          console.warn("[Bible Study Companion] Could not load more mentions:", error);
+          failureNotice("Weitere Erwähnungen konnten nicht geladen werden.", error, "Wähle den Vers erneut aus.");
+        }
       };
     }
     return first;
@@ -255,7 +279,14 @@ export class MentionList {
     const ignoreAction = this.ignoreArchiveFolder ?? (async (folder: string) => {
       const [clean] = cleanFolderList([folder]);
       if (!clean) return;
-      currentSettings.ignoredArchiveHintFolders = [...currentSettings.ignoredArchiveHintFolders, clean];
+      if (!currentSettings.ignoredArchiveHintFolders.includes(clean)) {
+        currentSettings.ignoredArchiveHintFolders = [...currentSettings.ignoredArchiveHintFolders, clean];
+      }
+      if (this.persistSettings) {
+        await this.persistSettings();
+      } else {
+        console.warn("[Bible Study Companion] Ignored archive hint folder could not be persisted (no persistSettings callback).");
+      }
     });
 
     const ignoreButton = actions.createEl("button", {
@@ -265,14 +296,23 @@ export class MentionList {
     ignoreButton.onclick = () => {
       ignoreButton.setAttribute("disabled", "true");
       box.remove();
-      void ignoreAction(match.folder);
+      void Promise.resolve(ignoreAction(match.folder)).catch((error) => {
+        console.warn("[Bible Study Companion] Could not ignore archive hint folder:", error);
+      });
     };
 
     const excludeButton = actions.createEl("button", { cls: "bsc-chip" });
     excludeButton.createSpan({ text: `„${match.folder}“ ausnehmen` });
-    excludeButton.onclick = () => {
+    excludeButton.onclick = async () => {
       excludeButton.setAttribute("disabled", "true");
-      void this.excludeFolder(match.folder);
+      try {
+        await this.excludeFolder(match.folder);
+      } catch (error) {
+        console.warn("[Bible Study Companion] Could not exclude folder:", error);
+        failureNotice(`„${match.folder}“ konnte nicht ausgenommen werden.`, error, "Versuche es erneut.");
+      } finally {
+        excludeButton.removeAttribute("disabled");
+      }
     };
   }
 

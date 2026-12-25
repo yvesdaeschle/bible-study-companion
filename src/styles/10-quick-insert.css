@@ -3,12 +3,23 @@
    ============================================================ */
 .bsc-quick-modal {
   width: min(600px, 93vw);
+  max-height: 92vh;
+  max-height: min(92dvh, var(--bsc-vvh, 92dvh));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 .bsc-quick-modal .modal-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 0;
+  overflow: hidden;
 }
 
 .bsc-quick-input {
+  flex: 0 0 auto;
   position: relative;
   display: flex;
   align-items: center;
@@ -27,7 +38,7 @@
 }
 .bsc-quick-input input {
   width: 100%;
-  padding: 14px 15px 14px 42px;
+  padding: 14px 44px 14px 42px;
   border: none;
   background: transparent;
   box-shadow: none;
@@ -48,6 +59,7 @@
 }
 
 .bsc-quick-status {
+  flex: 0 0 auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -81,20 +93,31 @@
 }
 
 .bsc-quick-preview {
+  flex: 1 1 auto;
+  min-height: 48px;
   max-height: 220px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 14px 17px;
   font-family: var(--font-text);
   font-size: var(--font-text-size);
   line-height: var(--line-height-normal);
 }
+.bsc-quick-preview code {
+  word-break: break-all;
+  overflow-wrap: anywhere;
+}
 .bsc-quick-vnum {
+  display: inline-block;
+  line-height: 1;
+  vertical-align: baseline;
+  position: relative;
+  top: -0.42em;
   margin-right: 3px;
   color: var(--bsc-accent-text);
   font-family: var(--font-interface);
   font-size: 0.72em;
   font-weight: 700;
-  vertical-align: super;
 }
 .bsc-quick-none {
   padding: 14px 0;
@@ -105,10 +128,11 @@
 }
 
 .bsc-quick-actions {
+  flex: 0 0 auto;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 7px;
-  padding: 12px 14px;
+  padding: 12px 14px max(12px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--background-modifier-border);
   background: var(--background-secondary-alt, var(--background-secondary));
 }
@@ -146,11 +170,11 @@
 }
 .bsc-quick-action.is-primary {
   border-color: transparent;
-  background: var(--interactive-accent);
+  background: color-mix(in srgb, var(--interactive-accent) 68%, black);
   color: var(--text-on-accent);
 }
 .bsc-quick-action.is-primary:hover {
-  background: var(--interactive-accent-hover);
+  background: color-mix(in srgb, var(--interactive-accent-hover, var(--interactive-accent)) 68%, black);
 }
 .bsc-quick-action.is-disabled {
   opacity: 0.55;
@@ -185,11 +209,23 @@
     grid-template-columns: 1fr;
   }
 }
+@media (max-height: 480px) {
+  .bsc-quick-actions {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 8px 12px max(8px, env(safe-area-inset-bottom));
+  }
+  .bsc-quick-action {
+    padding: 6px 8px;
+    font-size: var(--font-ui-smaller);
+  }
+}
 
 /* Multi-line settings field (excluded folders). */
 .bsc-setting-textarea {
   width: 100%;
-  min-width: 220px;
+  min-width: 0;
+  max-width: 100%;
   font-family: var(--font-monospace);
   font-size: var(--font-ui-smaller);
   resize: vertical;
@@ -206,24 +242,6 @@
 }
 .bsc-settings-advanced-head .setting-item-name {
   font-weight: var(--font-semibold);
-}
-
-.bsc-settings-warning .setting-item-description.is-error {
-  color: var(--text-error);
-}
-/* Obsidian's error red on white measured 4.0:1 at 12 px; a little deeper in light mode. */
-.theme-light .bsc-settings-warning .setting-item-description.is-error {
-  color: color-mix(in srgb, var(--text-error) 82%, black);
-}
-.bsc-settings-warning-icon {
-  display: inline-flex;
-  margin-right: 6px;
-  color: var(--text-error);
-  vertical-align: -2px;
-}
-.bsc-settings-warning-icon svg {
-  width: 15px;
-  height: 15px;
 }
 
 /* A consequence the reader must not miss: the text's own weight, not a muted footnote. */

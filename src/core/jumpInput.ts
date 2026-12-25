@@ -21,8 +21,14 @@ interface JumpResult {
   problem?: string;
 }
 
-/** Chapter, optionally verse and end verse, with nothing in front. */
-const BARE_CHAPTER = /^\s*(\d+)(?:\s*[:,.]\s*(\d+)(?:\s*[-–—]\s*(\d+))?)?\s*$/;
+const DASH_CHARS = "-–—\\u2010\\u2011\\u2012\\u2212";
+const BARE_DASH = `[${DASH_CHARS}]`;
+const TRAILING_SIGN = new RegExp(`[${DASH_CHARS}+]$`);
+
+/** Chapter, optionally verse and range/cross-chapter tail, or a single-chapter verse range. */
+const BARE_CHAPTER = new RegExp(
+  `^\\s*(\\d+)(?:\\s*[:,.#]\\s*(\\d+)(?:\\s*(${BARE_DASH}\\s*\\d+\\s*[:#]\\s*\\d+|(?:${BARE_DASH}|,)\\s*\\d+))?|\\s*((?:${BARE_DASH}|,)\\s*\\d+))?\\s*$`,
+);
 
 /** A book part (perhaps with a leading number) and whatever follows it. */
 const BOOK_AND_REST = /^\s*((?:\d\s*\.?\s*)?[^\d]+?)\s*(\d.*)?$/;
@@ -32,7 +38,7 @@ export function parseJumpInput(input: string, current: BibleBook): JumpResult {
   if (!text) return { ref: null };
 
   const bare = BARE_CHAPTER.exec(text);
-  if (bare) return withinBook(current, bare[1], bare[2], bare[3]);
+  if (bare) return withinBook(current, bare[1], bare[2], bare[3], bare[4]);
 
   return parseLenient(text);
 }
@@ -52,6 +58,7 @@ export function parseLenient(input: string): JumpResult {
   const parts = BOOK_AND_REST.exec(text);
   if (!parts) return { ref: null };
   const bookText = parts[1].trim();
+  if (TRAILING_SIGN.test(bookText)) return { ref: null };
   const rest = parts[2]?.trim() ?? "";
   const book = findBook(bookText) ?? closestBook(bookText);
   if (!book) return { ref: null };
@@ -68,15 +75,22 @@ export function parseLenient(input: string): JumpResult {
   return { ref: null };
 }
 
-function withinBook(book: BibleBook, chapterText: string, verseText?: string, endText?: string): JumpResult {
+function withinBook(
+  book: BibleBook,
+  chapterText: string,
+  verseText?: string,
+  rangeTail?: string,
+  singleChapterTail?: string,
+): JumpResult {
   const chapter = Number(chapterText);
-  // In a book of one chapter a lone number is a verse, as in „Judas 5“.
+  // In a book of one chapter a lone number or range is verses, as in „Judas 5“ or „Judas 5-8“.
   if (book.chapters === 1 && verseText === undefined) {
-    return { ref: parseReference(`${book.name} ${chapter}`) };
+    return { ref: parseReference(`${book.name} ${chapter}${singleChapterTail ?? ""}`) };
   }
+  if (singleChapterTail !== undefined) return { ref: null };
   if (chapter < 1) return { ref: null };
   if (chapter > book.chapters) return { ref: null, problem: chapterProblem(book) };
-  const tail = verseText === undefined ? "" : `:${verseText}${endText ? `-${endText}` : ""}`;
+  const tail = verseText === undefined ? "" : `:${verseText}${rangeTail ?? ""}`;
   return { ref: parseReference(`${book.name} ${chapter}${tail}`) };
 }
 

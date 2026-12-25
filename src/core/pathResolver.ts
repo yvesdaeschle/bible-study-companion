@@ -24,13 +24,23 @@ export function normalizePath(path: string): string {
   return path.normalize("NFC");
 }
 
+function hasTraversal(path: string): boolean {
+  return normalizePath(path).split("/").includes("..");
+}
+
+function cleanPath(path: string): string {
+  return normalizePath(path).replace(/^\/+/, "").replace(/\/+$/, "");
+}
+
 /**
  * Whether two vault paths name the same file, in either Unicode spelling.
  * A missing path is never the same as anything.
  */
 export function samePath(a: string | null | undefined, b: string | null | undefined): boolean {
   if (!a || !b) return false;
-  return normalizePath(a) === normalizePath(b);
+  const na = cleanPath(a);
+  const nb = cleanPath(b);
+  return na !== "" && na === nb;
 }
 
 /**
@@ -82,8 +92,12 @@ export function chapterPath(
   chapter: number,
   bibleFolder: string = DEFAULT_BIBLE_FOLDER,
 ): string {
-  const basis = bibleFolder.replace(/\/+$/, "");
-  return normalizePath(`${basis}/${book.folder}/${chapterFileName(book, chapter)}`);
+  const basis = cleanPath(bibleFolder);
+  return normalizePath(
+    basis
+      ? `${basis}/${book.folder}/${chapterFileName(book, chapter)}`
+      : `${book.folder}/${chapterFileName(book, chapter)}`,
+  );
 }
 
 /**
@@ -96,8 +110,10 @@ export function isInsideBibleFolder(
   path: string,
   bibleFolder: string = DEFAULT_BIBLE_FOLDER,
 ): boolean {
-  const basis = normalizePath(bibleFolder.replace(/\/+$/, ""));
-  return normalizePath(path).startsWith(`${basis}/`);
+  if (hasTraversal(path) || hasTraversal(bibleFolder)) return false;
+  const basis = cleanPath(bibleFolder);
+  if (!basis) return false;
+  return normalizePath(path).replace(/^\/+/, "").startsWith(`${basis}/`);
 }
 
 function assertChapterInRange(book: BibleBook, chapter: number): void {
@@ -120,9 +136,11 @@ function assertChapterInRange(book: BibleBook, chapter: number): void {
  * skipped, otherwise the entire vault would drop out.
  */
 export function isInsideExcludedFolder(path: string, isExcluded: string[]): boolean {
-  const target = normalizePath(path);
+  if (hasTraversal(path)) return false;
+  const target = normalizePath(path).replace(/^\/+/, "");
   for (const raw of isExcluded) {
-    const folder = normalizePath(raw.trim().replace(/^\/+/, "").replace(/\/+$/, ""));
+    if (hasTraversal(raw)) continue;
+    const folder = cleanPath(raw.trim());
     if (!folder) continue;
     if (target === folder || target.startsWith(`${folder}/`)) return true;
   }
@@ -195,14 +213,14 @@ export function chapterOfPath(
   bibleFolder: string = DEFAULT_BIBLE_FOLDER,
 ): { book: BibleBook; chapter: number } | null {
   if (!isInsideBibleFolder(path, bibleFolder)) return null;
-  const basis = normalizePath(bibleFolder.replace(/\/+$/, ""));
-  const parts = normalizePath(path).slice(basis.length + 1).split("/");
+  const basis = cleanPath(bibleFolder);
+  const parts = normalizePath(path).replace(/^\/+/, "").slice(basis.length + 1).split("/");
   if (parts.length !== 2) return null;
   const [folder, file] = parts;
   const book = BIBLE_BOOKS.find((b) => normalizePath(b.folder) === folder);
   if (!book) return null;
   const name = normalizePath(book.name);
-  if (file === `${name}.md`) return { book, chapter: 1 };
+  if (book.chapters === 1 && file === `${name}.md`) return { book, chapter: 1 };
   const numbered = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} (\\d+)\\.md$`).exec(file);
   if (!numbered) return null;
   const chapter = Number(numbered[1]);

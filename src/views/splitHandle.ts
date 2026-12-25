@@ -2,6 +2,8 @@ import {
   clampStudyWidth,
   studyWidthAtPointer,
   STUDY_WIDTH_DEFAULT,
+  STUDY_WIDTH_MAX,
+  STUDY_WIDTH_MIN,
   STUDY_WIDTH_STEP,
 } from "../core/studyWidth";
 
@@ -61,6 +63,21 @@ export class SplitHandle {
   private listen(): void {
     const { handleEl: handle, splitEl, doc, listen } = this.o;
 
+    const endDrag = (pointerId?: number, saveWidth = true) => {
+      if (this.drag === null) return;
+      if (pointerId !== undefined && this.drag !== pointerId) return;
+      const activeId = this.drag;
+      this.drag = null;
+      this.cachedSplit = null;
+      try {
+        handle.releasePointerCapture?.(activeId);
+      } catch {
+        // Capture may already have been released by the browser.
+      }
+      splitEl.removeClass("is-resizing");
+      if (saveWidth) void this.o.save(this.width);
+    };
+
     listen(handle, "pointerdown", (event: PointerEvent) => {
       if (event.button !== 0) return;
       // No text selection starting in the Bible text while dragging.
@@ -69,7 +86,11 @@ export class SplitHandle {
       this.cachedSplit = splitEl.getBoundingClientRect();
       // The handle is a few pixels wide; without capture the drag would end
       // as soon as the pointer outran it.
-      handle.setPointerCapture?.(event.pointerId);
+      try {
+        handle.setPointerCapture?.(event.pointerId);
+      } catch {
+        // Some browsers reject capture for synthetic or cancelled pointers.
+      }
       splitEl.addClass("is-resizing");
     });
 
@@ -86,27 +107,35 @@ export class SplitHandle {
      */
     listen(doc, "pointermove", (event: PointerEvent) => {
       if (this.drag !== event.pointerId) return;
-      const split = this.cachedSplit ?? splitEl.getBoundingClientRect();
+      const split = this.cachedSplit && this.cachedSplit.width > 0 ? this.cachedSplit : splitEl.getBoundingClientRect();
+      this.cachedSplit = split;
       this.show(studyWidthAtPointer(event.clientX, split.right, split.width));
     });
 
-    const release = (event: PointerEvent) => {
-      if (this.drag !== event.pointerId) return;
-      this.drag = null;
-      this.cachedSplit = null;
-      splitEl.removeClass("is-resizing");
-      void this.o.save(this.width);
-    };
+    const release = (event: PointerEvent) => endDrag(event.pointerId);
     listen(doc, "pointerup", release);
     listen(doc, "pointercancel", release);
+    listen(handle, "lostpointercapture", release);
+
+    const win = doc.defaultView;
+    if (win) {
+      listen(win, "resize", () => {
+        if (this.drag !== null) this.cachedSplit = splitEl.getBoundingClientRect();
+        this.updateAriaMax();
+      });
+      listen(win, "blur", () => endDrag());
+    }
 
     // The pane sits on the right: left makes it wider, right narrower.
     listen(handle, "keydown", (event: KeyboardEvent) => {
-      const step =
-        event.key === "ArrowLeft" ? STUDY_WIDTH_STEP : event.key === "ArrowRight" ? -STUDY_WIDTH_STEP : 0;
-      if (step === 0) return;
+      let next: number | null = null;
+      if (event.key === "ArrowLeft") next = clampStudyWidth(this.width + STUDY_WIDTH_STEP, this.sharedWidth());
+      else if (event.key === "ArrowRight") next = clampStudyWidth(this.width - STUDY_WIDTH_STEP, this.sharedWidth());
+      else if (event.key === "Home") next = clampStudyWidth(STUDY_WIDTH_MIN, this.sharedWidth());
+      else if (event.key === "End") next = clampStudyWidth(STUDY_WIDTH_MAX, this.sharedWidth());
+      if (next === null) return;
       event.preventDefault();
-      this.show(clampStudyWidth(this.width + step, this.sharedWidth()));
+      this.show(next);
       void this.o.save(this.width);
     });
 
@@ -122,11 +151,17 @@ export class SplitHandle {
     return width > 0 ? width : undefined;
   }
 
+  private updateAriaMax(): void {
+    const max = clampStudyWidth(STUDY_WIDTH_MAX, this.sharedWidth());
+    this.o.handleEl.setAttribute("aria-valuemax", String(max));
+  }
+
   private show(width: number): void {
     this.width = width;
     this.o.splitEl.style.setProperty("--bsc-study-width", `${width}px`);
     // An upright iPad gives the pane 40 % until one drags the edge (E22).
     this.o.splitEl.toggleClass("has-own-width", width !== STUDY_WIDTH_DEFAULT);
     this.o.handleEl.setAttribute("aria-valuenow", String(width));
+    this.updateAriaMax();
   }
 }

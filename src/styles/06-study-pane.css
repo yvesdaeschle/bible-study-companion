@@ -28,6 +28,7 @@
 @media (orientation: portrait) {
   .is-tablet .bsc-split:not(.has-own-width) .bsc-study {
     flex-basis: 40%;
+    flex-basis: max(40%, 300px);
   }
 }
 
@@ -88,7 +89,7 @@
 }
 
 .bsc-study-head {
-  padding: 12px;
+  padding: 12px max(12px, env(safe-area-inset-right)) 12px 12px;
   border-bottom: 1px solid var(--background-modifier-border);
 }
 /*
@@ -159,7 +160,8 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 12px 12px max(40px, calc(24px + env(safe-area-inset-bottom)));
+  overscroll-behavior: contain;
+  padding: 12px max(12px, env(safe-area-inset-right)) max(40px, calc(24px + env(safe-area-inset-bottom))) 12px;
 }
 .bsc-study-empty {
   padding: 36px 16px;
@@ -259,14 +261,15 @@
 }
 
 .bsc-study-empty-btn.mod-cta {
-  background: var(--interactive-accent);
-  border-color: var(--interactive-accent);
+  background: color-mix(in srgb, var(--interactive-accent) 68%, black);
+  border-color: color-mix(in srgb, var(--interactive-accent) 68%, black);
   color: var(--text-on-accent);
   font-weight: var(--font-medium);
 }
 
 .bsc-study-empty-btn.mod-cta:hover {
-  background: var(--interactive-accent-hover, var(--interactive-accent));
+  background: color-mix(in srgb, var(--interactive-accent-hover, var(--interactive-accent)) 68%, black);
+  border-color: color-mix(in srgb, var(--interactive-accent-hover, var(--interactive-accent)) 68%, black);
 }
 
 .bsc-study-empty-btn.mod-cta svg {
@@ -379,7 +382,7 @@
   line-height: 1.5;
 }
 .bsc-study-uebermacht .bsc-card-icon {
-  color: var(--text-accent);
+  color: var(--bsc-accent-text);
   flex: 0 0 auto;
 }
 .bsc-study-uebermacht-actions {
@@ -626,6 +629,9 @@ button.bsc-section-head:focus-visible {
   background: color-mix(in srgb, var(--text-error, #e93147) 14%, transparent);
   color: var(--text-error, #e93147);
 }
+.theme-light .bsc-card-act.bsc-card-danger:hover {
+  color: color-mix(in srgb, var(--text-error, #e93147) 82%, black);
+}
 .bsc-study .bsc-card-act:focus-visible,
 .bsc-refs-sidebar .bsc-card-act:focus-visible {
   outline: var(--bsc-focus-ring);
@@ -675,7 +681,6 @@ button.bsc-section-head:focus-visible {
 }
 .bsc-card-body.is-empty {
   font-style: italic;
-  opacity: 0.7;
 }
 
 /*
@@ -732,7 +737,7 @@ button.bsc-section-head:focus-visible {
  */
 .bsc-card-body.is-cut-before > :first-child::before,
 .bsc-card-body.is-cut-after > :last-child::after {
-  color: var(--text-faint);
+  color: var(--text-muted);
 }
 .bsc-card-body.is-cut-before > :first-child::before {
   content: "… ";
@@ -764,6 +769,7 @@ a.bsc-mention:hover {
 
 .bsc-card-edit-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
@@ -876,7 +882,6 @@ a.bsc-mention:hover {
 /* Obsidian's --text-faint measured 2.3:1 here; the hint is the field's only label in sight. */
 .bsc-card-edit::placeholder {
   color: var(--text-muted);
-  opacity: 0.85;
 }
 
 .bsc-card-editor .bsc-card-edit {
@@ -1078,6 +1083,8 @@ button.bsc-dashed {
 }
 .bsc-draft-offer-text {
   flex: 1 1 12em;
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--text-normal);
 }
 /* The pane shows an older state after a failed redraw: said where it stands. */

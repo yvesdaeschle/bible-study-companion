@@ -6,7 +6,7 @@
  * note wants them on one line, separated by a single space.
  */
 export function selectionText(raw: string): string {
-  return raw.replace(/\s*[\r\n]\s*/g, " ").trim();
+  return raw.replace(/\u2060/g, "").replace(/\s*[\r\n]\s*/g, " ").trim();
 }
 
 /** A stretch of selected verse text and the verse it belongs to. */

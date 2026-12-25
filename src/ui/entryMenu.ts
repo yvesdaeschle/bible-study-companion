@@ -12,7 +12,12 @@ export function fillMenu(menu: Menu, entries: PopoverEntry[]): Menu {
   for (const entry of entries) {
     if (entry.kind === "overflow") {
       menu.addSeparator();
-      for (const action of entry.actions) addAction(menu, action.label, action.icon, action.run);
+      let group: string | undefined;
+      for (const action of entry.actions) {
+        if (group !== undefined && action.group !== group) menu.addSeparator();
+        group = action.group;
+        addAction(menu, action.label, action.icon, action.run);
+      }
       continue;
     }
     addAction(menu, entry.label, entry.icon, entry.run);

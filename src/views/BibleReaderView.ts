@@ -30,6 +30,7 @@ import { TAB_LABELS, VIEW_NAMES, studyTabLabel } from "../core/uiNames";
 import { StudyPane } from "./StudyPane";
 import { MediaPickerModal } from "../modals/MediaPickerModal";
 import { showPopover, hidePopover, isPopoverOpen } from "../ui/Popover";
+import { failureNotice } from "../ui/failureNotice";
 import { quoteWithSource, type PopoverEntry } from "../core/menus";
 import { ShortcutsModal } from "../modals/ShortcutsModal";
 import { STUDY_WIDTH_MAX, STUDY_WIDTH_MIN } from "../core/studyWidth";
@@ -134,6 +135,14 @@ export class BibleReaderView extends ItemView {
   private verseEls = new Map<number, HTMLElement>();
   /** Handle for debouncing/throttling marker layout to the next animation frame. */
   private markerLayoutRaf: number | null = null;
+  /** Handle for pending scrollToVerse animation frame. */
+  private scrollRaf: number | null = null;
+  /** Pending mouseup selection check timer. */
+  private mouseupTimer: number | null = null;
+  /** Cleanup for timers/listeners created by `drawReaderNav`. */
+  private navCleanup: (() => void) | null = null;
+  /** Cleanup for `visualViewport.resize` listener. */
+  private onVisualViewportResize: (() => void) | null = null;
   /** Re-measures gutter markers when the chapter reflows without a view resize. */
   private markerLayoutObserver: ResizeObserver | null = null;
   /** Which verse the pointer lights; see `drawVerse`. */
@@ -280,8 +289,25 @@ export class BibleReaderView extends ItemView {
 
     // Menu 2 hangs off mouse release: only then is the selection settled.
     this.registerDomEvent(this.bodyEl, "mouseup", () => {
-      this.win.setTimeout(() => this.checkSelection(), 0);
+      if (this.mouseupTimer !== null) this.win.clearTimeout(this.mouseupTimer);
+      this.mouseupTimer = this.win.setTimeout(() => {
+        this.mouseupTimer = null;
+        this.checkSelection();
+      }, 0);
     });
+
+    const vv = this.win.visualViewport;
+    if (vv && typeof vv.addEventListener === "function") {
+      const updateVvh = () => {
+        this.contentEl.style.setProperty("--bsc-vvh", `${vv.height}px`);
+      };
+      updateVvh();
+      vv.addEventListener("resize", updateVvh);
+      this.onVisualViewportResize = () => {
+        vv.removeEventListener("resize", updateVvh);
+        this.contentEl.style.removeProperty?.("--bsc-vvh");
+      };
+    }
 
     /*
      * On the phone there is no `mouseup` that ends a selection.
@@ -366,9 +392,11 @@ export class BibleReaderView extends ItemView {
      * Without this listener a second Bible view — or one beside an open editor
      * window, or behind a running sync — showed stale text indefinitely.
      */
-    const redrawIfShown = (file: unknown) => {
+    const redrawIfShown = (file: unknown, oldPath?: string) => {
       if (!(file instanceof TFile)) return;
-      if (!this.isDisplayedChapterFile(file.path)) return;
+      const matchesNew = this.isDisplayedChapterFile(file.path);
+      const matchesOld = oldPath !== undefined && this.isDisplayedChapterFile(oldPath);
+      if (!matchesNew && !matchesOld) return;
       // The open menu belongs to text that no longer exists in that form.
       hidePopover();
       void this.drawChapter({ keepPosition: true });
@@ -378,6 +406,7 @@ export class BibleReaderView extends ItemView {
     // a new device, a file put back. The reader showed „nicht gefunden“ until
     // the next page turn.
     this.registerEvent(this.app.vault.on("create", redrawIfShown));
+    this.registerEvent(this.app.vault.on("delete", redrawIfShown));
     this.registerEvent(this.app.vault.on("rename", redrawIfShown));
 
     // Obsidian only calls onResize on a real size change. The default opening
@@ -400,10 +429,32 @@ export class BibleReaderView extends ItemView {
       }
       this.markerLayoutRaf = null;
     }
+    if (this.scrollRaf !== null) {
+      if (typeof this.win.cancelAnimationFrame === "function") {
+        this.win.cancelAnimationFrame(this.scrollRaf);
+      }
+      this.scrollRaf = null;
+    }
+    if (this.mouseupTimer !== null) {
+      this.win.clearTimeout(this.mouseupTimer);
+      this.mouseupTimer = null;
+    }
     if (this.selectionPending !== null) this.win.clearTimeout(this.selectionPending);
     this.selectionPending = null;
     if (this.pulseTimer !== null) this.win.clearTimeout(this.pulseTimer);
     this.pulseTimer = null;
+    this.navCleanup?.();
+    this.navCleanup = null;
+    this.onVisualViewportResize?.();
+    this.onVisualViewportResize = null;
+    if (this.study) {
+      this.removeChild(this.study);
+      this.study = null;
+    }
+    this.paneScroll = {};
+    this.model = null;
+    this.chapterEl = null;
+    this.noteGutterEl = null;
     this.verseEls.clear();
     this.verseNumEls.clear();
     this.hover.dispose();
@@ -456,7 +507,16 @@ export class BibleReaderView extends ItemView {
     const settings = this.settings();
     if (settings.studyPaneWidth === width) return;
     settings.studyPaneWidth = width;
-    await this.persistSettings();
+    await this.saveSettingsSafely();
+  }
+
+  private async saveSettingsSafely(): Promise<void> {
+    try {
+      await this.persistSettings();
+    } catch (error) {
+      console.warn("[Bible Study Companion] Settings could not be saved:", error);
+      failureNotice("Die Einstellungen konnten nicht gespeichert werden.", error, "Versuche es erneut.");
+    }
   }
 
   // ---------------------------------------------------------------- Navigation
@@ -488,6 +548,7 @@ export class BibleReaderView extends ItemView {
     this.nextBtn = nav.next;
     this.titleTextEl = nav.title;
     this.omniEl = nav.omnibox;
+    this.navCleanup = nav.cleanup ?? null;
   }
 
   private setNavTitle(full: string, short = full): void {
@@ -1025,7 +1086,7 @@ export class BibleReaderView extends ItemView {
       this.settings().shortcutsLearned = true;
       cueRow.remove();
       this.layoutNoteMarkers();
-      void this.persistSettings();
+      void this.saveSettingsSafely();
     };
   }
 
@@ -1042,7 +1103,7 @@ export class BibleReaderView extends ItemView {
       useFolder: (folder) => {
         // The media index stays where it is: by default outside the Bible folder.
         this.settings().bibleFolder = folder;
-        void this.persistSettings();
+        void this.saveSettingsSafely();
       },
     });
   }
@@ -1223,7 +1284,16 @@ export class BibleReaderView extends ItemView {
   private scrollToVerse(num: number, withoutPulse = false): void {
     const target = this.verseEls.get(num);
     if (!target) return;
-    this.win.requestAnimationFrame(() => {
+    const run = this.drawRun;
+    if (this.scrollRaf !== null) {
+      if (typeof this.win.cancelAnimationFrame === "function") {
+        this.win.cancelAnimationFrame(this.scrollRaf);
+      }
+      this.scrollRaf = null;
+    }
+    this.scrollRaf = this.win.requestAnimationFrame(() => {
+      this.scrollRaf = null;
+      if (run !== this.drawRun || target.isConnected === false || !this.bodyEl) return;
       const offsetTop = target.getBoundingClientRect().top - this.bodyEl.getBoundingClientRect().top;
       this.bodyEl.scrollTop += offsetTop - this.bodyEl.clientHeight / 2 + target.offsetHeight / 2;
       if (withoutPulse) return;
@@ -1333,9 +1403,14 @@ export class BibleReaderView extends ItemView {
    * Returns true if the event was handled.
    */
   handleKeyDown(event: KeyboardEvent): boolean {
+    if (event.isComposing || event.keyCode === 229) return false;
     // A key press on a tablet means a keyboard is attached: from now on the
     // keyboard button and the key cue show there too (see styles.css).
-    this.contentEl.addClass("has-keyboard");
+    const modifiers = new Set(["Shift", "Control", "Alt", "Meta", "CapsLock", "NumLock", "ScrollLock"]);
+    const bareEnter = event.key === "Enter" && !event.ctrlKey && !event.metaKey && !event.altKey;
+    if (!modifiers.has(event.key) && !bareEnter) {
+      this.contentEl.addClass("has-keyboard");
+    }
     const handled = this.dispatchKey(event);
     if (handled) this.markShortcutsLearned(event);
     return handled;
@@ -1349,7 +1424,7 @@ export class BibleReaderView extends ItemView {
     settings.shortcutsLearned = true;
     this.contentEl.querySelector(".bsc-chapter-cues")?.remove();
     this.layoutNoteMarkers();
-    void this.persistSettings();
+    void this.saveSettingsSafely();
   }
 
   private dispatchKey(event: KeyboardEvent): boolean {
@@ -1516,10 +1591,17 @@ export class BibleReaderView extends ItemView {
 
   /** Opens the media picker for a verse. */
   private attachMedium(verseNumber: number): void {
+    const book = this.book;
+    const chapter = this.chapter;
     new MediaPickerModal(this.app, (file) => {
       void (async () => {
-        await this.media.linkMedium(this.book, this.chapter, verseNumber, file);
-        await this.study?.refresh();
+        try {
+          await this.media.linkMedium(book, chapter, verseNumber, file);
+          await this.study?.refresh();
+        } catch (error) {
+          console.warn("[Bible Study Companion] Could not attach medium:", error);
+          failureNotice("Das Medium konnte nicht verknüpft werden.", error, "Versuche es erneut.");
+        }
       })();
     }).open();
   }

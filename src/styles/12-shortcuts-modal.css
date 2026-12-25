@@ -4,6 +4,7 @@
 .bsc-shortcuts-modal {
   width: min(680px, 94vw);
   max-height: 82vh;
+  max-height: min(82dvh, var(--bsc-vvh, 82dvh));
 }
 .bsc-shortcuts-header {
   display: flex;
@@ -14,6 +15,10 @@
 /* The dialog's content takes the focus when it opens (for a screen reader); no ring for that. */
 .bsc-shortcuts-modal .modal-content:focus {
   outline: none;
+}
+.bsc-shortcuts-modal .modal-content:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: -2px;
 }
 .bsc-shortcuts-header h2 {
   margin: 0;

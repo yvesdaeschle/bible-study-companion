@@ -19,19 +19,24 @@ export class RefsViewStateCache {
   readonly maxEntries: number;
 
   constructor(maxEntries = 50) {
-    this.maxEntries = maxEntries;
+    this.maxEntries = Math.max(0, maxEntries);
+  }
+
+  private key(path: string): string {
+    return path.normalize("NFC");
   }
 
   /**
    * Retrieves the cached view state for a given file path, refreshing its LRU recency.
    */
   get(path: string): NoteRefsViewState | undefined {
-    const entry = this.cache.get(path);
+    const k = this.key(path);
+    const entry = this.cache.get(k);
     if (!entry) return undefined;
 
     // Refresh recency in insertion-order Map
-    this.cache.delete(path);
-    this.cache.set(path, entry);
+    this.cache.delete(k);
+    this.cache.set(k, entry);
     return entry;
   }
 
@@ -39,8 +44,10 @@ export class RefsViewStateCache {
    * Stores view state for a file path, evicting the least-recently-used entry if capacity is exceeded.
    */
   set(path: string, state: NoteRefsViewState): void {
-    if (this.cache.has(path)) {
-      this.cache.delete(path);
+    if (this.maxEntries <= 0) return;
+    const k = this.key(path);
+    if (this.cache.has(k)) {
+      this.cache.delete(k);
     } else if (this.cache.size >= this.maxEntries) {
       // Evict oldest entry (first item in insertion order)
       const oldestKey = this.cache.keys().next().value;
@@ -49,7 +56,7 @@ export class RefsViewStateCache {
       }
     }
 
-    this.cache.set(path, {
+    this.cache.set(k, {
       ...state,
       updatedAt: Date.now(),
     });
@@ -59,17 +66,19 @@ export class RefsViewStateCache {
    * Removes cached state for a specific file path.
    */
   delete(path: string): boolean {
-    return this.cache.delete(path);
+    return this.cache.delete(this.key(path));
   }
 
   /**
    * Transfers cached state when a note file is renamed.
    */
   rename(oldPath: string, newPath: string): void {
-    const entry = this.cache.get(oldPath);
+    const oldKey = this.key(oldPath);
+    const newKey = this.key(newPath);
+    const entry = this.cache.get(oldKey);
     if (entry) {
-      this.cache.delete(oldPath);
-      this.cache.set(newPath, entry);
+      this.cache.delete(oldKey);
+      this.cache.set(newKey, entry);
     }
   }
 
@@ -91,15 +100,17 @@ export class RefsViewStateCache {
    * Checks if state exists for a file path.
    */
   has(path: string): boolean {
-    return this.cache.has(path);
+    return this.cache.has(this.key(path));
   }
 
   /**
    * Prunes cached entries whose paths are not in the provided set of valid/open files.
    */
   prune(validPaths: Set<string>): void {
+    const normalized = new Set<string>();
+    for (const p of validPaths) normalized.add(this.key(p));
     for (const key of Array.from(this.cache.keys())) {
-      if (!validPaths.has(key)) {
+      if (!normalized.has(key)) {
         this.cache.delete(key);
       }
     }

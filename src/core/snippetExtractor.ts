@@ -44,46 +44,52 @@ const DEFAULT_SNIPPET_LENGTH = 260;
  * present.
  */
 
-const LF = 10;
 const CR = 13;
+
+function isBlankSlice(text: string, from: number, to: number): boolean {
+  for (let i = from; i < to; i++) {
+    const code = text.charCodeAt(i);
+    if (code !== 32 && code !== 9 && code !== CR) return false;
+  }
+  return true;
+}
 
 /**
  * Start of the paragraph `offset` falls in.
  *
- * Looks for the last line ending at or before `offset` that is preceded by an
- * empty line: `\n\n` (LF) or `\r\n\r\n` (CRLF).
+ * Walks backwards line by line to the first empty or whitespace-only line.
  */
 function paragraphStart(text: string, offset: number): number {
-  for (let i = Math.min(offset, text.length - 1); i > 0; i--) {
-    if (text.charCodeAt(i) !== LF) continue;
-    let j = i - 1;
-    if (j >= 0 && text.charCodeAt(j) === CR) j--;
-    if (j >= 0 && text.charCodeAt(j) === LF) return i + 1;
+  let lineStart = text.lastIndexOf("\n", Math.max(0, offset - 1)) + 1;
+  while (lineStart > 0) {
+    const prevEnd = lineStart - 1;
+    const prevStart = prevEnd > 0 ? text.lastIndexOf("\n", prevEnd - 1) + 1 : 0;
+    if (isBlankSlice(text, prevStart, prevEnd)) return lineStart;
+    lineStart = prevStart;
   }
   return 0;
 }
 
 /** End of the paragraph `offset` falls in — otherwise the end of the file. */
 function paragraphEnd(text: string, offset: number): number {
-  for (let i = Math.max(0, offset); i < text.length; i++) {
-    const char = text.charCodeAt(i);
-    if (char === LF && text.charCodeAt(i + 1) === LF) return i;
-    if (
-      char === CR &&
-      text.charCodeAt(i + 1) === LF &&
-      text.charCodeAt(i + 2) === CR &&
-      text.charCodeAt(i + 3) === LF
-    ) {
-      return i;
+  let lineEnd = text.indexOf("\n", Math.max(0, offset));
+  while (lineEnd !== -1) {
+    const nextStart = lineEnd + 1;
+    const nextEnd = text.indexOf("\n", nextStart);
+    const sliceEnd = nextEnd === -1 ? text.length : nextEnd;
+    if (isBlankSlice(text, nextStart, sliceEnd)) {
+      return lineEnd > 0 && text.charCodeAt(lineEnd - 1) === CR ? lineEnd - 1 : lineEnd;
     }
+    if (nextEnd === -1) return text.length;
+    lineEnd = nextEnd;
   }
   return text.length;
 }
 
 /** Length of the YAML frontmatter at the top of the file, otherwise 0. */
 export function frontmatterLength(text: string): number {
-  // Opening and closing fence must each be a line of `---` alone.
-  const match = /^---[ \t]*\r?\n(?:[\s\S]*?\r?\n)?---[ \t]*(?=\r?\n|$)/.exec(text);
+  // Opening and closing fence must each be a line of `---` alone; allow a leading BOM.
+  const match = /^\uFEFF?---[ \t]*\r?\n(?:[\s\S]*?\r?\n)?---[ \t]*(?=\r?\n|$)/.exec(text);
   if (!match) return 0;
   let end = match[0].length;
   if (text[end] === "\r") end++;
@@ -97,21 +103,53 @@ export function frontmatterLength(text: string): number {
  * the item. The study pane shows no frontmatter, so the paragraph rule does
  * not apply here.
  */
-export function propertySnippet(text: string, offset: number, matchLength: number, property: string): Snippet {
-  const lineStart = text.lastIndexOf("\n", offset - 1) + 1;
+export function propertySnippet(
+  text: string,
+  offset: number,
+  matchLength: number,
+  property: string,
+  maxLength = DEFAULT_SNIPPET_LENGTH,
+): Snippet {
+  const lineStart = text.lastIndexOf("\n", Math.max(0, offset - 1)) + 1;
   const lineEnd = text.indexOf("\n", offset);
   const line = text.slice(lineStart, lineEnd < 0 ? text.length : lineEnd).replace(/\r$/, "");
   const item = /^([ \t]+-[ \t]+)/.exec(line);
   const prefix = item ? `${property}: ` : "";
   const cut = item ? item[1].length : line.length - line.trimStart().length;
   const shown = `${prefix}${line.slice(cut).trimEnd()}`;
-  const matchStart = prefix.length + offset - lineStart - cut;
+  let matchStart = prefix.length + offset - lineStart - cut;
+  let matchEnd = matchStart + matchLength;
+
+  let truncatedBefore = false;
+  let truncatedAfter = false;
+  let out = shown;
+  if (out.length > maxLength) {
+    const safeStart = Math.max(0, Math.min(matchStart, out.length));
+    const safeEnd = Math.max(safeStart, Math.min(matchEnd, out.length));
+    const headroom = Math.max(0, Math.floor((maxLength - (safeEnd - safeStart)) / 2));
+    let from = Math.max(0, safeStart - headroom);
+    let to = Math.min(out.length, from + maxLength);
+    if (from > 0) {
+      const gap = out.indexOf(" ", from);
+      from = gap >= 0 && gap < safeStart ? gap + 1 : from;
+      truncatedBefore = true;
+    }
+    if (to < out.length) {
+      const gap = out.lastIndexOf(" ", to);
+      to = gap > safeEnd ? gap : to;
+      truncatedAfter = true;
+    }
+    out = out.slice(from, to);
+    matchStart = safeStart - from;
+    matchEnd = safeEnd - from;
+  }
+
   return {
-    text: shown,
-    matchStart: Math.max(0, Math.min(matchStart, shown.length)),
-    matchEnd: Math.max(0, Math.min(matchStart + matchLength, shown.length)),
-    truncatedBefore: false,
-    truncatedAfter: false,
+    text: out,
+    matchStart: Math.max(0, Math.min(matchStart, out.length)),
+    matchEnd: Math.max(0, Math.min(matchEnd, out.length)),
+    truncatedBefore,
+    truncatedAfter,
   };
 }
 
@@ -220,11 +258,12 @@ export function markHit(
   klass = "bsc-mention",
 ): string {
   if (matchEnd <= matchStart || matchStart < 0 || matchEnd > snippet.length) return snippet;
-  const before = /`+[ ]*$/.exec(snippet.slice(0, matchStart));
-  const after = /^[ ]*`+/.exec(snippet.slice(matchEnd));
-  if (before && after) {
-    matchStart -= before[0].length;
-    matchEnd += after[0].length;
+  if (snippet.includes("`")) {
+    const enclosing = findEnclosingCodeSpan(snippet, matchStart, matchEnd);
+    if (enclosing) {
+      matchStart = enclosing[0];
+      matchEnd = enclosing[1];
+    }
   }
   return (
     snippet.slice(0, matchStart) +
@@ -233,6 +272,39 @@ export function markHit(
     "</span>" +
     snippet.slice(matchEnd)
   );
+}
+
+/**
+ * Finds a matched inline-code span around `[matchStart, matchEnd]` when the
+ * span holds nothing but optional spaces beside the hit.
+ */
+function findEnclosingCodeSpan(
+  text: string,
+  matchStart: number,
+  matchEnd: number,
+): [number, number] | null {
+  const runs = [...text.matchAll(/`+/g)].map((m) => [m.index ?? 0, m[0].length] as const);
+  for (let i = 0; i < runs.length; i++) {
+    const [start, length] = runs[i];
+    let backslashes = 0;
+    for (let k = start - 1; k >= 0 && text[k] === "\\"; k--) backslashes++;
+    if (backslashes % 2 === 1) continue;
+    for (let j = i + 1; j < runs.length; j++) {
+      if (runs[j][1] !== length) continue;
+      const spanEnd = runs[j][0] + length;
+      if (
+        start < matchStart &&
+        matchEnd < spanEnd &&
+        /^[ ]*$/.test(text.slice(start + length, matchStart)) &&
+        /^[ ]*$/.test(text.slice(matchEnd, runs[j][0]))
+      ) {
+        return [start, spanEnd];
+      }
+      i = j;
+      break;
+    }
+  }
+  return null;
 }
 
 /**

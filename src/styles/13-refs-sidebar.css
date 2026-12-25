@@ -5,8 +5,9 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: 12px 12px max(12px, calc(8px + env(safe-area-inset-bottom)));
+  padding: 12px max(12px, env(safe-area-inset-right)) max(12px, calc(8px + env(safe-area-inset-bottom))) max(12px, env(safe-area-inset-left));
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--background-primary);
   color: var(--text-normal);
 }
@@ -111,7 +112,56 @@
   background: var(--background-modifier-hover);
 }
 
+.bsc-refs-item-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--radius-s, 4px);
+  transition: background var(--bsc-fast) ease;
+}
+.bsc-refs-item-row:hover {
+  background: var(--background-modifier-hover);
+}
+.bsc-refs-item-row .bsc-refs-item {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.bsc-refs-sidebar button.bsc-refs-notes-badge-btn,
+.bsc-refs-notes-badge-btn {
+  appearance: none;
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: auto;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0 6px 0 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+}
+.bsc-refs-notes-badge-btn:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-round, 9999px);
+}
+.bsc-refs-notes-badge-btn .bsc-refs-notes-badge {
+  margin-left: 0;
+}
+.is-mobile .bsc-refs-notes-badge-btn::after,
+.is-phone .bsc-refs-notes-badge-btn::after {
+  content: "";
+  position: absolute;
+  inset: -14px -8px;
+}
+
 .bsc-refs-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-weight: var(--font-medium, 500);
   font-size: var(--font-ui-small, 0.875rem);
   color: var(--text-normal);
@@ -351,6 +401,7 @@
 /* ---------------------------------------------------------- References sidebar: lanes */
 .bsc-refs-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   flex: 1 0 100%;
@@ -530,7 +581,7 @@
   margin-left: var(--size-4-2);
   background: none;
   box-shadow: none;
-  color: var(--text-accent);
+  color: var(--bsc-accent-text);
   font-weight: 600;
   padding: 0 var(--size-4-1);
 }

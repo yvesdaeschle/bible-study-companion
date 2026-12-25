@@ -49,16 +49,24 @@ export function buildScriptureCard(
   target: HTMLElement,
   vm: ScriptureEmbedVM,
   handler: CardHandler,
+  options?: { inline?: boolean; blockDisplay?: boolean },
 ): void {
+  const inline = options?.inline === true;
+  const tag = inline ? "span" : "div";
   // A named group: to a screen reader the card was loose links (critique 5.10).
-  const card = target.createDiv({ cls: "bsc-scripture-embed", attr: { role: "group", "aria-label": `Bibelstelle ${vm.title}` } });
+  const card = target.createEl(tag, {
+    cls: "bsc-scripture-embed",
+    attr: { role: "group", "aria-label": `Bibelstelle ${vm.title}` },
+  });
+  if (inline && options?.blockDisplay) card.style.display = "block";
 
-  const header = card.createDiv({ cls: "bsc-embed-meta" });
+  const header = card.createEl(tag, { cls: "bsc-embed-meta" });
 
   const title = header.createEl("a", {
     cls: "bsc-embed-title",
     attr: {
       href: "#",
+      draggable: "false",
       // Obsidian shows the aria-label as the tooltip; a `title` as well made two.
       "aria-label": `${vm.title} in der Bibel öffnen`,
     },
@@ -69,8 +77,15 @@ export function buildScriptureCard(
     event.preventDefault();
     handler.openInReader(vm.ref);
   };
+  title.addEventListener?.("auxclick", (event: MouseEvent) => {
+    if (event.button === 1) event.preventDefault();
+  });
+  title.addEventListener?.("dragstart", (event: DragEvent) => {
+    event.preventDefault();
+  });
 
-  const body = card.createDiv({ cls: "bsc-embed-body" });
+  const body = card.createEl(tag, { cls: "bsc-embed-body" });
+  if (inline && options?.blockDisplay) body.style.display = "block";
 
   if (vm.verses.length === 0) {
     body.createSpan({
@@ -110,12 +125,20 @@ export function buildMissingCard(
   target: HTMLElement,
   reference: ScriptureRef,
   settings: BibleStudySettings,
+  options?: { inline?: boolean; blockDisplay?: boolean },
 ): void {
-  const missingEl = target.createDiv({ cls: "bsc-scripture-embed is-missing" });
-  missingEl.createDiv({
+  const inline = options?.inline === true;
+  const tag = inline ? "span" : "div";
+  const missingEl = target.createEl(tag, {
+    cls: "bsc-scripture-embed is-missing",
+    attr: { role: "group", "aria-label": `${reference.book.name} ${reference.chapter} nicht gefunden` },
+  });
+  if (inline && options?.blockDisplay) missingEl.style.display = "block";
+  const body = missingEl.createEl(tag, {
     cls: "bsc-embed-body",
     text: `${reference.book.name} ${reference.chapter} wurde nicht gefunden.`,
   });
+  if (inline && options?.blockDisplay) body.style.display = "block";
   missingEl.createEl("code", {
     text: chapterPath(reference.book, reference.chapter, settings.bibleFolder),
   });

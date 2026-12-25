@@ -28,6 +28,7 @@ export function createTransclusionProcessor(
     );
 
     for (const node of embeds) {
+      if (node.hasClass("bsc-embed-host")) continue;
       const target = node.getAttribute("src");
       if (!target) continue;
 
@@ -55,6 +56,8 @@ export function createTransclusionProcessor(
  * listeners and timers behind.
  */
 class ScriptureEmbedChild extends MarkdownRenderChild {
+  private unloaded = false;
+
   constructor(
     private readonly app: App,
     container: HTMLElement,
@@ -66,12 +69,25 @@ class ScriptureEmbedChild extends MarkdownRenderChild {
   }
 
   override onload(): void {
+    this.unloaded = false;
     void this.draw();
   }
 
+  override onunload(): void {
+    this.unloaded = true;
+  }
+
   private async draw(): Promise<void> {
+    if (this.unloaded) return;
     const settings = this.settings();
-    const card = await loadScriptureCard(this.app, this.reference, settings);
+    let card;
+    try {
+      card = await loadScriptureCard(this.app, this.reference, settings);
+    } catch (error) {
+      console.warn("[Bible Study Companion] Could not load scripture embed:", error);
+      return;
+    }
+    if (this.unloaded) return;
 
     // Obsidian's own embed wrapper is silenced, not removed: the class stays
     // so that themes and Obsidian itself are not surprised.

@@ -1,5 +1,5 @@
 import type { ScriptureRef } from "./types";
-import { blankAll, blankFences, blankInlineCode, View } from "./codeSpans";
+import { blankAll, blankFences, blankInlineCode, blankPaired, View } from "./codeSpans";
 import { findMentions, isAmbiguousForm, type Mention } from "./mentionScanner";
 import { buildLink } from "./insertBuilders";
 import { frontmatterLength } from "./snippetExtractor";
@@ -123,14 +123,14 @@ function protectedView(text: string): string {
   view.blank(0, frontmatterLength(text));
   blankFences(view);
   blankInlineCode(view);
-  blankAll(view, /%%[\s\S]*?(?:%%|$)/g);
-  blankAll(view, /<!--[\s\S]*?(?:-->|$)/g);
-  blankAll(view, /\$\$[\s\S]*?(?:\$\$|$)/g);
-  // Links and embeds of every kind, reference definitions, URLs, HTML tags.
+  blankPaired(view, "%%", "%%");
+  blankPaired(view, "<!--", "-->");
+  blankPaired(view, "$$", "$$");
+  // Links and embeds of every kind, reference definitions (not footnotes), URLs, HTML tags.
   blankLinks(view);
-  blankAll(view, /^[ \t]*\[[^\]\n]+\]:.*$/gm);
+  blankAll(view, /^[ \t]*\[(?!\^)[^\]\n]+\]:.*$/gm);
   blankUrls(view);
-  blankAll(view, /<[^<>\n]+>/g);
+  blankAll(view, /<\/?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>\n]*)?\/?>/g);
   // Headings.
   blankAll(view, /^[ \t]{0,3}#{1,6}(?:[ \t].*)?$/gm);
   return view.text();
@@ -173,8 +173,8 @@ function readsAsTime(markdown: string, mention: Mention): boolean {
   const hour = Number(clock[1]);
   const minutes = Number(clock[2]);
   if (hour > 23 || minutes > 59) return false;
-  const after = markdown.slice(mention.offset + mention.matchText.length, mention.offset + mention.matchText.length + 8);
-  if (/^[ \t\u00a0]*Uhr\b/.test(after)) return true;
+  const after = markdown.slice(mention.offset + mention.matchText.length, mention.offset + mention.matchText.length + 20);
+  if (/^[ \t\u00a0\u2009\u202f]*Uhr\b/.test(after)) return true;
   const name = designationOf(mention.matchText).replace(/[.\s]+$/, "").toLowerCase();
   return minutes % 5 === 0 && FIRST_NAMES.has(name);
 }
@@ -188,9 +188,10 @@ export function planWikiLinkConversion(markdown: string): LinkConversion[] {
   for (const mention of findMentions(view)) {
     // Links were blanked, so only running text is left — this is a safeguard.
     if (mention.form !== "plain") continue;
-    // A continuation has no book of its own: what holds for the book in front holds for it.
-    if (!BOOKLESS.test(mention.matchText)) ambiguous = isAmbiguousForm(designationOf(mention.matchText)) || readsAsTime(markdown, mention);
-    if (ambiguous) continue;
+    // A continuation has no book of its own: what holds for an ambiguous book in front holds for it.
+    // `readsAsTime` applies per mention only so e.g. „Markus 9:30; 10:12“ does not drop „10:12“.
+    if (!BOOKLESS.test(mention.matchText)) ambiguous = isAmbiguousForm(designationOf(mention.matchText));
+    if (ambiguous || readsAsTime(markdown, mention)) continue;
     const original = markdown.slice(mention.offset, mention.offset + mention.matchText.length);
     let replacement = buildLink(referenceOf(mention));
     if (isTableRow(markdown, mention.offset)) replacement = replacement.replace("|", "\\|");

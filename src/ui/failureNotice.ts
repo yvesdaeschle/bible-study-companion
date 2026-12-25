@@ -17,7 +17,7 @@ const ENGLISH = /\b(the|is|are|was|not|no|cannot|could|failed|error|unexpected|i
  * stand in German text too, and the scripts' own German messages became
  * „unbekannter Fehler“ (critique 5.13).
  */
-const GERMAN = /[äöüßÄÖÜ„“]|\b(der|die|das|und|nicht|ist|wurde|wurden|kein|keine|eine|Was tun)\b/;
+const GERMAN = /[äöüßÄÖÜ„“]|\b(der|die|das|und|nicht|ist|wurde|wurden|kein|keine|eine|Was tun)\b/i;
 
 /**
  * Why something failed, for the person reading the notice.

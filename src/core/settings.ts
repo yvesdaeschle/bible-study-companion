@@ -132,32 +132,46 @@ const LITE_MODES: LiteModeSetting[] = ["auto", "on", "off"];
  * through the mention search. Restarting Obsidian repaired it silently — which
  * made the bug even harder to pin down.
  */
+function sanitizeRelativePath(raw: string): string {
+  const segments = raw
+    .normalize("NFC")
+    .trim()
+    .replace(/\/+/g, "/")
+    .replace(/^\/+/, "")
+    .replace(/\/+$/, "")
+    .split("/");
+  if (segments.some((segment) => segment === "..")) return "";
+  return segments.filter((segment) => segment !== "" && segment !== ".").join("/");
+}
+
 export function normalizeFolder(value: unknown, replacement: string): string {
   if (typeof value !== "string") return replacement;
-  const clean = value.trim().replace(/^\/+/, "").replace(/\/+$/, "");
+  const clean = sanitizeRelativePath(value);
   return clean === "" ? replacement : clean;
 }
 
 /**
  * Cleans a list of folders, as typed or as loaded.
  *
- * Keeps the text entries, strips each one like `normalizeFolder`, and drops what
- * is left empty (a blank line, a lone slash). One rule for both routes: the
- * settings tab used to trim only, so `/Archiv` and `Archiv` could both be stored
- * until the next start caught up. `isInsideExcludedFolder` still cleans each
- * entry itself, as it is called with values from anywhere.
+ * Keeps the text entries, strips each one like `normalizeFolder`, drops what
+ * is left empty (a blank line, a lone slash, traversal), and removes repeats.
+ * One rule for both routes: the settings tab used to trim only, so `/Archiv`
+ * and `Archiv` could both be stored until the next start caught up.
+ * `isInsideExcludedFolder` still cleans each entry itself, as it is called with
+ * values from anywhere.
  */
 export function cleanFolderList(entries: readonly unknown[]): string[] {
-  return entries
+  const cleaned = entries
     .filter((entry): entry is string => typeof entry === "string")
     .map((entry) => normalizeFolder(entry, ""))
     .filter((entry) => entry !== "");
+  return [...new Set(cleaned)];
 }
 
 /** Like `normalizeFolder`, but the extension stays — meant for a file. */
 export function normalizeFilePath(value: unknown, replacement: string): string {
   if (typeof value !== "string") return replacement;
-  const clean = value.trim().replace(/^\/+/, "");
+  const clean = sanitizeRelativePath(value);
   return clean === "" ? replacement : clean;
 }
 
@@ -171,7 +185,7 @@ export function mergeSettings(saved: unknown): BibleStudySettings {
   const raw = (saved ?? {}) as Partial<Record<keyof BibleStudySettings, unknown>>;
 
   const language =
-    typeof raw.language === "string" && raw.language in LANGUAGES
+    typeof raw.language === "string" && Object.prototype.hasOwnProperty.call(LANGUAGES, raw.language)
       ? (raw.language as LanguageCode)
       : DEFAULT_SETTINGS.language;
 
@@ -247,13 +261,15 @@ export function followRename(
   newPath: string,
 ): RenamedSettings {
   const changed: RenamedSettings = {};
-  const from = oldPath.normalize("NFC").replace(/\/+$/, "");
-  const to = newPath.normalize("NFC").replace(/\/+$/, "");
+  const from = oldPath.normalize("NFC").replace(/^\/+/, "").replace(/\/+$/, "");
+  const to = newPath.normalize("NFC").replace(/^\/+/, "").replace(/\/+$/, "");
   if (!from || from === to) return changed;
   const rewrite = (value: string): string | null => {
-    const current = value.normalize("NFC").replace(/\/+$/, "");
+    const current = value.normalize("NFC").replace(/^\/+/, "").replace(/\/+$/, "");
     if (current === from) return to;
-    if (current.startsWith(`${from}/`)) return to + current.slice(from.length);
+    if (current.startsWith(`${from}/`)) {
+      return to ? to + current.slice(from.length) : current.slice(from.length + 1);
+    }
     return null;
   };
   for (const key of Object.keys(PATH_SETTINGS) as (keyof typeof PATH_SETTINGS)[]) {

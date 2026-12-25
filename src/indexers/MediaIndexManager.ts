@@ -55,6 +55,7 @@ export interface MediaHit extends MediaEntry {
 export class MediaIndexManager {
   /** Verse key in canonical form → entries. */
   private index = new Map<string, MediaEntry[]>();
+  private loaded = false;
 
   constructor(
     private readonly app: App,
@@ -84,13 +85,23 @@ export class MediaIndexManager {
 
     const file = this.indexFileRef();
     if (!file) {
-      if (run === this.loadRun) this.index = new Map();
+      if (run === this.loadRun) {
+        this.index = new Map();
+        this.loaded = true;
+      }
       return;
     }
 
-    const raw = this.readFile(await this.app.vault.cachedRead(file));
+    let markdown: string;
+    try {
+      markdown = await this.app.vault.cachedRead(file);
+    } catch (error) {
+      console.warn(`[Bible Study Companion] Could not read media index ${file.path}:`, error);
+      return;
+    }
     if (run !== this.loadRun || this.disposed) return; // overtaken
 
+    const raw = this.readFile(markdown);
     const updated = new Map<string, MediaEntry[]>();
     for (const [key, entries] of raw) {
       const canonical = this.canonicalise(key);
@@ -98,6 +109,7 @@ export class MediaIndexManager {
       updated.set(canonical, [...(updated.get(canonical) ?? []), ...entries]);
     }
     this.index = updated;
+    this.loaded = true;
   }
 
   /**
@@ -120,7 +132,10 @@ export class MediaIndexManager {
 
   /** Is this file the media index? */
   isIndexFile(path: string): boolean {
-    return obsidianNormalizePath(path) === obsidianNormalizePath(this.settings().mediaIndexPath);
+    return (
+      obsidianNormalizePath(path).normalize("NFC") ===
+      obsidianNormalizePath(this.settings().mediaIndexPath).normalize("NFC")
+    );
   }
 
   /**
@@ -207,16 +222,36 @@ export class MediaIndexManager {
    * otherwise say „nicht im Vault“ about a file that is there.
    */
   async followRename(from: string, to: string): Promise<void> {
+    if (this.disposed) return;
+    if (!this.loaded) {
+      console.warn(`[Bible Study Companion] followRename(${from} -> ${to}) called before media index was loaded.`);
+      return;
+    }
     if (this.versesOf(from).length === 0 || this.isIndexFile(to)) return;
     const indexFile = this.indexFileRef();
     if (!indexFile) return;
+    let objection: string | null = null;
     try {
-      await this.app.vault.process(indexFile, (text) => rewriteMediaPaths(text, new Map([[from, to]])).text);
+      await this.app.vault.process(indexFile, (text) => {
+        const result = rewriteMediaPaths(text, new Map([[from, to]]));
+        if (result.text === text) return text;
+        objection = this.staysReadableAfterRename(text, result.text, from, to);
+        if (objection !== null) return text;
+        return result.text;
+      });
     } catch (error) {
       failureNotice(
         `${from} wurde umbenannt, der Medien-Index zeigt aber noch auf den alten Namen.`,
         error,
         `Bitte in ${indexFile.path} von Hand auf ${to} ändern.`,
+      );
+      return;
+    }
+    if (objection !== null) {
+      new Notice(
+        `${indexFile.path} wurde nicht geändert.\n${objection}\n` +
+          `Bitte den Pfad ${from} von Hand auf ${to} ändern.`,
+        0,
       );
       return;
     }
@@ -248,6 +283,7 @@ export class MediaIndexManager {
     file: TFile,
     title?: string,
   ): Promise<boolean> {
+    if (this.disposed) return false;
     const settings = this.settings();
     const path = obsidianNormalizePath(settings.mediaIndexPath);
 
@@ -261,13 +297,17 @@ export class MediaIndexManager {
     let indexFileRef = this.indexFileRef();
     if (!indexFileRef) {
       // Caught because `create` fails on a file that does exist under a
-      // different spelling — and because an exception thrown here would
-      // otherwise propagate right up into the "Datei hinzufügen" click.
+      // different spelling or concurrent creation — retry lookup before giving up.
       try {
         indexFileRef = await this.app.vault.create(path, emptyMediaIndex());
       } catch (error) {
-        failureNotice(`${path} konnte nicht angelegt werden. Es wurde nichts verknüpft.`, error, "Prüfe den Pfad des Medien-Index in den Einstellungen.");
-        return false;
+        const retryRef = this.indexFileRef();
+        if (retryRef) {
+          indexFileRef = retryRef;
+        } else {
+          failureNotice(`${path} konnte nicht angelegt werden. Es wurde nichts verknüpft.`, error, "Prüfe den Pfad des Medien-Index in den Einstellungen.");
+          return false;
+        }
       }
     }
 
@@ -507,6 +547,45 @@ export class MediaIndexManager {
       }
     }
 
+    return null;
+  }
+
+  private staysReadableAfterRename(before: string, after: string, from: string, to: string): string | null {
+    const yaml = frontmatterOf(after);
+    if (yaml === null) return "Die Datei hätte danach gar keine Frontmatter mehr.";
+    let parsedAfter: unknown;
+    try {
+      parsedAfter = parseYaml(yaml);
+    } catch (error) {
+      return `Die Frontmatter wäre danach kein gültiges YAML mehr: ${String(error).split("\n")[0]}`;
+    }
+    if (!parsedAfter || typeof parsedAfter !== "object" || Array.isArray(parsedAfter)) {
+      return "Die Frontmatter wäre danach keine Abbildung mehr.";
+    }
+    const afterEntries = readMediaAttachments(parsedAfter);
+    for (const [existingKey, entries] of this.readFile(before)) {
+      for (const entry of entries) {
+        const expected = sameFile(entry.file, from) ? to : entry.file;
+        if (!hasMediaEntry(afterEntries, existingKey, expected, this.sameVerse)) {
+          return `Der Eintrag ${expected} unter "${existingKey}" wäre danach nicht vorhanden.`;
+        }
+      }
+    }
+    const yamlBefore = frontmatterOf(before);
+    if (yamlBefore !== null) {
+      try {
+        const previous = parseYaml(yamlBefore);
+        if (previous && typeof previous === "object" && !Array.isArray(previous)) {
+          const fieldsAfter = parsedAfter as Record<string, unknown>;
+          for (const field of Object.keys(previous as Record<string, unknown>)) {
+            if (field === "media_attachments") continue;
+            if (!(field in fieldsAfter)) return `Das Frontmatter-Feld "${field}" wäre verschwunden.`;
+          }
+        }
+      } catch {
+        // Ignore previously unreadable frontmatter.
+      }
+    }
     return null;
   }
 }

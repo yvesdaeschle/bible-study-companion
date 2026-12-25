@@ -37,6 +37,13 @@ export function drawPassage(container: HTMLElement, verses: PassageVerse[], hook
  * 111 and 112) at their place.
  */
 function drawVerseBody(wrap: HTMLElement, verse: PassageVerse): void {
+  // Keep WebKit from breaking between the inline-block verse button and its first word.
+  // A direct U+2060 text node outside `.bsc-verse-text` keeps the DOM structure intact
+  // and stays out of multi-verse selections (selectionText strips it for single-verse copies).
+  const doc = wrap.ownerDocument;
+  if (typeof doc?.createTextNode === "function" && typeof wrap.appendChild === "function") {
+    wrap.appendChild(doc.createTextNode("\u2060"));
+  }
   let at = 0;
   for (const stanza of verse.stanzas) {
     if (stanza.at <= at || stanza.at >= verse.plainText.length) continue;

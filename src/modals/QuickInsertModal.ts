@@ -28,6 +28,10 @@ export class QuickInsertModal extends Modal {
   private verse: QuoteVerse[] = [];
   private loadRun = 0;
   private debounceTimer: number | null = null;
+  private focusTimer: number | null = null;
+  private closed = false;
+  private acting = false;
+  private cleanupViewport: (() => void) | null = null;
   /**
    * The `loadVerse()` currently in flight.
    *
@@ -56,6 +60,11 @@ export class QuickInsertModal extends Modal {
 
   override onOpen(): void {
     const { contentEl, modalEl } = this;
+    this.closed = false;
+    this.acting = false;
+    this.cleanupViewport?.();
+    this.cleanupViewport = bindVisualViewportHeight(modalEl);
+
     modalEl.addClass("bsc-quick-modal");
     contentEl.empty();
 
@@ -71,6 +80,7 @@ export class QuickInsertModal extends Modal {
         type: "text",
         placeholder: "Bibelstelle …  1mo 49:14-15 · gen 49:14 · mt 24:14",
         "aria-label": "Bibelstelle suchen oder einfügen",
+        enterkeyhint: "go",
       },
     });
 
@@ -94,24 +104,35 @@ export class QuickInsertModal extends Modal {
 
     this.queryInput.value = this.prefill;
     void this.startReading();
-    window.setTimeout(() => {
+    if (this.focusTimer !== null) window.clearTimeout(this.focusTimer);
+    this.focusTimer = window.setTimeout(() => {
+      this.focusTimer = null;
+      if (this.closed) return;
       this.queryInput.focus();
       if (typeof this.queryInput.select === "function") this.queryInput.select();
     }, 0);
   }
 
   override onClose(): void {
+    this.closed = true;
+    this.loadRun++;
     if (this.debounceTimer !== null) {
       window.clearTimeout(this.debounceTimer);
       this.debounceTimer = null;
     }
+    if (this.focusTimer !== null) {
+      window.clearTimeout(this.focusTimer);
+      this.focusTimer = null;
+    }
+    this.cleanupViewport?.();
+    this.cleanupViewport = null;
     this.contentEl.empty();
   }
 
   // ------------------------------------------------------------------- Build
 
   private buildButtons(bar: HTMLElement): void {
-    const meta = Platform.isMacOS ? "⌘" : "Strg";
+    const meta = usesCommandKey() ? "⌘" : "Strg";
     const hasEditor = this.targetView?.editor != null;
     const buttons: [Action, string, string, string, boolean][] = [
       // The filled button is the one Enter runs: with a note open that is the link.
@@ -139,9 +160,10 @@ export class QuickInsertModal extends Modal {
   }
 
   private onKey(event: KeyboardEvent): void {
+    if (event.isComposing || event.keyCode === 229) return;
     const meta = event.metaKey || event.ctrlKey;
 
-    if (meta && event.key.toLowerCase() === "g") {
+    if (meta && !event.altKey && event.key.toLowerCase() === "g") {
       event.preventDefault();
       void this.runAction("open");
       return;
@@ -277,50 +299,92 @@ export class QuickInsertModal extends Modal {
 
   // --------------------------------------------------------------- Executing
 
+  private isTargetViewAttached(): boolean {
+    const view = this.targetView;
+    if (!view?.editor) return false;
+    const container = (view as { containerEl?: { isConnected?: boolean } }).containerEl;
+    if (container && container.isConnected === false) return false;
+    const leaf = (view as { leaf?: unknown }).leaf;
+    const ws = this.app.workspace as { getLeavesOfType?: (type: string) => unknown[] } | undefined;
+    if (leaf && typeof ws?.getLeavesOfType === "function") {
+      const leaves = ws.getLeavesOfType("markdown");
+      if (!leaves.includes(leaf)) return false;
+    }
+    return true;
+  }
+
   private async runAction(action: Action): Promise<void> {
-    // Finish reading first. The quote's verse text depends on it, and a
-    // keystroke arrives faster than a cold file.
-    await this.load;
+    if (this.acting || this.closed) return;
+    this.acting = true;
+    try {
+      // Finish reading first. The quote's verse text depends on it, and a
+      // keystroke arrives faster than a cold file.
+      await this.load;
+      if (this.closed) return;
 
-    if (!this.reference) {
-      new Notice("Bitte zuerst eine gültige Bibelstelle eingeben.");
-      return;
-    }
-    const reference = this.reference;
-
-    if (action === "open") {
-      this.close();
-      this.openInReader(reference);
-      return;
-    }
-
-    const editor = this.targetView?.editor;
-    if (!editor) {
-      new Notice("Keine Notiz offen — nur „In der Bibel öffnen“ ist möglich.");
-      return;
-    }
-
-    let text: string;
-    if (action === "link") text = buildLink(reference);
-    else if (action === "embed") text = buildEmbed(reference);
-    else {
-      // Link and embed need only the reference; the quote needs the wording.
-      // When that is unavailable an empty quote block would be the wrong
-      // answer — the status beside it already says what the matter is.
-      if (this.verse.length === 0) {
-        new Notice(
-          `Der Verstext zu ${formatRef(reference)} konnte nicht gelesen werden — ` +
-            `kein Zitat eingefügt.`,
-          0,
-        );
+      if (!this.reference) {
+        new Notice("Bitte zuerst eine gültige Bibelstelle eingeben.");
         return;
       }
-      text = buildQuote(reference, this.verse);
-    }
+      const reference = this.reference;
 
-    this.close();
-    editor.replaceSelection(text);
-    // After inserting, writing should be able to continue.
-    this.app.workspace.setActiveLeaf(this.targetView!.leaf, { focus: true });
+      if (action === "open") {
+        this.close();
+        this.openInReader(reference);
+        return;
+      }
+
+      if (!this.isTargetViewAttached()) {
+        new Notice("Keine Notiz offen — nur „In der Bibel öffnen“ ist möglich.");
+        return;
+      }
+      const editor = this.targetView!.editor;
+
+      let text: string;
+      if (action === "link") text = buildLink(reference);
+      else if (action === "embed") text = buildEmbed(reference);
+      else {
+        // Link and embed need only the reference; the quote needs the wording.
+        // When that is unavailable an empty quote block would be the wrong
+        // answer — the status beside it already says what the matter is.
+        if (this.verse.length === 0) {
+          new Notice(
+            `Der Verstext zu ${formatRef(reference)} konnte nicht gelesen werden — ` +
+              `kein Zitat eingefügt.`,
+            0,
+          );
+          return;
+        }
+        text = buildQuote(reference, this.verse);
+      }
+
+      this.close();
+      editor.replaceSelection(text);
+      // After inserting, writing should be able to continue.
+      this.app.workspace.setActiveLeaf(this.targetView!.leaf, { focus: true });
+    } finally {
+      this.acting = false;
+    }
   }
+}
+
+function usesCommandKey(): boolean {
+  const p = Platform as { isMacOS?: boolean; isIosApp?: boolean; isPhone?: boolean };
+  if (p.isMacOS) return true;
+  return Boolean(p.isIosApp && !p.isPhone);
+}
+
+function bindVisualViewportHeight(modalEl: HTMLElement): () => void {
+  const win = modalEl.ownerDocument?.defaultView ?? (typeof window !== "undefined" ? window : undefined);
+  const vv = win?.visualViewport;
+  if (!vv || typeof vv.addEventListener !== "function") return () => {};
+  const sync = (): void => {
+    modalEl.style.setProperty("--bsc-vvh", `${Math.round(vv.height)}px`);
+  };
+  sync();
+  vv.addEventListener("resize", sync);
+  return () => {
+    vv.removeEventListener("resize", sync);
+    modalEl.style.removeProperty?.("--bsc-vvh");
+  };
 }

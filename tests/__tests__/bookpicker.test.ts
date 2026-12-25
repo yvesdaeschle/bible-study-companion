@@ -99,10 +99,13 @@ describe("BookPickerModal — Enter in the search field", () => {
 });
 
 /*
- * In the harness `getBoundingClientRect()` reports width 0, and below 470 px
- * the grid switches to short names — so the cells carry „1Mo" and „Ob", not the
- * full names.
+ * In the harness `getBoundingClientRect()` reports width 0, so `useShortNames()`
+ * falls back to `innerWidth` (1200 px) — the cells carry full names wrapped in
+ * `.bsc-book-cell-label` (so CSS ellipsis works inside flex cells).
  */
+const hasClass = (e: El, cls: string) => e.cls.split(/\s+/).includes(cls);
+const cellLabel = (e: El) => finde(e, (c) => hasClass(c, "bsc-book-cell-label"))?.text ?? e.text;
+
 describe("BookPickerModal — choosing in the grid", () => {
   beforeEach(() => { (globalThis as any).__openModals = []; });
 
@@ -110,10 +113,10 @@ describe("BookPickerModal — choosing in the grid", () => {
     const { modal, selected } = openPicker();
     const root = (modal as unknown as { contentEl: El }).contentEl;
 
-    const mose = finde(root, (e) => e.cls.includes("bsc-book-cell") && e.text === "1Mo")!;
+    const mose = finde(root, (e) => hasClass(e, "bsc-book-cell") && cellLabel(e) === "1. Mose")!;
     (mose.onclick as () => void)();
 
-    const chapter49 = finde(root, (e) => e.cls.includes("bsc-chapter-cell") && e.text === "49")!;
+    const chapter49 = finde(root, (e) => hasClass(e, "bsc-chapter-cell") && e.text === "49")!;
     (chapter49.onclick as () => void)();
 
     expect(selected).toEqual([["1Mo", 49, null]]);
@@ -122,7 +125,7 @@ describe("BookPickerModal — choosing in the grid", () => {
   it("a single-chapter book needs no second choice", () => {
     const { modal, selected } = openPicker();
     const root = (modal as unknown as { contentEl: El }).contentEl;
-    const obadja = finde(root, (e) => e.cls.includes("bsc-book-cell") && e.text === "Ob")!;
+    const obadja = finde(root, (e) => hasClass(e, "bsc-book-cell") && cellLabel(e) === "Obadja")!;
     (obadja.onclick as () => void)();
 
     expect(selected).toEqual([["Ob", 1, null]]);
@@ -139,9 +142,9 @@ describe("BookPickerModal — critique 4.4", () => {
     const field = searchField(modal);
     field.value = "ps 23";
     field.fire("input");
-    (finde(root(modal), (e) => e.cls.includes("bsc-picker-back")) as any).onclick();
+    (finde(root(modal), (e) => hasClass(e, "bsc-picker-back")) as any).onclick();
     expect(field.value).toBe("");
-    expect(all(root(modal), (e) => e.cls.includes("bsc-book-cell")).length).toBe(66);
+    expect(all(root(modal), (e) => hasClass(e, "bsc-book-cell")).length).toBe(66);
   });
 
   it("Esc in the chapter grid goes back to the books; on the books it closes", () => {
@@ -151,7 +154,7 @@ describe("BookPickerModal — critique 4.4", () => {
     field.fire("input");
     modal.onEscapeKey();
     expect(field.value).toBe("");
-    expect(all(root(modal), (e) => e.cls.includes("bsc-book-cell")).length).toBe(66);
+    expect(all(root(modal), (e) => hasClass(e, "bsc-book-cell")).length).toBe(66);
     expect((globalThis as any).__openModals).toContain(modal);
     modal.onEscapeKey();
     expect((globalThis as any).__openModals).not.toContain(modal);
@@ -163,13 +166,13 @@ describe("BookPickerModal — critique 5.4", () => {
   const root = (modal: BookPickerModal) => (modal as unknown as { contentEl: El }).contentEl;
   const all = (el: El, fits: (e: El) => boolean): El[] => [...(fits(el) ? [el] : []), ...el.children.flatMap((k) => all(k, fits))];
   const stops = (modal: BookPickerModal, cls: string) =>
-    all(root(modal), (e) => e.cls.split(/\s+/).includes(cls) && e.getAttribute("tabindex") === "0").map((e) => e.text);
+    all(root(modal), (e) => hasClass(e, cls) && e.getAttribute("tabindex") === "0").map((e) => cellLabel(e));
 
   it("puts one book in the tab order, the book in view, not all 66", () => {
     const modal = new BookPickerModal({} as never, BIBLE_BOOKS[42], 3, () => {});
     modal.open();
-    expect(stops(modal, "bsc-book-cell")).toEqual([BIBLE_BOOKS[42].shortName]);
-    expect(all(root(modal), (e) => e.cls.includes("bsc-book-cell") && e.getAttribute("tabindex") === "-1")).toHaveLength(65);
+    expect(stops(modal, "bsc-book-cell")).toEqual([BIBLE_BOOKS[42].name]);
+    expect(all(root(modal), (e) => hasClass(e, "bsc-book-cell") && e.getAttribute("tabindex") === "-1")).toHaveLength(65);
   });
 
   it("makes the chapter a filter names the chapter grid's tab stop", () => {

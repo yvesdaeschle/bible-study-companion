@@ -88,7 +88,7 @@ export function buildQuote(
     const number = enters ? `${verse.chapter}:${verse.number}` : `${verse.number}`;
     const content = verses.length > 1 ? `**${number}** ${verse.text}` : verse.text;
     // Multi-line verses stay multi-line, every line inside the quote block.
-    for (const line of content.split("\n")) lines.push(`> ${line}`);
+    for (const line of content.replace(/\r\n?/g, "\n").split("\n")) lines.push(`> ${line}`);
   }
 
   return lines.join("\n");

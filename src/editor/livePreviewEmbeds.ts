@@ -7,7 +7,7 @@ import {
   type EditorState,
   type Extension,
 } from "@codemirror/state";
-import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
+import { Decoration, type DecorationSet, EditorView, ViewPlugin, WidgetType } from "@codemirror/view";
 import type { BibleStudySettings } from "../core/settings";
 import type { ScriptureRef } from "../core/types";
 import {
@@ -93,6 +93,82 @@ const editorFocused = StateField.define<boolean>({
   },
 });
 
+type BlockDelimiter = "%%" | "<!--" | "$$";
+
+function closeOf(delim: BlockDelimiter): string {
+  return delim === "<!--" ? "-->" : delim;
+}
+
+function matchingBacktickClose(lineText: string, start: number, len: number): number {
+  let pos = start + len;
+  while (pos < lineText.length) {
+    const idx = lineText.indexOf("`", pos);
+    if (idx === -1) return -1;
+    let end = idx;
+    while (end < lineText.length && lineText[end] === "`") end++;
+    if (end - idx === len) return end;
+    pos = end;
+  }
+  return -1;
+}
+
+function scanIgnoredSpans(
+  lineText: string,
+  openBlock: BlockDelimiter | null,
+): { spans: [number, number][]; openBlock: BlockDelimiter | null; skipLine: boolean } {
+  const spans: [number, number][] = [];
+  let i = 0;
+
+  if (openBlock !== null) {
+    const closer = closeOf(openBlock);
+    const closeIdx = lineText.indexOf(closer, 0);
+    if (closeIdx === -1) {
+      return { spans, openBlock, skipLine: true };
+    }
+    spans.push([0, closeIdx + closer.length]);
+    i = closeIdx + closer.length;
+    openBlock = null;
+  }
+
+  while (i < lineText.length) {
+    if (lineText[i] === "`") {
+      let end = i;
+      while (end < lineText.length && lineText[end] === "`") end++;
+      const closeEnd = matchingBacktickClose(lineText, i, end - i);
+      i = closeEnd !== -1 ? closeEnd : end;
+      continue;
+    }
+
+    let opened: BlockDelimiter | null = null;
+    if (lineText.startsWith("%%", i)) opened = "%%";
+    else if (lineText.startsWith("<!--", i)) opened = "<!--";
+    else if (lineText.startsWith("$$", i)) opened = "$$";
+
+    if (opened !== null) {
+      const closer = closeOf(opened);
+      const closeIdx = lineText.indexOf(closer, i + opened.length);
+      if (closeIdx === -1) {
+        spans.push([i, lineText.length]);
+        return { spans, openBlock: opened, skipLine: false };
+      }
+      spans.push([i, closeIdx + closer.length]);
+      i = closeIdx + closer.length;
+      continue;
+    }
+
+    i++;
+  }
+
+  return { spans, openBlock, skipLine: false };
+}
+
+function stripQuotePrefix(lineText: string): { unquoted: string; quoteDepth: number } {
+  const match = /^(?: {0,3}> ?)+/.exec(lineText);
+  if (!match) return { unquoted: lineText, quoteDepth: 0 };
+  const quoteDepth = (match[0].match(/>/g) ?? []).length;
+  return { unquoted: lineText.slice(match[0].length), quoteDepth };
+}
+
 export function createLivePreviewEmbeds(
   app: App,
   settings: () => BibleStudySettings,
@@ -104,6 +180,8 @@ export function createLivePreviewEmbeds(
       private readonly source: string,
       /** Is the embed alone on its line? */
       private readonly asBlock: boolean,
+      /** Is the embed the sole content inside a blockquote/callout line? */
+      private readonly inBlockquote = false,
       private readonly built = generation,
     ) {
       super();
@@ -116,15 +194,21 @@ export function createLivePreviewEmbeds(
      * document — complete with a fresh read and visible flicker.
      */
     override eq(other: ScriptureWidget): boolean {
-      return other.source === this.source && other.asBlock === this.asBlock && other.built === this.built;
+      return (
+        other.source === this.source &&
+        other.asBlock === this.asBlock &&
+        other.inBlockquote === this.inBlockquote &&
+        other.built === this.built
+      );
     }
 
     override toDOM(): HTMLElement {
       // A block decoration requires a block-level element; if the embed sits
-      // inside a paragraph it has to stay inline.
+      // inside a paragraph or blockquote line it has to stay phrasing content.
       const wrapper = this.asBlock
         ? createDiv({ cls: "bsc-embed-host cm-embed-block" })
         : createSpan({ cls: "bsc-embed-host is-inline" });
+      if (!this.asBlock && this.inBlockquote) wrapper.style.display = "block";
       // The content comes from a read and therefore only later; CodeMirror
       // widgets have to return an element synchronously.
       void this.fill(wrapper);
@@ -133,14 +217,22 @@ export function createLivePreviewEmbeds(
 
     private async fill(wrapper: HTMLElement): Promise<void> {
       const config = settings();
-      const card = await loadScriptureCard(app, this.ref, config);
-      wrapper.empty();
-
-      if (card === null) {
-        buildMissingCard(wrapper, this.ref, config);
+      let card;
+      try {
+        card = await loadScriptureCard(app, this.ref, config);
+      } catch (error) {
+        console.warn("[Bible Study Companion] Could not load scripture embed:", error);
         return;
       }
-      buildScriptureCard(wrapper, card, { openInReader });
+      if (wrapper.isConnected === false) return;
+      wrapper.empty();
+
+      const cardOptions = this.asBlock ? undefined : { inline: true, blockDisplay: this.inBlockquote };
+      if (card === null) {
+        buildMissingCard(wrapper, this.ref, config, cardOptions);
+        return;
+      }
+      buildScriptureCard(wrapper, card, { openInReader }, cardOptions);
     }
 
     /** Clicks belong to the card, not the editor. */
@@ -158,23 +250,49 @@ export function createLivePreviewEmbeds(
     const selections = state.selection.ranges;
     const focused = state.field(editorFocused, false) ?? false;
     let lineStart = 0;
-    // A fence spans lines, an embed never does — so the state has to travel
-    // through the loop.
+    // A fence, comment, or math block spans lines, an embed never does.
     let fence: string | null = null;
+    let fenceQuoteDepth = 0;
+    let openBlock: BlockDelimiter | null = null;
 
     for (const lineText of state.doc.iterLines()) {
+      const { unquoted, quoteDepth } = stripQuotePrefix(lineText);
+      if (fence !== null && quoteDepth < fenceQuoteDepth) {
+        fence = null;
+        fenceQuoteDepth = 0;
+      }
       const fenceBefore = fence;
-      fence = fenceToggle(lineText, fence);
+      if (openBlock === null) {
+        const nextFence = fenceToggle(unquoted, fence);
+        if (fenceBefore === null && nextFence !== null) fenceQuoteDepth = quoteDepth;
+        if (fenceBefore !== null && nextFence === null) fenceQuoteDepth = 0;
+        fence = nextFence;
+      }
       // The fence lines themselves and everything between stay source.
       if (fenceBefore !== null || fence !== null) {
         lineStart += lineText.length + 1;
         continue;
       }
 
+      if (openBlock === null && /^(?: {4}|\t)/.test(lineText)) {
+        lineStart += lineText.length + 1;
+        continue;
+      }
+
+      const scanned = scanIgnoredSpans(lineText, openBlock);
+      openBlock = scanned.openBlock;
+      if (scanned.skipLine) {
+        lineStart += lineText.length + 1;
+        continue;
+      }
+
       for (const hit of findScriptureEmbeds(lineText)) {
+        if (scanned.spans.some(([a, b]) => hit.from < b && hit.to > a)) continue;
         const from = lineStart + hit.from;
         const to = lineStart + hit.to;
         const lineEnd = lineStart + lineText.length;
+        const inBlockquote =
+          quoteDepth > 0 && unquoted.trim() === lineText.slice(hit.from, hit.to).trim();
 
         /*
          * Focused, with the cursor strictly inside the embed: the source has
@@ -223,7 +341,7 @@ export function createLivePreviewEmbeds(
               lineStart + spot.from,
               lineStart + spot.to,
               Decoration.replace({
-                widget: new ScriptureWidget(hit.ref, hit.target, spot.block),
+                widget: new ScriptureWidget(hit.ref, hit.target, spot.block, inBlockquote && !spot.block),
                 block: spot.block,
                 /*
                  * Obsidian's widget sits at exactly the position the card
@@ -249,7 +367,10 @@ export function createLivePreviewEmbeds(
         builder.add(
           asBlock ? lineStart : from,
           asBlock ? lineEnd : to,
-          Decoration.replace({ widget: new ScriptureWidget(hit.ref, hit.target, asBlock), block: asBlock }),
+          Decoration.replace({
+            widget: new ScriptureWidget(hit.ref, hit.target, asBlock, inBlockquote && !asBlock),
+            block: asBlock,
+          }),
         );
       }
       lineStart += lineText.length + 1;
@@ -297,9 +418,25 @@ export function createLivePreviewEmbeds(
     provide: (field) => EditorView.decorations.from(field),
   }));
 
+  // Sync the initial focus state from `view.hasFocus` when an editor mounts already focused.
+  const syncInitialFocus = ViewPlugin.fromClass(
+    class {
+      constructor(view: EditorView) {
+        if (view.hasFocus && view.state.field(editorFocused, false) !== true) {
+          queueMicrotask(() => {
+            if (view.dom.isConnected && view.hasFocus && view.state.field(editorFocused, false) !== true) {
+              view.dispatch({ effects: focusChanged.of(true) });
+            }
+          });
+        }
+      }
+    },
+  );
+
   return [
     editorFocused,
     EditorView.focusChangeEffect.of((_state, focusing) => focusChanged.of(focusing)),
+    syncInitialFocus,
     cards,
   ];
 }

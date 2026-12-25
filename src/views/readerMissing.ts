@@ -2,6 +2,7 @@ import { App, Platform, TFolder, setIcon } from "obsidian";
 import { findBibleFolders } from "../core/bibleFolderSearch";
 import { bibleFolderExists } from "../obsidian/vaultAccess";
 import { announce } from "../ui/announce";
+import { failureNotice } from "../ui/failureNotice";
 
 /**
  * What the reader shows when a chapter cannot be drawn: the chapter file is
@@ -58,7 +59,17 @@ export function drawMissingChapter(parent: HTMLElement, app: App, missing: Missi
       cls: "bsc-study-empty-btn mod-cta",
       text: "Diesen Ordner verwenden",
     });
-    useBtn.onclick = () => missing.useFolder(found[0]);
+    useBtn.onclick = () => {
+      try {
+        void Promise.resolve(missing.useFolder(found[0])).catch((error) => {
+          console.warn("[Bible Study Companion] Could not save Bible folder:", error);
+          failureNotice("Der Bibel-Ordner konnte nicht gespeichert werden.", error, "Versuche es erneut.");
+        });
+      } catch (error) {
+        console.warn("[Bible Study Companion] Could not save Bible folder:", error);
+        failureNotice("Der Bibel-Ordner konnte nicht gespeichert werden.", error, "Versuche es erneut.");
+      }
+    };
   }
   // Only where the folder itself is missing do the settings help.
   if (!noFolder) return;

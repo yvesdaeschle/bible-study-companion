@@ -34,8 +34,16 @@ function make(opts: { blocked?: boolean } = {}) {
 describe("listenForSwipe", () => {
   it("listens passively: the gesture is read, never cancelled", () => {
     const { listeners } = make();
-    expect(listeners.map((l) => l.type).sort()).toEqual(["touchcancel", "touchend", "touchstart"]);
+    expect(listeners.map((l) => l.type).sort()).toEqual(["touchcancel", "touchend", "touchmove", "touchstart"]);
     for (const l of listeners) expect(l.options).toEqual({ passive: true });
+  });
+
+  it("aborts the swipe candidate after vertical scroll drift", () => {
+    const { fire, turned } = make();
+    fire("touchstart", { touches: [touch(300, 200)], stopPropagation: () => {} });
+    fire("touchmove", { touches: [touch(280, 260)] });
+    fire("touchend", { changedTouches: [touch(150, 205)] });
+    expect(turned).toEqual([]);
   });
 
   it("reports forward for a quick move to the left and back for one to the right", () => {

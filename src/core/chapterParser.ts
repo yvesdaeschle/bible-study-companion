@@ -68,7 +68,7 @@ interface ParsedChapter {
  * *next* heading, and a heading left out of the list would be swallowed by the
  * block before it.
  */
-const BLOCK_HEADING = /^######[ \t]+(\d+|-)[ \t]*$/gm;
+const BLOCK_HEADING = /^######[ \t]+(\d+|-)[ \t]*\r?$/gm;
 
 /**
  * A stanza heading: exactly five hashes, before the verse it heads or on a
@@ -76,7 +76,7 @@ const BLOCK_HEADING = /^######[ \t]+(\d+|-)[ \t]*$/gm;
  * It used to run on at the end of the verse before — „… im Stich. ב (Bet)“ —
  * and travelled into quotes, note titles and embeds.
  */
-const STANZA_LINE = /^#####[ \t]+(.+?)[ \t]*$/;
+const STANZA_LINE = /^#####[ \t]+(.+?)[ \t]*\r?$/;
 
 /**
  * Takes the stanza headings out of a block's text.
@@ -158,7 +158,9 @@ export function parseChapter(markdown: string): ParsedChapter {
       continue;
     }
 
-    const verse: ParsedVerse = { number: Number(header.label), text };
+    const num = Number(header.label);
+    if (!Number.isInteger(num) || num < 1) continue;
+    const verse: ParsedVerse = { number: num, text };
     const stanzas = [...before.map((name) => ({ at: 0, text: name })), ...inside];
     if (stanzas.length > 0) verse.stanzas = stanzas;
 
@@ -185,8 +187,14 @@ export function extractVerseRange(
 ): ParsedVerse[] {
   const from = Math.min(startVerse, endVerse);
   const to = Math.max(startVerse, endVerse);
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return [];
+  if (to - from > 200) {
+    return chapter.verses
+      .filter((v) => v.number >= from && v.number <= to)
+      .sort((a, b) => a.number - b.number);
+  }
   const result: ParsedVerse[] = [];
-  for (let n = from; n <= to; n++) {
+  for (let n = Math.max(1, Math.trunc(from)); n <= Math.trunc(to); n++) {
     const verse = chapter.byNumber.get(n);
     if (verse) result.push(verse);
   }
