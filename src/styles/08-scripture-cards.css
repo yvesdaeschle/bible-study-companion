@@ -115,3 +115,9 @@
   font-style: italic;
 }
 
+.bsc-embed-host.is-inline.is-block-display,
+.bsc-scripture-embed.is-block-display,
+.bsc-embed-body.is-block-display {
+  display: block;
+}
+

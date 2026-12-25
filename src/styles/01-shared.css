@@ -102,3 +102,19 @@ kbd.bsc-kbd {
   line-height: 1;
 }
 
+/* Invisible probe used to read computed safe-area insets in popout/mobile contexts. */
+.bsc-safe-area-probe {
+  position: fixed;
+  visibility: hidden;
+  pointer-events: none;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+
+/* Offscreen textarea used by the clipboard fallback when navigator.clipboard is blocked. */
+.bsc-copy-fallback {
+  position: fixed;
+  top: -9999px;
+  left: -9999px;
+  opacity: 0;
+}
+

@@ -230,13 +230,13 @@ export class MediaIndexManager {
     if (this.versesOf(from).length === 0 || this.isIndexFile(to)) return;
     const indexFile = this.indexFileRef();
     if (!indexFile) return;
-    let objection: string | null = null;
+    const state: { objection: string | null } = { objection: null };
     try {
       await this.app.vault.process(indexFile, (text) => {
         const result = rewriteMediaPaths(text, new Map([[from, to]]));
         if (result.text === text) return text;
-        objection = this.staysReadableAfterRename(text, result.text, from, to);
-        if (objection !== null) return text;
+        state.objection = this.staysReadableAfterRename(text, result.text, from, to);
+        if (state.objection !== null) return text;
         return result.text;
       });
     } catch (error) {
@@ -247,9 +247,9 @@ export class MediaIndexManager {
       );
       return;
     }
-    if (objection !== null) {
+    if (state.objection !== null) {
       new Notice(
-        `${indexFile.path} wurde nicht geändert.\n${objection}\n` +
+        `${indexFile.path} wurde nicht geändert.\n${state.objection}\n` +
           `Bitte den Pfad ${from} von Hand auf ${to} ändern.`,
         0,
       );
@@ -540,7 +540,7 @@ export class MediaIndexManager {
       }
       if (previous && typeof previous === "object" && !Array.isArray(previous)) {
         const fieldsAfter = parsedYaml as Record<string, unknown>;
-        for (const field of Object.keys(previous as Record<string, unknown>)) {
+        for (const field of Object.keys(previous)) {
           if (field === "media_attachments") continue;
           if (!(field in fieldsAfter)) return `Das Frontmatter-Feld "${field}" wäre verschwunden.`;
         }
@@ -574,10 +574,10 @@ export class MediaIndexManager {
     const yamlBefore = frontmatterOf(before);
     if (yamlBefore !== null) {
       try {
-        const previous = parseYaml(yamlBefore);
+        const previous: unknown = parseYaml(yamlBefore);
         if (previous && typeof previous === "object" && !Array.isArray(previous)) {
           const fieldsAfter = parsedAfter as Record<string, unknown>;
-          for (const field of Object.keys(previous as Record<string, unknown>)) {
+          for (const field of Object.keys(previous)) {
             if (field === "media_attachments") continue;
             if (!(field in fieldsAfter)) return `Das Frontmatter-Feld "${field}" wäre verschwunden.`;
           }

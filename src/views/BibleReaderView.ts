@@ -208,12 +208,13 @@ export class BibleReaderView extends ItemView {
   }
 
   override getState(): Record<string, unknown> {
-    return {
+    const state: ReaderState = {
       bookNumber: this.book.number,
       chapter: this.chapter,
       verse: this.activeVerse,
       endVerse: this.activeVerseRange?.end ?? null,
-    } satisfies ReaderState as unknown as Record<string, unknown>;
+    };
+    return { ...state };
   }
 
   override async setState(state: unknown, result: unknown): Promise<void> {
@@ -270,7 +271,12 @@ export class BibleReaderView extends ItemView {
       splitEl: this.splitEl,
       doc: this.contentEl.ownerDocument,
       listen: (target, type, callback, options) =>
-        this.registerDomEvent(target as HTMLElement, type as "click", callback, options),
+        this.registerDomEvent(
+          target as HTMLElement,
+          type as "click",
+          callback as unknown as (event: MouseEvent) => void,
+          options,
+        ),
       initialWidth: this.settings().studyPaneWidth,
       save: (width) => this.keepStudyWidth(width),
     });
@@ -363,7 +369,12 @@ export class BibleReaderView extends ItemView {
     listenForSwipe({
       el: this.bodyEl,
       listen: (target, type, callback, options) =>
-        this.registerDomEvent(target as HTMLElement, type as "click", callback, options),
+        this.registerDomEvent(
+          target as HTMLElement,
+          type as "click",
+          callback as unknown as (event: MouseEvent) => void,
+          options,
+        ),
       windowWidth: () => this.win.innerWidth,
       blocked: () => {
         const selection = this.win.getSelection();
@@ -946,7 +957,7 @@ export class BibleReaderView extends ItemView {
   /** Draws the chapter's verses as one flowing run. This only builds the elements. */
   private drawVerses(chapter: HTMLElement, model: ChapterViewModel): void {
     drawPassage(chapter, model.verses, {
-      verse: (container, verse) => this.drawVerseShell(container, verse as VerseVM),
+      verse: (container, verse) => this.drawVerseShell(container, verse),
     });
   }
 
@@ -1392,8 +1403,11 @@ export class BibleReaderView extends ItemView {
         this.bodyEl.scrollTop = targetScroll;
       }
     } else {
-      if (typeof (target as any).scrollIntoView === "function") {
-        (target as any).scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "nearest" });
+      const scrollable = target as HTMLElement & {
+        scrollIntoView?: (options?: ScrollIntoViewOptions) => void;
+      };
+      if (typeof scrollable.scrollIntoView === "function") {
+        scrollable.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "nearest" });
       }
     }
   }
@@ -1507,8 +1521,9 @@ export class BibleReaderView extends ItemView {
   }
 
   private isEditingText(target?: EventTarget | null): boolean {
-    const el: any = target ?? (this.contentEl?.ownerDocument?.activeElement as any);
-    if (!el || typeof el !== "object") return false;
+    const raw = target ?? this.contentEl?.ownerDocument?.activeElement;
+    if (!raw || typeof raw !== "object") return false;
+    const el = raw as { tagName?: string; tag?: string; isContentEditable?: boolean };
     const tag = (el.tagName ?? el.tag ?? "").toLowerCase();
     if (tag === "input" || tag === "textarea" || tag === "select") return true;
     if (el.isContentEditable) return true;

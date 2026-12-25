@@ -553,7 +553,7 @@ export function rewriteMediaPaths(
   moves: ReadonlyMap<string, string>,
 ): { text: string; rewritten: number } {
   if (hasStartedFrontmatter(markdown)) return { text: markdown, rewritten: 0 };
-  const lines = markdown.split(/(?<=\n)/);
+  const lines = markdown.match(/[^\n]*\n|[^\n]+/g) ?? [""];
   const normMoves = new Map<string, string>();
   const byName = new Map<string, string>();
   const named = new Map<string, number>();

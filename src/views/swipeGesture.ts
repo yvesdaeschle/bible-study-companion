@@ -18,10 +18,10 @@ const ELEMENT_EDGE_ZONE = 32;
 interface SwipeGestureOptions {
   el: HTMLElement;
   /** Registers a DOM listener that is removed when the view closes. */
-  listen: (
+  listen: <E extends Event = Event>(
     target: EventTarget,
     type: string,
-    callback: (event: any) => void,
+    callback: (event: E) => void,
     options?: AddEventListenerOptions,
   ) => void;
   /** The width of the window the element sits in; the edge belongs to Obsidian's sidebars. */

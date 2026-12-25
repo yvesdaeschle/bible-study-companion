@@ -487,10 +487,11 @@ export function findMentions(source: string, options: FindMentionsOptions = {}):
   // 2) Standard Markdown links: [alias](target) (not images ![...](...))
   // The wiki links are in reading order, and so are these matches: one moving
   // pointer, as in the running-text pass below.
-  const mdPattern = /(?<!!)\[([^\]\n]{1,300}?)\]\(([^)\n]{1,2000}?)\)/g;
+  const mdPattern = /\[([^\]\n]{1,300}?)\]\(([^)\n]{1,2000}?)\)/g;
   const wikiSpans = [...taken];
   let wikiFrom = 0;
   while ((m = mdPattern.exec(text)) !== null) {
+    if (m.index > 0 && text[m.index - 1] === "!") continue;
     const from = m.index;
     const to = m.index + m[0].length;
     while (wikiFrom < wikiSpans.length && wikiSpans[wikiFrom][1] <= from) wikiFrom++;

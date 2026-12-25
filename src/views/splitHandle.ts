@@ -23,10 +23,10 @@ interface SplitHandleOptions {
   /** The document the pointer moves over — not necessarily the main window's. */
   doc: Document;
   /** Registers a DOM listener that is removed when the view closes. */
-  listen: (
+  listen: <E extends Event = Event>(
     target: EventTarget,
     type: string,
-    callback: (event: any) => void,
+    callback: (event: E) => void,
     options?: AddEventListenerOptions,
   ) => void;
   /** The width the pane opens at. */

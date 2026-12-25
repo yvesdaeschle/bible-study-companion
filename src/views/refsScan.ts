@@ -50,7 +50,7 @@ export function lanesOf(app: App, file: TFile, mentions: Mention[]): Lane[] {
   let leadTitle: string | undefined;
   for (const h of fileCache?.headings ?? []) {
     if (h.level === 2 || h.level === 3) {
-      headings.push({ text: h.heading, level: h.level as 2 | 3, line: h.position.start.line + 1 });
+      headings.push({ text: h.heading, level: h.level, line: h.position.start.line + 1 });
     } else if (h.level === 1 && headings.length === 0) {
       // „# Studium“ above the first section: the references under it belong to it,
       // not to „(ohne Abschnitt)“.

@@ -58,7 +58,7 @@ export function buildScriptureCard(
     cls: "bsc-scripture-embed",
     attr: { role: "group", "aria-label": `Bibelstelle ${vm.title}` },
   });
-  if (inline && options?.blockDisplay) card.style.display = "block";
+  if (inline && options?.blockDisplay) card.addClass("is-block-display");
 
   const header = card.createEl(tag, { cls: "bsc-embed-meta" });
 
@@ -85,7 +85,7 @@ export function buildScriptureCard(
   });
 
   const body = card.createEl(tag, { cls: "bsc-embed-body" });
-  if (inline && options?.blockDisplay) body.style.display = "block";
+  if (inline && options?.blockDisplay) body.addClass("is-block-display");
 
   if (vm.verses.length === 0) {
     body.createSpan({
@@ -137,12 +137,12 @@ export function buildMissingCard(
     cls: "bsc-scripture-embed is-missing",
     attr: { role: "group", "aria-label": `${reference.book.name} ${reference.chapter} nicht gefunden` },
   });
-  if (inline && options?.blockDisplay) missingEl.style.display = "block";
+  if (inline && options?.blockDisplay) missingEl.addClass("is-block-display");
   const body = missingEl.createEl(tag, {
     cls: "bsc-embed-body",
     text: `${reference.book.name} ${reference.chapter} wurde nicht gefunden.`,
   });
-  if (inline && options?.blockDisplay) body.style.display = "block";
+  if (inline && options?.blockDisplay) body.addClass("is-block-display");
   missingEl.createEl("code", {
     text: chapterPath(reference.book, reference.chapter, settings.bibleFolder),
   });

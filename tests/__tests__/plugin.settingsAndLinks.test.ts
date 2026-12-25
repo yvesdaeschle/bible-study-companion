@@ -89,6 +89,33 @@ describe("settings — a change does only the work it needs", () => {
 
     expect(rebuild).not.toHaveBeenCalled();
   });
+
+  it("reloads and applies changes when data.json changes externally (Sync)", async () => {
+    const { plugin, rebuild } = await ready();
+    let stored: Record<string, unknown> = { bibleFolder: "_System/Bibel" };
+    (plugin as any).loadData = async () => stored;
+
+    stored = { bibleFolder: "Bibel-Neu" };
+    await plugin.onExternalSettingsChange();
+
+    expect(plugin.settings.bibleFolder).toBe("Bibel-Neu");
+    expect(rebuild).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancels a pending local settings debounce when external settings arrive", async () => {
+    const { plugin, rebuild } = await ready();
+    (plugin as any).loadData = async () => ({ bibleFolder: "Extern" });
+
+    plugin.settings.bibleFolder = "Lokal";
+    await plugin.saveSettings();
+    await plugin.onExternalSettingsChange();
+
+    expect(plugin.settings.bibleFolder).toBe("Extern");
+    expect(rebuild).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(1000);
+    expect(rebuild).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("scripture links — windows that are popped out", () => {

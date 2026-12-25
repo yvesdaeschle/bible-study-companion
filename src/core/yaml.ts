@@ -17,15 +17,21 @@
  * value would otherwise end the line and take the frontmatter apart.
  */
 export function quote(value: string): string {
-  const escaped = value
-    .replace(/\\/g, "\\\\")
-    .replace(/"/g, '\\"')
-    .replace(/\r/g, "\\r")
-    .replace(/\n/g, "\\n")
-    .replace(/\t/g, "\\t")
-    .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\u2028\u2029]/g, (ch) =>
-      `\\u${ch.charCodeAt(0).toString(16).padStart(4, "0")}`,
-    );
+  let escaped = "";
+  for (let i = 0; i < value.length; i++) {
+    const ch = value[i];
+    const code = value.charCodeAt(i);
+    if (ch === "\\") escaped += "\\\\";
+    else if (ch === '"') escaped += '\\"';
+    else if (code === 0x0d) escaped += "\\r";
+    else if (code === 0x0a) escaped += "\\n";
+    else if (code === 0x09) escaped += "\\t";
+    else if (code <= 0x1f || code === 0x2028 || code === 0x2029) {
+      escaped += `\\u${code.toString(16).padStart(4, "0")}`;
+    } else {
+      escaped += ch;
+    }
+  }
   return `"${escaped}"`;
 }
 

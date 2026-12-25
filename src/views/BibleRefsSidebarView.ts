@@ -937,14 +937,14 @@ export class BibleRefsSidebarView extends ItemView {
    */
   private setLaneOpen(laneRow: HTMLElement, open: boolean): void {
     laneRow.toggleClass("is-collapsed", !open);
-    const chevron = laneRow.querySelector(".bsc-lane-chevron") as HTMLElement | null;
+    const chevron = laneRow.querySelector<HTMLElement>(".bsc-lane-chevron");
     if (chevron) setIcon(chevron, open ? "chevron-down" : "chevron-right");
     laneRow.querySelector(".bsc-lane-header")?.setAttribute("aria-expanded", String(open));
   }
 
   private setRowOpen(drawn: DrawnRow, open: boolean): void {
     drawn.row.toggleClass("is-expanded", open);
-    const chevron = drawn.row.querySelector(".bsc-refs-chevron") as HTMLElement | null;
+    const chevron = drawn.row.querySelector<HTMLElement>(".bsc-refs-chevron");
     if (chevron) setIcon(chevron, open ? "chevron-down" : "chevron-right");
     // The name comes from the row's content — the passage, how often it stands
     // in the note, what there is about it; aria-expanded says open or shut. A

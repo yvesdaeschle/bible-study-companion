@@ -208,7 +208,7 @@ export function createLivePreviewEmbeds(
       const wrapper = this.asBlock
         ? createDiv({ cls: "bsc-embed-host cm-embed-block" })
         : createSpan({ cls: "bsc-embed-host is-inline" });
-      if (!this.asBlock && this.inBlockquote) wrapper.style.display = "block";
+      if (!this.asBlock && this.inBlockquote) wrapper.addClass("is-block-display");
       // The content comes from a read and therefore only later; CodeMirror
       // widgets have to return an element synchronously.
       void this.fill(wrapper);

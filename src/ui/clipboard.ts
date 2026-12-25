@@ -15,12 +15,9 @@ function legacyCopy(text: string): boolean {
   const previousFocus = doc.activeElement as HTMLElement | null;
   const area = doc.createElement("textarea");
   area.value = text;
+  area.className = "bsc-copy-fallback";
   area.setAttribute("readonly", "");
   area.setAttribute("aria-hidden", "true");
-  area.style.position = "fixed";
-  area.style.top = "-9999px";
-  area.style.left = "-9999px";
-  area.style.opacity = "0";
   doc.body.appendChild(area);
   try {
     area.select();

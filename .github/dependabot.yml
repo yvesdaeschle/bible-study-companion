@@ -1,0 +1,34 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      dev-dependencies:
+        dependency-type: development
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # typescript-eslint 8.x currently caps TypeScript at <6.1.0.
+      - dependency-name: typescript
+        versions: [">=6.1.0"]
+      # Keep CodeMirror aligned with Obsidian's exact peerDependency pins.
+      - dependency-name: "@codemirror/state"
+      - dependency-name: "@codemirror/view"
+      # eslint-plugin-obsidianmd currently bundles plugins without ESLint 10 peer declarations.
+      - dependency-name: eslint
+        versions: [">=10.0.0"]
+      - dependency-name: "@eslint/js"
+        versions: [">=10.0.0"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        update-types:
+          - minor
+          - patch

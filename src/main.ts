@@ -263,8 +263,11 @@ export default class BibleStudyCompanionPlugin extends Plugin {
     // Rewrites multi-verse link anchors (e.g. "Matthäus 5#1-3" -> "Matthäus 5#1")
     // for Obsidian's native page-preview plugin, so hovering verse ranges finds the
     // existing first-verse heading instead of failing with "Heading not found".
+    type HoverLinkWorkspace = {
+      on(name: "hover-link", callback: (event: { linktext?: string }) => void): EventRef;
+    };
     this.registerEvent(
-      (this.app.workspace as any).on("hover-link", (event: { linktext?: string }) => {
+      (this.app.workspace as unknown as HoverLinkWorkspace).on("hover-link", (event) => {
         if (!event || !event.linktext) return;
         const ref = this.resolveBibleLink(event.linktext);
         if (!ref || ref.startVerse === null) return;
@@ -291,6 +294,23 @@ export default class BibleStudyCompanionPlugin extends Plugin {
 
   /** Kept, so a command can have the open settings draw themselves anew. */
   private readonly settingTab = new BibleStudySettingTab(this.app, this);
+
+  /**
+   * Reloads `data.json` when another device or external tool changed it (e.g.
+   * Obsidian Sync across Mac, iPad, and iPhone), and refreshes only what
+   * actually differs from the previous state.
+   */
+  override async onExternalSettingsChange(): Promise<void> {
+    if (this.rebuildTimer !== null) {
+      window.clearTimeout(this.rebuildTimer);
+      this.rebuildTimer = null;
+    }
+    await this.loadSettings();
+    this.applyChangedSettings();
+    if (this.settingTab.containerEl?.isConnected) {
+      this.settingTab.display();
+    }
+  }
 
   private ensureCustomViews(): void {
     if (this.viewsRegistered || !this.services) return;
@@ -424,7 +444,7 @@ export default class BibleStudyCompanionPlugin extends Plugin {
   }
 
   async loadSettings(): Promise<void> {
-    const data = await this.loadData();
+    const data: unknown = await this.loadData();
     const isPlainObject = data !== null && typeof data === "object" && !Array.isArray(data);
     if (!isPlainObject) await this.keepUnreadableSettings();
     this.settings = mergeSettings(data);

@@ -314,7 +314,7 @@ function armClosing(el: HTMLElement, doc: Document, onKey: (event: KeyboardEvent
       triggerEl &&
       triggerEl.isConnected !== false &&
       typeof triggerEl.focus === "function" &&
-      el.contains(doc.activeElement as Node)
+      el.contains(doc.activeElement)
     ) {
       triggerEl.focus({ preventScroll: true });
     }
@@ -339,13 +339,7 @@ function readSafeAreaInsets(doc: Document): { top: number; right: number; bottom
   let probe: HTMLElement | null = null;
   try {
     probe = doc.createElement("div");
-    probe.style.position = "fixed";
-    probe.style.visibility = "hidden";
-    probe.style.pointerEvents = "none";
-    probe.style.paddingTop = "env(safe-area-inset-top, 0px)";
-    probe.style.paddingRight = "env(safe-area-inset-right, 0px)";
-    probe.style.paddingBottom = "env(safe-area-inset-bottom, 0px)";
-    probe.style.paddingLeft = "env(safe-area-inset-left, 0px)";
+    probe.className = "bsc-safe-area-probe";
     doc.body.appendChild(probe);
     const computed = win.getComputedStyle(probe);
     return {

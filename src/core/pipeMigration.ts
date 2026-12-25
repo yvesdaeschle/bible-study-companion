@@ -79,10 +79,11 @@ export function addPipesToMarkdown(markdown: string): { updated: string; replace
   const edits: { from: number; to: number; replacement: string }[] = [];
 
   // 2. Find wiki links without a pipe: [[target]] but NOT ![[target]]
-  for (const match of mask.matchAll(/(?<!\!)\[\[([^\[\]\|\n]+)\]\]/g)) {
+  for (const match of mask.matchAll(/\[\[([^[\]|\n]+)\]\]/g)) {
+    const offset = match.index ?? 0;
+    if (offset > 0 && mask[offset - 1] === "!") continue;
     const wholeMatch = match[0];
     const content = match[1];
-    const offset = match.index ?? 0;
     const target = content.trim();
     const ref = parseBibleLink(target);
     if (!ref) continue;
@@ -102,11 +103,12 @@ export function addPipesToMarkdown(markdown: string): { updated: string; replace
 
   // 3. Markdown links already have a label rather than a pipe alias. Shorten
   // only labels that identify the same passage as the destination.
-  for (const match of mask.matchAll(/(?<!!)\[([^\]\n]+?)\]\(([^)\n]+?)\)/g)) {
+  for (const match of mask.matchAll(/\[([^\]\n]+?)\]\(([^)\n]+?)\)/g)) {
+    const offset = match.index ?? 0;
+    if (offset > 0 && mask[offset - 1] === "!") continue;
     const wholeMatch = match[0];
     const label = match[1];
     const target = match[2];
-    const offset = match.index ?? 0;
     const targetRef = parseBibleLink(target.trim());
     const labelRef = parseReference(label.trim());
     if (
