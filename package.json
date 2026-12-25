@@ -1,6 +1,6 @@
 {
   "name": "bible-study-companion",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Obsidian-Plugin: ablenkungsfreier Bibelleser für lokale Markdown-Kapiteldateien mit Erwähnungen, Medien und Scripture-Karten.",
   "private": true,
   "engines": {
