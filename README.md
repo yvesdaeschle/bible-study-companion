@@ -97,10 +97,10 @@ Das Plugin **liest** deine Kapiteldateien ausschließlich und schreibt nie hinei
 ## Schnellstart
 
 > [!IMPORTANT]
-> Fertige Dateien findest du unter **[GitHub Releases](https://github.com/yvesdaeschle/bible-study-companion/releases/latest)**. Das Plugin bringt selbst keine Bibeltexte mit — es liest lokale Markdown-Dateien aus deinem Vault.
+> Fertige Dateien findest du unter **[GitHub Releases](https://github.com/yvesdaeschle/bible-study-companion/releases/latest)** — als ZIP-Paket oder einzeln. Das Plugin bringt selbst keine Bibeltexte mit — es liest lokale Markdown-Dateien aus deinem Vault.
 
 1. **Bibeltext bereitstellen:** Lege Kapiteldateien einer Übersetzung deiner Wahl (z. B. gemeinfrei: *Elberfelder Bibel 1905*, *Menge 1939* oder *Luther 1912*) in deinen Vault — standardmäßig nach `_System/Bibel`.
-2. **Plugin installieren:** Kopiere `manifest.json`, `main.js` und `styles.css` aus dem neuesten Release in `.obsidian/plugins/bible-study-companion/`. Eine bestehende `data.json` bleibt beim Aktualisieren erhalten.
+2. **Plugin installieren:** Entpacke das ZIP aus dem neuesten Release — oder kopiere `manifest.json`, `main.js` und `styles.css` einzeln — in `.obsidian/plugins/bible-study-companion/`. Eine bestehende `data.json` bleibt beim Aktualisieren erhalten.
 3. **Aktivieren & öffnen:** Schalte **Bible Study Companion** unter **Einstellungen → Community-Plugins** ein und starte über das Buchsymbol oder **Bibel öffnen** (`⌘P` / `Ctrl+P`).
 
 ```text

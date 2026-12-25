@@ -280,6 +280,12 @@ describe("release script", () => {
     expect(planRelease({ current: "0.13.1", kind: "0.14.0", currentTagExists: false }).problem).toMatch(/not tagged yet/);
   });
 
+  it("publishes the plugin files together as a zip download", () => {
+    const workflow = readFileSync(".github/workflows/release.yml", "utf8");
+    expect(workflow).toContain('zip -j -X "dist/bible-study-companion-$VERSION.zip"');
+    expect(workflow).toContain('"dist/bible-study-companion-$VERSION.zip"');
+  });
+
   it("labels the target so the real vault cannot be confirmed by accident", () => {
     expect(describeTarget("/Users/x/Documents/Notes/.obsidian/plugins/p")).toContain("REAL VAULT");
     expect(describeTarget("/Users/x/dev/testVault/.obsidian/plugins/p")).toContain("test vault");

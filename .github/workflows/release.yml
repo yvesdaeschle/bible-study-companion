@@ -66,6 +66,10 @@ jobs:
           VERSION: ${{ needs.check.outputs.version }}
           TAG: ${{ needs.check.outputs.tag }}
         run: |
+          zip -j -X "dist/bible-study-companion-$VERSION.zip" \
+            dist/main.js \
+            dist/manifest.json \
+            dist/styles.css
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
             gh release create "$TAG" --draft --verify-tag --title "Bible Study Companion $VERSION" --generate-notes
           else
@@ -75,6 +79,7 @@ jobs:
             dist/main.js \
             dist/manifest.json \
             dist/styles.css \
+            "dist/bible-study-companion-$VERSION.zip" \
             --clobber
           gh release edit "$TAG" --draft=false
       - name: Keep only the two newest releases
