@@ -19,6 +19,7 @@
   <a href="#highlights">Highlights</a> ·
   <a href="#schnellstart">Schnellstart</a> ·
   <a href="#funktionen">Funktionen</a> ·
+  <a href="#tastenkürzel">Kürzel</a> ·
   <a href="#befehle">Befehle</a> ·
   <a href="#einstellungen">Einstellungen</a> ·
   <a href="#installation-und-entwicklung">Entwicklung</a>
@@ -33,22 +34,26 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/hero-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/hero-light.png">
-  <img src="assets/screenshots/hero-light.png" width="100%" alt="Bible Study Companion auf Desktop und Smartphone mit Beispielnotiz">
+  <img src="assets/screenshots/hero-light.png" width="100%" alt="Bible Study Companion auf Desktop und iPhone mit Psalm 23">
 </picture>
 
 <p align="center">
   <sub>Beispieltexte aus der gemeinfreien <em>Elberfelder Bibel 1905</em> (via <a href="https://eBible.org/deuelo/">eBible.org</a>) · Beispielnotiz: <a href="examples/demo-notiz.md"><code>demo-notiz.md</code></a> · Einzelansichten: <a href="assets/screenshots/hero-light.png">Hell</a> · <a href="assets/screenshots/hero-dark.png">Dunkel</a></sub>
 </p>
 
-Das Plugin **liest** deine Kapiteldateien und schreibt nie hinein.
+Das Plugin **liest** deine Kapiteldateien ausschließlich und schreibt nie hinein.
+
+### Buchraster, Omnibox & Tastenkürzel
+
+![Buch- und Kapitelraster neben Omnibox-Direktsprung und Tastenkürzeln](assets/screenshots/picker-menu-showcase.png)
 
 ### Bibelstellen in Notiz & Scripture-Karten
 
-![Seitenleiste Bibelstellen in Notiz neben gerenderten Scripture-Karten](assets/screenshots/sidebar-cards-showcase.png)
+![Seitenleiste Bibelstellen in Notiz neben eingebetteten Scripture-Karten](assets/screenshots/sidebar-cards-showcase.png)
 
 ### Schnelleinfügen & mobile Zwei-Reiter-Ansicht
 
-![Schnelleinfügen-Dialog neben der mobilen Zwei-Reiter-Ansicht](assets/screenshots/mobile-quickinsert-showcase.png)
+![Schnelleinfügen-Dialog über einer Notiz neben der mobilen Ansicht auf dem iPhone](assets/screenshots/mobile-quickinsert-showcase.png)
 
 ---
 
@@ -58,17 +63,17 @@ Das Plugin **liest** deine Kapiteldateien und schreibt nie hinein.
   <tr>
     <td width="50%" valign="top">
       <strong>Ablenkungsfreier Bibelleser</strong><br>
-      Schlichter Kapiteltext mit fließender Versnavigation, Buch- und Kapitelraster, fehlertoleranter Omnibox (<code>/</code>), Verlaufsliste und Psalmen-Überschriften.
+      Schlichter Kapiteltext mit fließender Versnavigation, Buch- und Kapitelraster für alle 66 Bücher, fehlertoleranter Omnibox (<code>/</code>), Verlaufsliste und Psalmen-Überschriften.
     </td>
     <td width="50%" valign="top">
       <strong>Erwähnungen im Vault</strong><br>
-      Zeigt im Bereich <strong>Persönliches Studium</strong> jede Notiz, die einen Vers nennt — als Wiki-Link, im Fließtext (auch Ketten und Kapitelwechsel) oder in Frontmatter-Eigenschaften.
+      Zeigt im Bereich <strong>Persönliches Studium</strong> jede Notiz, die einen Vers nennt — als Wiki-Link, im Fließtext (inkl. Ketten und Kapitelwechsel) oder in Frontmatter-Eigenschaften.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <strong>Medien zum Vers</strong><br>
-      Bilder, Audio und PDFs direkt an einen Vers hängen, ziehen und ablegen — sauber verwaltet in einer eigenen Index-Datei, ohne leere Notizen anzulegen.
+      Bilder, Audio und PDFs direkt an einen Vers hängen, ziehen und ablegen — verwaltet in einer eigenen Index-Datei außerhalb des Bibelordners, ohne leere Notizen zu erzeugen.
     </td>
     <td width="50%" valign="top">
       <strong>Bibelstellen in Notiz</strong><br>
@@ -78,11 +83,11 @@ Das Plugin **liest** deine Kapiteldateien und schreibt nie hinein.
   <tr>
     <td width="50%" valign="top">
       <strong>Scripture-Karten &amp; Schnelleinfügen</strong><br>
-      <code>![[Psalm 23#1-3]]</code> wird in Leseansicht und Live-Vorschau zur ruhigen Karte — ganz ohne Fremdlinks oder Badges. Per Dialog schnell Link, Zitat oder Einbettung setzen.
+      <code>![[Psalm 23#1-3]]</code> wird in Leseansicht und Live-Vorschau zur ruhigen Karte — ohne Fremdlinks oder Badges. Per Dialog schnell Link, Zitat oder Einbettung setzen.
     </td>
     <td width="50%" valign="top">
       <strong>Desktop, iPad &amp; iPhone</strong><br>
-      Unter 650 px wechseln die zwei Spalten automatisch auf die Reiter <strong>Text</strong> und <strong>Studium</strong>. Auf dem iPhone spart der <strong>Schlanke Modus</strong> standardmäßig Akku und Ladezeit.
+      Unter 650 px wechseln die zwei Spalten automatisch auf die Reiter <strong>Text</strong> und <strong>Studium</strong> (bzw. <strong>Vers …</strong>). Auf dem iPhone spart der <strong>Schlanke Modus</strong> standardmäßig Akku und Ladezeit.
     </td>
   </tr>
 </table>
@@ -91,18 +96,42 @@ Das Plugin **liest** deine Kapiteldateien und schreibt nie hinein.
 
 ## Schnellstart
 
-1. **Bibeltext im Vault ablegen:** Das Plugin bringt selbst keine Bibeltexte mit. Lege deine Kapiteldateien einer beliebigen Übersetzung (z. B. einer gemeinfreien Ausgabe wie der *Elberfelder Bibel 1905*, *Menge 1939* oder *Luther 1912*) in einen Ordner deines Vaults — standardmäßig `_System/Bibel`.
-2. **Format prüfen:** Pro Buch ein Ordner (`01 1. Mose/` …), pro Kapitel eine Datei (`1. Mose 1.md`), jeder Vers als `###### <Nummer>`. Einkapitel-Bücher (`Obadja.md`, `Judas.md`) heißen wie das Buch. Das vollständige Format steht in [docs/BIBLE_FORMAT.md](docs/BIBLE_FORMAT.md).
-3. **Plugin installieren & aktivieren:** Release-Dateien (`manifest.json`, `main.js`, `styles.css`) nach `.obsidian/plugins/bible-study-companion/` kopieren und unter **Community-Plugins** aktivieren.
-4. **Lesen starten:** Über das Buchsymbol in der Seitenleiste oder per Befehl **Bibel öffnen** (`⌘P` / `Ctrl+P`).
+> [!IMPORTANT]
+> Fertige Dateien findest du unter **[GitHub Releases](https://github.com/yvesdaeschle/bible-study-companion/releases/latest)**. Das Plugin bringt selbst keine Bibeltexte mit — es liest lokale Markdown-Dateien aus deinem Vault.
+
+1. **Bibeltext bereitstellen:** Lege Kapiteldateien einer Übersetzung deiner Wahl (z. B. gemeinfrei: *Elberfelder Bibel 1905*, *Menge 1939* oder *Luther 1912*) in deinen Vault — standardmäßig nach `_System/Bibel`.
+2. **Plugin installieren:** Kopiere `manifest.json`, `main.js` und `styles.css` aus dem neuesten Release in `.obsidian/plugins/bible-study-companion/`. Eine bestehende `data.json` bleibt beim Aktualisieren erhalten.
+3. **Aktivieren & öffnen:** Schalte **Bible Study Companion** unter **Einstellungen → Community-Plugins** ein und starte über das Buchsymbol oder **Bibel öffnen** (`⌘P` / `Ctrl+P`).
 
 ```text
 _System/Bibel/01 1. Mose/1. Mose 1.md       ← ###### 1 + Verstext
 _System/Medien/medien-index.md              ← Medien je Vers
 ```
 
-> [!TIP]
-> macOS legt Umlaute teilweise zerlegt (NFD) ab. Das Plugin sucht Pfade automatisch in NFC und NFD.
+<details>
+<summary><strong>Erwartetes Kapitelformat anzeigen</strong></summary>
+
+Pro Buch ein nummerierter Ordner (`01 1. Mose/`, `19 Psalmen/` …), pro Kapitel eine Datei (`Psalm 23.md`). Einkapitel-Bücher (`Obadja.md`, `Judas.md`) heißen wie das Buch.
+
+```markdown
+# Psalm 23
+
+[[Psalm 22|← Psalm 22]] | [[Psalmen]] | [[Psalm 24|Psalm 24 →]]
+***
+
+###### -
+*Ein Psalm von David.*
+
+###### 1
+Jehova ist mein Hirte, mir wird nichts mangeln.
+
+###### 2
+Er lagert mich auf grünen Auen, er führt mich zu stillen Wassern.
+```
+
+Die vollständige Formatbeschreibung steht in [docs/BIBLE_FORMAT.md](docs/BIBLE_FORMAT.md). macOS legt Umlaute teilweise zerlegt (NFD) ab — das Plugin sucht jeden Pfad automatisch in NFC und NFD.
+
+</details>
 
 ---
 
@@ -110,13 +139,13 @@ _System/Medien/medien-index.md              ← Medien je Vers
 
 ### Bibel (Leser)
 
-Öffnen über das Buchsymbol oder **Bibel öffnen**. `‹ ›` blättern über Buchgrenzen, auf dem Telefon auch per Wischgeste. Der Titel öffnet das Buch- und Kapitelraster, die **Omnibox** (`/`) springt an jede Stelle (`1Mo 49:14`, `ps 23`, `offenb 21:3`; Umlaute, Punkte und Groß-/Kleinschreibung spielen keine Rolle). „Zurück“ kennt den Verlauf der letzten Stellen.
+Öffnen über das Buchsymbol in der Seitenleiste oder **Bibel öffnen**. `‹ ›` blättern über Buchgrenzen, auf dem Telefon auch per Wischgeste. Der Kapiteltitel öffnet das **Buch- und Kapitelraster**, die **Omnibox** (`/`) springt fehlertolerant an jede Stelle (`1Mo 49:14`, `ps 23`, `offenb 21:3`; Umlaute, Punkte und Groß-/Kleinschreibung spielen keine Rolle). „Zurück“ kennt den Verlauf der letzten Stellen.
 
-**Versmenü.** Ein Klick auf die Versnummer öffnet das Menü: **Mit Quellenangabe kopieren** sowie unter **Mehr** **Datei oder Bild anhängen** und **Link kopieren**. Markierst du Text — auch über mehrere Verse — erscheint ebenfalls **Mit Quellenangabe kopieren**. Ein Marker am linken Rand zeigt die Anzahl der Erwähnungen im Vault. Alle Tastenkürzel zeigt `?` im Leser.
+**Versmenü.** Ein Klick auf die Versnummer öffnet die kompakte Leiste: **Mit Quellenangabe kopieren** sowie unter **Mehr** **Datei oder Bild anhängen** und **Link kopieren**. Markierst du Text — auch über mehrere Verse — erscheint ebenfalls **Mit Quellenangabe kopieren**. Ein Marker am linken Rand zeigt, wie viele Notizen den Vers im Vault erwähnen.
 
 ### Persönliches Studium
 
-Direkt neben dem Bibeltext (in der Breite ziehbar, unter 650 px als eigener Reiter **Studium**) liegen zwei einklappbare Bereiche:
+Direkt neben dem Bibeltext (in der Breite ziehbar, unter 650 px als eigener Reiter **Studium** bzw. **Vers …**) liegen zwei einklappbare Abschnitte:
 
 - **Erwähnungen im Vault:** Findet Wiki-Links, Fließtext-Stellen (`1Mo 49:14`, `Joh. 3:16`, Ketten mit `;`, auch über Kapitelgrenzen) und konfigurierte Frontmatter-Eigenschaften. Codeblöcke, Inline-Code und reguläres Frontmatter bleiben ausgenommen; mehrdeutige Kurzformen (`Mi`, `Ob`, `Job`) zählen nur mit Doppelpunkt. Umfangreiche Archivordner lassen sich über die Einstellungen ausnehmen.
 - **Medien zum Vers:** Bilder, Audio und PDFs per Dateiwahl, Drag-and-Drop oder aus dem Versmenü anhängen. Verwaltet in einer separaten Markdown-Datei (`_System/Medien/medien-index.md`), geschrieben ausschließlich nach vorheriger Prüfung des Frontmatters.
@@ -132,6 +161,22 @@ Die Seitenleiste (**Bibelstellen in Notiz anzeigen**) bündelt alle Stellen der 
 ### Bibelstelle suchen / einfügen
 
 Über **Bibelstelle suchen / einfügen** suchst du von überall im Vault nach einer Stelle (kein Standardkürzel vorbelegt): Link (`↵`), Zitat (`⇧↵`), Einbettung (`⌘↵`) oder im Leser öffnen (`⌘G`).
+
+---
+
+## Tastenkürzel
+
+Im Leser stehen folgende Kürzel direkt zur Verfügung (`?` öffnet die Übersicht im Plugin):
+
+| Taste | Aktion |
+| --- | --- |
+| <kbd>j</kbd> / <kbd>k</kbd> oder <kbd>↓</kbd> / <kbd>↑</kbd> | Nächster / vorheriger Vers |
+| <kbd>←</kbd> / <kbd>→</kbd> | Vorheriges / nächstes Kapitel |
+| <kbd>/</kbd> | Omnibox („Springen“) fokussieren |
+| <kbd>c</kbd> | Aktiven Vers mit Quellenangabe kopieren |
+| <kbd>v</kbd> | Versmenü für den aktiven Vers öffnen |
+| <kbd>Esc</kbd> | Aktiven Vers aufheben oder Omnibox schließen |
+| <kbd>?</kbd> | Alle Tastenkürzel anzeigen |
 
 ---
 
@@ -155,14 +200,18 @@ Massen-Umwandlungen zeigen vorab Anzahl und Beispiele und bitten um Bestätigung
 
 ## Einstellungen
 
-Wichtigste Vorgaben:
-
-- **Ordner der Bibel:** `_System/Bibel` (Anzeige „gefunden“ / „nicht da“ direkt neben dem Feld)
-- **Medien-Index:** `_System/Medien/medien-index.md` (bewusst außerhalb des Bibelordners, damit ein Austausch der Bibeldateien keine Anhänge löscht)
-- **Wo die Bibel aufgeht:** `Automatisch` (Desktop: rechte Seitenleiste, iPad/iPhone: Hauptbereich)
-- **Schlanker Modus:** `Automatisch am iPhone` (deaktiviert Vault-Indexierung und eigene Bibel-/Studienansichten; Scripture-Karten, Schnelleinfügen und Links bleiben erhalten)
+| Option | Vorgabe | Zweck |
+| --- | --- | --- |
+| **Ordner der Bibel** | `_System/Bibel` | Ordner mit den Buchordnern (zeigt „gefunden“ / „nicht da“) |
+| **Medien-Index** | `_System/Medien/medien-index.md` | Bewusst außerhalb des Bibelordners, damit Anhänge beim Texttausch erhalten bleiben |
+| **Wo die Bibel aufgeht** | `Automatisch` | Desktop: rechte Seitenleiste · iPad/iPhone: Hauptbereich |
+| **Schlanker Modus** | `Automatisch am iPhone` | Deaktiviert Vault-Indexierung und eigene Bibel-/Studienansichten; Scripture-Karten, Schnelleinfügen und Links bleiben aktiv |
+| **Ordner ausnehmen** | *(leer)* | Schließt große Archive von der Erwähnungssuche aus |
+| **Frontmatter-Eigenschaften** | *(leer)* | Eigenschaften, deren Bibelstellen als Erwähnungen zählen |
 
 Ungültige Werte fallen sicher auf ihre Vorgabe zurück; eine beschädigte `data.json` wird als `data.beschaedigt-<Datum>.json` im Plugin-Ordner gesichert.
+
+**Plugin entfernen:** Ausschalten und deinstallieren. Bibeltext und Medien-Index bleiben unberührt. Nur Links auf einen Versbereich (`[[Johannes 3#16-17]]`) führen ohne Plugin ins Kapitel statt zum Bereich.
 
 ---
 
@@ -173,13 +222,6 @@ Ungültige Werte fallen sicher auf ihre Vorgabe zurück; eine beschädigte `data
   <img src="https://img.shields.io/badge/TypeScript-5-3178C6?labelColor=24211D&logo=typescript&logoColor=white&style=flat" alt="TypeScript">
   <img src="https://img.shields.io/badge/Vitest-5-6E9F18?labelColor=24211D&logo=vitest&logoColor=white&style=flat" alt="Vitest">
 </p>
-
-> [!IMPORTANT]
-> Fertige Dateien findest du unter **[GitHub Releases](https://github.com/yvesdaeschle/bible-study-companion/releases/latest)**. Eine vorhandene `data.json` mit deinen Einstellungen bleibt beim Aktualisieren erhalten.
-
-**Plugin entfernen:** Ausschalten und deinstallieren. Bibeltext und Medien-Index bleiben unberührt. Nur Links auf einen Versbereich (`[[Johannes 3#16-17]]`) führen ohne Plugin ins Kapitel statt zum Bereich.
-
-### Lokal bauen & einrichten
 
 Voraussetzung: Node.js ≥ 22 und npm.
 
