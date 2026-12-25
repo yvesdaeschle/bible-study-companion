@@ -92,7 +92,7 @@ describe("buildScriptureCard — across chapters", () => {
 });
 
 describe("buildScriptureCard — disjoint verse lists", () => {
-  it("renders only the requested verses with the combined title", () => {
+  it("renders only the requested verses with a dashed divider between ranges", () => {
     const psalm = BIBLE_BOOKS.find((b) => b.number === 19)!;
     const ref = {
       book: psalm,
@@ -114,7 +114,25 @@ describe("buildScriptureCard — disjoint verse lists", () => {
 
     expect(words(allByClass(target, "bsc-embed-title")[0])).toBe("Psalm 77:1-2, 4");
     expect(words(allByClass(target, "bsc-embed-body")[0])).toBe("1Eins. 2Zwei. 4Vier. ");
+    const rules = allByClass(target, "bsc-embed-rule");
+    expect(rules).toHaveLength(1);
+    expect(rules[0].getAttribute("aria-hidden")).toBe("true");
+    const bodyChildren = allByClass(target, "bsc-embed-body")[0].children;
+    const ruleIndex = bodyChildren.indexOf(rules[0]);
+    expect(bodyChildren[ruleIndex + 1].text).toBe("4");
     (allByClass(target, "bsc-embed-title")[0].onclick as any)({ preventDefault() {} });
     expect(opened).toEqual(vm.ref);
+  });
+
+  it("omits the divider for a contiguous range with a missing verse in the file", () => {
+    const psalm = BIBLE_BOOKS.find((b) => b.number === 19)!;
+    const ref = { book: psalm, chapter: 77, startVerse: 1, endVerse: 3 };
+    const md = "###### 1\nEins.\n\n###### 3\nDrei.\n";
+    const vm = buildEmbedViewModel(ref, md);
+    const target = new El();
+
+    buildScriptureCard(target as any, vm, { openInReader: () => {} } as any);
+
+    expect(allByClass(target, "bsc-embed-rule")).toHaveLength(0);
   });
 });

@@ -98,6 +98,16 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Dashed divider between disjoint verse ranges (e.g. Psalm 77#1-2, 4). */
+.bsc-embed-rule {
+  display: block;
+  height: 0;
+  border: 0;
+  border-top: 1px dashed var(--background-modifier-border);
+  border-top: 1px dashed color-mix(in srgb, var(--text-normal) 24%, transparent);
+  margin: 11px 0 10px;
+}
+
 .bsc-embed-empty {
   color: var(--text-muted);
   font-family: var(--font-interface);

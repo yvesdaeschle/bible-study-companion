@@ -93,11 +93,15 @@ export function buildScriptureCard(
       text: `Vers ${vm.missing.join(", ")} steht nicht in ${vm.ref.book.name} ${vm.ref.chapter}.`,
     });
   } else {
+    const rangeStarts = new Set(vm.ref.ranges?.slice(1).map((r) => r.start) ?? []);
     let previousChapter = vm.ref.chapter;
     for (const verse of vm.verses) {
       // Where the passage enters the next chapter, the number names it: „50:1“.
       const enters = verse.chapter !== previousChapter;
       previousChapter = verse.chapter;
+      if (!enters && rangeStarts.has(verse.number)) {
+        body.createSpan({ cls: "bsc-embed-rule", attr: { "aria-hidden": "true" } });
+      }
       body.createSpan({
         cls: enters ? "bsc-embed-vnum is-chapter-start" : "bsc-embed-vnum",
         text: enters ? `${verse.chapter}:${verse.number}` : String(verse.number),
