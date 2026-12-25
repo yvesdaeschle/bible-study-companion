@@ -11,7 +11,7 @@
   <a href="https://github.com/yvesdaeschle/bible-study-companion/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/yvesdaeschle/bible-study-companion/ci.yml?branch=main&label=CI&labelColor=24211D&logo=githubactions&logoColor=white&style=flat" alt="CI Status"></a>
   <a href="manifest.json"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fyvesdaeschle%2Fbible-study-companion%2Fmain%2Fmanifest.json&query=%24.minAppVersion&prefix=%E2%89%A5%20&label=Obsidian&color=7C3AED&labelColor=24211D&logo=obsidian&logoColor=white&style=flat" alt="Mindestversion von Obsidian"></a>
   <img src="https://img.shields.io/badge/Plattform-Desktop%20%26%20Mobil-24533B?labelColor=24211D&style=flat" alt="Desktop und Mobil">
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/yvesdaeschle/bible-study-companion?label=Lizenz&color=193D68&labelColor=24211D&style=flat" alt="MIT-Lizenz"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/yvesdaeschle/bible-study-companion?label=Lizenz&color=193D68&labelColor=24211D&logo=opensourceinitiative&logoColor=white&style=flat" alt="MIT-Lizenz"></a>
 </p>
 
 <p>
