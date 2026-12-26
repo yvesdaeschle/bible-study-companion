@@ -30,6 +30,9 @@ interface CardHandler {
  * One place for reading view and live preview, which used to read for
  * themselves.
  */
+/** Cap on additional chapters read for a single cross-chapter scripture card. */
+const MAX_EXTRA_CHAPTERS = 10;
+
 export async function loadScriptureCard(
   app: App,
   reference: ScriptureRef,
@@ -38,10 +41,18 @@ export async function loadScriptureCard(
   const markdown = await readChapter(app, reference.book, reference.chapter, settings.bibleFolder);
   if (markdown === null) return null;
 
-  const laterChapters = new Map<number, string | null>();
-  for (let chapter = reference.chapter + 1; chapter <= endChapterOf(reference); chapter++) {
-    laterChapters.set(chapter, await readChapter(app, reference.book, chapter, settings.bibleFolder));
+  const endChapter = Math.min(endChapterOf(reference), reference.chapter + MAX_EXTRA_CHAPTERS);
+  const laterNumbers: number[] = [];
+  for (let chapter = reference.chapter + 1; chapter <= endChapter; chapter++) {
+    laterNumbers.push(chapter);
   }
+  const laterContents = await Promise.all(
+    laterNumbers.map((chapter) => readChapter(app, reference.book, chapter, settings.bibleFolder)),
+  );
+  const laterChapters = new Map<number, string | null>();
+  laterNumbers.forEach((chapter, index) => {
+    laterChapters.set(chapter, laterContents[index]);
+  });
   return buildEmbedViewModel(reference, markdown, laterChapters);
 }
 
@@ -93,15 +104,20 @@ export function buildScriptureCard(
       text: `Vers ${vm.missing.join(", ")} steht nicht in ${vm.ref.book.name} ${vm.ref.chapter}.`,
     });
   } else {
-    const rangeStarts = new Set(vm.ref.ranges?.slice(1).map((r) => r.start) ?? []);
+    const ranges = vm.ref.ranges && vm.ref.ranges.length > 1 ? vm.ref.ranges : null;
+    const rangeIndexOf = (verseNumber: number): number =>
+      ranges ? ranges.findIndex((r) => verseNumber >= r.start && verseNumber <= r.end) : -1;
     let previousChapter = vm.ref.chapter;
+    let previousRangeIndex = -1;
     for (const verse of vm.verses) {
       // Where the passage enters the next chapter, the number names it: „50:1“.
       const enters = verse.chapter !== previousChapter;
       previousChapter = verse.chapter;
-      if (!enters && rangeStarts.has(verse.number)) {
+      const currentRangeIndex = rangeIndexOf(verse.number);
+      if (!enters && previousRangeIndex >= 0 && currentRangeIndex > previousRangeIndex) {
         body.createSpan({ cls: "bsc-embed-rule", attr: { "aria-hidden": "true" } });
       }
+      if (currentRangeIndex >= 0) previousRangeIndex = currentRangeIndex;
       body.createSpan({
         cls: enters ? "bsc-embed-vnum is-chapter-start" : "bsc-embed-vnum",
         text: enters ? `${verse.chapter}:${verse.number}` : String(verse.number),

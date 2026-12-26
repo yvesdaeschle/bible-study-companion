@@ -136,6 +136,7 @@ function sanitizeRelativePath(raw: string): string {
   const segments = raw
     .normalize("NFC")
     .trim()
+    .replace(/\\/g, "/")
     .replace(/\/+/g, "/")
     .replace(/^\/+/, "")
     .replace(/\/+$/, "")
@@ -200,11 +201,11 @@ export function mergeSettings(saved: unknown): BibleStudySettings {
 
   const folderList = Array.isArray(raw.excludedFolders)
     ? cleanFolderList(raw.excludedFolders)
-    : DEFAULT_SETTINGS.excludedFolders;
+    : [...DEFAULT_SETTINGS.excludedFolders];
 
   const ignoredArchiveHintFolders = Array.isArray(raw.ignoredArchiveHintFolders)
     ? cleanFolderList(raw.ignoredArchiveHintFolders)
-    : DEFAULT_SETTINGS.ignoredArchiveHintFolders;
+    : [...DEFAULT_SETTINGS.ignoredArchiveHintFolders];
 
   const liteMode: LiteModeSetting =
     typeof raw.liteMode === "string" && LITE_MODES.includes(raw.liteMode as LiteModeSetting)
@@ -274,7 +275,10 @@ export function followRename(
   };
   for (const key of Object.keys(PATH_SETTINGS) as (keyof typeof PATH_SETTINGS)[]) {
     const updated = rewrite(settings[key]);
-    if (updated !== null) changed[key] = updated;
+    if (updated !== null) {
+      const clean = sanitizeRelativePath(updated);
+      if (clean !== "") changed[key] = clean;
+    }
   }
   for (const listKey of ["excludedFolders", "ignoredArchiveHintFolders"] as const) {
     const list = settings[listKey];
@@ -293,8 +297,10 @@ export function followRename(
   return changed;
 }
 
-/** Property names from the settings field: trimmed, without empties and repeats. */
+/** Property names from the settings field: NFC-normalised, trimmed, without empties and repeats. */
 export function cleanPropertyList(names: readonly unknown[]): string[] {
-  const clean = names.filter((name): name is string => typeof name === "string").map((name) => name.trim());
+  const clean = names
+    .filter((name): name is string => typeof name === "string")
+    .map((name) => name.normalize("NFC").trim());
   return [...new Set(clean.filter((name) => name !== ""))];
 }

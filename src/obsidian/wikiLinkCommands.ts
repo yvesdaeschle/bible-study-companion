@@ -1,13 +1,17 @@
-import { Notice, TFile, type App, type Editor, type MarkdownFileInfo } from "obsidian";
-import { convertMentionsToWikiLinks, type LinkConversion } from "../core/wikiLinkConversion";
+import { MarkdownView, Notice, TFile, type App, type Editor, type MarkdownFileInfo } from "obsidian";
+import { convertMentionsToWikiLinks, planWikiLinkConversion, type LinkConversion } from "../core/wikiLinkConversion";
 import { ConfirmModal } from "../modals/ConfirmModal";
+import { failureNotice } from "../ui/failureNotice";
 import { withProgressNotice } from "../ui/progressNotice";
 import {
   applyWikiLinkConversion,
   isConvertibleNote,
+  releaseVaultMigrationLock,
   scanVaultForWikiLinks,
+  tryAcquireVaultMigrationLock,
   type ConversionFolders,
   type MigrationExample,
+  type MigrationResult,
 } from "./pipeMigrationRunner";
 
 /**
@@ -21,7 +25,6 @@ import {
  */
 
 const TITLE = "Bibelstellen in Wiki-Links umwandeln";
-let vaultConversionRunning = false;
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -68,8 +71,8 @@ export function convertActiveNote(
     return;
   }
 
-  const found = convertMentionsToWikiLinks(editor.getValue());
-  if (found.replacements === 0) {
+  const conversions = planWikiLinkConversion(editor.getValue());
+  if (conversions.length === 0) {
     new Notice("Keine Bibelstellen im Fließtext gefunden, die noch kein Link sind.");
     return;
   }
@@ -79,13 +82,13 @@ export function convertActiveNote(
     {
       title: TITLE,
       text:
-        `${plural(found.replacements, "Bibelstelle", "Bibelstellen")} im Fließtext ` +
-        `${found.replacements === 1 ? "wird" : "werden"} zum Wiki-Link:\n\n` +
-        previewLines(found.conversions.slice(0, 5), found.replacements) +
+        `${plural(conversions.length, "Bibelstelle", "Bibelstellen")} im Fließtext ` +
+        `${conversions.length === 1 ? "wird" : "werden"} zum Wiki-Link:\n\n` +
+        previewLines(conversions.slice(0, 5), conversions.length) +
         "\n\nCode, Frontmatter, Überschriften und vorhandene Links bleiben, wie sie sind.",
       confirmText: "Umwandeln",
     },
-    () => void writeActiveNote(app, editor, info, file, found.replacements),
+    () => void writeActiveNote(app, editor, info, file, conversions.length),
   ).open();
 }
 
@@ -98,21 +101,29 @@ async function writeActiveNote(
 ): Promise<void> {
   let written = 0;
   const cmDom = (editor as unknown as { cm?: { dom?: { isConnected?: boolean } } }).cm?.dom;
-  const editorUsable = info.file?.path === file.path && cmDom?.isConnected !== false;
+  const inSourceMode = !(info instanceof MarkdownView) || typeof info.getMode !== "function" || info.getMode() === "source";
+  const editorUsable = info.file?.path === file.path && inSourceMode && cmDom?.isConnected !== false;
+  let wroteThroughEditor = false;
   if (editorUsable) {
-    // Recomputed on what the editor holds now.
-    const { conversions } = convertMentionsToWikiLinks(editor.getValue());
-    written = conversions.length;
-    if (written > 0) editor.transaction({ changes: editorChanges(editor, conversions) });
-  } else {
+    try {
+      // Recomputed on what the editor holds now.
+      const conversions = planWikiLinkConversion(editor.getValue());
+      written = conversions.length;
+      if (written > 0) editor.transaction({ changes: editorChanges(editor, conversions) });
+      wroteThroughEditor = true;
+    } catch (error) {
+      console.warn("[Bible Study Companion] Editor transaction failed, falling back to vault.process:", error);
+    }
+  }
+  if (!wroteThroughEditor) {
     try {
       await app.vault.process(file, (current) => {
         const { updated, replacements } = convertMentionsToWikiLinks(current);
         written = replacements;
         return replacements === 0 ? current : updated;
       });
-    } catch {
-      new Notice(`${file.path} konnte nicht geschrieben werden — nichts geändert.`, 0);
+    } catch (error) {
+      failureNotice(`${file.path} konnte nicht geschrieben werden — nichts geändert.`, error, "Versuche es erneut.");
       return;
     }
   }
@@ -136,25 +147,23 @@ function editorChanges(editor: Editor, conversions: readonly LinkConversion[]) {
 
 /** The whole vault: counted from the cache, written file by file against the current state. */
 export async function convertVault(app: App, folders: ConversionFolders): Promise<void> {
-  if (vaultConversionRunning) {
-    new Notice("Eine Umwandlung läuft bereits.");
+  if (!tryAcquireVaultMigrationLock()) {
+    new Notice("Eine Umwandlung oder Formatierung läuft bereits.");
     return;
   }
-  vaultConversionRunning = true;
   let scan;
   try {
     scan = await withProgressNotice("Vault wird nach Bibelstellen durchsucht …", () =>
       scanVaultForWikiLinks(app, folders),
     );
   } catch (error) {
-    vaultConversionRunning = false;
-    console.warn("[Bible Study Companion] Could not scan vault for wiki links:", error);
-    new Notice("Der Vault konnte nicht durchsucht werden — nichts geändert.", 0);
+    releaseVaultMigrationLock();
+    failureNotice("Der Vault konnte nicht durchsucht werden — nichts geändert.", error, "Versuche es erneut.");
     return;
   }
 
   if (scan.total === 0) {
-    vaultConversionRunning = false;
+    releaseVaultMigrationLock();
     new Notice("Im Vault wurden keine Bibelstellen im Fließtext gefunden, die noch kein Link sind.");
     return;
   }
@@ -176,24 +185,32 @@ export async function convertVault(app: App, folders: ConversionFolders): Promis
     },
     () => void runVault(scan.total, () => applyWikiLinkConversion(app, scan)),
     () => {
-      vaultConversionRunning = false;
+      releaseVaultMigrationLock();
     },
   ).open();
 }
 
 async function runVault(
   total: number,
-  apply: () => ReturnType<typeof applyWikiLinkConversion>,
+  apply: () => Promise<MigrationResult>,
 ): Promise<void> {
-  let result;
+  let result: MigrationResult;
   try {
     result = await withProgressNotice(`${plural(total, "Bibelstelle wird", "Bibelstellen werden")} umgewandelt …`, apply);
   } catch (error) {
-    console.warn("[Bible Study Companion] Vault wiki link conversion failed:", error);
-    new Notice("Die Umwandlung konnte nicht abgeschlossen werden.", 0);
+    failureNotice("Die Umwandlung konnte nicht abgeschlossen werden.", error, "Versuche es erneut.");
     return;
   } finally {
-    vaultConversionRunning = false;
+    releaseVaultMigrationLock();
+  }
+
+  if (result.failed && result.failed.length > 0 && result.written === 0) {
+    failureNotice(
+      "Die Umwandlung konnte nicht geschrieben werden — nichts geändert.",
+      result.failed[0].error,
+      "Prüfe, ob der Vault beschreibbar ist, und versuche es erneut.",
+    );
+    return;
   }
 
   if (result.written === 0) {
@@ -214,5 +231,12 @@ async function runVault(
         `${result.skipped.length > 3 ? " …" : ""}`,
     );
   }
-  new Notice(parts.join("\n"), 10000);
+  if (result.failed && result.failed.length > 0) {
+    parts.push(
+      `${plural(result.failed.length, "Notiz konnte", "Notizen konnten")} nicht geschrieben werden: ` +
+        `${result.failed.slice(0, 3).map((f) => f.path).join(", ")}` +
+        `${result.failed.length > 3 ? " …" : ""}`,
+    );
+  }
+  new Notice(parts.join("\n"), result.failed?.length ? 0 : 10000);
 }

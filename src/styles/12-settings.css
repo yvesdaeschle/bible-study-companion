@@ -18,7 +18,7 @@
   color: var(--text-error);
 }
 .theme-light .bsc-path-status.is-missing {
-  color: color-mix(in srgb, var(--text-error) 82%, black);
+  color: color-mix(in srgb, var(--text-error) 82%, var(--text-normal));
 }
 .bsc-path-status.is-missing::before {
   content: "⚠︎ ";

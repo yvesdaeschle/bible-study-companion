@@ -136,6 +136,10 @@ describe("parseEmbedTarget — comma-separated verse lists", () => {
       { start: 1, end: 2 },
       { start: 4, end: 4 },
     ]);
+    expect(parseEmbedTarget("Judas 1, 3-5")?.ranges).toEqual([
+      { start: 1, end: 1 },
+      { start: 3, end: 5 },
+    ]);
   });
 
   it("rejects invalid lists and cross-chapter comma lists", () => {

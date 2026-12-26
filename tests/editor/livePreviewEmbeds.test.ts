@@ -273,6 +273,29 @@ describe("live preview — embed syntax as an example", () => {
     expect(match).toHaveLength(1);
     expect(match[0].block, "inside a paragraph it stays inline").toBe(false);
   });
+
+  it("decorates embeds inside nested list items instead of mistaking indentation for code", () => {
+    const doc = "- Punkt 1\n    - ![[1. Mose 49#14-15]]\n\t- ![[Matthäus 24#14]]";
+    const match = decorations(doc, 0);
+    expect(match.map((m) => doc.slice(m.from, m.to))).toEqual([
+      "![[1. Mose 49#14-15]]",
+      "![[Matthäus 24#14]]",
+    ]);
+  });
+
+  it("skips YAML frontmatter", () => {
+    const doc = "---\nverse: '![[1. Mose 49#14-15]]'\n---\n\n![[Psalm 23#1]]";
+    const match = decorations(doc, 0);
+    expect(match.map((m) => doc.slice(m.from, m.to))).toEqual(["![[Psalm 23#1]]"]);
+  });
+
+  it("does not let unclosed comment or math delimiters swallow the rest of the document", () => {
+    for (const open of ["%% unclosed", "<!-- unclosed", "$$ unclosed"]) {
+      const doc = `${open}\n\n![[1. Mose 49#14-15]]`;
+      const match = decorations(doc, 0);
+      expect(match.map((m) => doc.slice(m.from, m.to)), open).toEqual(["![[1. Mose 49#14-15]]"]);
+    }
+  });
 });
 
 /**

@@ -26,7 +26,7 @@ export function quote(value: string): string {
     else if (code === 0x0d) escaped += "\\r";
     else if (code === 0x0a) escaped += "\\n";
     else if (code === 0x09) escaped += "\\t";
-    else if (code <= 0x1f || code === 0x2028 || code === 0x2029) {
+    else if (code <= 0x1f || (code >= 0x7f && code <= 0x9f) || code === 0x2028 || code === 0x2029) {
       escaped += `\\u${code.toString(16).padStart(4, "0")}`;
     } else {
       escaped += ch;
@@ -63,6 +63,7 @@ export function strip(value: string): string {
 
   for (let i = 1; i < trimmed.length; i++) {
     if (trimmed[i] === "\\") {
+      if (i + 1 >= trimmed.length - 1) return trimmed;
       i++;
       continue;
     }

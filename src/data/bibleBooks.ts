@@ -23,7 +23,7 @@ import type { BibleBook } from "../core/types";
  * combining diaeresis), so matching happens exclusively through the helpers in
  * core/pathResolver.ts — never through string equality.
  */
-export const BIBLE_BOOKS: BibleBook[] = [
+export const BIBLE_BOOKS: readonly BibleBook[] = [
   // ---- Hebrew-Aramaic Scriptures ----
   { number: 1, name: "1. Mose", shortName: "1Mo", folder: "01 1. Mose",
     chapters: 50, testament: "OT", category: "pentateuch",

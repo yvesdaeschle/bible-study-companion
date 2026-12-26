@@ -72,44 +72,61 @@ export class MediaIndexManager {
    * same time.
    */
   private loadRun = 0;
+  private activeReload: Promise<void> | null = null;
+  private pendingRenames = new Map<string, string>();
+  private renameFlushPromise: Promise<void> | null = null;
 
   /**
    * Re-reads the index file.
    *
    * Collected into a store of its own and only adopted at the end — the same
-   * route `VaultVerseIndexer.buildAll` already takes.
+   * route `VaultVerseIndexer.buildAll` already takes. If a newer `reload()`
+   * overtakes this one, callers still wait until the newer pass finishes so
+   * views never redraw against a pre-write index.
    */
   async reload(): Promise<void> {
     if (this.disposed) return;
     const run = ++this.loadRun;
 
-    const file = this.indexFileRef();
-    if (!file) {
-      if (run === this.loadRun) {
-        this.index = new Map();
-        this.loaded = true;
+    const task = (async () => {
+      const file = this.indexFileRef();
+      if (!file) {
+        if (run === this.loadRun && !this.disposed) {
+          this.index = new Map();
+          this.loaded = true;
+        }
+        return;
       }
-      return;
-    }
 
-    let markdown: string;
-    try {
-      markdown = await this.app.vault.cachedRead(file);
-    } catch (error) {
-      console.warn(`[Bible Study Companion] Could not read media index ${file.path}:`, error);
-      return;
-    }
-    if (run !== this.loadRun || this.disposed) return; // overtaken
+      let markdown: string;
+      try {
+        markdown = await this.app.vault.cachedRead(file);
+      } catch (error) {
+        console.warn(`[Bible Study Companion] Could not read media index ${file.path}:`, error);
+        return;
+      }
+      if (run !== this.loadRun || this.disposed) return; // overtaken
 
-    const raw = this.readFile(markdown);
-    const updated = new Map<string, MediaEntry[]>();
-    for (const [key, entries] of raw) {
-      const canonical = this.canonicalise(key);
-      if (!canonical) continue;
-      updated.set(canonical, [...(updated.get(canonical) ?? []), ...entries]);
+      const raw = this.readFile(markdown);
+      const updated = new Map<string, MediaEntry[]>();
+      for (const [key, entries] of raw) {
+        const canonical = this.canonicalise(key);
+        if (!canonical) continue;
+        updated.set(canonical, [...(updated.get(canonical) ?? []), ...entries]);
+      }
+      this.index = updated;
+      this.loaded = true;
+    })();
+
+    this.activeReload = task;
+    await task;
+    // If a newer reload started while this one was in flight, wait for the latest
+    // pass to settle before returning so callers see up-to-date data.
+    while (this.activeReload !== null && this.activeReload !== task && !this.disposed) {
+      const latest: Promise<void> = this.activeReload;
+      await latest;
+      if (this.activeReload === latest) break;
     }
-    this.index = updated;
-    this.loaded = true;
   }
 
   /**
@@ -127,6 +144,9 @@ export class MediaIndexManager {
     // Advance it: a running pass recognises from this that it was overtaken,
     // and discards at its next checkpoint.
     this.loadRun++;
+    this.activeReload = null;
+    this.pendingRenames.clear();
+    this.renameFlushPromise = null;
     this.index = new Map();
   }
 
@@ -142,13 +162,7 @@ export class MediaIndexManager {
    * The index file — looked up through both Unicode spellings.
    *
    * `getAbstractFileByPath` compares strings, and on macOS an umlaut sits
-   * decomposed on disk. That is exactly what `findFile` is for, and
-   * `noteManager` even uses `pathVariants` for its collision check; this was
-   * the one remaining direct lookup. With the default
-   * `_System/Bibel/medien-index.md` it was harmless — there is no
-   * umlaut in it. Move the index to a path with one and `indexFileRef()` no
-   * longer found the existing file, so `linkMedium` ran into a `vault.create`
-   * on a path that already exists.
+   * decomposed on disk, so lookup always goes through `findFile` (NFC & NFD).
    */
   private indexFileRef(): TFile | null {
     return findFile(this.app, obsidianNormalizePath(this.settings().mediaIndexPath));
@@ -220,37 +234,67 @@ export class MediaIndexManager {
    * A linked file was renamed or moved: its entries follow. The index holds paths
    * as text, which Obsidian's own link update does not reach; the entry would
    * otherwise say „nicht im Vault“ about a file that is there.
+   *
+   * Coalesced in a microtask so bulk folder renames (and settings path updates)
+   * run in a single `vault.process` pass against the up-to-date index path.
    */
-  async followRename(from: string, to: string): Promise<void> {
-    if (this.disposed) return;
-    if (!this.loaded) {
-      console.warn(`[Bible Study Companion] followRename(${from} -> ${to}) called before media index was loaded.`);
-      return;
+  followRename(from: string, to: string): Promise<void> {
+    if (this.disposed || this.isIndexFile(to)) return Promise.resolve();
+    this.pendingRenames.set(from, to);
+    if (!this.renameFlushPromise) {
+      this.renameFlushPromise = Promise.resolve()
+        .then(() => this.flushPendingRenames())
+        .finally(() => {
+          this.renameFlushPromise = null;
+        });
     }
-    if (this.versesOf(from).length === 0 || this.isIndexFile(to)) return;
+    return this.renameFlushPromise;
+  }
+
+  private async flushPendingRenames(): Promise<void> {
+    if (this.disposed || this.pendingRenames.size === 0) return;
+    if (!this.loaded) {
+      await this.reload();
+      if (this.disposed) return;
+    }
+
+    const batch = new Map<string, string>();
+    for (const [from, to] of this.pendingRenames) {
+      if (!this.isIndexFile(to) && this.versesOf(from).length > 0) {
+        batch.set(from, to);
+      }
+    }
+    this.pendingRenames.clear();
+    if (batch.size === 0) return;
+
     const indexFile = this.indexFileRef();
     if (!indexFile) return;
+
     const state: { objection: string | null } = { objection: null };
     try {
       await this.app.vault.process(indexFile, (text) => {
-        const result = rewriteMediaPaths(text, new Map([[from, to]]));
+        state.objection = null;
+        const result = rewriteMediaPaths(text, batch);
         if (result.text === text) return text;
-        state.objection = this.staysReadableAfterRename(text, result.text, from, to);
+        state.objection = this.staysReadableAfterRenames(text, result.text, batch);
         if (state.objection !== null) return text;
         return result.text;
       });
     } catch (error) {
+      const [[firstFrom, firstTo]] = batch;
+      const summary = batch.size === 1 ? firstFrom : `${batch.size} Mediendateien`;
       failureNotice(
-        `${from} wurde umbenannt, der Medien-Index zeigt aber noch auf den alten Namen.`,
+        `${summary} wurde umbenannt, der Medien-Index zeigt aber noch auf den alten Namen.`,
         error,
-        `Bitte in ${indexFile.path} von Hand auf ${to} ändern.`,
+        `Bitte in ${indexFile.path} von Hand auf ${firstTo} ändern.`,
       );
       return;
     }
     if (state.objection !== null) {
+      const [[firstFrom, firstTo]] = batch;
       new Notice(
         `${indexFile.path} wurde nicht geändert.\n${state.objection}\n` +
-          `Bitte den Pfad ${from} von Hand auf ${to} ändern.`,
+          `Bitte den Pfad ${firstFrom} von Hand auf ${firstTo} ändern.`,
         0,
       );
       return;
@@ -293,6 +337,7 @@ export class MediaIndexManager {
       failureNotice("Der Ordner für den Medien-Index konnte nicht angelegt werden. Es wurde nichts verknüpft.", error, "Prüfe den Pfad in den Einstellungen und ob der Vault beschreibbar ist.");
       return false;
     }
+    if (this.disposed) return false;
 
     let indexFileRef = this.indexFileRef();
     if (!indexFileRef) {
@@ -310,6 +355,7 @@ export class MediaIndexManager {
         }
       }
     }
+    if (this.disposed) return false;
 
     // The key is written in the short, readable form.
     const key = formatRef(
@@ -325,6 +371,8 @@ export class MediaIndexManager {
     let reason = "";
 
     const insert = (before: string): string => {
+      outcome = "written";
+      reason = "";
       const alreadyThere = this.readFile(before);
       const after = addMediaEntry(
         before,
@@ -417,6 +465,7 @@ export class MediaIndexManager {
     verse: number,
     filePath: string,
   ): Promise<"removed" | "absent" | "unsafe"> {
+    if (this.disposed) return "absent";
     const indexFileRef = this.indexFileRef();
     if (!indexFileRef) return "absent";
 
@@ -430,6 +479,8 @@ export class MediaIndexManager {
     let reason = "";
 
     await this.app.vault.process(indexFileRef, (before) => {
+      outcome = "absent";
+      reason = "";
       const alreadyThere = this.readFile(before);
       if (!hasMediaEntry(alreadyThere, key, filePath, this.sameVerse)) {
         outcome = "absent";
@@ -550,7 +601,11 @@ export class MediaIndexManager {
     return null;
   }
 
-  private staysReadableAfterRename(before: string, after: string, from: string, to: string): string | null {
+  private staysReadableAfterRenames(
+    before: string,
+    after: string,
+    moves: ReadonlyMap<string, string>,
+  ): string | null {
     const yaml = frontmatterOf(after);
     if (yaml === null) return "Die Datei hätte danach gar keine Frontmatter mehr.";
     let parsedAfter: unknown;
@@ -563,9 +618,15 @@ export class MediaIndexManager {
       return "Die Frontmatter wäre danach keine Abbildung mehr.";
     }
     const afterEntries = readMediaAttachments(parsedAfter);
+    const renameTarget = (existingPath: string): string => {
+      for (const [from, to] of moves) {
+        if (sameFile(existingPath, from)) return to;
+      }
+      return existingPath;
+    };
     for (const [existingKey, entries] of this.readFile(before)) {
       for (const entry of entries) {
-        const expected = sameFile(entry.file, from) ? to : entry.file;
+        const expected = renameTarget(entry.file);
         if (!hasMediaEntry(afterEntries, existingKey, expected, this.sameVerse)) {
           return `Der Eintrag ${expected} unter "${existingKey}" wäre danach nicht vorhanden.`;
         }

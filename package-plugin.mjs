@@ -23,10 +23,19 @@ try {
   await unlink(temp).catch(error => { if (error.code !== 'ENOENT') throw error; });
 }
 
+function compareSemver(a, b) {
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) {
+    if (pa[i] !== pb[i]) return pa[i] - pb[i];
+  }
+  return 0;
+}
+
 // Keep newer builds when packaging an older checkout. Never descend into vault backups.
 for (const entry of await readdir('releases', { withFileTypes: true })) {
   const match = new RegExp(`^${PLUGIN_ID}-(\\d+\\.\\d+\\.\\d+)\\.zip$`).exec(entry.name);
-  if (entry.isFile() && match && match[1].localeCompare(version, 'en', { numeric: true }) < 0)
+  if (entry.isFile() && match && compareSemver(match[1], version) < 0)
     await unlink(join('releases', entry.name));
 }
 console.log(target);

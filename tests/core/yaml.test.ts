@@ -65,4 +65,16 @@ describe("entkleide", () => {
     expect(strip('"')).toBe('"');
     expect(strip("'")).toBe("'");
   });
+
+  it("does not unquote a double-quoted string whose closing quote is escaped", () => {
+    expect(strip('"foo\\"')).toBe('"foo\\"');
+    expect(strip('"foo\\\\"')).toBe("foo\\");
+  });
+
+  it("escapes DEL and C1 control characters so YAML round-trips stay valid", () => {
+    for (const value of ["a\x7fb", "a\u0085b", "a\u009fb"]) {
+      expect(durchYaml(value)).toBe(value);
+      expect(strip(quote(value))).toBe(value);
+    }
+  });
 });

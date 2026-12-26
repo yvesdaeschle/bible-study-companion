@@ -63,6 +63,11 @@ describe("buildEmbed", () => {
     expect(embed).toBe("![[Psalm 23]]");
     expect(parseEmbedTarget("Psalm 23")).toBeNull();
   });
+
+  it("preserves disjoint verse ranges in embeds", () => {
+    const disjoint = parseEmbedTarget("Psalm 77#1-2, 4")!;
+    expect(buildEmbed(disjoint)).toBe("![[Psalm 77#1-2, 4]]");
+  });
 });
 
 describe("buildQuote", () => {

@@ -20,6 +20,7 @@ export interface VerseSpan {
   startVerse: number | null;
   endVerse: number | null;
   endChapter?: number;
+  ranges?: readonly VerseRange[];
 }
 
 /** One chapter's part of a passage. */
@@ -56,6 +57,14 @@ export function chapterSegments(span: VerseSpan, lastVerseOf?: LastVerseOf): Cha
 
   const start = span.startVerse ?? 1;
   if (span.startVerse === null) return [{ chapter: span.chapter, startVerse: 1, endVerse: last(span.chapter) }];
+
+  if (span.ranges && span.ranges.length > 0) {
+    return mergeRanges(span.ranges).map((r) => ({
+      chapter: span.chapter,
+      startVerse: r.start,
+      endVerse: Math.max(r.start, r.end),
+    }));
+  }
 
   const end = span.endVerse ?? start;
   const finalChapter = endChapterOf(span);

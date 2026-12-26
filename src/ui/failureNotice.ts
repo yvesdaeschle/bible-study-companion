@@ -28,7 +28,15 @@ const GERMAN = /[äöüßÄÖÜ„“]|\b(der|die|das|und|nicht|ist|wurde|wurden
  * goes to the console instead. A German message — the plugin's own — passes.
  */
 export function errorReason(error: unknown): string {
-  const text = (error instanceof Error ? error.message : String(error)).trim();
+  let rawMessage: string;
+  if (error instanceof Error) {
+    rawMessage = error.message;
+  } else if (typeof error === "object" && error !== null && "message" in error && typeof error.message === "string") {
+    rawMessage = error.message;
+  } else {
+    rawMessage = String(error);
+  }
+  const text = rawMessage.trim();
   if (!text) return "unbekannter Fehler";
   // Judged by its words: a path in it („Notes/the plan“, „locked.md“) says nothing about the cause.
   const words = text.replace(/\S*[/\\]\S*|\S+\.md\b/g, " ");

@@ -60,7 +60,7 @@ function isBlankSlice(text: string, from: number, to: number): boolean {
  * Walks backwards line by line to the first empty or whitespace-only line.
  */
 function paragraphStart(text: string, offset: number): number {
-  let lineStart = text.lastIndexOf("\n", Math.max(0, offset - 1)) + 1;
+  let lineStart = offset <= 0 ? 0 : text.lastIndexOf("\n", offset - 1) + 1;
   while (lineStart > 0) {
     const prevEnd = lineStart - 1;
     const prevStart = prevEnd > 0 ? text.lastIndexOf("\n", prevEnd - 1) + 1 : 0;
@@ -110,10 +110,10 @@ export function propertySnippet(
   property: string,
   maxLength = DEFAULT_SNIPPET_LENGTH,
 ): Snippet {
-  const lineStart = text.lastIndexOf("\n", Math.max(0, offset - 1)) + 1;
+  const lineStart = offset <= 0 ? 0 : text.lastIndexOf("\n", offset - 1) + 1;
   const lineEnd = text.indexOf("\n", offset);
   const line = text.slice(lineStart, lineEnd < 0 ? text.length : lineEnd).replace(/\r$/, "");
-  const item = /^([ \t]+-[ \t]+)/.exec(line);
+  const item = /^([ \t]*-[ \t]+)/.exec(line);
   const prefix = item ? `${property}: ` : "";
   const cut = item ? item[1].length : line.length - line.trimStart().length;
   const shown = `${prefix}${line.slice(cut).trimEnd()}`;
@@ -129,6 +129,7 @@ export function propertySnippet(
     const headroom = Math.max(0, Math.floor((maxLength - (safeEnd - safeStart)) / 2));
     let from = Math.max(0, safeStart - headroom);
     let to = Math.min(out.length, from + maxLength);
+    if (to - from < maxLength) from = Math.max(0, to - maxLength);
     if (from > 0) {
       const gap = out.indexOf(" ", from);
       from = gap >= 0 && gap < safeStart ? gap + 1 : from;
@@ -191,8 +192,9 @@ export function extractSnippet(
   if (to - from > maxLength) {
     // Trim around the hit rather than bluntly chopping off the front.
     const headroom = Math.max(0, Math.floor((maxLength - matchLength) / 2));
-    const newStart = Math.max(from, safeOffset - headroom);
+    let newStart = Math.max(from, safeOffset - headroom);
     const newEnd = Math.min(to, newStart + maxLength);
+    if (newEnd - newStart < maxLength) newStart = Math.max(from, newEnd - maxLength);
 
     if (newStart > from) {
       // Cut at a word boundary, not in the middle of a word.

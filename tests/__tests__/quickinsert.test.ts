@@ -250,4 +250,18 @@ describe("QuickInsertModal — critique 5.12", () => {
     expect(actions(modal).hasClass("is-waiting")).toBe(false);
     expect((modal as unknown as { modalEl: El }).modalEl.getAttribute("aria-label")).toBe("Bibelstelle einfügen");
   });
+
+  it("flushes pending debounced input before executing an action (no stale reference)", async () => {
+    const { app, inserted } = buildApp(0);
+    const modal = openPicker(app, "1Mo 49:14");
+    await (modal as unknown as { load: Promise<void> }).load;
+
+    const field = (modal as unknown as { queryInput: El }).queryInput;
+    field.value = "Joh 3:16";
+    // Simulate typing without waiting for the 100ms debounce to expire.
+    field.fire("input");
+
+    await (modal as any).runAction("link");
+    expect(inserted).toEqual(["[[Johannes 3#16|Joh 3:16]]"]);
+  });
 });

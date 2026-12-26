@@ -78,18 +78,9 @@ export class StudyMedia {
           src: this.app.vault.getResourcePath(medium.resolved as TFile),
           alt: title,
           loading: "lazy",
-          role: "button",
-          tabindex: "0",
-          "aria-label": `${title} öffnen`,
         },
       });
       image.onclick = () => void this.openMedium(medium);
-      image.addEventListener("keydown", (e: KeyboardEvent) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          void this.openMedium(medium);
-        }
-      });
     } else if (medium.resolved === null) {
       // A missing file should be noticed, not disappear silently.
       const missingEl = card.createDiv({ cls: "bsc-media-missing" });
@@ -196,7 +187,13 @@ export class StudyMedia {
       new Notice(`${medium.file} liegt nicht im Vault.\nLege die Datei zurück oder hebe die Verknüpfung auf.`, 0);
       return;
     }
-    await this.app.workspace.getLeaf("tab").openFile(medium.resolved);
+    const leaf = this.app.workspace.getLeaf("tab");
+    try {
+      await leaf.openFile(medium.resolved, { active: true });
+    } catch (error) {
+      leaf.detach?.();
+      failureNotice(`„${medium.file}“ konnte nicht geöffnet werden.`, error, "Prüfe, ob die Datei noch im Vault liegt.");
+    }
   }
 
   pickMedium(target: VerseRef): void {

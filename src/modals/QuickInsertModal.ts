@@ -8,6 +8,7 @@ import { endChapterOf } from "../core/refRange";
 import { chapterPath } from "../core/pathResolver";
 import { buildLink, buildEmbed, buildQuote, type QuoteVerse } from "../core/insertBuilders";
 import { readChapter } from "../obsidian/vaultAccess";
+import { bindVisualViewportHeight, isImeComposing, modalWindow, trapModalTab } from "../ui/dialog";
 
 type Action = "open" | "link" | "quote" | "embed";
 
@@ -32,6 +33,7 @@ export class QuickInsertModal extends Modal {
   private closed = false;
   private acting = false;
   private cleanupViewport: (() => void) | null = null;
+  private onTrapKeydown: ((event: KeyboardEvent) => void) | null = null;
   /**
    * The `loadVerse()` currently in flight.
    *
@@ -91,21 +93,29 @@ export class QuickInsertModal extends Modal {
     this.actionsEl = contentEl.createDiv({ cls: "bsc-quick-actions" });
     this.buildButtons(this.actionsEl);
 
+    const win = modalWindow(modalEl);
     this.queryInput.addEventListener("input", () => {
       if (this.debounceTimer !== null) {
-        window.clearTimeout(this.debounceTimer);
+        win.clearTimeout(this.debounceTimer);
       }
-      this.debounceTimer = window.setTimeout(() => {
+      this.debounceTimer = win.setTimeout(() => {
         this.debounceTimer = null;
         void this.startReading();
       }, 100);
     });
     this.queryInput.addEventListener("keydown", (event) => this.onKey(event));
 
+    if (this.onTrapKeydown) modalEl.removeEventListener("keydown", this.onTrapKeydown);
+    this.onTrapKeydown = (event: KeyboardEvent) => {
+      if (event.key !== "Tab" || isImeComposing(event)) return;
+      trapModalTab(modalEl, event);
+    };
+    modalEl.addEventListener("keydown", this.onTrapKeydown);
+
     this.queryInput.value = this.prefill;
     void this.startReading();
-    if (this.focusTimer !== null) window.clearTimeout(this.focusTimer);
-    this.focusTimer = window.setTimeout(() => {
+    if (this.focusTimer !== null) win.clearTimeout(this.focusTimer);
+    this.focusTimer = win.setTimeout(() => {
       this.focusTimer = null;
       if (this.closed) return;
       this.queryInput.focus();
@@ -114,15 +124,20 @@ export class QuickInsertModal extends Modal {
   }
 
   override onClose(): void {
+    const win = modalWindow(this.modalEl);
     this.closed = true;
     this.loadRun++;
     if (this.debounceTimer !== null) {
-      window.clearTimeout(this.debounceTimer);
+      win.clearTimeout(this.debounceTimer);
       this.debounceTimer = null;
     }
     if (this.focusTimer !== null) {
-      window.clearTimeout(this.focusTimer);
+      win.clearTimeout(this.focusTimer);
       this.focusTimer = null;
+    }
+    if (this.onTrapKeydown) {
+      this.modalEl.removeEventListener("keydown", this.onTrapKeydown);
+      this.onTrapKeydown = null;
     }
     this.cleanupViewport?.();
     this.cleanupViewport = null;
@@ -160,7 +175,7 @@ export class QuickInsertModal extends Modal {
   }
 
   private onKey(event: KeyboardEvent): void {
-    if (event.isComposing || event.keyCode === 229) return;
+    if (isImeComposing(event)) return;
     const meta = event.metaKey || event.ctrlKey;
 
     if (meta && !event.altKey && event.key.toLowerCase() === "g") {
@@ -171,11 +186,6 @@ export class QuickInsertModal extends Modal {
     if (event.key !== "Enter") return;
 
     event.preventDefault();
-    if (this.debounceTimer !== null) {
-      window.clearTimeout(this.debounceTimer);
-      this.debounceTimer = null;
-      void this.startReading();
-    }
     const hasEditor = this.targetView?.editor != null;
     if (meta) void this.runAction("embed");
     else if (event.shiftKey) void this.runAction("quote");
@@ -317,6 +327,13 @@ export class QuickInsertModal extends Modal {
     if (this.acting || this.closed) return;
     this.acting = true;
     try {
+      // Flush any pending input debounce so ⌘G and button clicks act on the
+      // current query rather than a stale passage.
+      if (this.debounceTimer !== null) {
+        modalWindow(this.modalEl).clearTimeout(this.debounceTimer);
+        this.debounceTimer = null;
+        void this.startReading();
+      }
       // Finish reading first. The quote's verse text depends on it, and a
       // keystroke arrives faster than a cold file.
       await this.load;
@@ -372,19 +389,4 @@ function usesCommandKey(): boolean {
   const p = Platform as { isMacOS?: boolean; isIosApp?: boolean; isPhone?: boolean };
   if (p.isMacOS) return true;
   return Boolean(p.isIosApp && !p.isPhone);
-}
-
-function bindVisualViewportHeight(modalEl: HTMLElement): () => void {
-  const win = modalEl.ownerDocument?.defaultView ?? (typeof window !== "undefined" ? window : undefined);
-  const vv = win?.visualViewport;
-  if (!vv || typeof vv.addEventListener !== "function") return () => {};
-  const sync = (): void => {
-    modalEl.style.setProperty("--bsc-vvh", `${Math.round(vv.height)}px`);
-  };
-  sync();
-  vv.addEventListener("resize", sync);
-  return () => {
-    vv.removeEventListener("resize", sync);
-    modalEl.style.removeProperty?.("--bsc-vvh");
-  };
 }

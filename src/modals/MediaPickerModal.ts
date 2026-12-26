@@ -29,8 +29,7 @@ export class MediaPickerModal extends FuzzySuggestModal<TFile> {
   }
 
   override onOpen(): void {
-    const baseOpen = (FuzzySuggestModal.prototype as unknown as { onOpen?: () => void }).onOpen;
-    baseOpen?.call(this);
+    void super.onOpen();
     this.modalEl?.setAttribute("role", "dialog");
     this.modalEl?.setAttribute("aria-modal", "true");
     this.modalEl?.setAttribute("aria-label", "Mediendatei auswählen");
@@ -38,8 +37,7 @@ export class MediaPickerModal extends FuzzySuggestModal<TFile> {
 
   override onClose(): void {
     this.itemsCache = null;
-    const baseClose = (FuzzySuggestModal.prototype as unknown as { onClose?: () => void }).onClose;
-    baseClose?.call(this);
+    super.onClose();
   }
 
   private loadItems(): TFile[] {

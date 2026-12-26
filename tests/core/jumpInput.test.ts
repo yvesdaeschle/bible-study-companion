@@ -43,6 +43,9 @@ describe("parseJumpInput — what a reader types into „Springen“", () => {
     expect(read("23")).toBe("Psalm 23");
     expect(read("3:16", book("Johannes"))).toBe("Johannes 3:16");
     expect(read("119,176")).toBe("Psalm 119:176");
+    const judasPair = parseJumpInput("1, 2", book("Judas"));
+    expect(judasPair.ref).toMatchObject({ book: { number: 65 }, chapter: 1, startVerse: 1, endVerse: 2 });
+    expect(read("\u200B\uFEFF1Mo 1:1")).toBe("1. Mose 1:1");
   });
 
   it("explains a chapter the book does not have instead of saying nothing", () => {

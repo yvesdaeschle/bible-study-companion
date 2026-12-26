@@ -1,6 +1,7 @@
 import { Notice, Platform, setIcon } from "obsidian";
 import type { BibleBook, ScriptureRef } from "../core/types";
 import { parseJumpInput } from "../core/jumpInput";
+import { isImeComposing } from "../ui/dialog";
 
 /**
  * The reader's header: „Zurück“ with its history, the chapter arrows, the title
@@ -54,23 +55,32 @@ const BLUR_HIDE_DELAY_MS = 150;
 export function drawReaderNav(bar: HTMLElement, host: ReaderNavHost): ReaderNav {
   // „Zurück“ to where the reader came from — after a link or a jump.
   // Hidden while there is nowhere to go back to.
-  const backBtn = bar.createEl("button", {
-    cls: "bsc-nav-arrow bsc-nav-back is-hidden",
-    attr: { "aria-label": "Zurück" },
-  });
   // Not an arrow: „‹“ beside it turns the chapter, and Obsidian's own ← sits
   // right above. Three left-pointing marks in a row could not be told apart.
-  setIcon(backBtn, "undo-2");
   // The button goes back; its history is a second way in, said in the label
   // (Obsidian shows it as the tooltip) and as a key — not as a menu button,
   // which a screen reader would announce while Enter goes back.
-  backBtn.setAttribute("aria-label", "Zurück (Verlauf: ↓, Rechtsklick oder lange drücken)");
-  backBtn.setAttribute("aria-keyshortcuts", "ArrowDown");
+  const backBtn = bar.createEl("button", {
+    cls: "bsc-nav-arrow bsc-nav-back is-hidden",
+    attr: {
+      "aria-label": "Zurück (Verlauf: ↓, Rechtsklick oder lange drücken)",
+      "aria-keyshortcuts": "ArrowDown",
+    },
+  });
+  setIcon(backBtn, "undo-2");
   /** Set while a long press opened the history list, so the release does not also go back. */
   let historyOpenedByPress = false;
+  let resetPressFlagTimer: number | null = null;
+  const clearPressFlag = () => {
+    if (resetPressFlagTimer !== null) {
+      host.win().clearTimeout(resetPressFlagTimer);
+      resetPressFlagTimer = null;
+    }
+    historyOpenedByPress = false;
+  };
   backBtn.onclick = () => {
     if (historyOpenedByPress) {
-      historyOpenedByPress = false;
+      clearPressFlag();
       return;
     }
     host.goBack();
@@ -88,6 +98,7 @@ export function drawReaderNav(bar: HTMLElement, host: ReaderNavHost): ReaderNav 
     pressTimer = null;
   };
   backBtn.addEventListener("pointerdown", (event) => {
+    clearPressFlag();
     if (event.pointerType !== "touch") return;
     cancelPress();
     pressTimer = host.win().setTimeout(() => {
@@ -97,7 +108,18 @@ export function drawReaderNav(bar: HTMLElement, host: ReaderNavHost): ReaderNav 
     }, LONG_PRESS_MS);
   });
   for (const type of ["pointerup", "pointercancel", "pointerleave"] as const) {
-    backBtn.addEventListener(type, cancelPress);
+    backBtn.addEventListener(type, () => {
+      cancelPress();
+      // If the long press opened Obsidian's Menu overlay, no click may reach
+      // `backBtn` on release — reset the flag after the click-synthesis window
+      // so the user's next tap is never swallowed.
+      if (historyOpenedByPress && resetPressFlagTimer === null) {
+        resetPressFlagTimer = host.win().setTimeout(() => {
+          resetPressFlagTimer = null;
+          historyOpenedByPress = false;
+        }, 400);
+      }
+    });
   }
 
   const back = bar.createEl("button", {
@@ -122,11 +144,13 @@ export function drawReaderNav(bar: HTMLElement, host: ReaderNavHost): ReaderNav 
   setIcon(vor, "chevron-right");
   vor.onclick = () => host.stepChapter(1);
 
+  const platform = Platform as { isMacOS?: boolean; isIosApp?: boolean; isPhone?: boolean };
+  const usesCmd = Boolean(platform.isMacOS || (platform.isIosApp && !platform.isPhone));
   const omniWrapper = bar.createDiv({
     cls: "bsc-omnibox",
     attr: {
       role: "search",
-      title: `Springen zu einer Bibelstelle (Kürzel: / oder ${Platform.isMacOS ? "⌘K" : "Ctrl+K"})`,
+      title: `Springen zu einer Bibelstelle (Kürzel: / oder ${usesCmd ? "⌘K" : "Ctrl+K"})`,
     },
   });
   setIcon(omniWrapper.createSpan({ cls: "bsc-omnibox-icon" }), "search");
@@ -182,7 +206,7 @@ export function drawReaderNav(bar: HTMLElement, host: ReaderNavHost): ReaderNav 
   setIcon(shortcutsBtn, "keyboard");
   shortcutsBtn.onclick = () => host.openShortcuts();
   omni.addEventListener("keydown", (event) => {
-    if (event.isComposing || event.keyCode === 229) return;
+    if (isImeComposing(event)) return;
     if (recent.handleKey(event)) return;
     if ((event.metaKey || event.ctrlKey) && (event.key?.toLowerCase() === "k" || event.code === "KeyK")) {
       event.preventDefault();
@@ -215,6 +239,7 @@ export function drawReaderNav(bar: HTMLElement, host: ReaderNavHost): ReaderNav 
   const win = host.win();
   const cleanup = () => {
     cancelPress();
+    clearPressFlag();
     recent.cancelHide();
     if (typeof win.removeEventListener === "function") {
       win.removeEventListener("pagehide", cleanup);
@@ -328,7 +353,7 @@ function drawRecentPlaces(wrapper: HTMLElement, input: HTMLInputElement, host: R
     },
     /** Takes ↑ ↓, Home/End and Enter while the list is open; true when the key was its. */
     handleKey(event: KeyboardEvent): boolean {
-      if (event.isComposing || event.keyCode === 229) return false;
+      if (isImeComposing(event)) return false;
       if (list.hasClass("is-hidden")) return false;
       const count = items().length;
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {

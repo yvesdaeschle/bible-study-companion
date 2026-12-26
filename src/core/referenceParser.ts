@@ -104,7 +104,7 @@ export const DASH = `[${DASH_CHARS}]`;
 export const TRAILING_SIGN = new RegExp(`[${DASH_CHARS}+]$`);
 
 const REFERENZ = new RegExp(
-  `^\\s*((?:\\d\\s*\\.?\\s*)?[^\\d]+?)\\s*(\\d+)(?:\\s*[:,.#]\\s*(\\d+)(?:\\s*(?:${DASH}\\s*(\\d+)\\s*[:#]\\s*(\\d+)|(${DASH}|,)\\s*(\\d+)))?)?\\s*$`,
+  `^\\s*((?:\\d\\s*\\.?\\s*)?[^\\d]+?)\\s*(\\d+)(?:\\s*([:,.#])\\s*(\\d+)(?:\\s*(?:${DASH}\\s*(\\d+)\\s*[:#]\\s*(\\d+)|(${DASH}|,)\\s*(\\d+)))?)?\\s*$`,
 );
 
 /*
@@ -137,7 +137,9 @@ function singleChapterRange(input: string): ScriptureRef | null {
   const match = SINGLE_CHAPTER_RANGE.exec(input);
   if (!match) return null;
 
-  const book = findBook(match[1].trim());
+  const bookText = match[1].trim();
+  if (TRAILING_SIGN.test(bookText)) return null;
+  const book = findBook(bookText);
   if (!book || book.chapters !== 1) return null;
 
   const startVerse = Number(match[2]);
@@ -202,24 +204,39 @@ export function parseReference(input: string): ScriptureRef | null {
    * The written-out form („Judas 1:5“) stays valid alongside it — the ordinary
    * path below handles that.
    */
-  if (book.chapters === 1 && match[3] === undefined) {
+  const separator = match[3];
+  const secondNumber = match[4];
+
+  if (book.chapters === 1 && secondNumber === undefined) {
     if (firstNumber > MAX_VERSE) return null;
     return { book, chapter: 1, startVerse: firstNumber, endVerse: firstNumber };
+  }
+
+  // Single-chapter book consecutive verses formatted as „Judas 1, 2“ or „Judas 2, 3“.
+  if (
+    book.chapters === 1 &&
+    separator === "," &&
+    secondNumber !== undefined &&
+    match[5] === undefined &&
+    match[8] === undefined &&
+    Number(secondNumber) === firstNumber + 1
+  ) {
+    return singleChapterRange(eingedampft);
   }
 
   const chapter = firstNumber;
   if (chapter > book.chapters) return null;
 
-  if (match[3] === undefined) {
+  if (secondNumber === undefined) {
     return { book, chapter, startVerse: null, endVerse: null };
   }
 
-  const startVerse = Number(match[3]);
+  const startVerse = Number(secondNumber);
   if (startVerse < 1 || startVerse > MAX_VERSE) return null;
 
-  if (match[4] !== undefined) {
-    const endChapter = Number(match[4]);
-    const endVerse = Number(match[5]);
+  if (match[5] !== undefined) {
+    const endChapter = Number(match[5]);
+    const endVerse = Number(match[6]);
     if (endVerse < 1 || endVerse > MAX_VERSE) return null;
     // „49:14-49:15“ is an ordinary range written out in full.
     if (endChapter === chapter) {
@@ -231,12 +248,12 @@ export function parseReference(input: string): ScriptureRef | null {
     return { book, chapter, startVerse, endVerse, endChapter };
   }
 
-  if (match[7] === undefined) {
+  if (match[8] === undefined) {
     return { book, chapter, startVerse, endVerse: startVerse };
   }
-  const readEnd = Number(match[7]);
+  const readEnd = Number(match[8]);
   if (readEnd < 1 || readEnd > MAX_VERSE) return null;
-  if (match[6] === "," && readEnd !== startVerse + 1) return null;
+  if (match[7] === "," && readEnd !== startVerse + 1) return null;
   // Reversed ranges ("49:15-14") are typos, not a reason to fail.
   const endVerse = readEnd < startVerse ? startVerse : readEnd;
 

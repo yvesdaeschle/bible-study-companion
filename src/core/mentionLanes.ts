@@ -54,12 +54,17 @@ export function groupMentionsByLane(
       continue;
     }
 
-    // Find the latest heading with heading.line <= m.line
+    // Binary search for the latest heading with heading.line <= m.line (O(log H)).
     let targetIndex = -1;
-    for (let i = validHeadings.length - 1; i >= 0; i--) {
-      if (validHeadings[i].line <= m.line) {
-        targetIndex = i;
-        break;
+    let lo = 0;
+    let hi = validHeadings.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (validHeadings[mid].line <= m.line) {
+        targetIndex = mid;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
       }
     }
 

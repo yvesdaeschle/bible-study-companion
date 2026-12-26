@@ -14,7 +14,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+  padding: max(8px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px));
   border-bottom: 1px solid var(--background-modifier-border);
   background: var(--background-primary);
 }
@@ -375,7 +375,7 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 20px env(safe-area-inset-right) max(60px, calc(40px + env(safe-area-inset-bottom))) env(safe-area-inset-left);
+  padding: 20px env(safe-area-inset-right, 0px) max(60px, calc(40px + env(safe-area-inset-bottom, 0px))) env(safe-area-inset-left, 0px);
 }
 
 .bsc-chapter {
@@ -443,7 +443,7 @@
    */
   -webkit-box-decoration-break: slice;
   box-decoration-break: slice;
-  transition: background-color 70ms ease, box-shadow 70ms ease;
+  transition: background-color var(--bsc-verse-hover) ease, box-shadow var(--bsc-verse-hover) ease;
   scroll-margin-top: 20px;
 }
 /*
@@ -461,10 +461,12 @@
  * size or spacing.
  */
 .bsc-verse.is-active {
+  background: var(--background-modifier-hover);
   background: color-mix(in srgb, var(--text-normal) 7%, transparent);
 }
 /* A touch lighter in the dark, where the same share reads stronger. */
 .theme-dark .bsc-verse.is-active {
+  background: var(--background-modifier-hover);
   background: color-mix(in srgb, var(--text-normal) 5%, transparent);
 }
 
@@ -481,10 +483,11 @@
 .bsc-verse.is-pulsing {
   animation: bsc-pulse 1.5s cubic-bezier(0.16, 1, 0.3, 1);
 }
-/* Less motion: the flash of the verse jumped to stays, briefly. */
+/* Less motion: show a calm static highlight instead of pulsing. */
 @media (prefers-reduced-motion: reduce) {
   .bsc-verse.is-pulsing {
-    animation-duration: 0.4s;
+    animation: none;
+    background-color: var(--text-selection);
   }
 }
 
@@ -543,15 +546,27 @@
   position: absolute;
   inset: -6px -5px;
 }
-.bsc-verse.is-hovered .bsc-verse-num {
+.bsc-passage .bsc-verse.is-hovered .bsc-verse-num,
+.bsc-reader .bsc-verse.is-hovered .bsc-verse-num {
+  background: var(--background-modifier-hover);
   background: color-mix(in srgb, var(--text-normal) 8%, transparent);
 }
-.bsc-verse-num:hover {
+/*
+ * Hover on the number itself must beat `.bsc-verse.is-hovered .bsc-verse-num`
+ * (which is active whenever the pointer is on the verse); otherwise the pale
+ * verse-hover tint wins over the solid fill while `color: var(--background-primary)`
+ * stays active, dropping contrast to ~1.1:1.
+ */
+.bsc-passage .bsc-verse.is-hovered .bsc-verse-num:hover,
+.bsc-reader .bsc-verse.is-hovered .bsc-verse-num:hover,
+.bsc-passage .bsc-verse-num:hover,
+.bsc-reader .bsc-verse-num:hover {
   /* The accent toward the text colour with the page colour as text: white on a
      bright accent (Minimal's green) measured 2.2:1; this clears 4.5:1 in light
      and dark alike, because both sides follow the scheme. */
   background: var(--bsc-accent-text);
   color: var(--background-primary);
+  box-shadow: 0 0 0 1px var(--interactive-accent);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--interactive-accent) 40%, transparent);
 }
 .bsc-verse-num:active {
@@ -581,6 +596,7 @@
    * and the tint vanish; the ring still draws the badge. A spread shadow takes no
    * room, so nothing around the number moves.
    */
+  box-shadow: 0 0 0 1px var(--text-muted);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-normal) 45%, transparent);
 }
 
@@ -897,6 +913,7 @@
   display: flex;
   flex-direction: column;
   max-height: 320px;
+  max-height: min(320px, calc(var(--bsc-vvh, 100vh) - 110px));
   max-height: min(320px, calc(var(--bsc-vvh, 100dvh) - 110px));
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -929,7 +946,7 @@
 .bsc-omni-recent-icon {
   display: inline-flex;
   flex: 0 0 auto;
-  color: var(--text-faint);
+  color: var(--text-muted);
 }
 .bsc-omni-recent-icon svg {
   width: 14px;

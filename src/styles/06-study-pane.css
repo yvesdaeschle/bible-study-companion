@@ -22,6 +22,10 @@
 .is-tablet .bsc-study {
   background: var(--background-secondary);
 }
+/* Narrow tabbed layout on a tablet keeps the primary reading surface. */
+.is-tablet .bsc-reader.is-narrow .bsc-study {
+  background: var(--background-primary);
+}
 /* An upright iPad: 330 px left the text a narrow strip on the 12.9-inch and
    took too much on the mini. 40 % of the width until one drags the edge (E22);
    a dragged width (has-own-width) wins, as on the computer. */
@@ -30,27 +34,6 @@
     flex-basis: 40%;
     flex-basis: max(40%, 300px);
   }
-}
-
-/*
- * „Persönliches Studium“ in a leaf of its own.
- *
- * Obsidian only moves whole leaves, so when detached the pane gets one to itself
- * and can be dragged to a second screen. There it is no longer the narrow column
- * beside the text but fills the leaf: no fixed width, no side border, and the
- * ordinary background — it borders nothing it would need to stand apart from.
- */
-.bsc-study-solo {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  height: 100%;
-}
-.bsc-study-solo .bsc-study {
-  flex: 1 1 auto;
-  max-width: none;
-  border-left: none;
-  background: var(--background-primary);
 }
 
 /*
@@ -89,7 +72,7 @@
 }
 
 .bsc-study-head {
-  padding: 12px max(12px, env(safe-area-inset-right)) 12px 12px;
+  padding: 12px max(12px, env(safe-area-inset-right, 0px)) 12px 12px;
   border-bottom: 1px solid var(--background-modifier-border);
 }
 /*
@@ -161,7 +144,7 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 12px max(12px, env(safe-area-inset-right)) max(40px, calc(24px + env(safe-area-inset-bottom))) 12px;
+  padding: 12px max(12px, env(safe-area-inset-right, 0px)) max(40px, calc(24px + env(safe-area-inset-bottom, 0px))) 12px;
 }
 .bsc-study-empty {
   padding: 36px 16px;
@@ -226,7 +209,8 @@
   padding: 3px 14px;
 }
 
-.bsc-study-empty-btn {
+.bsc-empty .bsc-study-empty-btn,
+.bsc-study .bsc-study-empty-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -242,37 +226,57 @@
   transition: background var(--bsc-fast) ease, border-color var(--bsc-fast) ease;
 }
 
-.bsc-study-empty-btn:hover {
+.bsc-empty .bsc-study-empty-btn:hover,
+.bsc-study .bsc-study-empty-btn:hover {
   background: var(--background-modifier-hover);
   border-color: var(--text-faint);
 }
-.bsc-study-empty-btn:focus-visible {
+.bsc-empty .bsc-study-empty-btn:focus-visible,
+.bsc-study .bsc-study-empty-btn:focus-visible {
   outline: var(--bsc-focus-ring);
   outline-offset: 1px;
 }
-.bsc-study-empty-btn:active {
+.bsc-empty .bsc-study-empty-btn:active,
+.bsc-study .bsc-study-empty-btn:active {
   transform: scale(0.97);
 }
 
-.bsc-study-empty-btn svg {
+.bsc-empty .bsc-study-empty-btn svg,
+.bsc-study .bsc-study-empty-btn svg {
   width: 13px;
   height: 13px;
   color: var(--text-muted);
 }
 
-.bsc-study-empty-btn.mod-cta {
-  background: color-mix(in srgb, var(--interactive-accent) 68%, black);
-  border-color: color-mix(in srgb, var(--interactive-accent) 68%, black);
+.bsc-empty .bsc-study-empty-btn.mod-cta,
+.bsc-study .bsc-study-empty-btn.mod-cta {
+  background: var(--interactive-accent);
+  border-color: var(--interactive-accent);
   color: var(--text-on-accent);
   font-weight: var(--font-medium);
 }
 
-.bsc-study-empty-btn.mod-cta:hover {
-  background: color-mix(in srgb, var(--interactive-accent-hover, var(--interactive-accent)) 68%, black);
-  border-color: color-mix(in srgb, var(--interactive-accent-hover, var(--interactive-accent)) 68%, black);
+.bsc-empty .bsc-study-empty-btn.mod-cta:hover,
+.bsc-study .bsc-study-empty-btn.mod-cta:hover {
+  background: var(--interactive-accent-hover, var(--interactive-accent));
+  border-color: var(--interactive-accent-hover, var(--interactive-accent));
 }
 
-.bsc-study-empty-btn.mod-cta svg {
+@supports (color: color-mix(in srgb, red, blue)) {
+  .theme-light .bsc-empty .bsc-study-empty-btn.mod-cta,
+  .theme-light .bsc-study .bsc-study-empty-btn.mod-cta {
+    background: color-mix(in srgb, var(--interactive-accent) 75%, var(--text-normal));
+    border-color: color-mix(in srgb, var(--interactive-accent) 75%, var(--text-normal));
+  }
+  .theme-light .bsc-empty .bsc-study-empty-btn.mod-cta:hover,
+  .theme-light .bsc-study .bsc-study-empty-btn.mod-cta:hover {
+    background: color-mix(in srgb, var(--interactive-accent-hover, var(--interactive-accent)) 75%, var(--text-normal));
+    border-color: color-mix(in srgb, var(--interactive-accent-hover, var(--interactive-accent)) 75%, var(--text-normal));
+  }
+}
+
+.bsc-empty .bsc-study-empty-btn.mod-cta svg,
+.bsc-study .bsc-study-empty-btn.mod-cta svg {
   color: var(--text-on-accent);
 }
 
@@ -292,12 +296,8 @@
 .bsc-study-verse-preview {
   display: none; /* hidden on wide layouts */
 }
-.bsc-study-verse-preview.is-hidden {
-  visibility: hidden;
-}
 
-.is-narrow .bsc-study-verse-preview,
-.bsc-study-solo .bsc-study-verse-preview {
+.is-narrow .bsc-study-verse-preview {
   display: block;
   position: sticky;
   /* Up into the scroll padding it bleeds into: at 0 a 12 px strip stayed above
@@ -309,12 +309,15 @@
   border-bottom: 1px solid var(--background-modifier-border);
   background: var(--background-secondary);
 }
+.bsc-study-verse-preview.is-hidden,
+.is-narrow .bsc-study-verse-preview.is-hidden {
+  display: none;
+}
 
 /* Whatever scrolls into view under the banner (a section head reached with Tab,
    the first card after „Weitere anzeigen“) stops below it, not hidden behind
    its up to three lines (critique 5.6). */
-.is-narrow .bsc-study-scroll,
-.bsc-study-solo .bsc-study-scroll {
+.is-narrow .bsc-study-scroll {
   scroll-padding-top: 96px;
 }
 /* On the phone Obsidian's toolbar floats over the pane's last 80 px. */
@@ -392,27 +395,27 @@
   margin-left: auto;
   flex-wrap: wrap;
 }
-.bsc-study-uebermacht-ignore {
+.bsc-study .bsc-study-uebermacht-ignore {
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--radius-s, 4px);
   padding: 3px 8px;
-  font-size: 0.8em;
+  font-size: var(--font-ui-smaller);
   color: var(--text-muted);
   cursor: pointer;
   box-shadow: none;
-  transition: background-color var(--bsc-fast, 120ms), color var(--bsc-fast, 120ms), border-color var(--bsc-fast, 120ms);
+  transition: background-color var(--bsc-fast) ease, color var(--bsc-fast) ease, border-color var(--bsc-fast) ease;
 }
-.bsc-study-uebermacht-ignore:hover {
+.bsc-study .bsc-study-uebermacht-ignore:hover {
   background: var(--background-modifier-hover);
   color: var(--text-normal);
 }
-.bsc-study-uebermacht-ignore:focus-visible {
-  box-shadow: var(--bsc-focus-ring);
-  outline: none;
+.bsc-study .bsc-study-uebermacht-ignore:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 1px;
 }
-.bsc-study-uebermacht-ignore[disabled],
-.bsc-study-uebermacht .bsc-chip[disabled] {
+.bsc-study .bsc-study-uebermacht-ignore[disabled],
+.bsc-study .bsc-study-uebermacht .bsc-chip[disabled] {
   opacity: 0.5;
   pointer-events: none;
 }
@@ -483,6 +486,7 @@ button.bsc-section-head:focus-visible {
   padding: 0 6px;
   border-radius: var(--radius-round, 9999px);
   /* Tinted from the text, so it shows on whichever surface the pane sits on. */
+  background: var(--background-modifier-hover);
   background: color-mix(in srgb, var(--text-normal) 9%, transparent);
   font-size: 0.9em;
   font-variant-numeric: tabular-nums;
@@ -527,6 +531,7 @@ button.bsc-section-head:focus-visible {
 }
 .bsc-study .bsc-mention-card .bsc-card-head {
   padding-bottom: 4px;
+  border-bottom: 1px solid var(--background-modifier-border);
   border-bottom: 1px solid color-mix(in srgb, var(--background-modifier-border) 60%, transparent);
 }
 .bsc-study .bsc-mention-card .bsc-card-icon {
@@ -587,6 +592,7 @@ button.bsc-section-head:focus-visible {
 .bsc-card-title.is-clickable:hover {
   color: var(--bsc-accent-text);
   text-decoration: underline;
+  text-underline-offset: 2px;
 }
 /* The title is the card's first stop for Tab: its focus showed nothing. */
 .bsc-card-title.is-clickable:focus-visible {
@@ -624,13 +630,13 @@ button.bsc-section-head:focus-visible {
   width: 12px;
   height: 12px;
 }
-/* See .bsc-popover-btn.is-danger:hover — the same trap, the same fix. */
 .bsc-card-act.bsc-card-danger:hover {
-  background: color-mix(in srgb, var(--text-error, #e93147) 14%, transparent);
-  color: var(--text-error, #e93147);
+  background: var(--background-modifier-hover);
+  background: color-mix(in srgb, var(--text-error) 14%, transparent);
+  color: var(--text-error);
 }
 .theme-light .bsc-card-act.bsc-card-danger:hover {
-  color: color-mix(in srgb, var(--text-error, #e93147) 82%, black);
+  color: color-mix(in srgb, var(--text-error) 82%, var(--text-normal));
 }
 .bsc-study .bsc-card-act:focus-visible,
 .bsc-refs-sidebar .bsc-card-act:focus-visible {
@@ -658,23 +664,8 @@ button.bsc-section-head:focus-visible {
  * `anywhere` (not `break-word`) also counts toward the minimum width, so flex
  * and grid parents do not inflate the card.
  */
-.bsc-card-quote,
 .bsc-card-body {
   overflow-wrap: anywhere;
-}
-
-.bsc-card-quote {
-  margin: 0 0 6px;
-  padding: 2px 0 2px 8px;
-  border-left: 1px solid var(--text-faint);
-  color: var(--text-muted);
-  font-family: var(--font-text);
-  font-size: var(--font-ui-smaller);
-  font-style: italic;
-  line-height: 1.5;
-}
-
-.bsc-card-body {
   color: var(--text-muted);
   font-size: var(--font-ui-small);
   line-height: 1.55;
@@ -760,150 +751,7 @@ a.bsc-mention:hover {
   text-decoration: none;
 }
 
-.bsc-card-editor {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  margin-top: 4px;
-}
-
-.bsc-card-edit-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 3px 6px;
-  background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  border-bottom: none;
-  border-radius: var(--radius-s) var(--radius-s) 0 0;
-}
-
-.bsc-card-edit-tools {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-
-/* Container in the selector — see .bsc-nav-arrow. */
-.bsc-study .bsc-card-tool-btn,
-.bsc-refs-sidebar .bsc-card-tool-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  border-radius: var(--radius-s);
-  cursor: pointer;
-  box-shadow: none;
-}
-
-.bsc-card-tool-btn:hover {
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
-}
-.bsc-study .bsc-card-tool-btn:focus-visible,
-.bsc-refs-sidebar .bsc-card-tool-btn:focus-visible {
-  outline: var(--bsc-focus-ring);
-  outline-offset: 1px;
-}
-.bsc-card-tool-btn:active {
-  transform: scale(0.92);
-}
-
-.bsc-card-tool-btn svg {
-  width: 14px;
-  height: 14px;
-}
-
-/* A quiet sign, not a button: with a hover-coloured background it looked clickable. */
-.bsc-card-fm-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: calc(var(--font-ui-smaller) * 0.9);
-  color: var(--text-muted);
-  padding: 1px 4px;
-  user-select: none;
-}
-
-.bsc-card-fm-badge svg {
-  width: 12px;
-  height: 12px;
-  color: var(--bsc-accent-text);
-}
-/* The words wrapped onto two lines and pushed the toolbar to a second row; the
-   shield carries them as its label (aria-label, shown as Obsidian's tooltip). */
-.bsc-card-fm-badge > span {
-  display: none;
-}
-
-.bsc-card-edit-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-}
-
-.bsc-card-save-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
-  user-select: none;
-}
-.bsc-card-save-pill kbd.bsc-kbd {
-  font-size: calc(var(--font-ui-smaller) * 0.85);
-  min-width: 16px;
-  height: 16px;
-  padding: 0 3px;
-}
-
-.bsc-card-edit {
-  display: block;
-  width: 100%;
-  min-height: 90px;
-  padding: 8px 10px;
-  border: 1px solid var(--background-modifier-border-hover);
-  border-radius: var(--radius-s);
-  background: var(--background-primary);
-  color: var(--text-normal);
-  font-family: var(--font-text);
-  font-size: var(--font-ui-small);
-  line-height: 1.55;
-  resize: vertical;
-}
-/* Obsidian's --text-faint measured 2.3:1 here; the hint is the field's only label in sight. */
-.bsc-card-edit::placeholder {
-  color: var(--text-muted);
-}
-
-.bsc-card-editor .bsc-card-edit {
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-}
-
-.bsc-card-edit:focus {
-  border-color: var(--interactive-accent);
-  outline: none;
-  box-shadow: 0 0 0 1px var(--interactive-accent);
-}
-
-.bsc-card-hint {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 4px;
-  color: var(--text-muted);
-  font-size: 0.75em;
-}
-.bsc-chip {
+.bsc-study .bsc-chip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -913,15 +761,20 @@ a.bsc-mention:hover {
   background: var(--background-secondary-alt, var(--background-secondary));
   box-shadow: none;
   color: var(--text-muted);
-  font-size: 0.8em;
+  font-size: var(--font-ui-smaller);
   cursor: pointer;
+  transition: background var(--bsc-fast) ease, color var(--bsc-fast) ease, border-color var(--bsc-fast) ease;
 }
-.bsc-chip:hover {
+.bsc-study .bsc-chip:hover {
   border-color: transparent;
   background: var(--interactive-accent);
   color: var(--text-on-accent);
 }
-.bsc-chip svg {
+.bsc-study .bsc-chip:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 1px;
+}
+.bsc-study .bsc-chip svg {
   width: 11px;
   height: 11px;
 }
@@ -936,6 +789,7 @@ button.bsc-dashed {
   width: 100%;
   padding: 8px 12px;
   /* The plain border colour vanished on the dark pane; two thirds of the muted text colour shows the outline. */
+  border: 1.5px dashed var(--text-muted);
   border: 1.5px dashed color-mix(in srgb, var(--text-muted) 65%, transparent);
   border-radius: var(--radius-m, 6px);
   background: transparent;
@@ -977,6 +831,7 @@ button.bsc-dashed {
   min-height: 16px;
   padding: 0 4px;
   border-radius: var(--radius-round, 9999px);
+  background: var(--background-modifier-hover);
   background: color-mix(in srgb, var(--interactive-accent) 16%, transparent);
   box-shadow: none;
   color: var(--bsc-accent-text);
@@ -1001,6 +856,7 @@ button.bsc-dashed {
 /* Mentions alone: outlined, not filled — the filled marker means notes of your own. */
 .bsc-reader .bsc-verse-badge.is-mentions-only {
   background: transparent;
+  box-shadow: inset 0 0 0 1px var(--interactive-accent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--interactive-accent) 45%, transparent);
 }
 .bsc-reader .bsc-verse-badge.is-mentions-only:hover {
@@ -1016,6 +872,7 @@ button.bsc-dashed {
  */
 .bsc-reader .bsc-verse-num.shares-marker,
 .bsc-passage .bsc-verse-num.shares-marker {
+  text-decoration: underline dotted var(--interactive-accent);
   text-decoration: underline dotted color-mix(in srgb, var(--interactive-accent) 75%, transparent);
   text-decoration-thickness: 1px;
   text-underline-offset: 2px;
@@ -1065,28 +922,6 @@ button.bsc-dashed {
   font-size: var(--font-ui-small);
 }
 
-/*
- * A draft kept in the browser store, offered back above the field (E13):
- * one quiet row in the card's own tones — the choice is the user's, not an alarm.
- */
-.bsc-draft-offer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-  margin-bottom: 8px;
-  padding: 6px 8px;
-  border: 1px solid var(--background-modifier-border-hover);
-  border-radius: var(--radius-s);
-  background: var(--background-secondary);
-  font-size: var(--font-ui-small);
-}
-.bsc-draft-offer-text {
-  flex: 1 1 12em;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  color: var(--text-normal);
-}
 /* The pane shows an older state after a failed redraw: said where it stands. */
 .bsc-study-stale {
   margin: 0 0 10px;

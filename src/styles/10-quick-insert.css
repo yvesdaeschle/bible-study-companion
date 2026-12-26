@@ -4,6 +4,7 @@
 .bsc-quick-modal {
   width: min(600px, 93vw);
   max-height: 92vh;
+  max-height: min(92vh, var(--bsc-vvh, 92vh));
   max-height: min(92dvh, var(--bsc-vvh, 92dvh));
   display: flex;
   flex-direction: column;
@@ -81,12 +82,12 @@
   font-weight: var(--font-bold);
 }
 .bsc-quick-bad {
-  color: var(--text-error, #e93147);
+  color: var(--text-error);
   font-weight: var(--font-semibold);
 }
 /* The error red on the light bar measured 4.1:1 at 12 px. */
 .theme-light .bsc-quick-bad {
-  color: color-mix(in srgb, var(--text-error, #e93147) 82%, black);
+  color: color-mix(in srgb, var(--text-error) 82%, var(--text-normal));
 }
 .bsc-quick-hint {
   color: var(--text-muted);
@@ -132,11 +133,11 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 7px;
-  padding: 12px 14px max(12px, env(safe-area-inset-bottom));
+  padding: 12px 14px max(12px, env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--background-modifier-border);
   background: var(--background-secondary-alt, var(--background-secondary));
 }
-.bsc-quick-action {
+.bsc-quick-modal .bsc-quick-action {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -152,15 +153,15 @@
   text-align: left;
   cursor: pointer;
 }
-.bsc-quick-action:hover {
+.bsc-quick-modal .bsc-quick-action:hover {
   border-color: var(--interactive-accent);
   background: var(--background-modifier-hover);
 }
-.bsc-quick-action:focus-visible {
+.bsc-quick-modal .bsc-quick-action:focus-visible {
   outline: var(--bsc-focus-ring);
   outline-offset: 1px;
 }
-.bsc-quick-action:not(.is-disabled):active {
+.bsc-quick-modal .bsc-quick-action:not(.is-disabled):active {
   transform: scale(0.98);
 }
 /* No passage recognised yet: the actions wait, the filled one too. */
@@ -168,21 +169,37 @@
   opacity: 0.55;
   cursor: default;
 }
-.bsc-quick-action.is-primary {
+.bsc-quick-actions.is-waiting .bsc-quick-action:hover {
+  border-color: var(--background-modifier-border);
+  background: var(--interactive-normal);
+}
+.bsc-quick-modal .bsc-quick-action.is-primary {
   border-color: transparent;
-  background: color-mix(in srgb, var(--interactive-accent) 68%, black);
+  background: var(--interactive-accent);
   color: var(--text-on-accent);
 }
-.bsc-quick-action.is-primary:hover {
-  background: color-mix(in srgb, var(--interactive-accent-hover, var(--interactive-accent)) 68%, black);
+.bsc-quick-modal .bsc-quick-action.is-primary:hover {
+  background: var(--interactive-accent-hover, var(--interactive-accent));
 }
-.bsc-quick-action.is-disabled {
+@supports (color: color-mix(in srgb, red, blue)) {
+  .theme-light .bsc-quick-modal .bsc-quick-action.is-primary {
+    background: color-mix(in srgb, var(--interactive-accent) 75%, var(--text-normal));
+  }
+  .theme-light .bsc-quick-modal .bsc-quick-action.is-primary:hover {
+    background: color-mix(in srgb, var(--interactive-accent-hover, var(--interactive-accent)) 75%, var(--text-normal));
+  }
+}
+.bsc-quick-actions.is-waiting .bsc-quick-action.is-primary:hover {
+  border-color: transparent;
+  background: var(--interactive-accent);
+}
+.bsc-quick-modal .bsc-quick-action.is-disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
-.bsc-quick-action.is-disabled:hover {
+.bsc-quick-modal .bsc-quick-action.is-disabled:hover {
   border-color: var(--background-modifier-border);
-  background: var(--background-secondary);
+  background: var(--interactive-normal);
 }
 .bsc-quick-action svg {
   flex: 0 0 auto;
@@ -199,7 +216,7 @@
   white-space: nowrap;
 }
 /* On the filled button the faded hint measured 2.5:1: full strength there. */
-.bsc-quick-action.is-primary .bsc-quick-key {
+.bsc-quick-modal .bsc-quick-action.is-primary .bsc-quick-key {
   opacity: 1;
 }
 
@@ -213,9 +230,9 @@
   .bsc-quick-actions {
     grid-template-columns: 1fr 1fr;
     gap: 6px;
-    padding: 8px 12px max(8px, env(safe-area-inset-bottom));
+    padding: 8px 12px max(8px, env(safe-area-inset-bottom, 0px));
   }
-  .bsc-quick-action {
+  .bsc-quick-modal .bsc-quick-action {
     padding: 6px 8px;
     font-size: var(--font-ui-smaller);
   }

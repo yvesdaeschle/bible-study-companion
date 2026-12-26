@@ -7,6 +7,7 @@ import {
   type TAbstractFile,
   type Editor,
   type MarkdownFileInfo,
+  type ViewStateResult,
 } from "obsidian";
 import type { VaultVerseIndexer } from "../indexers/VaultVerseIndexer";
 import type { MediaIndexManager } from "../indexers/MediaIndexManager";
@@ -68,10 +69,13 @@ interface DrawnRow {
  */
 export class BibleRefsSidebarView extends ItemView {
   private readonly instanceId = String(++sidebarSerial);
+  private closed = false;
   private scanRun = 0;
   private focusRun = 0;
   private pendingTimer: number | null = null;
   private unsubs: (() => void)[] = [];
+  private unsubSelectionDoc: (() => void) | null = null;
+  private unsubWindowMigrated: (() => void) | null = null;
   private currentFile: TFile | null = null;
   private currentReferences: NoteReference[] = [];
   private currentLanes: Lane[] = [];
@@ -175,8 +179,9 @@ export class BibleRefsSidebarView extends ItemView {
     };
   }
 
-  override async setState(state: unknown, result: unknown): Promise<void> {
-    await super.setState(state, result as never);
+  override async setState(state: unknown, result: ViewStateResult): Promise<void> {
+    await super.setState(state, result);
+    if (this.closed) return;
     const s = state as { currentFilePath?: string | null } | null;
     // The note open now wins over the one remembered (M3). Obsidian loads a
     // panel late, when it is first shown; the remembered note then replaced the
@@ -200,6 +205,7 @@ export class BibleRefsSidebarView extends ItemView {
   }
 
   override async onOpen(): Promise<void> {
+    this.closed = false;
     const onLeafChange = (leaf?: WorkspaceLeaf | null) => {
       // If the leaf that became active is this sidebar view itself, do not rescan!
       // Doing so destroys the DOM element under the cursor during mousedown, dropping the click event.
@@ -247,8 +253,11 @@ export class BibleRefsSidebarView extends ItemView {
 
     // A panel that was hidden (collapsed sidebar, background tab, closed mobile
     // drawer) comes back scrolled to the top; put it back where the user left it.
-    if (typeof ResizeObserver !== "undefined") {
-      this.resizeObserver = new ResizeObserver(() => this.restoreLostScroll());
+    const Observer =
+      (this.win as Window & { ResizeObserver?: typeof ResizeObserver }).ResizeObserver ??
+      (typeof ResizeObserver !== "undefined" ? ResizeObserver : undefined);
+    if (typeof Observer === "function") {
+      this.resizeObserver = new Observer(() => this.restoreLostScroll());
       this.resizeObserver.observe(this.contentEl);
     }
 
@@ -269,11 +278,22 @@ export class BibleRefsSidebarView extends ItemView {
     // release ends it on a computer; on a tablet only `selectionchange` reports.
     this.onMouseUpBound = () => this.scheduleSelectionCheck(0);
     this.contentEl.addEventListener("mouseup", this.onMouseUpBound);
-    const doc = this.contentEl.ownerDocument;
-    if (doc?.addEventListener) {
-      const onSelectionChange = () => this.scheduleSelectionCheck(300);
-      doc.addEventListener("selectionchange", onSelectionChange);
-      this.register(() => doc.removeEventListener("selectionchange", onSelectionChange));
+    const bindSelectionListener = () => {
+      this.unsubSelectionDoc?.();
+      this.unsubSelectionDoc = null;
+      const doc = this.contentEl.ownerDocument;
+      if (doc?.addEventListener) {
+        const onSelectionChange = () => this.scheduleSelectionCheck(300);
+        doc.addEventListener("selectionchange", onSelectionChange);
+        this.unsubSelectionDoc = () => doc.removeEventListener("selectionchange", onSelectionChange);
+      }
+    };
+    bindSelectionListener();
+    const migratable = this.contentEl as HTMLElement & { onWindowMigrated?: (cb: (win: Window) => void) => () => void };
+    if (typeof migratable.onWindowMigrated === "function") {
+      this.unsubWindowMigrated = migratable.onWindowMigrated(() => {
+        bindSelectionListener();
+      });
     }
 
     const ws = this.app.workspace;
@@ -304,6 +324,7 @@ export class BibleRefsSidebarView extends ItemView {
     }
 
     ws?.onLayoutReady?.(() => {
+      if (this.closed) return;
       const file = this.resolveActiveFile();
       if (file && file.extension === "md") {
         void this.rescan(true, file);
@@ -312,6 +333,7 @@ export class BibleRefsSidebarView extends ItemView {
   }
 
   override async onClose(): Promise<void> {
+    this.closed = true;
     if (this.pendingTimer !== null) {
       this.win.clearTimeout(this.pendingTimer);
       this.pendingTimer = null;
@@ -320,6 +342,10 @@ export class BibleRefsSidebarView extends ItemView {
       this.win.clearTimeout(this.selectionTimer);
       this.selectionTimer = null;
     }
+    this.unsubWindowMigrated?.();
+    this.unsubWindowMigrated = null;
+    this.unsubSelectionDoc?.();
+    this.unsubSelectionDoc = null;
     if (this.onScrollBound) {
       this.contentEl.removeEventListener("scroll", this.onScrollBound);
       this.onScrollBound = undefined;
@@ -519,6 +545,7 @@ export class BibleRefsSidebarView extends ItemView {
    * @param force Whether to force re-rendering even if content has not changed.
    */
   async rescan(immediate = true, targetFile?: TFile | null, force = false): Promise<void> {
+    if (this.closed) return;
     if (immediate && this.pendingTimer !== null) {
       this.win.clearTimeout(this.pendingTimer);
       this.pendingTimer = null;
@@ -530,7 +557,7 @@ export class BibleRefsSidebarView extends ItemView {
     if (!file || file.extension !== "md") {
       this.saveCurrentState();
       this.closeStudy();
-      if (run !== this.scanRun) return;
+      if (this.closed || run !== this.scanRun) return;
       this.collapsedLanes.clear();
       this.expandedRefs.clear();
       this.focused = null;
@@ -560,8 +587,8 @@ export class BibleRefsSidebarView extends ItemView {
     // The freshest text there is: an open editor's buffer before the file.
     const content = await readNoteText(this.app, file);
 
-    // Stale guard: if another scan started while reading disk/buffer, discard this result.
-    if (run !== this.scanRun) {
+    // Stale guard: if another scan started or view closed while reading disk/buffer, discard this result.
+    if (this.closed || run !== this.scanRun) {
       return;
     }
 
@@ -641,6 +668,7 @@ export class BibleRefsSidebarView extends ItemView {
    * catches up (it waits while its field is open).
    */
   async refreshExpanded(): Promise<void> {
+    if (this.closed) return;
     for (const drawn of this.rows.values()) this.updateCount(drawn);
     await this.pane?.refresh();
   }
@@ -835,18 +863,21 @@ export class BibleRefsSidebarView extends ItemView {
     const targetScroll = this.targetScrollTop;
     if (targetScroll > 0) {
       this.isRestoringScroll = true;
-      root.scrollTop = targetScroll;
-      if (pendingLoads.length > 0) {
-        const neededHeight = targetScroll + (root.clientHeight || 0);
-        if (root.scrollHeight < neededHeight) root.style.minHeight = `${neededHeight}px`;
-        await Promise.allSettled(pendingLoads);
-        if (generation === this.renderGeneration) {
-          root.style.minHeight = "";
-          root.scrollTop = targetScroll;
+      try {
+        root.scrollTop = targetScroll;
+        if (pendingLoads.length > 0) {
+          const neededHeight = targetScroll + (root.clientHeight || 0);
+          if (root.scrollHeight < neededHeight) root.style.minHeight = `${neededHeight}px`;
+          await Promise.allSettled(pendingLoads);
+          if (generation === this.renderGeneration) {
+            root.style.minHeight = "";
+            root.scrollTop = targetScroll;
+          }
         }
-      }
-      if (generation === this.renderGeneration) {
-        this.isRestoringScroll = false;
+      } finally {
+        if (generation === this.renderGeneration) {
+          this.isRestoringScroll = false;
+        }
       }
     } else {
       root.scrollTop = 0;
@@ -1182,7 +1213,8 @@ export class BibleRefsSidebarView extends ItemView {
   private menuHost(drawn: DrawnRow): RefsMenuHost {
     return {
       win: () => this.contentEl.ownerDocument?.defaultView ?? window,
-      showMenu: (entries, anchor, below) => showPopover(entries, anchor, this.contentEl.ownerDocument, { below }),
+      showMenu: (entries, anchor, below) =>
+        showPopover(entries, anchor, this.contentEl.ownerDocument, { below, app: this.app }),
       focusVerse: (chapter, verse) => this.focusRow(drawn, chapter, verse),
       pickMedium: () => this.pane?.pickMedium(),
       copyToClipboard: (text, message) => void this.copyToClipboard(text, message),

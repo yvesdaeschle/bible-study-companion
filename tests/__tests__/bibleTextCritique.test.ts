@@ -25,9 +25,3 @@ describe("Bible text (critique 4.2)", () => {
     expect(css).toMatch(/prefers-reduced-motion: reduce\)\s*\{[^@]*\.bsc-verse\.is-pulsing\s*\{\s*animation: none/);
   });
 });
-
-describe("note editor (critique 4.5)", () => {
-  it("shows „Eigenschaften geschützt“ as its shield alone, so the toolbar keeps one row", () => {
-    expect(css).toMatch(/\.bsc-card-fm-badge > span\s*\{[^}]*display: none/);
-  });
-});

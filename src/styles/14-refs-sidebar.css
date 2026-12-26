@@ -5,7 +5,7 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: 12px max(12px, env(safe-area-inset-right)) max(12px, calc(8px + env(safe-area-inset-bottom))) max(12px, env(safe-area-inset-left));
+  padding: 12px max(12px, env(safe-area-inset-right, 0px)) max(12px, calc(8px + env(safe-area-inset-bottom, 0px))) max(12px, env(safe-area-inset-left, 0px));
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--background-primary);
@@ -70,11 +70,11 @@
 
 /*
  * A lane header and a reference row are buttons (keyboard operation), drawn as
- * the bars they always were. The reset comes before both rules, so the
- * background, padding and colors those set win.
+ * the bars they always were. Scoped to `.bsc-refs-sidebar` (0,2,0) so they beat
+ * Obsidian's `button:not(.clickable-icon)` (0,1,1) cleanly.
  */
-.bsc-lane-header,
-.bsc-refs-item {
+.bsc-refs-sidebar .bsc-lane-header,
+.bsc-refs-sidebar .bsc-refs-item {
   appearance: none;
   background: none;
   border: 0;
@@ -89,13 +89,13 @@
   color: inherit;
 }
 
-.bsc-lane-header:focus-visible,
-.bsc-refs-item:focus-visible {
+.bsc-refs-sidebar .bsc-lane-header:focus-visible,
+.bsc-refs-sidebar .bsc-refs-item:focus-visible {
   outline: var(--bsc-focus-ring);
   outline-offset: -2px;
 }
 
-.bsc-refs-item {
+.bsc-refs-sidebar .bsc-refs-item {
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -108,7 +108,7 @@
   transition: background var(--bsc-fast) ease;
 }
 
-.bsc-refs-item:hover {
+.bsc-refs-sidebar .bsc-refs-item:hover {
   background: var(--background-modifier-hover);
 }
 
@@ -196,6 +196,7 @@
   padding: 0 5px;
   /* Normalized to var(--radius-round, 9999px) from hardcoded 8px */
   border-radius: var(--radius-round, 9999px);
+  background: var(--background-modifier-hover);
   background: color-mix(in srgb, var(--interactive-accent) 16%, transparent);
   color: var(--bsc-accent-text);
   font-size: 0.7em;
@@ -294,8 +295,10 @@
 
 .bsc-refs-scripture-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 4px 8px;
   margin-bottom: 4px;
   padding-bottom: 0;
   border-bottom: none;
@@ -390,6 +393,7 @@
 
 .bsc-refs-sidebar .bsc-refs-scripture-study-btn.is-active {
   color: var(--bsc-accent-text);
+  background: var(--background-modifier-hover);
   background: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
 }
 
@@ -408,19 +412,7 @@
   justify-content: space-between;
 }
 
-/* Obsidian's `button:not(.clickable-icon)` (0,1,1) drew every row and the bulk
-   button as a grey box inside the grey lane bar; a list is not a stack of buttons. */
-.bsc-refs-sidebar button.bsc-refs-item,
-.bsc-refs-sidebar button.bsc-refs-bulk-action {
-  background-color: transparent;
-  box-shadow: none;
-}
-.bsc-refs-sidebar button.bsc-refs-item:hover,
-.bsc-refs-sidebar button.bsc-refs-bulk-action:hover {
-  background-color: var(--background-modifier-hover);
-}
-
-.bsc-refs-bulk-action {
+.bsc-refs-sidebar .bsc-refs-bulk-action {
   flex: 0 1 auto;
   display: inline-flex;
   align-items: center;
@@ -439,17 +431,17 @@
   cursor: pointer;
 }
 
-.bsc-refs-bulk-action:hover {
+.bsc-refs-sidebar .bsc-refs-bulk-action:hover {
   background: var(--background-modifier-hover);
   color: var(--text-normal);
 }
 
-.bsc-refs-bulk-action:focus-visible {
+.bsc-refs-sidebar .bsc-refs-bulk-action:focus-visible {
   outline: var(--bsc-focus-ring);
   outline-offset: 1px;
 }
 
-.bsc-refs-bulk-action svg {
+.bsc-refs-sidebar .bsc-refs-bulk-action svg {
   width: 12px;
   height: 12px;
   flex: 0 0 auto;
@@ -465,7 +457,7 @@
  * --background-secondary is always opaque and always distinguishable.
  * min-height 32px desktop; .is-mobile/.is-phone rules below push to 44px.
  */
-.bsc-lane-header {
+.bsc-refs-sidebar .bsc-lane-header {
   display: flex;
   align-items: center;
   gap: var(--size-2-2, 6px);
@@ -480,7 +472,7 @@
   background: var(--background-secondary);
 }
 
-.bsc-lane-header:hover {
+.bsc-refs-sidebar .bsc-lane-header:hover {
   background: var(--background-modifier-hover);
 }
 
@@ -528,9 +520,17 @@
 
 /* ---------------------------------------------------------- Mobile touch targets — References Sidebar */
 /*
- * Lane headers and reference rows must meet the 44x44px minimum touch target
- * on mobile and phone layouts. Desktop stays compact.
+ * Lane headers, reference rows, and action controls must meet the 44x44px
+ * minimum touch target on mobile, phone, and coarse-pointer layouts.
+ * Placed here (after base rules) so cascade order never overrides them.
  */
+.is-phone .bsc-refs-sidebar {
+  padding-left: max(12px, env(safe-area-inset-left, 0px));
+  padding-right: max(12px, env(safe-area-inset-right, 0px));
+  padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  overscroll-behavior: contain;
+}
+
 .is-mobile .bsc-refs-sidebar .bsc-lane-header,
 .is-phone .bsc-refs-sidebar .bsc-lane-header {
   min-height: 44px;
@@ -546,46 +546,121 @@
 }
 
 .is-mobile .bsc-refs-sidebar .bsc-refs-bulk-action,
-.is-phone .bsc-refs-sidebar .bsc-refs-bulk-action {
+.is-phone .bsc-refs-sidebar .bsc-refs-bulk-action,
+.is-mobile .bsc-refs-sidebar .bsc-refs-scripture-title,
+.is-phone .bsc-refs-sidebar .bsc-refs-scripture-title,
+.is-mobile .bsc-refs-sidebar .bsc-refs-scripture-study-btn,
+.is-phone .bsc-refs-sidebar .bsc-refs-scripture-study-btn {
   min-height: 44px;
+  touch-action: manipulation;
+}
+
+.is-mobile .bsc-refs-sidebar .bsc-verse-badge,
+.is-phone .bsc-refs-sidebar .bsc-verse-badge {
+  position: relative;
+  touch-action: manipulation;
+}
+
+.is-mobile .bsc-refs-sidebar .bsc-verse-badge::after,
+.is-phone .bsc-refs-sidebar .bsc-verse-badge::after {
+  content: "";
+  position: absolute;
+  inset: -14px -8px;
+}
+
+@media (pointer: coarse) {
+  .bsc-refs-sidebar .bsc-lane-header,
+  .bsc-refs-sidebar .bsc-refs-item {
+    min-height: 44px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    touch-action: manipulation;
+  }
+  .bsc-refs-sidebar .bsc-refs-bulk-action,
+  .bsc-refs-sidebar .bsc-refs-scripture-title,
+  .bsc-refs-sidebar .bsc-refs-scripture-study-btn {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+  .bsc-refs-sidebar .bsc-verse-badge {
+    position: relative;
+    touch-action: manipulation;
+  }
+  .bsc-refs-sidebar .bsc-verse-badge::after,
+  .bsc-refs-sidebar .bsc-refs-notes-badge-btn::after {
+    content: "";
+    position: absolute;
+    inset: -14px -8px;
+  }
 }
 
 /* ---------------------------------------------------------- Accessibility: reduced motion */
 @media (prefers-reduced-motion: reduce) {
-  .bsc-verse.is-pulsing {
-    animation: none;
-    background-color: var(--text-selection);
-  }
-  .bsc-popover {
-    animation: none;
-  }
-  
-  .bsc-nav-arrow,
-  .bsc-nav-title,
-  .bsc-footer-nav-btn,
-  .bsc-footer-help-btn,
-  .bsc-card-act,
-  .bsc-card-tool-btn,
-  .bsc-study-empty-btn,
-  .bsc-quick-action,
-  .bsc-book-cell,
-  .bsc-chapter-cell,
-  .bsc-picker-back {
+  .bsc-reader .bsc-nav-arrow,
+  .bsc-reader .bsc-nav-title,
+  .bsc-reader .bsc-footer-nav-btn,
+  .bsc-reader .bsc-footer-help-btn,
+  .bsc-study .bsc-card-act,
+  .bsc-refs-sidebar .bsc-card-act,
+  .bsc-empty .bsc-study-empty-btn,
+  .bsc-study .bsc-study-empty-btn,
+  .bsc-quick-modal .bsc-quick-action,
+  .bsc-picker-modal .bsc-book-cell,
+  .bsc-picker-modal .bsc-chapter-cell,
+  .bsc-picker-modal .bsc-picker-back {
     transition: none;
     transform: none !important;
   }
 }
 
-/* The „Rückgängig“ in a notice: a quiet text button beside the message. */
-.notice .bsc-notice-undo {
-  margin-left: var(--size-4-2);
-  background: none;
-  box-shadow: none;
-  color: var(--bsc-accent-text);
-  font-weight: 600;
-  padding: 0 var(--size-4-1);
+/* ---------------------------------------------------------- Accessibility: forced colors */
+@media (forced-colors: active) {
+  .bsc-reader .bsc-verse.is-active .bsc-verse-num,
+  .bsc-passage .bsc-verse.is-active .bsc-verse-num,
+  .bsc-reader .bsc-verse-num:hover,
+  .bsc-passage .bsc-verse-num:hover {
+    border: 1px solid Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .bsc-picker-modal .bsc-book-cell.is-active,
+  .bsc-picker-modal .bsc-chapter-cell.is-active {
+    border: 2px solid Highlight;
+  }
+  .bsc-reader .bsc-tab.is-active {
+    border: 1px solid Highlight;
+  }
+  .bsc-split-handle:hover::after,
+  .bsc-split-handle:focus-visible::after,
+  .bsc-split.is-resizing .bsc-split-handle::after {
+    background: Highlight;
+  }
+  .is-compact-header .bsc-omnibox:focus-within,
+  .bsc-picker-modal .bsc-picker-search:focus {
+    outline: 2px solid Highlight;
+  }
+  .bsc-reader .bsc-verse-badge.is-mentions-only {
+    border: 1px solid CanvasText;
+  }
 }
-.is-mobile .notice .bsc-notice-undo {
-  min-height: 44px;
+
+/* ---------------------------------------------------------- Print */
+@media print {
+  .bsc-scripture-embed {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .bsc-embed-meta {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  .bsc-popover,
+  .bsc-nav,
+  .bsc-tabs,
+  .bsc-chapter-cues,
+  .bsc-chapter-footer,
+  .bsc-split-handle {
+    display: none;
+  }
 }
 

@@ -23,7 +23,7 @@ interface VerseHoverHost {
 }
 
 export class VerseHover {
-  private lit: number | null = null;
+  private lit = new Set<number>();
   private release: unknown = null;
 
   constructor(
@@ -32,28 +32,52 @@ export class VerseHover {
   ) {}
 
   enter(verse: number): void {
+    this.enterMany([verse]);
+  }
+
+  enterMany(verses: readonly number[]): void {
     this.cancelRelease();
-    if (this.lit === verse) return;
-    if (this.lit !== null) this.host.set(this.lit, false);
-    this.lit = verse;
-    this.host.set(verse, true);
+    const next = new Set(verses);
+    for (const prev of this.lit) {
+      if (!next.has(prev)) this.host.set(prev, false);
+    }
+    for (const verse of next) {
+      if (!this.lit.has(verse)) this.host.set(verse, true);
+    }
+    this.lit = next;
   }
 
   leave(verse: number): void {
-    // Not the lit verse (already replaced by another), or a release is on its way.
-    if (this.lit !== verse || this.release !== null) return;
-    this.release = this.host.schedule(() => {
+    this.leaveMany([verse]);
+  }
+
+  leaveMany(verses: readonly number[]): void {
+    // None of these verses is currently lit, or a release is already scheduled.
+    if (this.release !== null || !verses.some((v) => this.lit.has(v))) return;
+    let fired = false;
+    const handle = this.host.schedule(() => {
+      fired = true;
       this.release = null;
-      const lit = this.lit;
-      this.lit = null;
-      if (lit !== null) this.host.set(lit, false);
+      const prev = [...this.lit];
+      this.lit.clear();
+      for (const v of prev) this.host.set(v, false);
     }, this.delayMs);
+    if (!fired) this.release = handle;
+  }
+
+  /** Unlights every currently lit verse immediately (e.g. when gutter markers redraw). */
+  clear(): void {
+    this.cancelRelease();
+    if (this.lit.size === 0) return;
+    const prev = [...this.lit];
+    this.lit.clear();
+    for (const v of prev) this.host.set(v, false);
   }
 
   /** Forgets everything without touching the elements — the view is being redrawn or closed. */
   dispose(): void {
     this.cancelRelease();
-    this.lit = null;
+    this.lit.clear();
   }
 
   private cancelRelease(): void {

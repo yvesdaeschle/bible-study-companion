@@ -8,7 +8,7 @@ export default defineConfig({
       // tests/__tests__/support/ imitates only what the adapters touch — which
       // is what makes views/ and indexers/ testable at all. src/core/ and
       // src/data/ never import it; architecture.test.ts guards that.
-      obsidian: resolve(__dirname, "tests/__tests__/support/obsidian-stub.ts"),
+      obsidian: resolve(import.meta.dirname, "tests/__tests__/support/obsidian-stub.ts"),
     },
   },
   test: {

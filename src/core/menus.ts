@@ -67,7 +67,8 @@ export function verseMenu(m: VerseMenu): PopoverEntry[] {
         } else if (m.verseText) {
           const isRange =
             m.reference.startVerse !== null &&
-            ((m.reference.endChapter !== undefined && m.reference.endChapter > m.reference.chapter) ||
+            ((m.reference.ranges?.length ?? 0) > 1 ||
+              (m.reference.endChapter !== undefined && m.reference.endChapter > m.reference.chapter) ||
               (m.reference.endVerse !== null && m.reference.endVerse > m.reference.startVerse));
           const notice =
             m.reference.startVerse === null || isRange

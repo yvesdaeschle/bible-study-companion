@@ -55,6 +55,13 @@ export function buildLink(ref: ScriptureRef): string {
 export function buildEmbed(ref: ScriptureRef): string {
   if (ref.startVerse === null) return `![[${chapterAnchor(ref.book, ref.chapter)}]]`;
 
+  if (ref.ranges && ref.ranges.length > 1) {
+    const list = ref.ranges
+      .map((r) => (r.start === r.end ? String(r.start) : `${r.start}-${r.end}`))
+      .join(", ");
+    return `![[${chapterAnchor(ref.book, ref.chapter)}#${list}]]`;
+  }
+
   const end = ref.endVerse ?? ref.startVerse;
   if (ref.endChapter !== undefined && ref.endChapter > ref.chapter) {
     // Across chapters the end names its chapter: `![[1. Mose 49#33-50:2]]`.

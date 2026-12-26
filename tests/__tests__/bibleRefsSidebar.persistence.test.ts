@@ -335,7 +335,7 @@ describe("BibleRefsSidebarView — Navigation Resilience & State Persistence", (
     // setState re-rescans the file — the remembered one while no note is active
     env.setActiveFile(null);
     const rescanSpy = vi.spyOn(view, "rescan");
-    await view.setState({ currentFilePath: "Notes/NoteA.md" }, null);
+    await view.setState({ currentFilePath: "Notes/NoteA.md" }, { history: false });
     expect(rescanSpy).toHaveBeenCalledWith(true, env.fileMap.get("Notes/NoteA.md"));
   });
 
@@ -349,7 +349,7 @@ describe("BibleRefsSidebarView — Navigation Resilience & State Persistence", (
     env.setActiveFile("Notes/NoteB.md");
 
     const rescanSpy = vi.spyOn(view, "rescan");
-    await view.setState({ currentFilePath: "Notes/NoteA.md" }, null);
+    await view.setState({ currentFilePath: "Notes/NoteA.md" }, { history: false });
     expect(rescanSpy).toHaveBeenCalledWith(true, env.fileMap.get("Notes/NoteB.md"));
     expect(rescanSpy).not.toHaveBeenCalledWith(true, env.fileMap.get("Notes/NoteA.md"));
   });

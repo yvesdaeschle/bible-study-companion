@@ -98,6 +98,12 @@ export class RefsSelectionMenu {
     if (!text) return;
     const signature = `${rowKey}:${chapter}:${first}-${last}:${text}`;
     if (signature === this.last) return;
+    let anchor: DOMRect;
+    try {
+      anchor = selection.getRangeAt(0).getBoundingClientRect();
+    } catch {
+      return;
+    }
     this.last = signature;
     const reference: ScriptureRef = { book, chapter, startVerse: first, endVerse: last };
     host.showMenu(
@@ -106,7 +112,7 @@ export class RefsSelectionMenu {
         selection: text,
         copyToClipboard: (quote, message) => host.copyToClipboard(quote, message),
       }),
-      selection.getRangeAt(0).getBoundingClientRect(),
+      anchor,
       // On iPhone and iPad the system's own selection menu stands above the text.
       Platform.isMobile,
     );

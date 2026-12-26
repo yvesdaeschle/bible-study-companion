@@ -36,10 +36,11 @@ export function createTransclusionProcessor(
       if (!reference) continue; // no verse in it — Obsidian embeds it itself
 
       // Immediately, before any await: Obsidian walks the post-processors and
-      // afterwards loads every embed not yet carrying `is-loaded`. Without
-      // this line it builds the same embed a second time and competes with the
-      // card for the same node.
+      // afterwards loads every embed not yet carrying `is-loaded`. Marking both
+      // classes synchronously prevents both Obsidian and a second post-processor
+      // pass from racing on the same node while the chapter file is being read.
       node.addClass("is-loaded");
+      node.addClass("bsc-embed-host");
 
       context.addChild(
         new ScriptureEmbedChild(app, node, reference, settings, openInReader),
@@ -57,6 +58,7 @@ export function createTransclusionProcessor(
  */
 class ScriptureEmbedChild extends MarkdownRenderChild {
   private unloaded = false;
+  private drawRun = 0;
 
   constructor(
     private readonly app: App,
@@ -75,30 +77,35 @@ class ScriptureEmbedChild extends MarkdownRenderChild {
 
   override onunload(): void {
     this.unloaded = true;
+    this.drawRun++;
   }
 
   private async draw(): Promise<void> {
     if (this.unloaded) return;
+    const run = ++this.drawRun;
     const settings = this.settings();
+    const isSpanHost = this.containerEl.tagName?.toUpperCase() === "SPAN";
+    const cardOptions = isSpanHost ? { inline: true, blockDisplay: true } : undefined;
     let card;
     try {
       card = await loadScriptureCard(this.app, this.reference, settings);
     } catch (error) {
       console.warn("[Bible Study Companion] Could not load scripture embed:", error);
+      if (this.unloaded || run !== this.drawRun) return;
+      this.containerEl.empty();
+      buildMissingCard(this.containerEl, this.reference, settings, cardOptions);
       return;
     }
-    if (this.unloaded) return;
+    if (this.unloaded || run !== this.drawRun) return;
 
-    // Obsidian's own embed wrapper is silenced, not removed: the class stays
-    // so that themes and Obsidian itself are not surprised.
     this.containerEl.addClass("bsc-embed-host");
     this.containerEl.empty();
 
     if (card === null) {
-      buildMissingCard(this.containerEl, this.reference, settings);
+      buildMissingCard(this.containerEl, this.reference, settings, cardOptions);
       return;
     }
 
-    buildScriptureCard(this.containerEl, card, { openInReader: this.openInReader });
+    buildScriptureCard(this.containerEl, card, { openInReader: this.openInReader }, cardOptions);
   }
 }

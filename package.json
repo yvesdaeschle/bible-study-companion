@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "node deploy.mjs dev",
     "typecheck": "tsc --noEmit --skipLibCheck && tsc --noEmit --skipLibCheck -p tsconfig.test.json",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings=0",
     "build": "tsc --noEmit --skipLibCheck && tsc --noEmit --skipLibCheck -p tsconfig.test.json && node esbuild.config.mjs production",
     "bump": "node bump.mjs",
     "deploy": "node deploy.mjs deploy",

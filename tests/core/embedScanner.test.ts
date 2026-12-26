@@ -216,8 +216,15 @@ describe("fenceToggle", () => {
     ["allows up to three spaces of indentation", "   ```", null, "```"],
     ["takes four spaces for code, not a fence", "    ```", null, null],
     ["takes a backtick info string containing a backtick for no fence", "``` `nein`", null, null],
+    ["does not let a list prefix close an open fence", "- ```", "```", "```"],
   ] as const)("%s", (_name, line, before, after) => {
     expect(fenceToggle(line, before)).toBe(after);
+  });
+
+  it("handles pathological blockquote nesting in linear time (no ReDoS)", () => {
+    const start = performance.now();
+    expect(fenceToggle(">".repeat(35) + "a", null)).toBeNull();
+    expect(performance.now() - start).toBeLessThan(50);
   });
 });
 

@@ -34,6 +34,9 @@ export default defineConfig([
       "obsidianmd/ui/sentence-case": "off",
       // Nicht relevante Demo-Regel aus dem Sample-Plugin.
       "obsidianmd/sample-names": "off",
+      // minAppVersion ist 1.7.2; die deklarative Settings-API (getSettingDefinitions)
+      // existiert erst ab Obsidian 1.13.0 und fehlt in den 1.7.2-Typdefinitionen.
+      "obsidianmd/settings-tab/prefer-setting-definitions": "off",
     },
   },
   {

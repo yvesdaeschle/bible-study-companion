@@ -19,7 +19,7 @@ export class RefsViewStateCache {
   readonly maxEntries: number;
 
   constructor(maxEntries = 50) {
-    this.maxEntries = Math.max(0, maxEntries);
+    this.maxEntries = Number.isFinite(maxEntries) ? Math.max(0, Math.floor(maxEntries)) : 50;
   }
 
   private key(path: string): string {

@@ -16,7 +16,7 @@ function isDelimiter(line: string): boolean {
 }
 
 export function isTableRow(text: string, offset: number): boolean {
-  const lineStart = text.lastIndexOf("\n", offset - 1) + 1;
+  const lineStart = offset <= 0 ? 0 : text.lastIndexOf("\n", offset - 1) + 1;
   if (/^[ \t>]*\|/.test(text.slice(lineStart, offset))) return true;
 
   // A table may leave out the outer pipes: `[[a]] | b`. Then the delimiter row decides.

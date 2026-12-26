@@ -880,4 +880,63 @@ describe("findMentions — code", () => {
   it("keeps a lone backtick from hiding what follows it", () => {
     expect(findMentions("Ein ` Zeichen, dann Joh 3:16.").length).toBe(1);
   });
+
+  it("skips display math blocks", () => {
+    const text = "Vorher $$\nJoh 3:16\n$$ nachher Ps 23:1.";
+    const hits = findMentions(text);
+    expect(hits.map((h) => `${h.book.shortName} ${h.chapter}:${h.startVerse}`)).toEqual(["Ps 23:1"]);
+  });
+});
+
+describe("findMentions — boundary and Unicode edge cases", () => {
+  const summary = (text: string, opts = {}) =>
+    findMentions(text, opts).map((m) =>
+      `${m.book.shortName} ${m.chapter}:${m.startVerse}` +
+      (m.endVerse !== m.startVerse ? `-${m.endVerse}` : ""),
+    );
+
+  it("does not let a comma verse swallow a following numbered book", () => {
+    expect(summary("1Mo 1:1, 2. Mose 1:1")).toEqual(["1Mo 1:1", "2Mo 1:1"]);
+    expect(summary("Ps 23:1, 2. Timotheus 3:16")).toEqual(["Ps 23:1", "2Ti 3:16"]);
+    expect(summary("Judas 1, 2Jo 3")).toEqual(["Jud 1:1", "2Jo 1:3"]);
+  });
+
+  it("does not split a multi-digit year into a verse range on continuations", () => {
+    const text = "Jes 1:18; 38:17 - 1800 Jahre vorher";
+    expect(summary(text)).toEqual(["Jes 1:18", "Jes 38:17"]);
+    expect(findMentions(text)[1].matchText).toBe("38:17");
+  });
+
+  it("does not match a single-chapter book when digits are glued to letters", () => {
+    expect(findMentions("Judas 3mal erwähnt")).toEqual([]);
+  });
+
+  it("does not match inside a word with decomposed NFD umlauts", () => {
+    expect(findMentions("Er scha\u0308mt 3:1 heute")).toEqual([]);
+  });
+
+  it("recognises path-qualified and .md wiki links", () => {
+    expect(summary("Siehe [[_System/Bibel/01 1. Mose/1. Mose 49.md#14]] dazu.")).toEqual(["1Mo 49:14"]);
+  });
+
+  it("reads zero-indent YAML lists and NFD property names when properties is set", () => {
+    const note = [
+      "---",
+      "Bibelst\u0065llen:",
+      "- 1Mo 49:14",
+      "",
+      "# Kommentar",
+      "- Ps 23:1",
+      "schlu\u0308ssel: Joh 3:16",
+      "---",
+      "",
+      "Fliesstext.",
+    ].join("\n");
+    expect(
+      summary(note, {
+        skipFrontmatter: true,
+        properties: ["Bibelstellen", "schlüssel"],
+      }),
+    ).toEqual(["1Mo 49:14", "Ps 23:1", "Joh 3:16"]);
+  });
 });

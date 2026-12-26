@@ -91,16 +91,16 @@ describe("package-plugin.mjs", () => {
       mkdirSync(join(dir, "releases", "backup1234"), { recursive: true });
       writeFileSync(join(dir, "dist", "main.js"), "module.exports = {};");
       writeFileSync(join(dir, "dist", "styles.css"), ".x{}");
-      writeFileSync(join(dir, "dist", "manifest.json"), JSON.stringify({ id: "bible-study-companion", version: "1.2.3" }));
+      writeFileSync(join(dir, "dist", "manifest.json"), JSON.stringify({ id: "bible-study-companion", version: "1.2.10" }));
       writeFileSync(join(dir, "releases", "bible-study-companion-1.2.2.zip"), "old");
-      writeFileSync(join(dir, "releases", "bible-study-companion-1.2.4.zip"), "newer");
+      writeFileSync(join(dir, "releases", "bible-study-companion-1.2.11.zip"), "newer");
       writeFileSync(join(dir, "releases", "backup1234", "keep.zip"), "backup");
       const result = runNode(resolve("package-plugin.mjs"), [], dir);
       expect(result.status, result.stderr).toBe(0);
-      const zipPath = join(dir, "releases", "bible-study-companion-1.2.3.zip");
+      const zipPath = join(dir, "releases", "bible-study-companion-1.2.10.zip");
       expect(existsSync(zipPath)).toBe(true);
       expect(existsSync(join(dir, "releases", "bible-study-companion-1.2.2.zip"))).toBe(false);
-      expect(existsSync(join(dir, "releases", "bible-study-companion-1.2.4.zip"))).toBe(true);
+      expect(existsSync(join(dir, "releases", "bible-study-companion-1.2.11.zip"))).toBe(true);
       expect(existsSync(join(dir, "releases", "backup1234", "keep.zip"))).toBe(true);
 
       const entries = Object.keys(unzipSync(readFileSync(zipPath))).sort();

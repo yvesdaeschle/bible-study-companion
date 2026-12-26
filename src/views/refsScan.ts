@@ -30,7 +30,8 @@ export async function readNoteText(app: App, file: TFile): Promise<string> {
   if (app.vault.read) {
     try {
       return await app.vault.read(file);
-    } catch {
+    } catch (error) {
+      console.warn(`[Bible Study Companion] Could not read note ${file.path}:`, error);
       return "";
     }
   }

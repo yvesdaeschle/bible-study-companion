@@ -31,6 +31,7 @@ export class View {
 
 /** Everything matched by `pattern`, blanked. */
 export function blankAll(view: View, pattern: RegExp): void {
+  pattern.lastIndex = 0;
   for (const match of view.text().matchAll(pattern)) {
     const from = match.index ?? 0;
     view.blank(from, from + match[0].length);
@@ -82,21 +83,19 @@ export function blankFences(view: View): void {
       open = null;
     }
 
-    const fence = /^[ \t>]*(?:(?:[-*+] |\d+[.)] )[ \t]*)?(`{3,}|~{3,})([^\n]*)$/.exec(line);
-    if (open === null && fence) {
+    if (open === null) {
+      const openFence = /^[ \t>]*(?:(?:[-*+] |\d+[.)] )[ \t]*)?(`{3,}|~{3,})([^\n]*)$/.exec(line);
       // Per CommonMark, a backtick fence cannot contain backticks in its info string.
-      if (!(fence[1][0] === "`" && fence[2].includes("`"))) {
-        open = { char: fence[1][0], length: fence[1].length, from: position, quoteDepth: lineQuoteDepth };
+      if (openFence && !(openFence[1][0] === "`" && openFence[2].includes("`"))) {
+        open = { char: openFence[1][0], length: openFence[1].length, from: position, quoteDepth: lineQuoteDepth };
       }
-    } else if (
-      open !== null &&
-      fence &&
-      fence[1][0] === open.char &&
-      fence[1].length >= open.length &&
-      /^[ \t\r]*$/.test(fence[2])
-    ) {
-      view.blank(open.from, position + line.length);
-      open = null;
+    } else if (lineQuoteDepth === open.quoteDepth) {
+      // Closing fence cannot introduce list prefixes or extra blockquote depth.
+      const closeFence = /^[ \t>]*(`{3,}|~{3,})[ \t\r]*$/.exec(line);
+      if (closeFence && closeFence[1][0] === open.char && closeFence[1].length >= open.length) {
+        view.blank(open.from, position + line.length);
+        open = null;
+      }
     }
     position += line.length + 1;
   }

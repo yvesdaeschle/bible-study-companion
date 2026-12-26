@@ -67,13 +67,14 @@ export function addPipesToMarkdown(markdown: string): { updated: string; replace
 
   let replacements = 0;
 
-  // 1. Build a same-length mask hiding frontmatter, code and paired comments.
+  // 1. Build a same-length mask hiding frontmatter, code, comments and display math.
   const view = new View(markdown);
   view.blank(0, frontmatterLength(markdown));
   blankFences(view);
   blankInlineCode(view);
   blankPaired(view, "<!--", "-->");
   blankPaired(view, "%%", "%%");
+  blankPaired(view, "$$", "$$");
   const mask = view.text();
 
   const edits: { from: number; to: number; replacement: string }[] = [];
@@ -103,14 +104,16 @@ export function addPipesToMarkdown(markdown: string): { updated: string; replace
 
   // 3. Markdown links already have a label rather than a pipe alias. Shorten
   // only labels that identify the same passage as the destination.
-  for (const match of mask.matchAll(/\[([^\]\n]+?)\]\(([^)\n]+?)\)/g)) {
+  for (const match of mask.matchAll(/\[([^[\]\n]+?)\]\(([^)\n]+?)\)/g)) {
     const offset = match.index ?? 0;
     if (offset > 0 && mask[offset - 1] === "!") continue;
     const wholeMatch = match[0];
     const label = match[1];
     const target = match[2];
-    const targetRef = parseBibleLink(target.trim());
+    const trimmedTarget = target.trim();
+    const targetRef = parseBibleLink(trimmedTarget);
     const labelRef = parseReference(label.trim());
+    if (trimmedTarget.includes("#") && targetRef?.startVerse === null) continue;
     if (
       !targetRef ||
       !labelRef ||

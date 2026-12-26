@@ -1,4 +1,5 @@
 import type { Scope } from "obsidian";
+import { isImeComposing } from "../ui/dialog";
 
 /**
  * The reader's keyboard: single keys for reading (j/k, ←/→, /, ?, Esc, c,
@@ -33,7 +34,7 @@ export interface ReaderKeyHost {
 
 /** Handles one key press; true if the reader took it. */
 export function dispatchReaderKey(host: ReaderKeyHost, event: KeyboardEvent): boolean {
-  if (event.defaultPrevented) return false;
+  if (event.defaultPrevented || isImeComposing(event)) return false;
 
   const isMod = event.metaKey || event.ctrlKey;
   const hasOtherMod = event.altKey;
@@ -64,13 +65,13 @@ export function dispatchReaderKey(host: ReaderKeyHost, event: KeyboardEvent): bo
     return true;
   }
 
-  if (event.key === "j" || event.key === "ArrowDown") {
+  if (event.key === "j" || event.key === "J" || (event.key === "ArrowDown" && !host.keepsArrowDown(event.target))) {
     event.preventDefault();
     host.stepVerse(1);
     return true;
   }
 
-  if (event.key === "k" || event.key === "ArrowUp") {
+  if (event.key === "k" || event.key === "K" || event.key === "ArrowUp") {
     event.preventDefault();
     host.stepVerse(-1);
     return true;
@@ -125,7 +126,7 @@ export function registerReaderShortcuts(host: ReaderKeyHost, scope: Scope): void
   for (const key of ["j", "J", "ArrowDown"]) {
     scope.register([], key, (event: KeyboardEvent) => {
       // The scope runs before the control's own listener: leave ↓ to it.
-      if (host.busy(event.target) || (key === "ArrowDown" && host.keepsArrowDown(event.target))) return;
+      if (isImeComposing(event) || host.busy(event.target) || (key === "ArrowDown" && host.keepsArrowDown(event.target))) return;
       host.learned(event);
       event.preventDefault();
       host.stepVerse(1);
@@ -135,7 +136,7 @@ export function registerReaderShortcuts(host: ReaderKeyHost, scope: Scope): void
 
   for (const key of ["k", "K", "ArrowUp"]) {
     scope.register([], key, (event: KeyboardEvent) => {
-      if (host.busy(event.target)) return;
+      if (isImeComposing(event) || host.busy(event.target)) return;
       host.learned(event);
       event.preventDefault();
       host.stepVerse(-1);
@@ -145,7 +146,7 @@ export function registerReaderShortcuts(host: ReaderKeyHost, scope: Scope): void
 
   for (const key of ["ArrowLeft", "ArrowRight"]) {
     scope.register([], key, (event: KeyboardEvent) => {
-      if (host.busy(event.target) || host.isTab(event.target)) return;
+      if (isImeComposing(event) || host.busy(event.target) || host.isTab(event.target)) return;
       host.learned(event);
       event.preventDefault();
       host.stepChapter(key === "ArrowRight" ? 1 : -1);
@@ -154,7 +155,7 @@ export function registerReaderShortcuts(host: ReaderKeyHost, scope: Scope): void
   }
 
   scope.register([], "/", (event: KeyboardEvent) => {
-    if (host.busy(event.target)) return;
+    if (isImeComposing(event) || host.busy(event.target)) return;
     host.learned(event);
     event.preventDefault();
     host.focusOmnibox();
@@ -162,7 +163,7 @@ export function registerReaderShortcuts(host: ReaderKeyHost, scope: Scope): void
   });
 
   scope.register([], "?", (event: KeyboardEvent) => {
-    if (host.busy(event.target)) return;
+    if (isImeComposing(event) || host.busy(event.target)) return;
     host.learned(event);
     event.preventDefault();
     host.openShortcuts();
@@ -170,6 +171,7 @@ export function registerReaderShortcuts(host: ReaderKeyHost, scope: Scope): void
   });
 
   scope.register([], "Escape", (event: KeyboardEvent) => {
+    if (isImeComposing(event)) return;
     // Obsidian's keymap takes Escape before the field's own listener sees
     // it; so the field is closed from here as well.
     if (host.isOmnibox(event.target)) {
@@ -184,7 +186,7 @@ export function registerReaderShortcuts(host: ReaderKeyHost, scope: Scope): void
 
   for (const key of ["k", "K"]) {
     scope.register(["Mod"], key, (event: KeyboardEvent) => {
-      if (host.dialogOpen()) return;
+      if (isImeComposing(event) || host.dialogOpen()) return;
       event.preventDefault();
       host.focusOmnibox();
       return false;

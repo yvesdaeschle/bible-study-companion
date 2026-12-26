@@ -48,6 +48,43 @@ describe("StudyPane — concurrency", () => {
 
     expect(overlapping).toEqual(single);
   });
+
+  it("renders all mentions even when the off-screen build container reports isConnected === false", async () => {
+    // Regression: in a real browser, document.createElement('div') starts detached
+    // (isConnected === false) until StudyPane swaps it into streamEl. MentionList
+    // previously aborted on the first card whenever area.isConnected was false.
+    const container = new El();
+    const detachedDoc = {
+      createElement: (tag: string) => {
+        const el = new El(tag);
+        Object.defineProperty(el, "isConnected", { get: () => false, configurable: true });
+        const origCreateDiv = el.createDiv.bind(el);
+        el.createDiv = (...args: Parameters<El["createDiv"]>) => {
+          const child = origCreateDiv(...args);
+          Object.defineProperty(child, "isConnected", { get: () => false, configurable: true });
+          return child;
+        };
+        return el;
+      },
+    };
+    Object.defineProperty(container, "ownerDocument", { value: detachedDoc, configurable: true });
+
+    const multiIndexer: any = {
+      mentionsFor: () => [mention("Notes/a.md"), mention("Notes/b.md"), mention("Notes/c.md")],
+    };
+    const pane = new StudyPane(
+      app,
+      container as any,
+      () => mergeSettings(undefined),
+      multiIndexer,
+      () => "Verstext",
+      media,
+      async () => {},
+    );
+
+    await pane.setVerse(BIBLE_BOOKS[0], 49, 14);
+    expect(container.querySelectorAll(".bsc-mention-card")).toHaveLength(3);
+  });
 });
 
 describe("StudyPane — mentions", () => {

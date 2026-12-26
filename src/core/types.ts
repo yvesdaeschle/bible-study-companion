@@ -18,18 +18,18 @@ export type BookCategory =
 
 export interface BibleBook {
   /** Canonical number 1–66. */
-  number: number;
+  readonly number: number;
   /** Full German name, e.g. "1. Mose". */
-  name: string;
+  readonly name: string;
   /** Short name for display, e.g. "1Mo". */
-  shortName: string;
+  readonly shortName: string;
   /** Folder name in the vault, e.g. "01 1. Mose". */
-  folder: string;
-  chapters: number;
-  testament: Testament;
-  category: BookCategory;
+  readonly folder: string;
+  readonly chapters: number;
+  readonly testament: Testament;
+  readonly category: BookCategory;
   /** Lower-case aliases for the fuzzy lookup. */
-  abbreviations: string[];
+  readonly abbreviations: readonly string[];
 }
 
 /** A contiguous verse range within a single chapter (inclusive). */

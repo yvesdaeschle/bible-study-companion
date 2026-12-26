@@ -85,17 +85,24 @@ function blankLinks(view: View): void {
   blankBracketed(view, (text, on, open) => {
     if (text[open + 1] !== "[") return -1;
     const close = on("]", open + 2);
-    return close !== -1 && text[close + 1] === "]" ? close + 2 : -1;
+    if (close === -1 || text[close + 1] !== "]") return -1;
+    const nextOpen = on("[", open + 2);
+    if (nextOpen !== -1 && nextOpen < close) return -1;
+    return close + 2;
   });
   blankBracketed(view, (text, on, open) => {
     const close = on("]", open + 1);
     if (close === -1 || text[close + 1] !== "(") return -1;
+    const nextOpen = on("[", open + 1);
+    if (nextOpen !== -1 && nextOpen < close) return -1;
     const end = on(")", close + 2);
     return end === -1 ? -1 : end + 1;
   });
   blankBracketed(view, (text, on, open) => {
     const close = on("]", open + 1);
     if (close === -1 || text[close + 1] !== "[") return -1;
+    const nextOpen = on("[", open + 1);
+    if (nextOpen !== -1 && nextOpen < close) return -1;
     const end = on("]", close + 2);
     return end === -1 ? -1 : end + 1;
   });
@@ -168,14 +175,15 @@ const FIRST_NAMES = new Set([
  * stays a mention and is linked by hand.
  */
 function readsAsTime(markdown: string, mention: Mention): boolean {
-  const clock = /^(?:[^\d]+?)\.?\s*(\d{1,2}):(\d{2})$/u.exec(mention.matchText);
+  const clock = /(?:^|\D)(\d{1,2}):(\d{2})$/u.exec(mention.matchText);
   if (!clock) return false;
   const hour = Number(clock[1]);
   const minutes = Number(clock[2]);
   if (hour > 23 || minutes > 59) return false;
   const after = markdown.slice(mention.offset + mention.matchText.length, mention.offset + mention.matchText.length + 20);
   if (/^[ \t\u00a0\u2009\u202f]*Uhr\b/.test(after)) return true;
-  const name = designationOf(mention.matchText).replace(/[.\s]+$/, "").toLowerCase();
+  if (BOOKLESS.test(mention.matchText)) return false;
+  const name = designationOf(mention.matchText).normalize("NFC").replace(/[.\s]+$/, "").toLowerCase();
   return minutes % 5 === 0 && FIRST_NAMES.has(name);
 }
 

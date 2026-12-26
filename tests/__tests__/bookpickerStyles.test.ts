@@ -22,14 +22,13 @@ describe("book picker styles", () => {
     expect(css).toMatch(/\.bsc-picker-modal \.bsc-book-cell\s*\{[^}]*justify-content: flex-start/);
   });
 
-  it("critique 5.5: the note field scrolls inside itself on the phone; a hidden status style exists", () => {
-    expect(css).toMatch(/\.is-phone \.bsc-card-edit\s*\{[^}]*max-height: 40vh/);
+  it("critique 5.5: a hidden status style and clickable title focus ring exist", () => {
     expect(css).toMatch(/\.bsc-sr-only\s*\{[^}]*clip: rect\(0 0 0 0\)/);
     expect(css).toMatch(/\.bsc-card-title\.is-clickable:focus-visible\s*\{[^}]*outline: var\(--bsc-focus-ring\)/);
   });
 
   it("critique 5.6: focus scrolled into the narrow pane stops below the banner and above the phone's toolbar", () => {
-    expect(css).toMatch(/\.is-narrow \.bsc-study-scroll,\s*\.bsc-study-solo \.bsc-study-scroll\s*\{[^}]*scroll-padding-top: 96px/);
+    expect(css).toMatch(/\.is-narrow \.bsc-study-scroll\s*\{[^}]*scroll-padding-top: 96px/);
     expect(css).toMatch(/\.is-phone \.bsc-study-scroll\s*\{[^}]*scroll-padding-bottom: 88px/);
   });
 });

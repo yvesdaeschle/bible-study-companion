@@ -151,8 +151,10 @@ export function isInsideExcludedFolder(path: string, isExcluded: string[]): bool
  * The topmost folder of a path, or `null` for a file at the root.
  */
 export function topFolder(path: string): string | null {
-  const parts = normalizePath(path).split("/");
-  return parts.length > 1 && parts[0] !== "" ? parts[0] : null;
+  const cleaned = cleanPath(path);
+  if (!cleaned) return null;
+  const parts = cleaned.split("/");
+  return parts.length > 1 ? parts[0] : null;
 }
 
 interface Overflow {

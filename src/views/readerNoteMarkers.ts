@@ -21,6 +21,9 @@ interface MarkerActions {
   /** The verse lights while its marker is pointed at or focused. */
   enter(verse: number): void;
   leave(verse: number): void;
+  /** Optional group highlight for shared-line markers covering several verses. */
+  enterMany?(verses: readonly number[]): void;
+  leaveMany?(verses: readonly number[]): void;
   /** Shows the verse's study material. */
   open(verse: number): void;
 }
@@ -72,21 +75,20 @@ export function drawNoteMarkers(gutter: HTMLElement, lines: readonly MarkedVerse
     });
     setIcon(marker.createSpan(), "link");
     marker.createSpan({ text: String(total) });
-    // The verse lights while the pointer is on its marker: in flowing text the
-    // margin alone cannot say which verse on the line is meant.
-    marker.addEventListener("mouseenter", () => {
-      for (const entry of line) actions.enter(entry.verseNumber);
-    });
-    marker.addEventListener("mouseleave", () => {
-      for (const entry of line) actions.leave(entry.verseNumber);
-    });
-    // The same for the keyboard: focus on the marker lights its verses too.
-    marker.addEventListener("focus", () => {
-      for (const entry of line) actions.enter(entry.verseNumber);
-    });
-    marker.addEventListener("blur", () => {
-      for (const entry of line) actions.leave(entry.verseNumber);
-    });
+    // The verse(s) light while the pointer or keyboard focus sits on the marker.
+    const verses = line.map((entry) => entry.verseNumber);
+    const enterAll = () => {
+      if (actions.enterMany) actions.enterMany(verses);
+      else for (const v of verses) actions.enter(v);
+    };
+    const leaveAll = () => {
+      if (actions.leaveMany) actions.leaveMany(verses);
+      else for (const v of verses) actions.leave(v);
+    };
+    marker.addEventListener("mouseenter", enterAll);
+    marker.addEventListener("mouseleave", leaveAll);
+    marker.addEventListener("focus", enterAll);
+    marker.addEventListener("blur", leaveAll);
     marker.onclick = (event: MouseEvent) => {
       event.stopPropagation();
       if (line.length === 1) {
@@ -104,7 +106,7 @@ export function drawNoteMarkers(gutter: HTMLElement, lines: readonly MarkedVerse
       if (event.clientX || event.clientY) menu.showAtMouseEvent(event);
       else {
         const rect = marker.getBoundingClientRect();
-        menu.showAtPosition({ x: rect.left, y: rect.bottom + 4 });
+        menu.showAtPosition({ x: rect.left, y: rect.bottom + 4 }, marker.ownerDocument);
       }
     };
   }

@@ -77,6 +77,13 @@ export class SelectionMenu {
      */
     const signature = `${first}-${last}:${text}`;
     if (signature === this.last) return;
+
+    let anchor: DOMRect;
+    try {
+      anchor = selection.getRangeAt(0).getBoundingClientRect();
+    } catch {
+      return;
+    }
     this.last = signature;
 
     host.setActiveVerse(first);
@@ -87,7 +94,7 @@ export class SelectionMenu {
         selection: text,
         copyToClipboard: (quoteText, message) => host.copyToClipboard(quoteText, message),
       }),
-      selection.getRangeAt(0).getBoundingClientRect(),
+      anchor,
       "Auswahl",
       // On iPhone and iPad the system's own selection menu stands above the text.
       Platform.isMobile,

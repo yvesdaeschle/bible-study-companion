@@ -64,13 +64,21 @@ export function fallbackTitle(path: string): string {
   return name.replace(/\.[^.]+$/, "");
 }
 
-const FRONTMATTER = /^---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(\r?\n|$)/;
+const FRONTMATTER = /^(\uFEFF?)---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(\r?\n|$)/;
 
 const VERSE_KEY_LINE =
   /^(\s+)("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|(?!-\s)(?!#)\S.*?)[ \t]*:[ \t]*(?:#.*)?$/;
 
 const INLINE_VERSE_KEY_LINE =
   /^(\s+)("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|(?!-\s)(?!#)\S.*?)[ \t]*:[ \t]+(\S.*)$/;
+
+/** Returns the indentation of a sibling verse key line (block or inline), or `null`. */
+function siblingKeyIndent(line: string): string | null {
+  const block = VERSE_KEY_LINE.exec(line);
+  if (block) return block[1];
+  const inline = INLINE_VERSE_KEY_LINE.exec(line);
+  return inline ? inline[1] : null;
+}
 
 /** The non-comment value right of `media_attachments:`, or `null` on other lines. */
 function mediaBlockRight(line: string): string | null {
@@ -98,11 +106,20 @@ export function frontmatterOf(markdown: string): string | null {
 }
 
 /** Splits frontmatter from body. */
-function parts(markdown: string): { yaml: string; body: string; hasFrontmatter: boolean; eol: string } {
+function parts(markdown: string): { bom: string; yaml: string; body: string; hasFrontmatter: boolean; eol: string } {
   const match = FRONTMATTER.exec(markdown);
-  if (!match) return { yaml: "", body: markdown, hasFrontmatter: false, eol: markdown.includes("\r\n") ? "\r\n" : "\n" };
+  if (!match) {
+    return {
+      bom: markdown.startsWith("\uFEFF") ? "\uFEFF" : "",
+      yaml: "",
+      body: markdown,
+      hasFrontmatter: false,
+      eol: markdown.includes("\r\n") ? "\r\n" : "\n",
+    };
+  }
   return {
-    yaml: match[1] ?? "",
+    bom: match[1] ?? "",
+    yaml: match[2] ?? "",
     body: markdown.slice(match[0].length),
     hasFrontmatter: true,
     eol: match[0].includes("\r\n") ? "\r\n" : "\n",
@@ -187,8 +204,8 @@ const CHAR_IDENTICAL: KeyComparison = (a, b) => a === b;
 /** Is the file already listed under a key that means this verse? */
 /** A bare filename in the index means the same file as its full vault path. */
 export function sameFile(a: string, b: string): boolean {
-  const na = a.normalize("NFC");
-  const nb = b.normalize("NFC");
+  const na = a.normalize("NFC").replace(/^\/+/, "");
+  const nb = b.normalize("NFC").replace(/^\/+/, "");
   if (!na || !nb) return false;
   return na === nb || (!na.includes("/") && nb.endsWith(`/${na}`)) || (!nb.includes("/") && na.endsWith(`/${nb}`));
 }
@@ -233,15 +250,16 @@ export function addMediaEntry(
 ): string {
   if (hasMediaEntry(existing, key, file, sameVerse)) return markdown;
 
+  const cleanTitle = title?.trim();
   const linesFor = (keyIndentation: string, entryIndent: string) => {
     const out = [`${entryIndent}- file: ${quote(file)}`];
-    if (title) out.push(`${entryIndent}  title: ${quote(title)}`);
+    if (cleanTitle) out.push(`${entryIndent}  title: ${quote(cleanTitle)}`);
     return { keyLine: `${keyIndentation}${quote(key)}:`, entry: out };
   };
 
   const fallback = linesFor("  ", "    ");
 
-  const { yaml, body, hasFrontmatter, eol } = parts(markdown);
+  const { bom, yaml, body, hasFrontmatter, eol } = parts(markdown);
 
   /*
    * Case 1: no frontmatter at all — bolted shut.
@@ -270,7 +288,7 @@ export function addMediaEntry(
   }
 
   const lines = yaml === "" ? [] : yaml.split(/\r?\n/);
-  const reassemble = (z: string[]) => `---${eol}${z.join(eol)}${eol}---${eol}${body}`;
+  const reassemble = (z: string[]) => `${bom}---${eol}${z.join(eol)}${eol}---${eol}${body}`;
   const blockStart = lines.findIndex((z) => mediaBlockRight(z) !== null);
 
   // Case 2: frontmatter without media_attachments.
@@ -327,9 +345,9 @@ export function addMediaEntry(
     let entryIndent: string | null = null;
     const contentLines: number[] = [];
     for (let i = keyLine + 1; i < blockEnd; i++) {
-      // Another sibling verse key ends this section.
-      const nextKey = VERSE_KEY_LINE.exec(lines[i]);
-      if (nextKey && nextKey[1].length <= keyIndent.length) break;
+      // Another sibling verse key (block or inline) ends this section.
+      const nextIndent = siblingKeyIndent(lines[i]);
+      if (nextIndent !== null && nextIndent.length <= keyIndent.length) break;
       if (lines[i].trim() === "") break;
       const dash = /^(\s+)-\s/.exec(lines[i]);
       if (dash && entryIndent === null) entryIndent = dash[1];
@@ -358,8 +376,8 @@ export function addMediaEntry(
     let entryIndent: string | null = null;
     for (let i = blockStart + 1; i < blockEnd; i++) {
       if (keyIndent === null) {
-        const keyMatch = VERSE_KEY_LINE.exec(lines[i]);
-        if (keyMatch) keyIndent = keyMatch[1];
+        const foundIndent = siblingKeyIndent(lines[i]);
+        if (foundIndent !== null) keyIndent = foundIndent;
       }
       if (entryIndent === null) {
         const dash = /^(\s+)-\s/.exec(lines[i]);
@@ -382,7 +400,7 @@ export function addMediaEntry(
  * unfinished one would end up in the middle of the body.
  */
 export function hasStartedFrontmatter(markdown: string): boolean {
-  if (!/^---[ \t]*\r?\n/.test(markdown)) return false;
+  if (!/^\uFEFF?---[ \t]*\r?\n/.test(markdown)) return false;
   return !FRONTMATTER.test(markdown);
 }
 
@@ -439,11 +457,11 @@ export function removeMediaEntry(
 ): string {
   if (!hasMediaEntry(existing, key, file, sameVerse)) return markdown;
 
-  const { yaml, body, hasFrontmatter, eol } = parts(markdown);
+  const { bom, yaml, body, hasFrontmatter, eol } = parts(markdown);
   if (!hasFrontmatter) return markdown;
 
   const lines = yaml === "" ? [] : yaml.split(/\r?\n/);
-  const reassemble = (z: string[]) => `---${eol}${z.join(eol)}${eol}---${eol}${body}`;
+  const reassemble = (z: string[]) => `${bom}---${eol}${z.join(eol)}${eol}---${eol}${body}`;
 
   const blockStart = lines.findIndex((z) => mediaBlockRight(z) !== null);
   if (blockStart < 0) return markdown;
@@ -460,15 +478,25 @@ export function removeMediaEntry(
   // Every key that means this verse: one written by hand („1. Mose 49:14“) can
   // stand beside the plugin's own („1Mo 49:14“), and the file may be under either.
   for (let keyLine = blockStart + 1; keyLine < blockEnd; keyLine++) {
+    const inlineMatch = INLINE_VERSE_KEY_LINE.exec(lines[keyLine]);
+    if (inlineMatch && sameVerse(strip(inlineMatch[2]), key)) {
+      const parsedInline = parseMediaValueLine(lines[keyLine], inlineMatch[1].length);
+      if (parsedInline && !parsedInline.value.startsWith("[") && !parsedInline.value.startsWith("{") && sameFile(parsedInline.value, file)) {
+        lines.splice(keyLine, 1);
+        return reassemble(lines);
+      }
+      continue;
+    }
+
     const match = VERSE_KEY_LINE.exec(lines[keyLine]);
     if (!match || !sameVerse(strip(match[2]), key)) continue;
     const keyIndent = match[1];
 
-    // Find this verse's range
+    // Find this verse's range (stop at any sibling block or inline verse key).
     let verseEnd = blockEnd;
     for (let i = keyLine + 1; i < blockEnd; i++) {
-      const nextKey = VERSE_KEY_LINE.exec(lines[i]);
-      if (nextKey && nextKey[1].length <= keyIndent.length) {
+      const nextIndent = siblingKeyIndent(lines[i]);
+      if (nextIndent !== null && nextIndent.length <= keyIndent.length) {
         verseEnd = i;
         break;
       }
@@ -513,27 +541,27 @@ function entryRanges(lines: string[], keyLine: number, verseEnd: number): EntryR
 
   for (let i = keyLine + 1; i < verseEnd; i++) {
     const line = lines[i];
+    const parsed = parseMediaValueLine(line, 0);
     // An entry starts with a dash
     const dashMatch = /^\s*-\s+(.*)$/.exec(line);
     if (dashMatch) {
       if (currentEntry) {
         entries.push({ start: currentEntry.start, end: currentEntry.last + 1, file: currentEntry.file });
       }
-      const rest = dashMatch[1].trim();
-      const fileMatch = /^file:\s*(".*?"|'.*?'|\S.*?)\s*$/.exec(rest);
-      const foundFile = fileMatch ? strip(fileMatch[1]) : strip(rest);
+      const foundFile =
+        parsed && (parsed.key === "file" || parsed.key === null)
+          ? parsed.value
+          : strip(dashMatch[1].trim());
       currentEntry = { start: i, last: i, file: foundFile };
     } else if (currentEntry) {
       if (isContent(line)) currentEntry.last = i;
-      const filePropMatch = /^\s+file:\s*(".*?"|'.*?'|\S.*?)\s*$/.exec(line);
-      if (filePropMatch) {
-        currentEntry.file = strip(filePropMatch[1]);
+      if (parsed && parsed.key === "file") {
+        currentEntry.file = parsed.value;
       }
     } else if (isContent(line)) {
       mappingEntry ??= { start: i, last: i, file: null };
       mappingEntry.last = i;
-      const filePropMatch = /^\s+file:\s*(".*?"|'.*?'|\S.*?)\s*$/.exec(line);
-      if (filePropMatch) mappingEntry.file = strip(filePropMatch[1]);
+      if (parsed && parsed.key === "file") mappingEntry.file = parsed.value;
     }
   }
   if (currentEntry) {
@@ -572,7 +600,8 @@ export function rewriteMediaPaths(
   let rewritten = 0;
   const out = lines.map((line, index) => {
     const bare = line.replace(/\r?\n$/, "");
-    if (/^---[ \t]*$/.test(bare) && fences < 2 && (index === 0 || inFrontmatter)) {
+    const fenceLine = index === 0 ? bare.replace(/^\uFEFF/, "") : bare;
+    if (/^---[ \t]*$/.test(fenceLine) && fences < 2 && (index === 0 || inFrontmatter)) {
       fences++;
       inFrontmatter = fences === 1;
       return line;

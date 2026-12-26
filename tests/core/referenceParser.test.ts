@@ -301,11 +301,20 @@ describe("formatRef", () => {
   });
 
   it("round-trips with parseReference", () => {
-    for (const input of ["1. Mose 49:14", "1. Mose 49:14, 15", "1. Mose 1:1-3", "1. Mose 49"]) {
+    for (const input of [
+      "1. Mose 49:14",
+      "1. Mose 49:14, 15",
+      "1. Mose 1:1-3",
+      "1. Mose 49",
+      "Judas 1, 2",
+      "Judas 2, 3",
+    ]) {
       const parsedYaml = parseReference(input);
-      expect(parsedYaml).not.toBeNull();
+      expect(parsedYaml, input).not.toBeNull();
       expect(formatRef(parsedYaml!)).toBe(input);
     }
+    expect(parseReference("Ob 1, 2")).toMatchObject({ book: { number: 31 }, chapter: 1, startVerse: 1, endVerse: 2 });
+    expect(parseReference("Judas -3-5")).toBeNull();
   });
 });
 

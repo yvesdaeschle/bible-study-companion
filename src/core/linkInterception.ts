@@ -44,7 +44,6 @@ const INTERNAL_LINK_SELECTOR = [
   "a.cm-underline[data-href]",
   ".metadata-link-inner[data-href]",
   ".metadata-link [data-href]",
-  "[data-href].internal-link",
   ".internal-link[data-href]",
   ".internal-link[href]",
 ].join(", ");
@@ -59,9 +58,11 @@ export function findLinkElement(target: Element | null): HTMLElement | null {
   const directLink = target.closest<HTMLElement>(INTERNAL_LINK_SELECTOR);
   if (directLink) return directLink;
 
-  // In Obsidian properties, a click inside a property value may hit a child of metadata-link
+  // In Obsidian properties, a click inside a property value may hit a child of a metadata link.
   const metadataProperty = target.closest(".metadata-property-value");
   if (metadataProperty) {
+    const closestDataHref = target.closest<HTMLElement>(".metadata-link-inner[data-href], [data-href]");
+    if (closestDataHref && metadataProperty.contains(closestDataHref)) return closestDataHref;
     const inner = metadataProperty.querySelector<HTMLElement>(".metadata-link-inner[data-href], [data-href]");
     if (inner && (inner === target || inner.contains(target))) return inner;
   }

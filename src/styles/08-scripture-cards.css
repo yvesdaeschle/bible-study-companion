@@ -31,15 +31,13 @@
  * On the dark card (secondary-alt, lighter than the page) the shared accent
  * text measured 4.4:1 (critique 5.10). The card takes a lighter one.
  */
-.theme-dark .bsc-scripture-embed {
-  --bsc-accent-text: color-mix(in srgb, var(--interactive-accent) 50%, var(--text-normal));
-}
-/* Head grows with the note's text: at 22 px text it stayed 12 px. */
-.bsc-scripture-embed .bsc-embed-title {
-  font-size: max(var(--font-ui-smaller), 0.72em);
+@supports (color: color-mix(in srgb, red, blue)) {
+  .theme-dark .bsc-scripture-embed {
+    --bsc-accent-text: color-mix(in srgb, var(--interactive-accent) 50%, var(--text-normal));
+  }
 }
 .bsc-scripture-embed.is-missing {
-  border-left-color: var(--text-error, #e93147);
+  border-left-color: var(--text-error);
 }
 
 .bsc-embed-meta {
@@ -55,7 +53,8 @@
   align-items: center;
   gap: 6px;
   color: var(--bsc-accent-text);
-  font-size: var(--font-ui-smaller);
+  /* Head grows with the note's text: at 22 px text it stayed 12 px. */
+  font-size: max(var(--font-ui-smaller), 0.72em);
   font-weight: var(--font-bold);
   text-decoration: none;
   cursor: pointer;

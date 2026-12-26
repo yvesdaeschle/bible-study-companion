@@ -1,5 +1,5 @@
 import { App, Modal, Setting } from "obsidian";
-import { nameDialog } from "../ui/dialog";
+import { isImeComposing, markButtonDestructive, modalWindow, nameDialog, trapModalTab } from "../ui/dialog";
 
 /**
  * A prompt before a step that takes something away.
@@ -21,6 +21,7 @@ interface ConfirmPrompt {
 export class ConfirmModal extends Modal {
   private confirmed = false;
   private focusTimer: number | null = null;
+  private onTrapKeydown: ((event: KeyboardEvent) => void) | null = null;
 
   constructor(
     app: App,
@@ -33,6 +34,7 @@ export class ConfirmModal extends Modal {
 
   override onOpen(): void {
     const { contentEl, modalEl } = this;
+    const win = modalWindow(modalEl);
     this.confirmed = false;
     modalEl.addClass("bsc-confirm-modal");
     contentEl.empty();
@@ -41,12 +43,19 @@ export class ConfirmModal extends Modal {
     const text = contentEl.createDiv({ cls: "bsc-confirm-text", text: this.prompt.text });
     nameDialog(modalEl, title, text);
 
+    if (this.onTrapKeydown) modalEl.removeEventListener("keydown", this.onTrapKeydown);
+    this.onTrapKeydown = (event: KeyboardEvent) => {
+      if (event.key !== "Tab" || isImeComposing(event)) return;
+      trapModalTab(modalEl, event);
+    };
+    modalEl.addEventListener("keydown", this.onTrapKeydown);
+
     // Enter presses the focused button. Where the step deletes or discards,
     // that is „Abbrechen“ (E20): a reflexive Enter must not lose anything.
     // A harmless step keeps Enter on its action.
     const focusLater = (el: HTMLElement) => {
-      if (this.focusTimer !== null) window.clearTimeout(this.focusTimer);
-      this.focusTimer = window.setTimeout(() => {
+      if (this.focusTimer !== null) win.clearTimeout(this.focusTimer);
+      this.focusTimer = win.setTimeout(() => {
         this.focusTimer = null;
         el.focus();
       }, 0);
@@ -58,7 +67,7 @@ export class ConfirmModal extends Modal {
       })
       .addButton((button) => {
         button.setButtonText(this.prompt.confirmText).setCta();
-        if (this.prompt.danger) button.setWarning();
+        if (this.prompt.danger) markButtonDestructive(button);
         button.onClick(() => {
           this.confirmed = true;
           this.close();
@@ -69,8 +78,12 @@ export class ConfirmModal extends Modal {
 
   override onClose(): void {
     if (this.focusTimer !== null) {
-      window.clearTimeout(this.focusTimer);
+      modalWindow(this.modalEl).clearTimeout(this.focusTimer);
       this.focusTimer = null;
+    }
+    if (this.onTrapKeydown) {
+      this.modalEl.removeEventListener("keydown", this.onTrapKeydown);
+      this.onTrapKeydown = null;
     }
     this.contentEl.empty();
     // Only after closing: otherwise the next action's menu would sit behind a

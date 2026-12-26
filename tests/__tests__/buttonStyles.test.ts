@@ -67,8 +67,14 @@ const RESTING: Record<string, string> = {
   "bsc-tab": ".bsc-reader .bsc-tab",
   "bsc-verse-badge": ".bsc-reader .bsc-verse-badge",
   "bsc-card-act": ".bsc-study .bsc-card-act",
-  "bsc-card-tool-btn": ".bsc-study .bsc-card-tool-btn",
   "bsc-popover-btn": ".bsc-popover .bsc-popover-btn",
+  "bsc-study-empty-btn": ".bsc-empty .bsc-study-empty-btn",
+  "bsc-study-uebermacht-ignore": ".bsc-study .bsc-study-uebermacht-ignore",
+  "bsc-chip": ".bsc-study .bsc-chip",
+  "bsc-quick-action": ".bsc-quick-modal .bsc-quick-action",
+  "bsc-lane-header": ".bsc-refs-sidebar .bsc-lane-header",
+  "bsc-refs-item": ".bsc-refs-sidebar .bsc-refs-item",
+  "bsc-refs-bulk-action": ".bsc-refs-sidebar .bsc-refs-bulk-action",
 };
 
 const PAINT = /(^|;)\s*(background|box-shadow|color)\s*:/;
@@ -129,5 +135,28 @@ describe("plugin buttons beat Obsidian's default button rule", () => {
     expect(hidden, ".bsc-reader .bsc-nav-back.is-hidden not found").toBeDefined();
     expect(hidden!.body).toMatch(/\bdisplay\s*:\s*none\b/);
     expect(compare(specificity(hidden!.selector), specificity(arrow!.selector))).toBeGreaterThan(0);
+  });
+
+  it("hovered verse number beats .is-hovered verse tint so contrast never collapses", () => {
+    const verseHovered = all.find((r) => r.selector === ".bsc-reader .bsc-verse.is-hovered .bsc-verse-num");
+    const numHovered = all.find((r) => r.selector === ".bsc-reader .bsc-verse.is-hovered .bsc-verse-num:hover");
+    expect(verseHovered, "verse hover rule exists").toBeDefined();
+    expect(numHovered, "verse number hover rule exists").toBeDefined();
+    expect(compare(specificity(numHovered!.selector), specificity(verseHovered!.selector))).toBeGreaterThan(0);
+    expect(numHovered!.body).toMatch(/background:\s*var\(--bsc-accent-text\)/);
+    expect(numHovered!.body).toMatch(/color:\s*var\(--background-primary\)/);
+  });
+
+  it("focus-visible never passes border shorthand --bsc-focus-ring into box-shadow", () => {
+    expect(css).not.toMatch(/box-shadow:\s*var\(--bsc-focus-ring\)/);
+    const ignoreFocus = all.find((r) => r.selector === ".bsc-study .bsc-study-uebermacht-ignore:focus-visible");
+    expect(ignoreFocus?.body).toMatch(/outline:\s*var\(--bsc-focus-ring\)/);
+  });
+
+  it("shortcuts modal mobile media query comes after the base grid rule", () => {
+    const baseAt = css.indexOf(".bsc-shortcuts-grid {");
+    const mediaAt = css.indexOf("@media (max-width: 560px)");
+    expect(baseAt).toBeGreaterThan(-1);
+    expect(mediaAt).toBeGreaterThan(baseAt);
   });
 });

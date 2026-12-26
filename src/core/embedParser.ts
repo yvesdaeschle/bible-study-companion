@@ -111,15 +111,16 @@ export function parseEmbedTarget(target: string): ScriptureRef | null {
   const withoutAlias = target.split(/\\?\|/)[0].trim();
   if (!withoutAlias) return null;
 
-  // Before `parseReference`: for single-chapter books, `Judas#1, 3` would
-  // otherwise match `chapter=1, verse=3` via the German comma rule instead of
-  // listing verses 1 and 3.
+  // Before `parseReference`: for single-chapter books, `Judas#1, 3` or
+  // `Judas 1, 3-5` would otherwise match `chapter=1, verse=3` via the German
+  // comma rule instead of listing verses 1 and 3.
   const cleaned = normalize(withoutAlias);
-  const singleHashList = cleaned.includes(",")
-    ? matchSingleChapterList(cleaned, SINGLE_CHAPTER_HASH_LIST)
+  const singleChapterList = cleaned.includes(",")
+    ? (matchSingleChapterList(cleaned, SINGLE_CHAPTER_HASH_LIST) ??
+        (cleaned.includes(", ") ? matchSingleChapterList(cleaned, SINGLE_CHAPTER_SPACE_LIST) : null))
     : null;
 
-  const reference = singleHashList ?? parseReference(withoutAlias) ?? parseMultiRangeTarget(withoutAlias);
+  const reference = singleChapterList ?? parseReference(withoutAlias) ?? parseMultiRangeTarget(withoutAlias);
   // Without a verse it stays Obsidian's own embed.
   if (!reference || reference.startVerse === null) return null;
 

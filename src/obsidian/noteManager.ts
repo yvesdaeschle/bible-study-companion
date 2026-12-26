@@ -1,4 +1,5 @@
 import type { App, TFile } from "obsidian";
+import { failureNotice } from "../ui/failureNotice";
 
 /**
  * Opening notes from mention cards and passages.
@@ -7,7 +8,12 @@ import type { App, TFile } from "obsidian";
 /** Opens a note in a tab in the main area. */
 export async function openNote(app: App, file: TFile): Promise<void> {
   const leaf = app.workspace.getLeaf("tab");
-  await leaf.openFile(file);
+  try {
+    await leaf.openFile(file, { active: true });
+  } catch (error) {
+    leaf.detach?.();
+    failureNotice(`„${file.basename || file.path}“ konnte nicht geöffnet werden.`, error, "Prüfe, ob die Datei noch im Vault liegt.");
+  }
 }
 
 /**
@@ -17,5 +23,10 @@ export async function openNote(app: App, file: TFile): Promise<void> {
  */
 export async function openAtLine(app: App, file: TFile, line: number): Promise<void> {
   const leaf = app.workspace.getLeaf("tab");
-  await leaf.openFile(file, { eState: { line: Math.max(0, line - 1) } });
+  try {
+    await leaf.openFile(file, { active: true, eState: { line: Math.max(0, line - 1) } });
+  } catch (error) {
+    leaf.detach?.();
+    failureNotice(`„${file.basename || file.path}“ konnte nicht geöffnet werden.`, error, "Prüfe, ob die Datei noch im Vault liegt.");
+  }
 }

@@ -1,5 +1,5 @@
 import { App, Modal, Setting, TFile, setIcon } from "obsidian";
-import { nameDialog } from "../ui/dialog";
+import { isImeComposing, modalWindow, nameDialog, trapModalTab } from "../ui/dialog";
 import { failureNotice } from "../ui/failureNotice";
 import type { VerseRef } from "../views/StudyMedia";
 import type { MediaHit } from "../indexers/MediaIndexManager";
@@ -14,6 +14,7 @@ export type MediaDeleteAction = "unlink" | "delete";
 export class MediaDeleteModal extends Modal {
   private handled = false;
   private focusTimer: number | null = null;
+  private onTrapKeydown: ((event: KeyboardEvent) => void) | null = null;
 
   constructor(
     app: App,
@@ -29,9 +30,17 @@ export class MediaDeleteModal extends Modal {
 
   override onOpen(): void {
     const { contentEl, modalEl } = this;
+    const win = modalWindow(modalEl);
     this.handled = false;
     modalEl.addClass("bsc-media-delete-modal");
     contentEl.empty();
+
+    if (this.onTrapKeydown) modalEl.removeEventListener("keydown", this.onTrapKeydown);
+    this.onTrapKeydown = (event: KeyboardEvent) => {
+      if (event.key !== "Tab" || isImeComposing(event)) return;
+      trapModalTab(modalEl, event);
+    };
+    modalEl.addEventListener("keydown", this.onTrapKeydown);
 
     const refText = `${this.target.book.shortName} ${this.target.chapter}:${this.target.verse}`;
     const title = contentEl.createEl("h3", { cls: "bsc-confirm-title", text: "Medium entfernen" });
@@ -62,8 +71,8 @@ export class MediaDeleteModal extends Modal {
 
     unlinkButton.onclick = () => this.runAction("unlink");
     // The safe choice has the focus, so Enter never reaches „Datei löschen“.
-    if (this.focusTimer !== null) window.clearTimeout(this.focusTimer);
-    this.focusTimer = window.setTimeout(() => {
+    if (this.focusTimer !== null) win.clearTimeout(this.focusTimer);
+    this.focusTimer = win.setTimeout(() => {
       this.focusTimer = null;
       unlinkButton.focus();
     }, 0);
@@ -121,8 +130,12 @@ export class MediaDeleteModal extends Modal {
 
   override onClose(): void {
     if (this.focusTimer !== null) {
-      window.clearTimeout(this.focusTimer);
+      modalWindow(this.modalEl).clearTimeout(this.focusTimer);
       this.focusTimer = null;
+    }
+    if (this.onTrapKeydown) {
+      this.modalEl.removeEventListener("keydown", this.onTrapKeydown);
+      this.onTrapKeydown = null;
     }
     this.contentEl.empty();
   }

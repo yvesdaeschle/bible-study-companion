@@ -45,6 +45,7 @@ export class MentionList {
     mentions: MentionHit[],
     initiallyCollapsed = false,
     onToggle?: (collapsed: boolean) => void,
+    isSuperseded?: () => boolean,
   ): Promise<void> {
     const area = section(parent, SECTION_NAMES.mentions, mentions.length, initiallyCollapsed, onToggle);
 
@@ -56,11 +57,19 @@ export class MentionList {
       return;
     }
 
+    // `StudyPane.draw()` builds into a detached off-screen container before
+    // mounting it, so `area.isConnected` starts as `false` in real DOM. Only
+    // treat detachment as cancellation once the section has actually mounted.
     let unloaded = false;
+    let wasConnected = area.isConnected === true;
     host.register?.(() => {
       unloaded = true;
     });
-    const isCancelled = () => unloaded || area.isConnected === false;
+    const isCancelled = () => {
+      if (unloaded || isSuperseded?.()) return true;
+      if (area.isConnected === true) wasConnected = true;
+      return wasConnected && area.isConnected === false;
+    };
 
     this.showOverflow(area, mentions);
     await this.drawCards(area, host, mentions, 0, isCancelled);
@@ -98,14 +107,18 @@ export class MentionList {
       setIcon(moreBtn.createSpan(), "chevron-down");
       moreBtn.createSpan({ text: label });
       moreBtn.onclick = async () => {
-        if (isCancelled()) return;
-        moreBtn.remove();
+        if (isCancelled() || moreBtn.disabled) return;
+        moreBtn.disabled = true;
         try {
           const firstNewCard = await this.drawCards(area, host, mentions, from + page.length, isCancelled);
-          if (!isCancelled() && firstNewCard && firstNewCard.isConnected !== false) {
-            firstNewCard.querySelector<HTMLElement>(".bsc-card-title, button")?.focus();
+          if (!isCancelled()) {
+            moreBtn.remove();
+            if (firstNewCard && firstNewCard.isConnected !== false) {
+              firstNewCard.querySelector<HTMLElement>(".bsc-card-title, button")?.focus();
+            }
           }
         } catch (error) {
+          moreBtn.disabled = false;
           console.warn("[Bible Study Companion] Could not load more mentions:", error);
           failureNotice("Weitere Erwähnungen konnten nicht geladen werden.", error, "Wähle den Vers erneut aus.");
         }
@@ -295,7 +308,12 @@ export class MentionList {
     });
     ignoreButton.onclick = () => {
       ignoreButton.setAttribute("disabled", "true");
+      const nextFocus =
+        area.querySelector<HTMLElement>(".bsc-mention-card .bsc-card-title, .bsc-mention-card button") ??
+        area.parentElement?.querySelector<HTMLElement>(".bsc-section-head") ??
+        null;
       box.remove();
+      nextFocus?.focus?.({ preventScroll: true });
       void Promise.resolve(ignoreAction(match.folder)).catch((error) => {
         console.warn("[Bible Study Companion] Could not ignore archive hint folder:", error);
       });

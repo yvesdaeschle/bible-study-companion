@@ -178,6 +178,39 @@ describe("VaultVerseIndexer — overlapping passes", () => {
 
     expect(idx.countFor(BIBLE_BOOKS[0], 49, 14)).toBe(0);
   });
+
+  it("leaves no ghost entries when a note is deleted while processQueue is reading it", async () => {
+    let releaseRead: (text: string) => void = () => {};
+    const file = Object.assign(new TFile(), { path: "Notes/a.md", basename: "a", extension: "md" });
+    let alive = true;
+    const listeners: Record<string, ((...a: any[]) => void)[]> = {};
+    const app = {
+      vault: {
+        getMarkdownFiles: () => (alive ? [file] : []),
+        getAbstractFileByPath: (p: string) => (alive && p === file.path ? file : null),
+        cachedRead: () => new Promise<string>((res) => { releaseRead = res; }),
+        on: (name: string, fn: (...a: any[]) => void) => {
+          (listeners[name] ??= []).push(fn);
+          return {};
+        },
+      },
+      metadataCache: { getFileCache: () => null },
+    } as any;
+
+    const idx = new VaultVerseIndexer(app, () => mergeSettings(undefined));
+    idx.events();
+    for (const fn of listeners.modify ?? []) fn(file);
+    await vi.advanceTimersByTimeAsync(650);
+
+    // Delete occurs while cachedRead is still in flight.
+    alive = false;
+    for (const fn of listeners.delete ?? []) fn(file);
+    releaseRead("Siehe 1. Mose 49:14 dazu.");
+    await drive(idx.settled());
+
+    expect(idx.countFor(BIBLE_BOOKS[0], 49, 14)).toBe(0);
+    idx.dispose();
+  });
 });
 
 

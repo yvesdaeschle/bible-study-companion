@@ -28,7 +28,7 @@
 .is-narrow .bsc-tabs {
   display: flex;
   margin: 0;
-  padding: 0 max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+  padding: 0 max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px));
   background: var(--background-primary);
   border-bottom: 1px solid var(--background-modifier-border);
 }
@@ -39,6 +39,7 @@
   gap: 2px;
   padding: 2px;
   border-radius: var(--radius-m, 8px);
+  background: var(--background-secondary);
   background: color-mix(in srgb, var(--text-normal) 6%, var(--background-secondary));
   border: 1px solid var(--background-modifier-border);
 }
@@ -62,14 +63,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
   cursor: pointer;
-  transition: background 120ms ease, color 120ms ease, box-shadow 120ms ease;
+  transition: background var(--bsc-fast) ease, color var(--bsc-fast) ease, box-shadow var(--bsc-fast) ease;
 }
 .bsc-tab-icon {
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
   color: inherit;
-  transition: color 120ms ease;
+  transition: color var(--bsc-fast) ease;
 }
 .bsc-tab-icon svg {
   width: 13px;
@@ -77,11 +78,12 @@
 }
 .bsc-tab:hover {
   color: var(--text-normal);
+  background: var(--background-modifier-hover);
   background: color-mix(in srgb, var(--text-normal) 6%, transparent);
 }
 .bsc-tab.is-active {
   background: var(--background-primary);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.05);
+  box-shadow: var(--shadow-s);
   color: var(--text-normal);
   font-weight: var(--font-semibold);
 }
@@ -92,19 +94,21 @@
    active segment sat as a hole in the grey bar (1.7:1). Lighter than the bar, as
    iOS draws its own segmented controls. */
 .theme-dark .bsc-tab.is-active {
+  background: var(--background-modifier-hover);
   background: color-mix(in srgb, var(--text-normal) 22%, var(--background-secondary));
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-s);
 }
 
 .bsc-tab.is-active:hover {
   color: var(--text-normal);
 }
-.bsc-tab:focus-visible {
+.bsc-reader .bsc-tab:focus-visible {
   outline: var(--bsc-focus-ring);
   outline-offset: -2px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .bsc-tab {
+  .bsc-reader .bsc-tab,
+  .bsc-tab-icon {
     transition: none;
   }
 }
@@ -145,7 +149,7 @@
   left: 0;
   width: 2px;
   background: transparent;
-  transition: background 120ms ease;
+  transition: background var(--bsc-fast) ease;
 }
 .bsc-split-handle:hover::after,
 .bsc-split-handle:focus-visible::after,
@@ -178,7 +182,5 @@
 }
 .is-narrow .bsc-chapter {
   padding: 0 16px 0 var(--bsc-gutter-width);
-  padding-left: max(var(--bsc-gutter-width), env(safe-area-inset-left));
-  padding-right: max(16px, env(safe-area-inset-right));
 }
 

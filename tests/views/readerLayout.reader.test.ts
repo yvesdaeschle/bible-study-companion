@@ -87,7 +87,7 @@ describe("Reader — flowing text", () => {
     expect(state.endVerse).toBe(2);
 
     const newReader = world(null);
-    await newReader.setState(state, null);
+    await newReader.setState(state, { history: false });
 
     const restoredState = newReader.getState();
     expect(restoredState.verse).toBe(1);

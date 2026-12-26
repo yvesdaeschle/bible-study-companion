@@ -251,4 +251,21 @@ describe("BibleRefsSidebarView — concurrency & debouncing", () => {
 
     await view.onClose();
   });
+
+  it("does not revive or render content when onClose happens during an in-flight rescan", async () => {
+    const env = createFakeEnv([
+      { path: "Notes/a.md", content: "Siehe 1. Mose 49:14 dazu.", delay: 40 },
+    ]);
+
+    const view = new BibleRefsSidebarView(env.leaf);
+    await view.onOpen();
+
+    env.setActiveFile("Notes/a.md");
+    const pending = view.rescan(true);
+    await view.onClose();
+    await pending;
+
+    expect(view.getCurrentFile()).toBeNull();
+    expect(view.contentEl.querySelectorAll(".bsc-refs-item")).toHaveLength(0);
+  });
 });

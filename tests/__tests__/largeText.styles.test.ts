@@ -24,7 +24,7 @@ const TEXT_CARRIERS = [
   ".bsc-reader .bsc-verse-badge",
   ".bsc-refs-notes-badge",
   ".bsc-media-missing",
-  ".bsc-study-empty-btn",
+  ".bsc-empty .bsc-study-empty-btn",
   ".is-compact-header .bsc-omnibox:not(:focus-within)",
   ".is-phone .is-compact-header .bsc-omnibox:not(:focus-within)",
   ".is-phone .bsc-note-gutter .bsc-verse-badge",

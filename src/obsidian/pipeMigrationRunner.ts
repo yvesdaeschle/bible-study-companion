@@ -64,8 +64,17 @@ type Rewrite = (content: string) => {
 
 /** How many changes the prompt previews. */
 const EXAMPLE_COUNT = 5;
+/** Slice budget before yielding to the UI thread during vault-wide passes. */
+const MIGRATION_SLICE_MS = 12;
+/** Stop aborting through a vault after consecutive write errors (e.g. read-only FS). */
+const MAX_CONSECUTIVE_WRITE_FAILURES = 5;
 
-interface MigrationResult {
+export interface MigrationFailure {
+  path: string;
+  error: unknown;
+}
+
+export interface MigrationResult {
   /** Replacements actually written. */
   written: number;
   /** Files something was written into. */
@@ -76,6 +85,21 @@ interface MigrationResult {
    * be worse than the notice.
    */
   skipped: string[];
+  /** Files that failed with an I/O or runtime error during `vault.process` (omitted when empty). */
+  failed?: MigrationFailure[];
+}
+
+/** Shared lock preventing concurrent vault-wide rewrite passes from colliding. */
+let vaultMigrationLocked = false;
+
+export function tryAcquireVaultMigrationLock(): boolean {
+  if (vaultMigrationLocked) return false;
+  vaultMigrationLocked = true;
+  return true;
+}
+
+export function releaseVaultMigrationLock(): void {
+  vaultMigrationLocked = false;
 }
 
 /**
@@ -130,6 +154,7 @@ async function scanVault(app: App, include: (path: string) => boolean, rewrite: 
   const affected: MigrationHit[] = [];
   const examples: MigrationExample[] = [];
   let total = 0;
+  let sliceStart = performance.now();
 
   for (const file of files) {
     // cachedRead: this is only looking. It is read again in a moment, and
@@ -137,17 +162,23 @@ async function scanVault(app: App, include: (path: string) => boolean, rewrite: 
     let content: string;
     try {
       content = await app.vault.cachedRead(file);
-    } catch {
-      // Unreadable (not downloaded, deleted meanwhile): leave it out of the scan.
+    } catch (error) {
+      // Unreadable (not downloaded, deleted meanwhile): log and leave out of the scan.
+      console.warn(`[Bible Study Companion] Could not read ${file.path} during vault scan:`, error);
       continue;
     }
     const { replacements, conversions } = rewrite(content);
-    if (replacements === 0) continue;
-    affected.push({ path: file.path, writtenCount: replacements });
-    total += replacements;
-    for (const change of conversions ?? []) {
-      if (examples.length >= EXAMPLE_COUNT) break;
-      examples.push({ path: file.path, line: change.line, original: change.original, replacement: change.replacement });
+    if (replacements > 0) {
+      affected.push({ path: file.path, writtenCount: replacements });
+      total += replacements;
+      for (const change of conversions ?? []) {
+        if (examples.length >= EXAMPLE_COUNT) break;
+        examples.push({ path: file.path, line: change.line, original: change.original, replacement: change.replacement });
+      }
+    }
+    if (performance.now() - sliceStart >= MIGRATION_SLICE_MS) {
+      await new Promise((resolve) => window.setTimeout(resolve, 0));
+      sliceStart = performance.now();
     }
   }
 
@@ -159,12 +190,16 @@ async function scanVault(app: App, include: (path: string) => boolean, rewrite: 
  *
  * It deliberately does *not* abort when a file has changed. The changes are
  * independent of one another; a note somebody else has touched meanwhile is
- * skipped and reported, and the rest are done.
+ * skipped and reported, and the rest are done. Repeated I/O write failures are
+ * recorded separately and stop the pass early.
  */
 async function applyMigration(app: App, scan: MigrationScan, rewrite: Rewrite): Promise<MigrationResult> {
   let written = 0;
   let files = 0;
   const skipped: string[] = [];
+  const failed: MigrationFailure[] = [];
+  let consecutiveFailures = 0;
+  let sliceStart = performance.now();
 
   for (const hit of scan.affected) {
     const file = findFile(app, hit.path);
@@ -183,9 +218,12 @@ async function applyMigration(app: App, scan: MigrationScan, rewrite: Rewrite): 
         if (replacements === 0) return current;
         return updated;
       });
-    } catch {
-      // Deleted or locked meanwhile: skipped and reported, the rest carries on.
-      skipped.push(hit.path);
+      consecutiveFailures = 0;
+    } catch (error) {
+      console.warn(`[Bible Study Companion] Failed to update ${hit.path}:`, error);
+      failed.push({ path: hit.path, error });
+      consecutiveFailures++;
+      if (consecutiveFailures >= MAX_CONSECUTIVE_WRITE_FAILURES) break;
       continue;
     }
 
@@ -197,7 +235,11 @@ async function applyMigration(app: App, scan: MigrationScan, rewrite: Rewrite): 
 
     written += writtenCount;
     files++;
+    if (performance.now() - sliceStart >= MIGRATION_SLICE_MS) {
+      await new Promise((resolve) => window.setTimeout(resolve, 0));
+      sliceStart = performance.now();
+    }
   }
 
-  return { written, files, skipped };
+  return failed.length > 0 ? { written, files, skipped, failed } : { written, files, skipped };
 }

@@ -203,7 +203,7 @@ let plainPattern: RegExp | null = null;
 function getPlainPattern(): RegExp {
   if (!plainPattern) {
     plainPattern = new RegExp(
-      `(?<![\\p{L}\\p{N}_\\]])(${getBookPattern()})(\\.?)${GAP}*(\\d{1,3})${GAP}*([:,])${GAP}*(\\d{1,3})(?!\\d)(?:${GAP}*(?:${DASH}${GAP}*(\\d{1,3})(?!\\d)(?:${GAP}*:${GAP}*(\\d{1,3})(?!\\d))?|,${GAP}*(\\d{1,3})(?![\\p{L}\\d])))?`,
+      `(?<![\\p{L}\\p{M}\\p{N}_\\]])(${getBookPattern()})(\\.?)${GAP}*(\\d{1,3})${GAP}*([:,])${GAP}*(\\d{1,3})(?!\\d)(?:${GAP}*(?:${DASH}${GAP}*(\\d{1,3})(?!\\d)(?:${GAP}*:${GAP}*(\\d{1,3})(?!\\d))?|,${GAP}*(\\d{1,3})(?![\\p{L}\\d])))?`,
       "giu",
     );
   }
@@ -211,11 +211,39 @@ function getPlainPattern(): RegExp {
   return plainPattern;
 }
 
+/**
+ * Sticky matcher for a numbered book designation followed by a chapter/verse number
+ * (e.g. `2. Mose 1`, `2 Tim 3`, `2Jo 3`). Used to keep a trailing comma verse
+ * from swallowing the leading digit of a following numbered book.
+ */
+let numberedBookAhead: RegExp | null = null;
+function startsNumberedBookAt(text: string, offset: number): boolean {
+  if (!numberedBookAhead) {
+    const labels = new Set<string>();
+    for (const book of BIBLE_BOOKS) {
+      for (const word of [book.name, book.shortName, ...book.abbreviations]) {
+        if (!/^[1-5]/.test(word)) continue;
+        labels.add(word.normalize("NFC"));
+        labels.add(word.normalize("NFD"));
+      }
+    }
+    const alternation = [...new Set([...labels].map(designationPattern))]
+      .sort((a, b) => b.length - a.length)
+      .join("|");
+    numberedBookAhead = new RegExp(`(?:${alternation})\\.?${GAP}*\\d{1,3}(?!\\d)`, "iy");
+  }
+  numberedBookAhead.lastIndex = offset;
+  return numberedBookAhead.test(text);
+}
+
 /** A book number at the start of a match: „1. “, „1.“, „1 “, „1“, „1\. “. */
 const LEADING_NUMBER = new RegExp(`^[1-5]\\\\?\\.?${GAP}*`);
 
 /** A range at the end of a match: „ - 700“ or „, 700“. */
 const RANGE_TAIL = new RegExp(`${GAP}*(?:${DASH}|,)${GAP}*\\d{1,3}$`);
+
+/** A bare comma verse tail that was dropped from a running-text match: `, 4`. */
+const DROPPED_COMMA_TAIL = new RegExp(`^${GAP}*,${GAP}*\\d{1,3}$`);
 
 /** The end verse of a passage across chapters at the end of a match: „:2“ in „49:33-50:2“. */
 const CROSS_CHAPTER_TAIL = new RegExp(`${GAP}*:${GAP}*\\d{1,3}$`);
@@ -263,7 +291,7 @@ function readPlainMatch(m: RegExpExecArray): { reference: ScriptureRef; matchTex
  * tabs only, never a line break.
  */
 const CONTINUATION = new RegExp(
-  `(${GAP}*[;,]${GAP}*)(\\d{1,3}${GAP}*:${GAP}*\\d{1,3})(?:${GAP}*${DASH}${GAP}*(\\d{1,3})(?:${GAP}*:${GAP}*\\d{1,3})?)?`,
+  `(${GAP}*[;,]${GAP}*)(\\d{1,3}${GAP}*:${GAP}*\\d{1,3}(?!\\d))(?:${GAP}*${DASH}${GAP}*(\\d{1,3})(?!\\d)(?:${GAP}*:${GAP}*\\d{1,3}(?!\\d))?)?`,
   "y",
 );
 
@@ -395,7 +423,7 @@ function soleReference(content: string): boolean {
  */
 function propertyRanges(text: string, frontmatterEnd: number, names: readonly string[]): { from: number; to: number; name: string }[] {
   if (frontmatterEnd === 0 || names.length === 0) return [];
-  const wanted = new Set(names.map((name) => name.trim()).filter(Boolean));
+  const wanted = new Set(names.map((name) => name.normalize("NFC").trim()).filter(Boolean));
   const ranges: { from: number; to: number; name: string }[] = [];
   let current: string | null = null;
   let position = 0;
@@ -403,11 +431,12 @@ function propertyRanges(text: string, frontmatterEnd: number, names: readonly st
     const cleanLine = line.replace(/\r$/, "");
     const key = /^([^\s:#][^:]*?)[ \t]*:(?=[ \t]|$)/.exec(cleanLine);
     if (key) {
-      current = wanted.has(key[1]) ? key[1] : null;
+      const normalizedKey = key[1].normalize("NFC");
+      current = wanted.has(normalizedKey) ? normalizedKey : null;
       if (current !== null) ranges.push({ from: position + key[0].length, to: position + cleanLine.length, name: current });
-    } else if (current !== null && /^[ \t]+-[ \t]/.test(cleanLine)) {
+    } else if (current !== null && /^[ \t]*-[ \t]/.test(cleanLine)) {
       ranges.push({ from: position, to: position + cleanLine.length, name: current });
-    } else if (!/^[ \t]/.test(cleanLine)) {
+    } else if (cleanLine.trim() !== "" && !cleanLine.trimStart().startsWith("#") && !/^[ \t]/.test(cleanLine)) {
       current = null;
     }
     position += line.length + 1;
@@ -435,10 +464,11 @@ export function findMentions(source: string, options: FindMentionsOptions = {}):
   const bodyFrom = options.skipFrontmatter ? fmLen : 0;
   const bodyRaw = fmLen > 0 ? source.slice(fmLen) : source;
   let bodyText = withoutCode(bodyRaw, soleReference);
-  if (bodyText.includes("<!--") || bodyText.includes("%%")) {
+  if (bodyText.includes("<!--") || bodyText.includes("%%") || bodyText.includes("$$")) {
     const bodyView = new View(bodyText);
     blankPaired(bodyView, "<!--", "-->");
     blankPaired(bodyView, "%%", "%%");
+    blankPaired(bodyView, "$$", "$$");
     bodyText = bodyView.text();
   }
   const text = fmLen > 0 ? source.slice(0, fmLen) + bodyText : bodyText;
@@ -457,7 +487,7 @@ export function findMentions(source: string, options: FindMentionsOptions = {}):
   };
 
   // 1) Wiki links. Target and anchor are read together.
-  const wikiPattern = /\[\[([^\]|#\n]{1,300}?)(?:#([^\]|\n]{1,100}?))?(?:\\?\|([^\]\n]{0,300}?))?\]\]/g;
+  const wikiPattern = /\[\[([^[\]|#\n]{1,300}?)(?:#([^[\]|\n]{1,100}?))?(?:\\?\|([^[\]\n]{0,300}?))?\]\]/g;
   let m: RegExpExecArray | null;
   while ((m = wikiPattern.exec(text)) !== null) {
     // Reserve every wiki link (including non-Bible note titles) so later
@@ -465,7 +495,7 @@ export function findMentions(source: string, options: FindMentionsOptions = {}):
     taken.push([m.index, m.index + m[0].length]);
     const target = m[1].trim();
     const anchor = m[2]?.trim();
-    const targetReference = parseReference(anchor ? `${target}#${anchor}` : target);
+    const targetReference = parseBibleLink(anchor ? `${target}#${anchor}` : target);
     const reference =
       targetReference && m[3] ? referenceWithAliasRange(targetReference, m[3]) : targetReference;
     if (!reference || reference.startVerse === null) continue;
@@ -487,7 +517,7 @@ export function findMentions(source: string, options: FindMentionsOptions = {}):
   // 2) Standard Markdown links: [alias](target) (not images ![...](...))
   // The wiki links are in reading order, and so are these matches: one moving
   // pointer, as in the running-text pass below.
-  const mdPattern = /\[([^\]\n]{1,300}?)\]\(([^)\n]{1,2000}?)\)/g;
+  const mdPattern = /\[([^[\]\n]{1,300}?)\]\(([^)\n]{1,2000}?)\)/g;
   const wikiSpans = [...taken];
   let wikiFrom = 0;
   while ((m = mdPattern.exec(text)) !== null) {
@@ -562,6 +592,15 @@ export function findMentions(source: string, options: FindMentionsOptions = {}):
     if (m[4] === "," && (m[2] === "." || ambiguous)) {
       continue;
     }
+    if (m[4] === ",") {
+      const commaOffset = m[0].indexOf(",", m[1].length + m[2].length + m[3].length);
+      let verseStart = m.index + commaOffset + 1;
+      while (verseStart < text.length && /[ \t\u00a0\u2009\u202f]/.test(text[verseStart])) verseStart++;
+      if (startsNumberedBookAt(text, verseStart)) {
+        pattern.lastIndex = verseStart;
+        continue;
+      }
+    }
     /*
      * A colon rules out a list, not a clock: „am 9:15“, „Am 5:10 Uhr“, „Am 08:15“.
      * A book is capitalised; written small, these forms are the ordinary words.
@@ -577,12 +616,17 @@ export function findMentions(source: string, options: FindMentionsOptions = {}):
 
     /*
      * „Jes 1:18, 19:5“: the main expression reads „1:18, 19“ as a comma
-     * range, but the „:5“ behind it shows that 19 is a chapter. Keep only the
-     * first passage; the continuation step then finds „19:5“.
+     * range, but the „:5“ behind it shows that 19 is a chapter. Likewise,
+     * „1Mo 1:1, 2. Mose 1:1“ starts a numbered book at the comma digit.
+     * Keep only the first passage; the continuation or next pass finds what follows.
      */
     let reading: { reference: ScriptureRef; matchText: string } | null;
     CHAPTER_COLON_AHEAD.lastIndex = m.index + m[0].length;
-    if (m[8] !== undefined && CHAPTER_COLON_AHEAD.test(text)) {
+    const commaDigitOffset = m[8] !== undefined ? m.index + m[0].length - m[8].length : -1;
+    if (
+      m[8] !== undefined &&
+      (CHAPTER_COLON_AHEAD.test(text) || startsNumberedBookAt(text, commaDigitOffset))
+    ) {
       const single = m[0].replace(RANGE_TAIL, "");
       const ref = parseWritten(single);
       reading = ref ? { reference: ref, matchText: single } : null;
@@ -623,8 +667,11 @@ export function findMentions(source: string, options: FindMentionsOptions = {}):
      */
     let chain = readContinuations(text, m.index + matchText.length, reference.book);
     const droppedComma = m[0].slice(matchText.length);
-    if (chain.found.length === 0 && new RegExp(`^${GAP}*,${GAP}*\\d{1,3}$`).test(droppedComma)) {
-      chain = readContinuations(text, m.index + m[0].length, reference.book);
+    if (chain.found.length === 0 && DROPPED_COMMA_TAIL.test(droppedComma)) {
+      const droppedDigitOffset = m.index + m[0].length - (m[8]?.length ?? 0);
+      if (m[8] === undefined || !startsNumberedBookAt(text, droppedDigitOffset)) {
+        chain = readContinuations(text, m.index + m[0].length, reference.book);
+      }
     }
     for (const next of chain.found) match.push(continuationMention(next, starts));
     if (chain.found.length > 0) {
@@ -684,7 +731,7 @@ function getSingleChapterPattern(): RegExp {
     const alternation = [...new Set([...labels].map(designationPattern))].sort((a, b) => b.length - a.length).join("|");
     // Groups: 1 book, 2 its full stop, 3 verse, 4 end of a range, 5 a comma verse.
     singleChapterPattern = new RegExp(
-      `(?<![\\p{L}\\p{N}_\\]])(${alternation})(\\.?)${GAP}+(\\d{1,2})(?:${GAP}*${DASH}${GAP}*(\\d{1,2})|${GAP}*,${GAP}*(\\d{1,2}))?(?![${DASH_CHARS}\\d]|${GAP}*:)`,
+      `(?<![\\p{L}\\p{M}\\p{N}_\\]])(${alternation})(\\.?)${GAP}+(\\d{1,2})(?:${GAP}*${DASH}${GAP}*(\\d{1,2})|${GAP}*,${GAP}*(\\d{1,2}))?(?![${DASH_CHARS}\\p{L}\\d]|${GAP}*:)`,
       "giu",
     );
   }
@@ -730,17 +777,20 @@ function findSingleChapterMentions(
 
     let end = start;
     let matchText = m[0];
+    const commaDigitAt = m[5] !== undefined ? from + m[0].length - m[5].length : -1;
+    const commaStartsBook = m[5] !== undefined && startsNumberedBookAt(text, commaDigitAt);
     if (m[4] !== undefined && Number(m[4]) > start && Number(m[4]) <= last) {
       end = Number(m[4]);
-    } else if (m[5] !== undefined && Number(m[5]) === start + 1) {
+    } else if (m[5] !== undefined && !commaStartsBook && Number(m[5]) === start + 1) {
       end = start + 1;
     } else if (m[4] !== undefined || m[5] !== undefined) {
-      matchText = matchText.replace(RANGE_TAIL, "").replace(new RegExp(`${GAP}*${DASH}${GAP}*\\d{1,2}$`), "");
+      matchText = matchText.replace(RANGE_TAIL, "");
+      pattern.lastIndex = from + matchText.length;
     }
     const behind = text.slice(from + matchText.length, from + matchText.length + 40);
     if (wordLike(designation, book) && /^[ \t\u00a0\u2009\u202f]+\p{Lu}/u.test(behind)) continue;
     // „Ob 3 von ihnen“ at the start of a sentence (including blockquote/list lines) opens a clause; „und Ob 3 dazu“ names the book. „Judas 3 mal“ counts.
-    const lineStart = text.lastIndexOf("\n", from - 1) + 1;
+    const lineStart = from <= 0 ? 0 : text.lastIndexOf("\n", from - 1) + 1;
     const beforeOnLine = text.slice(lineStart, from);
     const opensSentence =
       /^[ \t]*(?:>[ \t]*)*(?:(?:[-*+]|\d+[.)])[ \t]+)?$/.test(beforeOnLine) ||

@@ -111,4 +111,36 @@ describe("MediaIndexManager — Abschalten", () => {
 
     expect(m.forVerse(BIBLE_BOOKS[0], 49, 14)).toEqual([]);
   });
+
+  it("overtaking reload() waits for the latest reload instead of resolving while stale", async () => {
+    const file = new TFile();
+    file.path = INDEX_PATH;
+    const resolvers: Array<(value: string) => void> = [];
+    const customApp = {
+      vault: {
+        getAbstractFileByPath: (p: string) => (p === INDEX_PATH ? file : null),
+        cachedRead: () => new Promise<string>((res) => { resolvers.push(res); }),
+      },
+      metadataCache: { getFirstLinkpathDest: () => null },
+    } as never;
+
+    const media = new MediaIndexManager(customApp, () => mergeSettings(undefined));
+    const first = media.reload();
+    const second = media.reload();
+    expect(resolvers).toHaveLength(2);
+
+    // Resolve the first (superseded) reload before the second finishes.
+    resolvers[0](CONTENT);
+    let firstResolved = false;
+    const firstDone = first.then(() => { firstResolved = true; });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(firstResolved).toBe(false);
+
+    const updated = CONTENT.replace("karte.png", "neu.png");
+    resolvers[1](updated);
+    await Promise.all([firstDone, second]);
+
+    expect(media.forVerse(BIBLE_BOOKS[0], 49, 14).map((e) => e.file)).toEqual(["Resources/Files/neu.png"]);
+  });
 });

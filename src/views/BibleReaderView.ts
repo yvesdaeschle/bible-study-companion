@@ -1,4 +1,5 @@
-import { ItemView, Menu, Notice, Platform, Scope, TFile, WorkspaceLeaf, setIcon } from "obsidian";
+import { ItemView, Menu, Notice, Platform, Scope, TFile, WorkspaceLeaf, setIcon, type ViewStateResult } from "obsidian";
+import { isImeComposing } from "../ui/dialog";
 import { dispatchReaderKey, registerReaderShortcuts, type ReaderKeyHost } from "./readerKeys";
 import { drawNoteMarkers, groupByLine, type MarkedVerse } from "./readerNoteMarkers";
 import { drawMissingChapter } from "./readerMissing";
@@ -141,8 +142,10 @@ export class BibleReaderView extends ItemView {
   private mouseupTimer: number | null = null;
   /** Cleanup for timers/listeners created by `drawReaderNav`. */
   private navCleanup: (() => void) | null = null;
-  /** Cleanup for `visualViewport.resize` listener. */
-  private onVisualViewportResize: (() => void) | null = null;
+  /** Cleanup for window/document-scoped listeners (rebound if view migrates to/from a popout window). */
+  private windowScopeCleanup: (() => void) | null = null;
+  /** Unregisters `onWindowMigrated` when the view closes. */
+  private unsubWindowMigrated: (() => void) | null = null;
   /** Re-measures gutter markers when the chapter reflows without a view resize. */
   private markerLayoutObserver: ResizeObserver | null = null;
   /** Which verse the pointer lights; see `drawVerse`. */
@@ -217,11 +220,11 @@ export class BibleReaderView extends ItemView {
     return { ...state };
   }
 
-  override async setState(state: unknown, result: unknown): Promise<void> {
+  override async setState(state: unknown, result: ViewStateResult): Promise<void> {
     const restoring = !this.restored;
     this.restored = true;
     if (restoring && this.jumpedBeforeRestore) {
-      await super.setState(state, result as never);
+      await super.setState(state, result);
       return;
     }
     const s = state as Partial<ReaderState> | null;
@@ -238,7 +241,7 @@ export class BibleReaderView extends ItemView {
         this.activeVerseRange = null;
       }
     }
-    await super.setState(state, result as never);
+    await super.setState(state, result);
     await this.drawChapter();
   }
 
@@ -266,20 +269,14 @@ export class BibleReaderView extends ItemView {
         "aria-valuemax": String(STUDY_WIDTH_MAX),
       },
     });
-    new SplitHandle({
-      handleEl: this.handleEl,
-      splitEl: this.splitEl,
-      doc: this.contentEl.ownerDocument,
-      listen: (target, type, callback, options) =>
-        this.registerDomEvent(
-          target as HTMLElement,
-          type as "click",
-          callback as unknown as (event: MouseEvent) => void,
-          options,
-        ),
-      initialWidth: this.settings().studyPaneWidth,
-      save: (width) => this.keepStudyWidth(width),
-    });
+    this.bindWindowListeners();
+    const migratable = this.contentEl as HTMLElement & { onWindowMigrated?: (cb: (win: Window) => void) => () => void };
+    if (typeof migratable.onWindowMigrated === "function") {
+      this.unsubWindowMigrated = migratable.onWindowMigrated(() => {
+        this.bindWindowListeners();
+        if (this.chapterEl) this.observeChapterLayout(this.chapterEl);
+      });
+    }
 
     this.buildStudyPane();
     this.setPane("bible");
@@ -300,70 +297,6 @@ export class BibleReaderView extends ItemView {
         this.mouseupTimer = null;
         this.checkSelection();
       }, 0);
-    });
-
-    const vv = this.win.visualViewport;
-    if (vv && typeof vv.addEventListener === "function") {
-      const updateVvh = () => {
-        this.contentEl.style.setProperty("--bsc-vvh", `${vv.height}px`);
-      };
-      updateVvh();
-      vv.addEventListener("resize", updateVvh);
-      this.onVisualViewportResize = () => {
-        vv.removeEventListener("resize", updateVvh);
-        this.contentEl.style.removeProperty?.("--bsc-vvh");
-      };
-    }
-
-    /*
-     * On the phone there is no `mouseup` that ends a selection.
-     *
-     * There you select with a long press and then drag two handles; the
-     * handles belong to the operating system, and the release does not reach
-     * the page as a mouse event. Only `selectionchange` on the document is
-     * reported. Without this listener the selection menu never appeared on
-     * mobile — „Notiz aus Auswahl“ and „Mit Quellenangabe kopieren“ were
-     * unreachable there.
-     *
-     * Debounced, because `selectionchange` arrives continuously while
-     * dragging: the menu should open once the selection settles, not on every
-     * pixel.
-     */
-    /*
-     * Whether a menu was open when the press began. The popover closes itself on
-     * that same press, so by the `click` that follows it is already gone — and a
-     * click that dismissed the menu must not open it again. Registered before any
-     * popover exists, so it runs first.
-     */
-    const noteMenuOpen = () => {
-      this.menuOpenAtPress = this.contentEl.ownerDocument.querySelector(".bsc-popover") !== null;
-    };
-    this.registerDomEvent(
-      this.contentEl.ownerDocument,
-      "mousedown",
-      () => {
-        // The compatibility `mousedown` after a tap would see the menu already closed.
-        if (Date.now() - this.lastTouchAt < 1000) return;
-        noteMenuOpen();
-      },
-      true,
-    );
-    this.registerDomEvent(
-      this.contentEl.ownerDocument,
-      "touchstart",
-      () => {
-        this.lastTouchAt = Date.now();
-        noteMenuOpen();
-      },
-      true,
-    );
-
-    this.registerDomEvent(this.contentEl.ownerDocument, "selectionchange", () => {
-      if (this.selectionPending !== null) this.win.clearTimeout(this.selectionPending);
-      this.selectionPending = this.win.setTimeout(() => {
-        this.selectionPending = null;
-        this.checkSelection();
-      }, 300);
     });
 
     listenForSwipe({
@@ -456,8 +389,10 @@ export class BibleReaderView extends ItemView {
     this.pulseTimer = null;
     this.navCleanup?.();
     this.navCleanup = null;
-    this.onVisualViewportResize?.();
-    this.onVisualViewportResize = null;
+    this.unsubWindowMigrated?.();
+    this.unsubWindowMigrated = null;
+    this.windowScopeCleanup?.();
+    this.windowScopeCleanup = null;
     if (this.study) {
       this.removeChild(this.study);
       this.study = null;
@@ -485,6 +420,95 @@ export class BibleReaderView extends ItemView {
    */
   private get win(): Window {
     return this.contentEl.ownerDocument.defaultView ?? window;
+  }
+
+  /**
+   * Binds document/window-scoped listeners (SplitHandle, visualViewport,
+   * selectionchange, mousedown/touchstart) to the view's current window.
+   * Re-runs cleanly when Obsidian migrates the leaf into or out of a popout.
+   */
+  private bindWindowListeners(): void {
+    this.windowScopeCleanup?.();
+    const doc = this.contentEl.ownerDocument;
+    const win = this.win;
+    const tearDown: (() => void)[] = [];
+    const listen = <E extends Event = Event>(
+      target: EventTarget,
+      type: string,
+      callback: (event: E) => void,
+      options?: boolean | AddEventListenerOptions,
+    ): void => {
+      const fn = callback as EventListener;
+      if (typeof target.addEventListener === "function") {
+        target.addEventListener(type, fn, options);
+        tearDown.push(() => target.removeEventListener?.(type, fn, options));
+      }
+      // Also mirror onto `registerDomEvent` on initial bind so test harnesses
+      // inspecting `domEreignisse` continue to see the registered listeners.
+      if (!this.windowScopeCleanup) {
+        this.registerDomEvent(
+          target as HTMLElement,
+          type as "click",
+          callback as unknown as (event: MouseEvent) => void,
+          options,
+        );
+      }
+    };
+
+    new SplitHandle({
+      handleEl: this.handleEl,
+      splitEl: this.splitEl,
+      doc,
+      listen,
+      initialWidth: this.settings().studyPaneWidth,
+      save: (width) => this.keepStudyWidth(width),
+    });
+
+    const vv = win.visualViewport;
+    if (vv && typeof vv.addEventListener === "function") {
+      const updateVvh = () => {
+        this.contentEl.style.setProperty("--bsc-vvh", `${vv.height}px`);
+      };
+      updateVvh();
+      vv.addEventListener("resize", updateVvh);
+      tearDown.push(() => {
+        vv.removeEventListener("resize", updateVvh);
+        this.contentEl.style.removeProperty?.("--bsc-vvh");
+      });
+    }
+
+    const noteMenuOpen = () => {
+      this.menuOpenAtPress = doc.querySelector(".bsc-popover") !== null;
+    };
+    listen(
+      doc,
+      "mousedown",
+      () => {
+        if (Date.now() - this.lastTouchAt < 1000) return;
+        noteMenuOpen();
+      },
+      true,
+    );
+    listen(
+      doc,
+      "touchstart",
+      () => {
+        this.lastTouchAt = Date.now();
+        noteMenuOpen();
+      },
+      { capture: true, passive: true },
+    );
+    listen(doc, "selectionchange", () => {
+      if (this.selectionPending !== null) win.clearTimeout(this.selectionPending);
+      this.selectionPending = win.setTimeout(() => {
+        this.selectionPending = null;
+        this.checkSelection();
+      }, 300);
+    });
+
+    this.windowScopeCleanup = () => {
+      for (const fn of tearDown) fn();
+    };
   }
 
   /** Obsidian's own hook — more reliable than a ResizeObserver. */
@@ -813,7 +837,7 @@ export class BibleReaderView extends ItemView {
     }
     if (below) {
       const rect = below.getBoundingClientRect();
-      menu.showAtPosition({ x: rect.left, y: rect.bottom });
+      menu.showAtPosition({ x: rect.left, y: rect.bottom }, below.ownerDocument);
     } else {
       menu.showAtMouseEvent(anchor as MouseEvent);
     }
@@ -1077,8 +1101,8 @@ export class BibleReaderView extends ItemView {
     // rest. j/k and / are listed behind „Tastenkürzel“ — the first thing above
     // the Bible text should not be a row of keys.
     const cueRow = container.createDiv({ cls: "bsc-chapter-cues" });
-    cueRow.createSpan({ cls: "bsc-footer-cue bsc-cue-pointer", text: "Vers anklicken: auswählen, nochmals: Menü & Notizen" });
-    cueRow.createSpan({ cls: "bsc-footer-cue bsc-cue-touch", text: "Vers antippen: auswählen, nochmals: Menü & Notizen" });
+    cueRow.createSpan({ cls: "bsc-footer-cue bsc-cue-pointer", text: "Vers anklicken: auswählen, nochmals: Menü und Studium" });
+    cueRow.createSpan({ cls: "bsc-footer-cue bsc-cue-touch", text: "Vers antippen: auswählen, nochmals: Menü und Studium" });
 
     const helpBtn = cueRow.createEl("button", {
       cls: "bsc-footer-help-btn bsc-cue-keys",
@@ -1096,6 +1120,7 @@ export class BibleReaderView extends ItemView {
     closeBtn.onclick = () => {
       this.settings().shortcutsLearned = true;
       cueRow.remove();
+      this.focusText();
       this.layoutNoteMarkers();
       void this.saveSettingsSafely();
     };
@@ -1174,7 +1199,8 @@ export class BibleReaderView extends ItemView {
     const target = this.verseNumEls.get(this.activeVerse ?? 1) ?? this.verseNumEls.values().next().value ?? null;
     // In the narrow layout the text may sit behind its tab: then the tab that is
     // showing takes the focus (a hidden element takes none).
-    const shown = (el: HTMLElement | null | undefined) => !!el && el.getClientRects().length > 0;
+    const shown = (el: HTMLElement | null | undefined) =>
+      !!el && (typeof el.getClientRects !== "function" || el.getClientRects().length > 0);
     const tab = Array.from(this.contentEl.querySelectorAll<HTMLElement>(".bsc-tab.is-active")).find(shown);
     (shown(target) ? target! : (tab ?? this.contentEl)).focus({ preventScroll: true });
   }
@@ -1276,11 +1302,17 @@ export class BibleReaderView extends ItemView {
       }
 
       // 2. WRITE PHASE (build into gutter without interleaved DOM reads)
+      // If a marker currently held focus/hover, clear hover before replacing it.
+      if (gutter.contains(gutter.ownerDocument?.activeElement ?? null)) {
+        this.hover.clear();
+      }
       drawNoteMarkers(gutter, groupByLine(marked), {
         verseNumber: (verse) => this.verseNumEls.get(verse),
         allVerseNumbers: () => this.verseNumEls.values(),
         enter: (verse) => this.hover.enter(verse),
         leave: (verse) => this.hover.leave(verse),
+        enterMany: (verses) => this.hover.enterMany(verses),
+        leaveMany: (verses) => this.hover.leaveMany(verses),
         open: (verse) => this.openStudyFor(verse),
       });
     });
@@ -1370,7 +1402,7 @@ export class BibleReaderView extends ItemView {
     void this.setActiveVerse(targetVerse);
     this.scrollVerseIntoViewIfNeeded(targetVerse, true);
     if (wasFocused) {
-      this.verseNumEls.get(targetVerse)?.focus();
+      this.verseNumEls.get(targetVerse)?.focus({ preventScroll: true });
     }
   }
 
@@ -1417,7 +1449,7 @@ export class BibleReaderView extends ItemView {
    * Returns true if the event was handled.
    */
   handleKeyDown(event: KeyboardEvent): boolean {
-    if (event.isComposing || event.keyCode === 229) return false;
+    if (isImeComposing(event)) return false;
     // A key press on a tablet means a keyboard is attached: from now on the
     // keyboard button and the key cue show there too (see styles.css).
     const modifiers = new Set(["Shift", "Control", "Alt", "Meta", "CapsLock", "NumLock", "ScrollLock"]);
@@ -1593,7 +1625,12 @@ export class BibleReaderView extends ItemView {
   /** Shows a menu in this view's window. */
   private showMenu(entries: PopoverEntry[], anchor: DOMRect, label?: string, below?: boolean): void {
     // Bounded by the text area: beside it, never over the header above it.
-    showPopover(entries, anchor, this.contentEl.ownerDocument, { label, below, bounds: this.bodyEl.getBoundingClientRect() });
+    showPopover(entries, anchor, this.contentEl.ownerDocument, {
+      label,
+      below,
+      bounds: this.bodyEl.getBoundingClientRect(),
+      app: this.app,
+    });
   }
 
   /** The verse a selection boundary lies in — `null` outside every verse, e.g. in a superscription. */

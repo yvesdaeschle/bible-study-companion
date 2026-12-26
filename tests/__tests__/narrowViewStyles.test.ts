@@ -25,8 +25,8 @@ describe("narrow views (critique 5.14)", () => {
     expect(block(".theme-dark .bsc-tab.is-active")).toMatch(/background:\s*color-mix\(/);
   });
 
-  it("shorten the flash of a verse jumped to under less motion", () => {
-    expect(css).toMatch(/prefers-reduced-motion: reduce\)\s*\{\s*\.bsc-verse\.is-pulsing\s*\{\s*animation-duration:/);
+  it("replaces the pulsing animation with a calm static highlight under less motion", () => {
+    expect(css).toMatch(/prefers-reduced-motion: reduce\)\s*\{\s*\.bsc-verse\.is-pulsing\s*\{\s*animation:\s*none;\s*background-color:\s*var\(--text-selection\);/);
   });
 
   it("size the split handle for a finger in one rule only", () => {

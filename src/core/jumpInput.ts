@@ -1,5 +1,5 @@
 import { BIBLE_BOOKS } from "../data/bibleBooks";
-import { findBook, normalizeBookKey, parseReference } from "./referenceParser";
+import { DASH, TRAILING_SIGN, findBook, normalizeBookKey, parseReference } from "./referenceParser";
 import type { BibleBook, ScriptureRef } from "./types";
 
 /**
@@ -21,24 +21,24 @@ interface JumpResult {
   problem?: string;
 }
 
-const DASH_CHARS = "-–—\\u2010\\u2011\\u2012\\u2212";
-const BARE_DASH = `[${DASH_CHARS}]`;
-const TRAILING_SIGN = new RegExp(`[${DASH_CHARS}+]$`);
-
 /** Chapter, optionally verse and range/cross-chapter tail, or a single-chapter verse range. */
 const BARE_CHAPTER = new RegExp(
-  `^\\s*(\\d+)(?:\\s*[:,.#]\\s*(\\d+)(?:\\s*(${BARE_DASH}\\s*\\d+\\s*[:#]\\s*\\d+|(?:${BARE_DASH}|,)\\s*\\d+))?|\\s*((?:${BARE_DASH}|,)\\s*\\d+))?\\s*$`,
+  `^\\s*(\\d+)(?:\\s*([:,.#])\\s*(\\d+)(?:\\s*(${DASH}\\s*\\d+\\s*[:#]\\s*\\d+|(?:${DASH}|,)\\s*\\d+))?|\\s*((?:${DASH}|,)\\s*\\d+))?\\s*$`,
 );
 
 /** A book part (perhaps with a leading number) and whatever follows it. */
 const BOOK_AND_REST = /^\s*((?:\d\s*\.?\s*)?[^\d]+?)\s*(\d.*)?$/;
 
+function cleanInput(input: string): string {
+  return input.replace(/[\u200B\uFEFF]/g, "").replace(/\s+/g, " ").trim();
+}
+
 export function parseJumpInput(input: string, current: BibleBook): JumpResult {
-  const text = input.replace(/\s+/g, " ").trim();
+  const text = cleanInput(input);
   if (!text) return { ref: null };
 
   const bare = BARE_CHAPTER.exec(text);
-  if (bare) return withinBook(current, bare[1], bare[2], bare[3], bare[4]);
+  if (bare) return withinBook(current, bare[1], bare[2], bare[3], bare[4], bare[5]);
 
   return parseLenient(text);
 }
@@ -49,7 +49,7 @@ export function parseJumpInput(input: string, current: BibleBook): JumpResult {
  * dialog, which shows what it read before anything is inserted.
  */
 export function parseLenient(input: string): JumpResult {
-  const text = input.replace(/\s+/g, " ").trim();
+  const text = cleanInput(input);
   if (!text) return { ref: null };
 
   const strict = parseReference(text);
@@ -78,14 +78,18 @@ export function parseLenient(input: string): JumpResult {
 function withinBook(
   book: BibleBook,
   chapterText: string,
+  separator?: string,
   verseText?: string,
   rangeTail?: string,
   singleChapterTail?: string,
 ): JumpResult {
   const chapter = Number(chapterText);
-  // In a book of one chapter a lone number or range is verses, as in „Judas 5“ or „Judas 5-8“.
+  // In a book of one chapter a lone number or range is verses, as in „Judas 5“, „Judas 5-8“, or „Judas 1, 2“.
   if (book.chapters === 1 && verseText === undefined) {
     return { ref: parseReference(`${book.name} ${chapter}${singleChapterTail ?? ""}`) };
+  }
+  if (book.chapters === 1 && separator === "," && verseText !== undefined && rangeTail === undefined) {
+    return { ref: parseReference(`${book.name} ${chapter}, ${verseText}`) };
   }
   if (singleChapterTail !== undefined) return { ref: null };
   if (chapter < 1) return { ref: null };
@@ -96,6 +100,24 @@ function withinBook(
 
 function chapterProblem(book: BibleBook): string {
   return `${book.name} hat ${book.chapters} Kapitel.`;
+}
+
+/** Deduplicated `(candidateKey, book)` entries built once for fuzzy lookup. */
+let fuzzyCandidates: readonly { candidate: string; book: BibleBook }[] | null = null;
+function getFuzzyCandidates(): readonly { candidate: string; book: BibleBook }[] {
+  if (fuzzyCandidates) return fuzzyCandidates;
+  const list: { candidate: string; book: BibleBook }[] = [];
+  for (const book of BIBLE_BOOKS) {
+    const seen = new Set<string>();
+    for (const label of [book.name, book.shortName, ...book.abbreviations]) {
+      const candidate = normalizeBookKey(label);
+      if (candidate.length < 4 || seen.has(candidate)) continue;
+      seen.add(candidate);
+      list.push({ candidate, book });
+    }
+  }
+  fuzzyCandidates = list;
+  return list;
 }
 
 /**
@@ -110,18 +132,14 @@ function closestBook(bookText: string): BibleBook | null {
   let best: BibleBook | null = null;
   let bestDistance = allowed + 1;
   let tie = false;
-  for (const book of BIBLE_BOOKS) {
-    for (const label of [book.name, book.shortName, ...book.abbreviations]) {
-      const candidate = normalizeBookKey(label);
-      if (candidate.length < 4) continue;
-      const distance = editDistance(key, candidate, allowed);
-      if (distance < bestDistance) {
-        best = book;
-        bestDistance = distance;
-        tie = false;
-      } else if (distance === bestDistance && best !== book) {
-        tie = true;
-      }
+  for (const { candidate, book } of getFuzzyCandidates()) {
+    const distance = editDistance(key, candidate, allowed);
+    if (distance < bestDistance) {
+      best = book;
+      bestDistance = distance;
+      tie = false;
+    } else if (distance === bestDistance && best !== book) {
+      tie = true;
     }
   }
   return best && !tie ? best : null;

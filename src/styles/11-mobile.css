@@ -16,7 +16,9 @@
  * overlap and the thumb hits the wrong one.
  */
 .is-mobile .bsc-card-act,
-.is-phone .bsc-card-act {
+.is-phone .bsc-card-act,
+.is-mobile .bsc-study .bsc-mention-card .bsc-card-act,
+.is-phone .bsc-study .bsc-mention-card .bsc-card-act {
   position: relative;
   width: 36px;
   height: 36px;
@@ -86,33 +88,6 @@
   height: 20px;
 }
 
-/* The formatting buttons may wrap instead of shrinking. */
-.is-mobile .bsc-card-edit-tools,
-.is-phone .bsc-card-edit-tools {
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.is-mobile .bsc-card-tool-btn,
-.is-phone .bsc-card-tool-btn {
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  min-height: 44px;
-  touch-action: manipulation;
-}
-.is-mobile .bsc-study .bsc-card-tool-btn svg,
-.is-phone .bsc-study .bsc-card-tool-btn svg,
-.is-mobile .bsc-refs-sidebar .bsc-card-tool-btn svg,
-.is-phone .bsc-refs-sidebar .bsc-card-tool-btn svg,
-.is-mobile .bsc-card-tool-btn svg,
-.is-phone .bsc-card-tool-btn svg {
-  width: 20px;
-  height: 20px;
-  min-width: 20px;
-  min-height: 20px;
-  flex: none;
-}
-
 /* Scripture embed cards on touch screens: comfortable hit targets & clear separation */
 .is-mobile .bsc-embed-title,
 .is-phone .bsc-embed-title {
@@ -160,8 +135,6 @@
 /* Hide physical keyboard shortcuts on phones and tablets without a keyboard */
 .is-mobile .bsc-reader:not(.has-keyboard) .bsc-omnibox-badge,
 .is-tablet:not(.has-keyboard) .bsc-quick-key,
-.is-phone .bsc-card-hint,
-.is-phone .bsc-card-save-pill,
 .is-phone .bsc-quick-key,
 .is-phone .bsc-omnibox-badge {
   display: none;
@@ -169,8 +142,9 @@
 .is-phone .bsc-omnibox input {
   padding-right: 36px;
 }
-.is-phone .bsc-omnibox.has-value input {
-  padding-right: 40px;
+.is-phone .bsc-omnibox.has-value input,
+.is-phone .is-compact-header .bsc-omnibox:focus-within input {
+  padding-right: 44px;
 }
 
 /*
@@ -294,13 +268,15 @@
    is short there and the place being typed matters most. */
 .is-phone .is-compact-header .bsc-omnibox:focus-within {
   left: 8px;
-  left: max(8px, env(safe-area-inset-left));
-  right: max(8px, env(safe-area-inset-right));
+  left: max(8px, env(safe-area-inset-left, 0px));
+  right: max(8px, env(safe-area-inset-right, 0px));
+  width: auto;
   max-width: none;
 }
 .is-mobile .is-narrow.is-compact-header .bsc-omnibox:focus-within {
-  left: max(8px, env(safe-area-inset-left));
-  right: max(8px, env(safe-area-inset-right));
+  left: max(8px, env(safe-area-inset-left, 0px));
+  right: max(8px, env(safe-area-inset-right, 0px));
+  width: auto;
   max-width: none;
 }
 
@@ -336,8 +312,8 @@
    short form; five 44-pixel buttons and the title need every pixel. */
 .is-phone .bsc-reader .bsc-nav {
   gap: 4px;
-  padding-left: max(8px, env(safe-area-inset-left));
-  padding-right: max(8px, env(safe-area-inset-right));
+  padding-left: max(8px, env(safe-area-inset-left, 0px));
+  padding-right: max(8px, env(safe-area-inset-right, 0px));
 }
 .is-phone .bsc-reader .bsc-nav-back {
   margin-inline-end: 4px;
@@ -360,7 +336,6 @@
 .is-phone .bsc-popover {
   flex-wrap: wrap;
   justify-content: center;
-  max-width: calc(100vw - 24px);
   gap: 4px;
   padding: 6px;
   border-radius: 20px;
@@ -381,29 +356,12 @@
   border-radius: 9999px;
 }
 
-/* The study pane's section headers and the verse net's rows: a finger's height.
+/* The study pane's section headers: a finger's height.
    At 3 px padding a header was about 20 px tall, and on the phone the headers
    are how one moves through the pane. */
 .is-mobile .bsc-section-head,
 .is-phone .bsc-section-head {
   min-height: 44px;
-}
-.is-mobile .bsc-net-row,
-.is-phone .bsc-net-row {
-  min-height: 44px;
-}
-
-/* „In der Bibel öffnen“ above each passage in the sidebar: 24 px was too small for a finger. */
-.is-mobile .bsc-refs-sidebar .bsc-refs-scripture-title,
-.is-phone .bsc-refs-sidebar .bsc-refs-scripture-title {
-  min-height: 44px;
-}
-
-/* Keep the properties badge compact on very narrow displays */
-@media (max-width: 420px) {
-  .bsc-card-fm-badge span {
-    display: none;
-  }
 }
 
 /* Chapter footer on mobile devices */
@@ -433,7 +391,7 @@
     gap: 8px;
     padding-bottom: 8px;
   }
-  .bsc-picker-search {
+  .bsc-picker-modal .bsc-picker-search {
     flex: 1 1 100%;
     width: 100%;
   }
@@ -446,9 +404,10 @@
   inset: 0;
   width: 100vw;
   max-width: 100vw;
-  height: 100%;
+  height: 100vh;
   height: 100dvh;
-  max-height: 100dvh;
+  max-height: 100vh;
+  max-height: min(100vh, var(--bsc-vvh, 100vh));
   max-height: min(100dvh, var(--bsc-vvh, 100dvh));
   margin: 0;
   padding: 0;
@@ -475,7 +434,7 @@
   top: 0;
   z-index: 2;
   background: var(--modal-background, var(--background-primary));
-  padding: max(8px, env(safe-area-inset-top)) max(48px, calc(env(safe-area-inset-right) + 40px)) 8px max(12px, env(safe-area-inset-left));
+  padding: max(8px, env(safe-area-inset-top, 0px)) max(48px, calc(env(safe-area-inset-right, 0px) + 40px)) 8px max(12px, env(safe-area-inset-left, 0px));
   border-bottom: 1px solid var(--background-modifier-border);
 }
 
@@ -484,7 +443,7 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 10px max(12px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  padding: 10px max(12px, env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
 }
 
 .is-mobile .bsc-picker-top,
@@ -492,8 +451,8 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.is-mobile .bsc-picker-search,
-.is-phone .bsc-picker-search {
+.is-mobile .bsc-picker-modal .bsc-picker-search,
+.is-phone .bsc-picker-modal .bsc-picker-search {
   flex: 1 1 100%;
   width: 100%;
   height: 44px;
@@ -528,8 +487,8 @@
 }
 
 /* Quick insert & modals on touch devices */
-.is-mobile .bsc-quick-action,
-.is-phone .bsc-quick-action {
+.is-mobile .bsc-quick-modal .bsc-quick-action,
+.is-phone .bsc-quick-modal .bsc-quick-action {
   min-height: 44px;
   padding: 10px 14px;
   touch-action: manipulation;
@@ -560,42 +519,14 @@
   touch-action: manipulation;
 }
 
-@media (max-width: 560px) {
-  .bsc-shortcuts-grid {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-  .bsc-shortcuts-row {
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .bsc-shortcuts-desc {
-    text-align: left;
-    width: 100%;
-  }
-}
-
 /* Avoid iOS Safari & WebView auto-zoom (font size at least 16px), scoped to BSC containers */
 .is-mobile :is(.bsc-reader, .bsc-study, .bsc-refs-sidebar, .bsc-picker-modal, .bsc-quick-modal, .bsc-settings-pane) :is(input[type="text"], input[type="search"], input[type="number"], input[type="email"], input[type="url"], input[type="password"], select, textarea, [contenteditable="true"]),
 .is-phone :is(.bsc-reader, .bsc-study, .bsc-refs-sidebar, .bsc-picker-modal, .bsc-quick-modal, .bsc-settings-pane) :is(input[type="text"], input[type="search"], input[type="number"], input[type="email"], input[type="url"], input[type="password"], select, textarea, [contenteditable="true"]),
-.is-mobile .bsc-picker-search,
-.is-phone .bsc-picker-search,
+.is-mobile .bsc-picker-modal .bsc-picker-search,
+.is-phone .bsc-picker-modal .bsc-picker-search,
 .is-mobile .bsc-setting-textarea,
 .is-phone .bsc-setting-textarea {
   font-size: 16px;
-}
-.is-mobile .bsc-card-edit,
-.is-phone .bsc-card-edit {
-  font-size: 16px;
-}
-/* The field grew with every line and pushed ✓ in the card's head out of sight
-   above the keyboard; there is no ⌘↵ on a phone. Past 40 % of the screen it
-   scrolls inside itself. */
-.is-mobile .bsc-card-edit,
-.is-phone .bsc-card-edit {
-  max-height: 40vh;
-  max-height: min(40dvh, calc(var(--bsc-vvh, 100dvh) * 0.45));
-  overflow-y: auto;
 }
 /* The title opens the note: a finger-sized strip instead of 17 px of text. */
 .is-mobile .bsc-card-title.is-clickable,
@@ -626,49 +557,42 @@
 }
 .is-mobile .bsc-reader .bsc-footer-help-btn,
 .is-phone .bsc-reader .bsc-footer-help-btn,
-.is-mobile .bsc-study-empty-btn,
-.is-phone .bsc-study-empty-btn,
-.is-mobile .bsc-study-uebermacht-ignore,
-.is-phone .bsc-study-uebermacht-ignore,
-.is-mobile .bsc-chip,
-.is-phone .bsc-chip,
-.is-mobile .bsc-refs-sidebar .bsc-refs-scripture-study-btn,
-.is-phone .bsc-refs-sidebar .bsc-refs-scripture-study-btn {
+.is-mobile .bsc-empty .bsc-study-empty-btn,
+.is-phone .bsc-empty .bsc-study-empty-btn,
+.is-mobile .bsc-study .bsc-study-empty-btn,
+.is-phone .bsc-study .bsc-study-empty-btn,
+.is-mobile .bsc-study .bsc-study-uebermacht-ignore,
+.is-phone .bsc-study .bsc-study-uebermacht-ignore,
+.is-mobile .bsc-study .bsc-chip,
+.is-phone .bsc-study .bsc-chip {
   min-height: 44px;
   touch-action: manipulation;
 }
 .is-mobile .bsc-reader .bsc-footer-help-btn,
 .is-phone .bsc-reader .bsc-footer-help-btn,
-.is-mobile .bsc-study-uebermacht-ignore,
-.is-phone .bsc-study-uebermacht-ignore,
-.is-mobile .bsc-chip,
-.is-phone .bsc-chip {
+.is-mobile .bsc-study .bsc-study-uebermacht-ignore,
+.is-phone .bsc-study .bsc-study-uebermacht-ignore,
+.is-mobile .bsc-study .bsc-chip,
+.is-phone .bsc-study .bsc-chip {
   padding: 8px 12px;
 }
 .is-mobile .bsc-study .bsc-verse-badge,
-.is-phone .bsc-study .bsc-verse-badge,
-.is-mobile .bsc-refs-sidebar .bsc-verse-badge,
-.is-phone .bsc-refs-sidebar .bsc-verse-badge {
+.is-phone .bsc-study .bsc-verse-badge {
   position: relative;
   touch-action: manipulation;
 }
 .is-mobile .bsc-study .bsc-verse-badge::after,
-.is-phone .bsc-study .bsc-verse-badge::after,
-.is-mobile .bsc-refs-sidebar .bsc-verse-badge::after,
-.is-phone .bsc-refs-sidebar .bsc-verse-badge::after {
+.is-phone .bsc-study .bsc-verse-badge::after {
   content: "";
   position: absolute;
   inset: -14px -8px;
 }
-.is-phone .notice .bsc-notice-undo {
-  min-height: 44px;
-}
 @media (pointer: coarse) {
   :is(.bsc-reader, .bsc-study, .bsc-refs-sidebar, .bsc-picker-modal, .bsc-quick-modal, .bsc-settings-pane) :is(input[type="text"], input[type="search"], input[type="number"], input[type="email"], input[type="url"], input[type="password"], select, textarea, [contenteditable="true"]),
-  .bsc-picker-search,
+  .bsc-picker-modal .bsc-picker-search,
   .bsc-quick-input input,
-  .bsc-card-edit,
   .bsc-omnibox input,
+  .is-compact-header .bsc-omnibox:focus-within input,
   .bsc-setting-textarea {
     font-size: 16px;
   }
@@ -681,26 +605,37 @@
     position: absolute;
     inset: -11px;
   }
+  .bsc-reader .bsc-nav-arrow,
+  .bsc-popover .bsc-popover-btn {
+    width: 44px;
+    height: 44px;
+    touch-action: manipulation;
+  }
+  .bsc-reader .bsc-nav-title,
+  .bsc-reader .bsc-tab,
+  .bsc-quick-modal .bsc-quick-action,
+  .bsc-study .bsc-study-start-btn {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
   .bsc-reader .bsc-footer-help-btn,
-  .bsc-study-uebermacht-ignore,
-  .bsc-chip {
+  .bsc-study .bsc-study-uebermacht-ignore,
+  .bsc-study .bsc-chip {
     min-height: 44px;
     padding: 8px 12px;
     touch-action: manipulation;
   }
-  .bsc-study-empty-btn,
-  .bsc-refs-sidebar .bsc-refs-scripture-study-btn,
+  .bsc-empty .bsc-study-empty-btn,
+  .bsc-study .bsc-study-empty-btn,
   .bsc-media-cap {
     min-height: 44px;
     touch-action: manipulation;
   }
-  .bsc-study .bsc-verse-badge,
-  .bsc-refs-sidebar .bsc-verse-badge {
+  .bsc-study .bsc-verse-badge {
     position: relative;
     touch-action: manipulation;
   }
-  .bsc-study .bsc-verse-badge::after,
-  .bsc-refs-sidebar .bsc-verse-badge::after {
+  .bsc-study .bsc-verse-badge::after {
     content: "";
     position: absolute;
     inset: -14px -8px;
@@ -715,9 +650,10 @@
   .bsc-picker-modal .bsc-book-cell:active,
   .bsc-picker-modal .bsc-chapter-cell:active,
   .bsc-reader .bsc-footer-nav-btn:active,
-  .bsc-tab:active,
-  .bsc-quick-action:active,
-  .bsc-dashed:active {
+  .bsc-reader .bsc-tab:active,
+  .bsc-quick-modal .bsc-quick-action:active,
+  .bsc-study .bsc-dashed:active,
+  .bsc-refs-sidebar .bsc-dashed:active {
     opacity: 0.8;
     transform: scale(0.98);
   }
@@ -727,10 +663,11 @@
   .bsc-picker-modal .bsc-book-cell:active,
   .bsc-picker-modal .bsc-chapter-cell:active,
   .bsc-reader .bsc-footer-nav-btn:active,
-  .bsc-tab:active,
-  .bsc-quick-action:active,
-  .bsc-quick-action:not(.is-disabled):active,
-  .bsc-dashed:active {
+  .bsc-reader .bsc-tab:active,
+  .bsc-quick-modal .bsc-quick-action:active,
+  .bsc-quick-modal .bsc-quick-action:not(.is-disabled):active,
+  .bsc-study .bsc-dashed:active,
+  .bsc-refs-sidebar .bsc-dashed:active {
     transform: none;
   }
 }
@@ -743,17 +680,11 @@
 .is-phone .bsc-body {
   /* The tab strip above already sets the text apart (E22). */
   padding-top: 4px;
-  padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
   overscroll-behavior: contain;
 }
 .is-phone .bsc-study-scroll {
-  padding-bottom: calc(84px + env(safe-area-inset-bottom));
-  overscroll-behavior: contain;
-}
-.is-phone .bsc-refs-sidebar {
-  padding-left: max(12px, env(safe-area-inset-left));
-  padding-right: max(12px, env(safe-area-inset-right));
-  padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
   overscroll-behavior: contain;
 }
 
@@ -792,6 +723,10 @@
   gap: 8px;
   align-self: flex-start;
   font-weight: var(--font-medium);
+}
+.bsc-media-delete-btn:focus-visible {
+  outline: var(--bsc-focus-ring);
+  outline-offset: 1px;
 }
 .bsc-media-delete-btn .bsc-btn-icon {
   display: inline-flex;

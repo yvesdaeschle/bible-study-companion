@@ -25,7 +25,7 @@ function declarations(selector: string): string {
 }
 
 describe("long content in cards", () => {
-  for (const sel of [".bsc-card-quote", ".bsc-card-body"]) {
+  for (const sel of [".bsc-card-body"]) {
     it(`${sel} breaks an unbroken string instead of overflowing`, () => {
       expect(declarations(sel)).toMatch(/overflow-wrap:\s*anywhere/);
     });

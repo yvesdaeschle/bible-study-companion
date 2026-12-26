@@ -173,6 +173,12 @@ describe("what reads as a time stays as it is", () => {
   it("anything with „Uhr“ behind it", () => {
     expect(convert("Lukas 7:32 Uhr Frühstück.")).toBe("Lukas 7:32 Uhr Frühstück.");
     expect(convert("Joh 3:16 Uhr")).toBe("Joh 3:16 Uhr");
+    expect(convert("1. Samuel 9:30 Uhr")).toBe("1. Samuel 9:30 Uhr");
+  });
+
+  it("recognises decomposed NFD first names as times too", () => {
+    const nfd = "Treffen mit Mattha\u0308us 9:30 im Büro.";
+    expect(convert(nfd)).toBe(nfd);
   });
 
   it("not the references that only look close", () => {

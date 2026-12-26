@@ -71,7 +71,14 @@ class ButtonComponent {
   setWarning() { this.warning = true; return this; }
   onClick(fn: () => void) { this.klick = fn; return this; }
 }
-export class FuzzySuggestModal { limit = 0; constructor(public app?: unknown) {} setPlaceholder() {} }
+export class FuzzySuggestModal {
+  limit = 0;
+  modalEl = new El("div");
+  constructor(public app?: unknown) {}
+  setPlaceholder() {}
+  onOpen() {}
+  onClose() {}
+}
 export class Component {
   _children: Component[] = [];
   onload() {}
@@ -147,7 +154,7 @@ export class Menu {
   }
   addSeparator() { return this; }
   showAtMouseEvent(_e: unknown) { return this; }
-  showAtPosition(_pos: { x: number; y: number }) { return this; }
+  showAtPosition(_pos: { x: number; y: number }, _doc?: Document) { return this; }
 }
 /** A component whose every method answers with itself — enough to build a settings row. */
 function inertComponent(): any {

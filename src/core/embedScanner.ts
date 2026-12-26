@@ -36,20 +36,22 @@ interface EmbedHit {
  * at least as long, and nothing else stands on the line.
  */
 export function fenceToggle(lineText: string, openFence: string | null): string | null {
-  const match = /^(?: {0,3}>[ \t>]*)*(?: {0,3}(?:[-*+] |\d+[.)] )[ \t]*)? {0,3}(`{3,}|~{3,})([^\n]*)$/.exec(lineText);
-  if (!match) return openFence;
-
-  const fence = match[1];
-  const rest = match[2];
-
   if (openFence === null) {
+    // Non-overlapping quote prefix avoids exponential backtracking on repeated `>`.
+    const match = /^(?: {0,3}>[ \t]*)*(?: {0,3}(?:[-*+] |\d+[.)] )[ \t]*)? {0,3}(`{3,}|~{3,})([^\n]*)$/.exec(lineText);
+    if (!match) return null;
+    const fence = match[1];
+    const rest = match[2];
     // A backtick fence may carry no backticks in its info string.
     if (fence[0] === "`" && rest.includes("`")) return null;
     return fence;
   }
 
-  const closes =
-    fence[0] === openFence[0] && fence.length >= openFence.length && rest.trim() === "";
+  // Closing fence cannot introduce list prefixes.
+  const closeMatch = /^(?: {0,3}>[ \t]*)* {0,3}(`{3,}|~{3,})[ \t\r]*$/.exec(lineText);
+  if (!closeMatch) return openFence;
+  const fence = closeMatch[1];
+  const closes = fence[0] === openFence[0] && fence.length >= openFence.length;
   return closes ? null : openFence;
 }
 
@@ -91,7 +93,7 @@ function isEscaped(text: string, index: number): boolean {
  */
 export function findScriptureEmbeds(text: string): EmbedHit[] {
   const hits: EmbedHit[] = [];
-  if (!text) return hits;
+  if (!text || !text.includes("![[")) return hits;
 
   const view = new View(text);
   blankInlineCode(view);

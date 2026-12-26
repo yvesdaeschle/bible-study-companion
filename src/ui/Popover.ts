@@ -1,4 +1,5 @@
-import { Menu, Scope, setIcon } from "obsidian";
+import { Menu, Scope, setIcon, type App } from "obsidian";
+import { isImeComposing } from "./dialog";
 
 /**
  * The floating toolbar of the two context menus.
@@ -61,6 +62,8 @@ interface PopoverOptions {
   bounds?: DOMRect;
   /** Below the anchor first: on a touch screen the system's own menu for a selection sits above it. */
   below?: boolean;
+  /** Obsidian app instance for pushing an Escape keymap scope cleanly without global lookup. */
+  app?: App;
 }
 
 export function showPopover(
@@ -114,13 +117,10 @@ export function showPopover(
             });
           });
         }
-        const hideable = menu as Menu & { onHide?: (cb: () => void) => void };
-        if (typeof hideable.onHide === "function") {
-          hideable.onHide(() => button.setAttribute("aria-expanded", "false"));
-        }
         // Under its button, also for a click: at the pointer it stood apart from
-        // the bar that had just gone.
-        menu.showAtPosition({ x: rect.left, y: rect.bottom + 4 });
+        // the bar that had just gone. Pass `doc` so popout windows open the menu
+        // in the right window.
+        menu.showAtPosition({ x: rect.left, y: rect.bottom + 4 }, doc);
       };
       continue;
     }
@@ -148,7 +148,7 @@ export function showPopover(
 
   // Escape closes the menu; n, c, Tab and the arrows work inside it.
   const onKey = (event: KeyboardEvent) => {
-    if (event.isComposing || event.keyCode === 229) return;
+    if (isImeComposing(event)) return;
     if (event.key === "Escape") {
       hidePopover();
       return;
@@ -225,7 +225,7 @@ export function showPopover(
       }
     }
   };
-  cleanup = armClosing(bar, doc, onKey, triggerEl);
+  cleanup = armClosing(bar, doc, onKey, triggerEl, options.app);
 }
 
 /** Keys that scroll the page when the focus is not in a field. */
@@ -237,7 +237,13 @@ const USER_SCROLL_WINDOW_MS = 1000;
  * The ways out of a floating bar or card; returns what takes them down again.
  * Focus goes back where it was when the bar had it.
  */
-function armClosing(el: HTMLElement, doc: Document, onKey: (event: KeyboardEvent) => void, triggerEl: HTMLElement | null): () => void {
+function armClosing(
+  el: HTMLElement,
+  doc: Document,
+  onKey: (event: KeyboardEvent) => void,
+  triggerEl: HTMLElement | null,
+  app?: App,
+): () => void {
   // A click elsewhere or scrolling the page closes it.
   const onOutsideClick = (event: MouseEvent | TouchEvent) => {
     if (!el.contains(event.target as Node)) hidePopover();
@@ -251,7 +257,7 @@ function armClosing(el: HTMLElement, doc: Document, onKey: (event: KeyboardEvent
     if (el.contains(event.target as Node)) return;
     if (event.type === "keydown") {
       const keyEvent = event as KeyboardEvent;
-      if (keyEvent.isComposing || keyEvent.keyCode === 229) return;
+      if (isImeComposing(keyEvent)) return;
       if (!SCROLL_KEYS.has(keyEvent.key)) return;
     }
     userScrolledAt = Date.now();
@@ -270,9 +276,10 @@ function armClosing(el: HTMLElement, doc: Document, onKey: (event: KeyboardEvent
   // — the next keys were typed into it. A scope of the bar's own takes Esc
   // while it is open and gives the focus back where it came from.
   type AppWithKeymap = { keymap?: { pushScope?(s: Scope): void; popScope?(s: Scope): void }; scope?: Scope };
-  const winApp = (win as Window & { app?: AppWithKeymap })?.app;
-  const fallbackApp = (typeof window !== "undefined" ? (window as Window & { app?: AppWithKeymap })?.app : undefined);
-  const appObj = winApp ?? fallbackApp;
+  const appObj: AppWithKeymap | undefined =
+    app ??
+    (win as Window & { app?: AppWithKeymap })?.app ??
+    (typeof window !== "undefined" ? (window as Window & { app?: AppWithKeymap })?.app : undefined);
   let scope: Scope | null = null;
   if (appObj?.keymap && typeof appObj.keymap.pushScope === "function" && typeof appObj.keymap.popScope === "function") {
     scope = new Scope(appObj.scope);
@@ -283,13 +290,18 @@ function armClosing(el: HTMLElement, doc: Document, onKey: (event: KeyboardEvent
     appObj.keymap.pushScope(scope);
   }
 
+  // Closing a popout window while the popover is open must tear down listeners
+  // and pop the pushed keymap scope immediately.
+  const onPageHide = () => hidePopover();
+  win.addEventListener("pagehide", onPageHide, { once: true });
+
   // Only start listening on the next tick, otherwise the click that opened
   // the menu immediately closes it again.
   const registered = win.setTimeout(() => {
     doc.addEventListener("mousedown", onOutsideClick, true);
     // On the phone a tap arrives as a touch; a mouse event derived from it
     // reaches the page late or not at all.
-    doc.addEventListener("touchstart", onOutsideClick, true);
+    doc.addEventListener("touchstart", onOutsideClick, { capture: true, passive: true });
     doc.addEventListener("keydown", onKey, true);
     doc.addEventListener("wheel", onScrollIntent, { capture: true, passive: true });
     doc.addEventListener("touchmove", onScrollIntent, { capture: true, passive: true });
@@ -297,12 +309,13 @@ function armClosing(el: HTMLElement, doc: Document, onKey: (event: KeyboardEvent
     win.addEventListener("scroll", onScroll, true);
 
     const initialFocus = el.querySelector<HTMLButtonElement>("button");
-    initialFocus?.focus();
+    initialFocus?.focus({ preventScroll: true });
   }, 0);
 
   return () => {
     if (scope) appObj?.keymap?.popScope?.(scope);
     win.clearTimeout(registered);
+    win.removeEventListener("pagehide", onPageHide);
     doc.removeEventListener("mousedown", onOutsideClick, true);
     doc.removeEventListener("touchstart", onOutsideClick, true);
     doc.removeEventListener("keydown", onKey, true);

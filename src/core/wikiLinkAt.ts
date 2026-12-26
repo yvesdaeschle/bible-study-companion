@@ -32,7 +32,7 @@ export function wikiLinkTargetAt(lineText: string, offset: number): string | nul
   }
 
   // 2. Markdown links: [alias](target)
-  const mdPattern = /!?\[([^\]\n]+?)\]\(([^)\n]+?)\)/g;
+  const mdPattern = /!?\[([^[\]\n]+?)\]\(([^)\n]+?)\)/g;
   while ((match = mdPattern.exec(lineText)) !== null) {
     const from = match.index;
     const to = from + match[0].length;

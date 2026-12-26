@@ -64,7 +64,7 @@ The layout adapts between dual-column and tabbed modes based on container width.
 - **Floating Overlays & Popovers:** Dropdown menus (chapter picker, book selection grid, verse action popovers) use subtle ambient elevation matching Obsidian's standard popover tokens (`box-shadow: var(--shadow-s)` or `var(--shadow-l)`).
 - **Z-Index Hierarchy (as implemented):**
   - Base scripture & study stream: `z-index: 1`.
-  - Expanded compact omnibox, laid over the title bar: `z-index: 20`.
+  - Expanded compact omnibox, laid over the title bar: `var(--layer-popover, 30)`.
   - Floating verse action popover: `var(--layer-popover, 30)`.
   - Modals (chapter/book picker, shortcuts, quick insert) are Obsidian's own and carry its layering; the plugin sets no value for them.
 - **One shared rhythm for state change:** every hover, press and focus transition uses `--bsc-fast` (0.12s, `ease`). Popover and omnibox entrances are the only longer motions, and all of it is switched off under `prefers-reduced-motion`.
@@ -100,7 +100,7 @@ The layout adapts between dual-column and tabbed modes based on container width.
 
 ### 5. Book Selection Grid Modal
 - Full book overview grouped into biblical canons (Pentateuch, Historical, Poetic, Prophets, Gospels, Epistles).
-- Each group tints its cells through `--bsc-book-tint` (the accent mixed in at 22 / 14 / 8 / 3 %); the text stays `--text-normal`. The current book gets an inset accent ring, not a coloured edge.
+- Each group tints its cells through `--bsc-book-tint` (the accent mixed in at 38 / 24 / 13 / 4 %); the text stays `--text-normal`. The current book gets an inset accent ring, not a coloured edge.
 
 ## Words
 

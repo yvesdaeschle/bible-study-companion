@@ -15,7 +15,9 @@ import type { LastVerseOf } from "../core/refRange";
 
 /** Finds a file or folder regardless of the path's Unicode spelling. */
 export function findAbstractFile(app: App, path: string): TAbstractFile | null {
-  for (const variant of pathVariants(path)) {
+  if (!path || !path.trim()) return null;
+  const normalized = obsidianNormalizePath(path);
+  for (const variant of pathVariants(normalized)) {
     const entry = app.vault?.getAbstractFileByPath?.(variant);
     if (entry) return entry;
   }
@@ -78,14 +80,25 @@ export function bibleFolderExists(app: App, bibleFolder: string): boolean {
  * If a file already sits there, it throws rather than overwriting it.
  */
 export async function ensureFolder(app: App, folder: string): Promise<void> {
+  if (!folder || !folder.trim()) return;
   const path = obsidianNormalizePath(folder);
-  if (!path) return;
+  if (!path || path === "/") return;
 
-  const existing = findAbstractFile(app, path);
-  if (existing instanceof TFolder) return;
-  if (existing) throw new Error(`${path} ist eine Datei, kein Ordner.`);
-
-  await app.vault.createFolder(path);
+  const segments = path.split("/").filter(Boolean);
+  let current = "";
+  for (const segment of segments) {
+    current = current ? `${current}/${segment}` : segment;
+    const existing = findAbstractFile(app, current);
+    if (existing instanceof TFolder) continue;
+    if (existing) throw new Error(`${current} ist eine Datei, kein Ordner.`);
+    try {
+      await app.vault.createFolder(current);
+    } catch (error) {
+      // Tolerate concurrent creation of the same folder; rethrow any real failure.
+      if (findAbstractFile(app, current) instanceof TFolder) continue;
+      throw error;
+    }
+  }
 }
 
 /**

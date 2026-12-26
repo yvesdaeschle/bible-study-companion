@@ -116,33 +116,28 @@ export function parseChapter(markdown: string): ParsedChapter {
   if (!markdown) return { verses, byNumber, superscription };
 
   // Collect every heading first, then assign the gaps between them.
-  const headings: { label: string; blockStart: number }[] = [];
+  const headings: { label: string; headingStart: number; blockStart: number }[] = [];
   BLOCK_HEADING.lastIndex = 0;
   let match: RegExpExecArray | null;
   while ((match = BLOCK_HEADING.exec(markdown)) !== null) {
     headings.push({
       label: match[1],
+      headingStart: match.index,
       blockStart: match.index + match[0].length,
     });
   }
 
   // Headings waiting for the verse they stand before. The first can sit in the
   // chapter's head, before any block (Klagelieder 1).
-  const firstBlock = headings.length > 0 ? markdown.lastIndexOf("\n######", headings[0].blockStart) : -1;
-  let waiting = splitStanzas(firstBlock < 0 ? "" : markdown.slice(0, firstBlock)).after;
+  let waiting =
+    headings.length > 0 ? splitStanzas(markdown.slice(0, headings[0].headingStart)).after : [];
 
   for (let i = 0; i < headings.length; i++) {
     const header = headings[i];
     const following = headings[i + 1];
-    // The block runs to the next heading, or to the end of the file. The next
-    // heading's `blockStart` points past its own text, so the search goes
-    // backwards from there.
-    const blockEnd =
-      following === undefined
-        ? markdown.length
-        : markdown.lastIndexOf("\n######", following.blockStart);
+    const blockEnd = following === undefined ? markdown.length : following.headingStart;
 
-    const raw = markdown.slice(header.blockStart, blockEnd < 0 ? markdown.length : blockEnd);
+    const raw = markdown.slice(header.blockStart, blockEnd);
 
     // Leading and trailing blank lines are not part of the text.
     const { text, inside, after } = splitStanzas(raw);
@@ -159,7 +154,10 @@ export function parseChapter(markdown: string): ParsedChapter {
     }
 
     const num = Number(header.label);
-    if (!Number.isInteger(num) || num < 1) continue;
+    if (!Number.isInteger(num) || num < 1) {
+      waiting = [...before, ...after];
+      continue;
+    }
     const verse: ParsedVerse = { number: num, text };
     const stanzas = [...before.map((name) => ({ at: 0, text: name })), ...inside];
     if (stanzas.length > 0) verse.stanzas = stanzas;

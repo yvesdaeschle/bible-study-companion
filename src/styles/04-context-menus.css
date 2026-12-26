@@ -12,7 +12,7 @@
   justify-content: center;
   align-items: center;
   max-width: calc(100vw - 24px);
-  max-width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  max-width: calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
   gap: 4px;
   padding: 6px 5px;
   border: 1px solid var(--background-modifier-border);
@@ -86,6 +86,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .bsc-popover {
+    animation: none;
+  }
   .bsc-popover-btn:active {
     transform: none;
   }

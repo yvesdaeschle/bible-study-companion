@@ -748,4 +748,44 @@ describe("removeMediaEntry", () => {
 
     expect(result).toBe(original);
   });
+
+  it("preserves inline sibling verse keys when adding or removing another verse", () => {
+    const original = [
+      "---",
+      "media_attachments:",
+      '  "Mt 24:14": []',
+      '  "1Mo 49:14":',
+      '    - file: "karte.png"',
+      "---",
+      "",
+    ].join("\n");
+
+    const added = insert(original, "Ps 23:1", "hirte.png", "  ");
+    const parsedAdded = asYaml(added) as { media_attachments: Record<string, unknown> };
+    expect(parsedAdded.media_attachments["Mt 24:14"]).toEqual([]);
+    expect(parsedAdded.media_attachments["1Mo 49:14"]).toEqual([{ file: "karte.png" }]);
+    expect(parsedAdded.media_attachments["Ps 23:1"]).toEqual([{ file: "hirte.png" }]);
+
+    const removed = removeMediaEntry(added, readFile(added), "1Mo 49:14", "karte.png");
+    const parsedRemoved = asYaml(removed) as { media_attachments: Record<string, unknown> };
+    expect(parsedRemoved.media_attachments["Mt 24:14"]).toEqual([]);
+    expect(parsedRemoved.media_attachments["1Mo 49:14"]).toBeUndefined();
+    expect(parsedRemoved.media_attachments["Ps 23:1"]).toEqual([{ file: "hirte.png" }]);
+  });
+
+  it("removes entries with trailing YAML comments and handles UTF-8 BOM frontmatter", () => {
+    const original = [
+      "\uFEFF---",
+      "media_attachments:",
+      '  "1Mo 49:14":',
+      '    - file: "karte.png" # Kommentar',
+      '    - file: "zweite.png"',
+      "---",
+      "",
+    ].join("\n");
+
+    expect(readFile(original).get("1Mo 49:14")?.map((e) => e.file)).toEqual(["karte.png", "zweite.png"]);
+    const removed = removeMediaEntry(original, readFile(original), "1Mo 49:14", "/karte.png");
+    expect(readFile(removed).get("1Mo 49:14")).toEqual([{ file: "zweite.png" }]);
+  });
 });

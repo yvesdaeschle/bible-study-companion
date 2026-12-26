@@ -7,6 +7,7 @@ import {
 import type { BibleBook, ScriptureRef } from "../core/types";
 import type { BibleStudySettings } from "../core/settings";
 import { formatRef } from "../core/referenceParser";
+import { samePath } from "../core/pathResolver";
 import type { VaultVerseIndexer } from "../indexers/VaultVerseIndexer";
 import type { MediaIndexManager } from "../indexers/MediaIndexManager";
 import { StudyMedia, type VerseRef } from "./StudyMedia";
@@ -52,10 +53,9 @@ export class StudyPane extends Component {
   private verse: number | null = null;
 
   private drawRun = 0;
+  private unloaded = false;
   private lastFailureNotice = 0;
   private renderHost: Component | null = null;
-  /** Required by Obsidian when triggering `hover-link`. */
-  hoverPopover: unknown = null;
 
   private readonly mediaArea: StudyMedia;
   private readonly mentionList: MentionList;
@@ -156,6 +156,7 @@ export class StudyPane extends Component {
   }
 
   override onunload(): void {
+    this.unloaded = true;
     this.drawRun++;
     this.renderHost = null;
     super.onunload();
@@ -171,6 +172,7 @@ export class StudyPane extends Component {
   }
 
   private async draw(): Promise<void> {
+    if (this.unloaded) return;
     const run = ++this.drawRun;
     const reference = this.reference();
 
@@ -194,7 +196,9 @@ export class StudyPane extends Component {
     }
 
     const excluded = this.options.excludeSource?.() ?? null;
-    const mentions = this.indexer.mentionsFor(this.book, this.chapter, this.verse).filter((m) => m.sourcePath !== excluded);
+    const mentions = this.indexer
+      .mentionsFor(this.book, this.chapter, this.verse)
+      .filter((m) => !samePath(m.sourcePath, excluded));
     const target: VerseRef = { book: this.book, chapter: this.chapter, verse: this.verse };
 
     const doc = this.rootEl.ownerDocument;
@@ -205,21 +209,29 @@ export class StudyPane extends Component {
     const discardHost = () => {
       this.removeChild(host);
     };
+    const isSuperseded = () => this.unloaded || run !== this.drawRun;
 
     try {
       const allMedia = await this.mediaArea.collect(target);
-      if (run !== this.drawRun) return discardHost();
+      if (isSuperseded()) return discardHost();
 
       if (mentions.length === 0 && allMedia.length === 0) {
         this.drawEmptyVerse(stream, target);
       }
 
       if (mentions.length > 0) {
-        await this.mentionList.draw(stream, host, mentions, this.settings().mentionsCollapsed, (collapsed) => {
-          this.settings().mentionsCollapsed = collapsed;
-          void this.saveSettingsSafely();
-        });
-        if (run !== this.drawRun) return discardHost();
+        await this.mentionList.draw(
+          stream,
+          host,
+          mentions,
+          this.settings().mentionsCollapsed,
+          (collapsed) => {
+            this.settings().mentionsCollapsed = collapsed;
+            void this.saveSettingsSafely();
+          },
+          isSuperseded,
+        );
+        if (isSuperseded()) return discardHost();
       }
 
       if (allMedia.length > 0 || mentions.length > 0) {
@@ -231,10 +243,11 @@ export class StudyPane extends Component {
           allMedia,
           target,
         );
-        if (run !== this.drawRun) return discardHost();
+        if (isSuperseded()) return discardHost();
       }
     } catch (error) {
       discardHost();
+      if (isSuperseded()) return;
       console.warn("[Bible Study Companion] The study pane could not be rebuilt:", error);
       if (!this.rootEl.querySelector(".bsc-study-stale")) {
         const stale = this.streamEl.createDiv({
@@ -254,6 +267,8 @@ export class StudyPane extends Component {
       }
       return;
     }
+
+    if (isSuperseded()) return discardHost();
 
     if (this.renderHost) this.removeChild(this.renderHost);
     this.renderHost = host;
@@ -315,7 +330,7 @@ export class StudyPane extends Component {
       menu.showAtMouseEvent(event);
     } else {
       const rect = this.menuBtn.getBoundingClientRect();
-      menu.showAtPosition({ x: rect.left, y: rect.bottom + 4 });
+      menu.showAtPosition({ x: rect.left, y: rect.bottom + 4 }, this.menuBtn.ownerDocument);
     }
   }
 
