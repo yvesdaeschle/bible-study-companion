@@ -98,6 +98,10 @@ export function buildScriptureCard(
   const body = card.createEl(tag, { cls: "bsc-embed-body" });
   if (inline && options?.blockDisplay) body.addClass("is-block-display");
 
+  renderVerses(body, vm);
+}
+
+export function renderVerses(body: HTMLElement, vm: ScriptureEmbedVM): void {
   if (vm.verses.length === 0) {
     body.createSpan({
       cls: "bsc-embed-empty",

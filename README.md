@@ -156,6 +156,19 @@ Die Seitenleiste (**Bibelstellen in Notiz anzeigen**) bündelt alle Stellen der 
 
 ### Scripture-Karten
 
+In der Leseansicht und Live-Vorschau kannst du eine Bibelstelle direkt als Callout schreiben. Alle drei Varianten zeigen die Verse 5 und 6 aus der lokalen Kapitelnotiz für Hesekiel 9.
+
+```markdown
+> [!bibel] Hes 9:5-6
+
+> [!b] Hes 9:5-6
+
+> [!bibel]
+> Hes 9:5-6
+```
+
+Für eine grüne Lesekarte schreibst du `> [!lesen] Hes 9:5-6` oder `> [!bibel] Lies Hes 9:5-6`. Tippe auf den Titel, um die Stelle im Bibelleser zu öffnen. Die Stelle steht entweder allein im Titel oder als einziger Text unter dem Standardtitel. Eigene Versinhalte und vorhandene Einbettungen bleiben erhalten. Die Kurzform fügt der Markdown-Datei keinen Link hinzu. Im Vortrag übernimmt Stage Mode die Darstellung.
+
 `![[Psalm 23#1-3]]` oder `![[1Mo 49:33-50:2]]` wird in Leseansicht und Live-Vorschau als ruhige Karte mit Verstext dargestellt. Ein Klick auf den Titel öffnet die Stelle im Leser. Einbettungen ohne Vers, Notizen, Bilder und Code bleiben unberührt.
 
 ### Bibelstelle suchen / einfügen
